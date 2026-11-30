@@ -327,6 +327,33 @@ enum ProfileRepository {
             .execute()
     }
 
+    /// The lowest app version allowed in (app_settings.min_app_version,
+    /// 20261130000001), or nil when the row is missing.
+    static func minAppVersion() async throws -> String? {
+        struct Row: Decodable { let value: String }
+        let rows: [Row] = try await supabase.from("app_settings").select("value")
+            .eq("key", value: "min_app_version").execute().value
+        return rows.first?.value
+    }
+
+    /// Records which version this account is running (report_app_version).
+    static func reportAppVersion(_ version: String, build: String?) async throws {
+        struct P: Encodable {
+            let p_version: String
+            let p_build: String?
+            // Both keys written, null included: Swift's synthesized Encodable
+            // omits a nil optional, and PostgREST then looks for a function
+            // with fewer arguments and answers 404 (2026-09-01).
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(p_version, forKey: .p_version)
+                try c.encode(p_build, forKey: .p_build)
+            }
+            enum CodingKeys: String, CodingKey { case p_version, p_build }
+        }
+        _ = try await supabase.rpc("report_app_version", params: P(p_version: version, p_build: build)).execute()
+    }
+
     /// Account deletion (decision 0013 §5, App Store 5.1.1(v)). The edge
     /// function scrubs the person through delete_my_account() and removes the
     /// sign-in through Supabase's admin API; history stays. The caller signs

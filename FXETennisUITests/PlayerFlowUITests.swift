@@ -663,6 +663,46 @@ final class PlayerFlowUITests: XCTestCase {
         return stack
     }
 
+    // MARK: - the required-update gate
+
+    /// 20261130000001: an app below app_settings.min_app_version ('1.0.0' in
+    /// the migration) is replaced by the update screen once signed in; the
+    /// same app at its real version opens Home. FXE_FAKE_APP_VERSION is
+    /// honoured by DEBUG builds only (AppVersion.bundleVersion).
+    func testAnAppBelowTheMinimumIsAskedToUpdate() {
+        app.launchEnvironment["FXE_FAKE_APP_VERSION"] = "0.9.0"
+        app.launch()
+        signIn(as: memberEmail)
+
+        let message = app.staticTexts["update.message"]
+        XCTAssertTrue(message.waitForExistence(timeout: 20), "The update screen never appeared for 0.9.0")
+        XCTAssertEqual(message.label, "Please update FXE Tennis to keep using it.")
+        let update = app.buttons["update.button"]
+        XCTAssertTrue(update.exists, "No Update button")
+        XCTAssertEqual(update.label, "Update")
+        XCTAssertFalse(app.staticTexts["home.greeting"].exists, "Home showed behind the update screen")
+        keepScreenshot("update-required-0.9.0")
+
+        // The real version: no update screen, Home.
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "FXE_FAKE_APP_VERSION")
+        app.launch()
+        signIn(as: memberEmail)
+        XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20),
+                      "Home never appeared at the real version")
+        XCTAssertFalse(app.staticTexts["update.message"].exists, "The update screen showed at the real version")
+        keepScreenshot("home-at-the-real-version")
+    }
+
+    /// A screenshot kept in the result bundle even when the test passes
+    /// (CLAUDE.md: UI changes are verified by screenshots read back).
+    private func keepScreenshot(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     // MARK: - helpers
 
     private func signIn(as email: String) {
