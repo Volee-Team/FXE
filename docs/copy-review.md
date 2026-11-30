@@ -1113,3 +1113,12 @@ Tara, 2026-11-23: "private events/clinics and allow me to privately invite peopl
 | ☐ | Private: only people you invite or add see it | Tara's phone, a switch on the clinic page under the prices; the laptop, a checkbox on the clinic's card (not on a canceled clinic) |
 
 No message goes out when she switches it, either way, so there is nothing for a player to read.
+
+## Required update (2026-11-30) — awaiting John
+
+John, 2026-11-30: when a release fixes something players must have, old app versions need to be made to update. The screen shows only when the app's version is below `app_settings.min_app_version`, which is raised only for a release players must have (it ships at 1.0.0, which blocks nobody). It replaces the whole app, for players, Tara and pros alike. Both strings are John's wording from the brief.
+
+| ☐ | Words | Where |
+|---|---|---|
+| ☐ | Please update FXE Tennis to keep using it. | The update screen, the one line under the logo (`UpdateRequiredView`) |
+| ☐ | Update | The update screen, its one button; opens FXE Tennis on the App Store |

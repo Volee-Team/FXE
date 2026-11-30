@@ -241,6 +241,7 @@ Payments are switched off.
 Pick something you'll remember. At least 8 characters.
 Player
 Players
+Please update FXE Tennis to keep using it.
 Policy changes
 Price set: \(cents.centsAsPrice)
 Privacy Policy
@@ -385,6 +386,7 @@ Type your first and last name.
 USTA ${ratingLabel(r)}
 USTA \(level.label)
 Undo
+Update
 Use the clinic's price
 View Open Clinics
 Waive

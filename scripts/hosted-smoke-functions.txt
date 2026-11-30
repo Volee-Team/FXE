@@ -5,6 +5,7 @@ admin_account_ids	{}
 admin_add_guest	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_first":"x","p_last":"x"}
 admin_app_diagnostics	{"p_limit":1}
 admin_app_link_visits	{}
+admin_app_versions	{}
 admin_archive_message_template	{"p_id":"00000000-0000-0000-0000-000000000000"}
 admin_board_report	{"p_from":"2026-01-01","p_to":"2026-01-01"}
 admin_board_report_clinics	{"p_from":"2026-01-01","p_to":"2026-01-01"}
@@ -137,6 +138,7 @@ registration_mark_late_cancel	{"p_note":"x","p_registration":"00000000-0000-0000
 registration_set_no_show	{"p_no_show":false,"p_registration":"00000000-0000-0000-0000-000000000000"}
 remove_my_child	{"p_child":"00000000-0000-0000-0000-000000000000"}
 report_app_diagnostic	{"p_app_version":"x","p_build":"x","p_device":"x","p_kind":"x","p_os_version":"x","p_payload":{}}
+report_app_version	{"p_build":"x","p_version":"x"}
 reprice_clinic	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 request_late_spot	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_message":"x","p_player":"00000000-0000-0000-0000-000000000000"}
 request_level_approval	{"p_level":1,"p_player":"00000000-0000-0000-0000-000000000000"}
