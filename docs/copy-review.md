@@ -1101,7 +1101,9 @@ Found when "Show canceled" on Tara's phone clinic list went through the gate as 
 | ☐ | Member / Active | Tara's phone, a player's page, her switches |
 | ☐ | Round / Court {n}, side {s}, spot {n} | Tara's phone, a 105's Rounds sheet (decision 0054) |
 
-## Private clinics (2026-11-27) — awaiting John
+## Private clinics (2026-11-27) — approved by John
+
+John approved this wording on 2026-11-30 ("wording is fine").
 
 Tara, 2026-11-23: "private events/clinics and allow me to privately invite people to that clinic for payment. Maybe I still can do this actually but not 'publish' it?" Decision 0062. Tara's side only; a player never sees either string. All chrome.
 
