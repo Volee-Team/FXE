@@ -1122,3 +1122,18 @@ John, 2026-11-30: when a release fixes something players must have, old app vers
 |---|---|---|
 | ☐ | Please update FXE Tennis to keep using it. | The update screen, the one line under the logo (`UpdateRequiredView`) |
 | ☐ | Update | The update screen, its one button; opens FXE Tennis on the App Store |
+
+## Message everyone (2026-11-30) — awaiting John
+
+John, 2026-11-30: Tara needs to message everyone on the app at once, and chooses who gets it: members, non-members, or both (`admin_message_everyone`, `20261130000006`). Tara's side only. Her typed message is the notification itself, so no new words reach a player. All chrome, all from John's brief. `scripts/extract-copy.py` catches only the button; the To menu's labels and the recap lines are built in code (`EveryoneAudience` in `MessagePlayerSheet.swift`, `EVERYONE_WHO` in `web/index.html`), so they are listed here by hand.
+
+| ☐ | Words | Where |
+|---|---|---|
+| ☐ | Message everyone | Tara's phone, a button at the top of Players, and the sheet's title; the laptop, a button at the top of the Players tab, and the dialog's title |
+| ☐ | Everyone / Members / Non-members | The To menu, phone sheet and laptop dialog; Everyone is the default |
+| ☐ | To everyone (N people): | The read-back before sending: phone, the `Send this message?` alert; laptop, in the dialog, where Send becomes `Yes, send` |
+| ☐ | To members (N people): | The same, with Members chosen |
+| ☐ | To non-members (N people): | The same, with Non-members chosen |
+| ☐ | To everyone: / To members: / To non-members: | The same, when the number could not be read |
+
+`Send this message?`, `Send`, `Keep editing` and `Yes, send` are not new: the phone's two message sheets and the laptop's two message dialogs already use them. One to check: with exactly one person the line reads `(1 people)`, because the brief gave only the plural form.

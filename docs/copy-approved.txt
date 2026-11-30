@@ -178,6 +178,7 @@ Message Player
 Message Players
 Message Tara
 Message \(player.firstName)
+Message everyone
 Message player
 Message players
 Message to players (optional)
