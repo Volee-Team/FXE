@@ -559,6 +559,27 @@ enum AdminRepository {
             .execute()
     }
 
+    /// Everyone on the app, or only members, or only non-members
+    /// (admin_message_everyone, 20261130000006). John, 2026-11-30. A
+    /// notification to each account, once; returns how many were told.
+    static func messageEveryone(_ audience: EveryoneAudience, body: String) async throws -> Int {
+        struct P: Encodable { let p_audience: String; let p_body: String }
+        return try await supabase
+            .rpc("admin_message_everyone", params: P(p_audience: audience.rawValue, p_body: body))
+            .execute()
+            .value
+    }
+
+    /// How many accounts Message everyone would reach, for the confirmation
+    /// (admin_everyone_count). The same rule the send uses.
+    static func everyoneCount(_ audience: EveryoneAudience) async throws -> Int {
+        struct P: Encodable { let p_audience: String }
+        return try await supabase
+            .rpc("admin_everyone_count", params: P(p_audience: audience.rawValue))
+            .execute()
+            .value
+    }
+
     /// Invite anyone, not only the Waitlist (admin_invite_player,
     /// 20261107000002): always an invitation they accept, never a placement.
     static func invitePlayer(clinic: UUID, player: UUID) async throws {
