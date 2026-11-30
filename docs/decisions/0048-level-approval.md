@@ -1,11 +1,15 @@
 # 0048. Below a clinic's level, a player asks Tara once (2026-11-05)
 
+**Back on 2026-11-27 (`20261127000002`):** switched off 2026-11-06 (`20261106000002`) while the 1.0.1 app had no Request Approval button. Tara's next-update note (2026-11-23): *"only 4.0's or higher get in to 4.0+ clinic"*; John: on, as built.
+
 **Status:** accepted by John, 2026-11-04 ("now make the changes"); built in
 `supabase/migrations/20261105000002_level_approval.sql`. Item 4 of Tara's
 email of 2026-10-15 (decision 0041), which was recorded and never built.
 Same day, same PR: the non-member 90-minute price goes from $28 to $30 for
 clinics from the week of 2026-11-08
 (`supabase/migrations/20261105000001_nonmember_ninety_thirty.sql`).
+
+**Price reversed 2026-11-07 (forward note added 2026-11-14):** back to $28 at Tara's text (20261107000001). Beginner clinics carry no minimum since 0049 (20261106000001).
 
 ## Her words
 
@@ -98,7 +102,8 @@ everyone. Approvals already given are kept. **The lesson:** a server refusal
 the app in the store does not know becomes the wrong sentence on every
 member's phone, so a new refusal ships after the app that explains it, or
 behind a switch that starts off. Turning it back on (one migration) waits
-for 1.0.2 in the store and Tara's yes.
+on Tara's yes (checklist J3); the App Store has had 1.0.3 since 2026-11-13,
+and Request Approval has been in the store app since 1.0.2.
 
 ## Rating change dropped quietly, 2026-11-06
 
