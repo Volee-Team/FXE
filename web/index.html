@@ -2617,7 +2617,7 @@ $("messageeveryone-send").onclick = async () => {
     if (btn.dataset.recapped !== "1") {
       const { data, error } = await sb.rpc("admin_everyone_count", { p_audience: audience });
       const who = EVERYONE_WHO[audience];
-      recapFirst("messageeveryone", error || typeof data !== "number" ? who : `${who} (${data} people)`, body);
+      recapFirst("messageeveryone", error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`, body);
       return;
     }
     const { error } = await sb.rpc("admin_message_everyone", { p_audience: audience, p_body: body });

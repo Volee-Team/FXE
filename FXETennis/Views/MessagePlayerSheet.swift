@@ -138,7 +138,7 @@ enum EveryoneAudience: String, CaseIterable, Identifiable, Sendable {
         case .nonmembers: who = "non-members"
         }
         guard let count else { return "To \(who):" }
-        return "To \(who) (\(count) people):"
+        return "To \(who) (\(count) \(count == 1 ? "person" : "people")):"
     }
 }
 
