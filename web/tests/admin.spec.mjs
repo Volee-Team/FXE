@@ -1059,6 +1059,54 @@ test.describe("Tara's next update (2026-11-06)", () => {
     }
   });
 
+  // John, 2026-11-30: everyone on the app, or members or non-members only.
+  // The server's rule is pinned by tests/sql/message_everyone.sql; this is
+  // the button, the recap with its number, and the rows a send writes.
+  test("Message everyone reads back who and how many, then tells each member once", async ({ page, request }) => {
+    const db = service(request);
+    const stamp = `Playwright everyone ${Date.now()}`;
+    const enc = encodeURIComponent(stamp);
+    try {
+      await signIn(page, TARA);
+      await page.getByRole("tab", { name: "Players" }).click();
+      await page.getByRole("button", { name: "Message everyone" }).click();
+      const dialog = page.locator("dialog#messageeveryone");
+      await expect(dialog).toBeVisible();
+      const to = dialog.getByLabel("To", { exact: true });
+      await expect(to).toHaveValue("everyone");
+      await expect(to.locator("option")).toHaveText(["Everyone", "Members", "Non-members"]);
+      await dialog.getByLabel("Message", { exact: true }).fill(stamp);
+      await dialog.getByRole("button", { name: "Send" }).click();
+      const recap = dialog.locator("#messageeveryone-recap");
+      await expect(recap).toContainText(new RegExp(`To everyone \\(\\d+ people\\):\\n\\n${stamp}`));
+      // Another choice takes it back to Send, and the recap follows it.
+      await to.selectOption({ label: "Members" });
+      await expect(dialog.getByRole("button", { name: "Yes, send" })).toHaveCount(0);
+      await expect(recap).toBeHidden();
+      await dialog.getByRole("button", { name: "Send" }).click();
+      await expect(recap).toContainText(new RegExp(`To members \\(\\d+ people\\):\\n\\n${stamp}`));
+      const shown = Number((await recap.textContent()).match(/\((\d+) people\)/)[1]);
+      // Nothing goes until she has read it back.
+      expect(await db.get(`notifications?body=eq.${enc}&select=id`)).toEqual([]);
+      await dialog.getByRole("button", { name: "Yes, send" }).click();
+      await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+      const rows = await db.get(`notifications?body=eq.${enc}&select=account_id,type,entity_type,entity_id`);
+      expect(rows.length).toBe(shown);
+      expect(new Set(rows.map(r => r.account_id)).size).toBe(shown);
+      // Maria, a seeded member, once, naming her own player; Rob, a
+      // non-member, and Tara, the sender, not at all.
+      expect(rows.filter(r => r.account_id === MARIA_ACCT))
+        .toEqual([{ account_id: MARIA_ACCT, type: "clinic_message", entity_type: "player", entity_id: MARIA_P }]);
+      expect(rows.filter(r => r.account_id === ROB_ACCT)).toEqual([]);
+      expect(rows.filter(r => r.account_id === "11111111-1111-1111-1111-111111111111")).toEqual([]);
+      // A notification only: nothing is kept on any clinic.
+      expect(await db.get(`clinic_messages?body=eq.${enc}&select=id`)).toEqual([]);
+    } finally {
+      await db.del(`notifications?body=eq.${enc}`);
+    }
+  });
+
   test("Invite player invites someone not on the Waitlist and marks who is already on the clinic", async ({ page, request }) => {
     const db = service(request);
     const clinic = await db.insert("clinics", futureClinic("Browser Invite Clinic", 8));
