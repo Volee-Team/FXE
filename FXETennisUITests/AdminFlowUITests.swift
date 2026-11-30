@@ -137,8 +137,14 @@ final class AdminFlowUITests: XCTestCase {
     func testAdminC_DirectoryNoteRoundTrips() {
         app.launch()
         signIn(as: admin)
-        app.buttons["Manage"].tap()
+        // The iOS 26 tab bar drops a first tap now and then (openProfileTab,
+        // openAdminClinic): on 2026-11-30 CI's snapshot still showed Home
+        // selected, twice. Tap again if Manage did not open.
         let players = app.buttons["admin.players"]
+        app.buttons["Manage"].tap()
+        if !players.waitForExistence(timeout: 5) {
+            app.buttons["Manage"].tap()
+        }
         XCTAssertTrue(players.waitForExistence(timeout: 20), "No Players entry on Manage")
         players.tap()
 
