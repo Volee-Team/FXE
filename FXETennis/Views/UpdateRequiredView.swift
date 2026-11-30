@@ -2,7 +2,7 @@
 //  UpdateRequiredView.swift
 //  FXETennis
 //
-//  The required-update gate (20261130000001): shown instead of the app when
+//  The required-update gate (20261130000005): shown instead of the app when
 //  this version is below app_settings.min_app_version (SessionStore
 //  `updateRequired`). The minimum is raised only for a release players must
 //  have, so nobody sees this after an ordinary release. One line and one

@@ -1,7 +1,7 @@
 #!/bin/bash
 # app_versions_race.sh
 #
-# 20261130000001, and the sql-auditor's review of 2026-11-30: a report
+# 20261130000005, and the sql-auditor's review of 2026-11-30: a report
 # (report_app_version) checks that the account is not deleted and then
 # writes its row; deleting the account (deleted_at set, whose trigger
 # removes the row) can commit in between. The report takes the account row

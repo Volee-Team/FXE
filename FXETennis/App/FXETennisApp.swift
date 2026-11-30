@@ -79,7 +79,7 @@ struct RootView: View {
                 LoadFailedView().lightStatusBar()
             case .signedIn:
                 // An app below app_settings.min_app_version is replaced
-                // whole (20261130000001); raised only for a release players
+                // whole (20261130000005); raised only for a release players
                 // must have. Before the waiver: nothing else should run.
                 if session.updateRequired {
                     UpdateRequiredView()

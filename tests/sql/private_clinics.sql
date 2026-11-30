@@ -158,7 +158,7 @@ begin
   insert into _probe_result values ('still_not_listed_to_ken', '0', n::text);
 
   -- Her message to everyone reaches who is on it, and no other member; the
-  -- pros are told too (20261127000004: "every pro sees every clinic
+  -- pros are told too (20261130000004: "every pro sees every clinic
   -- message", decision 0062 amended).
   perform set_config('request.jwt.claims', json_build_object('sub', TARA)::text, true);
   perform public.send_clinic_message(priv, 'everyone', 'Bring water.');

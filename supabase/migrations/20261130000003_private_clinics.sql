@@ -1,4 +1,4 @@
--- 20261127000003_private_clinics.sql
+-- 20261130000003_private_clinics.sql
 --
 -- Private clinics (decision 0062).
 --
@@ -103,7 +103,7 @@ create or replace view public.clinics_public as
                     join public.players p on p.id = r.player_id
                    where r.clinic_id = c.id and p.account_id = auth.uid() and p.kind = 'adult')
      )
-     -- 20261127000003, decision 0062: a private clinic only for an account
+     -- 20261130000003, decision 0062: a private clinic only for an account
      -- with a player Tara put on it (or who was on it before she switched).
      and (not c.is_private
           or exists (select 1 from public.registrations r
@@ -165,7 +165,7 @@ begin
   if not found then
     raise exception 'clinic_not_found' using errcode = 'P0002';
   end if;
-  -- 20261127000003, decision 0062: a private clinic is Tara's to fill, so a
+  -- 20261130000003, decision 0062: a private clinic is Tara's to fill, so a
   -- player's own call never inserts. To anyone she has not put on it, it
   -- answers as an unpublished one does, so the refusal does not say it
   -- exists; to someone on it, as any second registration does. Never "on it,
@@ -364,7 +364,7 @@ begin
   if not found or c.status <> 'published' then
     raise exception 'clinic_not_found' using errcode = 'P0002';
   end if;
-  -- 20261127000003, decision 0062: a private clinic takes no request.
+  -- 20261130000003, decision 0062: a private clinic takes no request.
   -- Anyone not on it hears what an unpublished clinic says; someone on it,
   -- what they would hear below (register_for_clinic's rule).
   if c.is_private then

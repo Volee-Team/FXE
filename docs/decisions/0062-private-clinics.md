@@ -1,7 +1,7 @@
 # 0062. Private clinics (2026-11-27)
 
 **Status:** approved by John, 2026-11-27 (a Private switch); built in
-`supabase/migrations/20261127000003_private_clinics.sql`, Tara's phone (the
+`supabase/migrations/20261130000003_private_clinics.sql`, Tara's phone (the
 clinic page and her Manage cards) and the laptop site. The two new strings
 wait for John in `docs/copy-review.md`.
 
@@ -46,7 +46,7 @@ on (`clinics.is_private`, set only by `admin_set_clinic_private`).
   a clinic. Pinned as `a_pro_sees_it_in_the_week` so a change is deliberate.
 - **Nobody is told.** Switching it on or off sends nothing. Nothing else
   announces a clinic either: publishing tells nobody, and every notice about a
-  clinic goes to who is on it, and (since `20261127000004`, decision 0025
+  clinic goes to who is on it, and (since `20261130000004`, decision 0025
   amended, Tara: "every pro sees every clinic message") to every pro: her
   messages to the clinic, not its cancel notice. Pinned as
   `the_pros_are_told_of_a_private_message`.

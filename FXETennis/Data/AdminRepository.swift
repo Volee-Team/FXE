@@ -92,7 +92,7 @@ struct ClinicAdmin: Codable, Identifiable, Sendable {
     /// (AdminRepository.clinic); the list does not ask for it.
     var rainHalf: Bool? = nil
     /// Private (decision 0062): listed only to who she invites or adds.
-    /// Optional, so a server from before 20261127000003 still decodes.
+    /// Optional, so a server from before 20261130000003 still decodes.
     var isPrivate: Bool? = nil
 
     enum CodingKeys: String, CodingKey {

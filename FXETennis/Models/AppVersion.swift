@@ -2,7 +2,7 @@
 //  AppVersion.swift
 //  FXETennis
 //
-//  The required-update gate's comparison (20261130000001). The server keeps
+//  The required-update gate's comparison (20261130000005). The server keeps
 //  a minimum version in app_settings.min_app_version; an app below it shows
 //  UpdateRequiredView instead of the app. The minimum is raised only for a
 //  release players must have, so an ordinary release never triggers this.

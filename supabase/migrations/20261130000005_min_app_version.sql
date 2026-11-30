@@ -1,4 +1,4 @@
--- 20261130000001_min_app_version.sql
+-- 20261130000005_min_app_version.sql
 --
 -- A required-update gate, and which app version each account last opened.
 --

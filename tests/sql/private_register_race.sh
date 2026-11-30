@@ -1,7 +1,7 @@
 #!/bin/bash
 # private_register_race.sh
 #
-# 20261127000003: on a private clinic, register_for_clinic refuses anyone
+# 20261130000003: on a private clinic, register_for_clinic refuses anyone
 # not on it (clinic_not_found) and answers already_registered to someone on
 # it, so a player's own call never adds a row. The other way of writing it,
 # "on it, so let them through", fails when Tara's removal of that player

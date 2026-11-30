@@ -1,6 +1,6 @@
 -- pros_get_clinic_messages.sql
 --
--- 20261127000004. Tara, via John, 2026-11-27: "every pro sees every clinic
+-- 20261130000004. Tara, via John, 2026-11-27: "every pro sees every clinic
 -- message". Every pro is told of every message Tara sends to a clinic, once,
 -- but not an Unpaid one or one on a draft. Not of a cancel (John,
 -- 2026-11-27: "drop"). One player's message stays private. A deleted pro is

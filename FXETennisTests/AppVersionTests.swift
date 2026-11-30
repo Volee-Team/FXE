@@ -1,6 +1,6 @@
 //
 //  AppVersionTests.swift
-//  The required-update gate's comparison (20261130000001): number by
+//  The required-update gate's comparison (20261130000005): number by
 //  number, a missing part is 0, and anything that is not a version blocks
 //  nobody. Expected values from the rule, by hand.
 //
@@ -71,7 +71,7 @@ final class AppVersionTests: XCTestCase {
     }
 
     func testTheShippedMinimumBlocksNoStoreVersion() {
-        // 20261130000001 ships '1.0.0', and 1.0.0 is the oldest store version.
+        // 20261130000005 ships '1.0.0', and 1.0.0 is the oldest store version.
         for version in ["1.0.0", "1.0.1", "1.0.2", "1.0.3", "1.0.4", "1.0.5"] {
             XCTAssertFalse(required(version, "1.0.0"), version)
         }

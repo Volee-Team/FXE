@@ -156,7 +156,7 @@ final class SessionStore {
         return player.gender == nil && !skipsPlayerSteps
     }
     /// This app is below app_settings.min_app_version: UpdateRequiredView
-    /// replaces the app (20261130000001). Read with every profile load, so
+    /// replaces the app (20261130000005). Read with every profile load, so
     /// after sign-in and on each return to the front; a read that fails, or
     /// a value that is not a version, leaves it false (fail open).
     var updateRequired = false

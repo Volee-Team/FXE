@@ -328,7 +328,7 @@ enum ProfileRepository {
     }
 
     /// The lowest app version allowed in (app_settings.min_app_version,
-    /// 20261130000001), or nil when the row is missing.
+    /// 20261130000005), or nil when the row is missing.
     static func minAppVersion() async throws -> String? {
         struct Row: Decodable { let value: String }
         let rows: [Row] = try await supabase.from("app_settings").select("value")

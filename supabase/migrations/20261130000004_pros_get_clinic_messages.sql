@@ -1,4 +1,4 @@
--- 20261127000004_pros_get_clinic_messages.sql
+-- 20261130000004_pros_get_clinic_messages.sql
 --
 -- Tara, via John, 2026-11-27: "every pro sees every clinic message".
 -- No table links a pro to the clinics they coach, so every pro (accounts with
@@ -12,7 +12,7 @@
 --     clinics included: Tara's "every" (decision 0062 amended).
 --     One player's message (admin_message_player) stays between Tara and
 --     that player.
---   * Each account is told once per message (20261127000004): a parent with
+--   * Each account is told once per message (20261130000004): a parent with
 --     two children on a clinic got two notices; the recipient rows stay one
 --     per player.
 --   * Not the cancel notice: John, 2026-11-27, "drop" (pros see a canceled
@@ -28,8 +28,8 @@ create or replace function public.send_clinic_message(p_clinic uuid, p_audience 
  set search_path to 'public', 'pg_temp'
 as $function$
 declare m public.clinic_messages; r record;
-  v_told uuid[] := '{}';  -- 20261127000004: accounts already told
-  v_published boolean;    -- 20261127000004
+  v_told uuid[] := '{}';  -- 20261130000004: accounts already told
+  v_published boolean;    -- 20261130000004
 begin
   perform public.require_admin();
   if p_audience::text = 'player' then
@@ -58,14 +58,14 @@ begin
       insert into public.clinic_message_recipients (message_id, player_id)
       values (m.id, r.player_id) on conflict do nothing;
     end if;
-    -- 20261127000004: one notice per account, not per player.
+    -- 20261130000004: one notice per account, not per player.
     if not (r.account_id = any (v_told)) then
       perform public.notify_account(r.account_id, 'clinic_message', 'clinic', p_clinic, p_body);
       v_told := v_told || r.account_id;
     end if;
   end loop;
 
-  -- 20261127000004: every pro gets every clinic message (Tara, via John,
+  -- 20261130000004: every pro gets every clinic message (Tara, via John,
   -- 2026-11-27: "every pro sees every clinic message"), once per account; a
   -- pro already told as a player is not told twice. Not Unpaid (a pro never
   -- sees money, decision 0025), not a draft, not a deleted account.

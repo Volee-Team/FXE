@@ -665,7 +665,7 @@ final class PlayerFlowUITests: XCTestCase {
 
     // MARK: - the required-update gate
 
-    /// 20261130000001: an app below app_settings.min_app_version ('1.0.0' in
+    /// 20261130000005: an app below app_settings.min_app_version ('1.0.0' in
     /// the migration) is replaced by the update screen once signed in; the
     /// same app at its real version opens Home. FXE_FAKE_APP_VERSION is
     /// honoured by DEBUG builds only (AppVersion.bundleVersion).

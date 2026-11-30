@@ -1,6 +1,6 @@
 -- app_versions.sql
 --
--- 20261130000001: the required-update gate's minimum, and which app version
+-- 20261130000005: the required-update gate's minimum, and which app version
 -- each account last opened. The rule, as stated before the migration was
 -- written (John, 2026-11-30):
 --
