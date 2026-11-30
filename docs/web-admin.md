@@ -36,7 +36,9 @@ red **Late cancellation** flag that keeps the name on her list
 0025; a pro who signs in here is turned away like a member); the **Court
 sheet**, **Copy to next week** and the history line (decision 0027); Payouts,
 dispute alerts and the board report on the Money tab; Reset link and Review
-links on the Players tab. `docs/architecture.md` section 8 has the detail.
+links on the Players tab; **Message everyone** at the top of the Players tab
+(everyone, members or non-members, read back with how many before it goes;
+`admin_message_everyone`, 20261130000006). `docs/architecture.md` section 8 has the detail.
 **Date:** 2026-08-02
 **Decision owner:** Alex
 **Approved by:** Tara (split admin surface, per `docs/archive/for-tara.md` question 1)
