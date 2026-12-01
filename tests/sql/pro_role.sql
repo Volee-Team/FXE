@@ -486,8 +486,9 @@ begin
                              -- setting them in the week (decision 0056).
                              'clinic_rounds', 'admin_set_round_court', 'clinic_round_people',
                              -- Every pro is TOLD of Tara's clinic messages
-                             -- (20261130000004); a notice, no power.
-                             'send_clinic_message')
+                             -- (20261130000004) and her cancels (20261130000007);
+                             -- a notice, no power.
+                             'send_clinic_message', 'cancel_clinic')
     union all
     select 'policy ' || pol.tablename || '.' || pol.policyname
       from pg_policies pol

@@ -1113,7 +1113,9 @@ Tara, 2026-11-23: "private events/clinics and allow me to privately invite peopl
 
 No message goes out when she switches it, either way, so there is nothing for a player to read.
 
-## Required update (2026-11-30) — awaiting John
+## Required update (2026-11-30) — approved by John
+
+John approved this wording on 2026-11-30 ("wording is good").
 
 John, 2026-11-30: when a release fixes something players must have, old app versions need to be made to update. The screen shows only when the app's version is below `app_settings.min_app_version`, which is raised only for a release players must have (it ships at 1.0.0, which blocks nobody). It replaces the whole app, for players, Tara and pros alike. Both strings are John's wording from the brief.
 
@@ -1122,7 +1124,9 @@ John, 2026-11-30: when a release fixes something players must have, old app vers
 | ☐ | Please update FXE Tennis to keep using it. | The update screen, the one line under the logo (`UpdateRequiredView`) |
 | ☐ | Update | The update screen, its one button; opens FXE Tennis on the App Store |
 
-## Message everyone (2026-11-30) — awaiting John
+## Message everyone (2026-11-30) — approved by John
+
+John approved this wording on 2026-11-30 ("wording is good").
 
 John, 2026-11-30: Tara needs to message everyone on the app at once, and chooses who gets it: members, non-members, or both (`admin_message_everyone`, `20261130000006`). Tara's side only. Her typed message is the notification itself, so no new words reach a player. All chrome, all from John's brief. `scripts/extract-copy.py` catches only the button; the To menu's labels and the recap lines are built in code (`EveryoneAudience` in `MessagePlayerSheet.swift`, `EVERYONE_WHO` in `web/index.html`), so they are listed here by hand.
 
