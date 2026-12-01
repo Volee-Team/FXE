@@ -8,12 +8,12 @@
 --       nothing. The price is the drop-in price for the family's membership.
 --   d2  A saved card, the junior waiver, the parent's own child.
 --   d3  Same access for members and non-members: from the session's public
---       opening, for everyone (default, question 175).
+--       opening, for everyone (default, question 176).
 --   d4  No program approval asked: a Junior Elite drop-in is Tara's call,
 --       date by date.
 --   d5  A child already signed up for the session does not also drop in.
 --   d6  Tara approves or declines each date, once. A declined date is not
---       asked again (default, question 176).
+--       asked again (default, question 177).
 --   d7  Pending requests hold no place: the day's numbers keep them apart.
 --   d8  The parent cancels free any time before class starts; not after.
 --   d9  No-show: Tara marks it on an approved drop-in once class started.
