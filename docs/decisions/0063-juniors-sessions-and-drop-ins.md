@@ -325,7 +325,7 @@ Relayed by John, her words verbatim. Questions 176, 180, 182, 183, 185 and
 | 180 joining late | "Yes they can. I will Prorate and “set price”" | Nothing: the default (full price, `admin_set_signup_price`) |
 | 182 member rate | "Yes" | Nothing: the default |
 | 183 card for a session | "Correct" | Nothing: the default |
-| 186 notifications | "We have space today at 4pm! See you then" | Approving a drop-in tells the parent, with the class's own day ("today", or "on Monday, January 11") and time ("4pm", "4:30pm"): `junior_dropin_approved_text`, `admin_decide_dropin`. The filled-in template waits for John's approval. No notice on a decline or a sign-up |
+| 186 notifications | "We have space today at 4pm! See you then" | Approving a drop-in tells the parent, with the class's own day ("today", or "on Monday, January 11") and time ("4pm", "4:30pm"): `junior_dropin_approved_text`, `admin_decide_dropin`. John approved the filled-in forms 2026-12-01. No notice on a decline or a sign-up |
 | 185 board report | "Junior shows. Is it easy to NOT show drop ins tho on the report?" | `admin_board_report` counts session fees (collected, and owed once the session has begun), dated by the session's first class; drop-in fees stay off. Attendance, people and clinic counts are unchanged |
 
 Pinned by `junior_dropins.sql` (d3, d6h, d6i, d12c) and

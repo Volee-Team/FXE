@@ -12,9 +12,9 @@
 --   186  Approving a drop-in tells the parent, in her words: "We have space
 --        today at 4pm! See you then". "today" and "4pm" are the class's own
 --        day and start time: "today" when the class is today in New York,
---        otherwise "on Monday, January 12". The filled-in template waits
---        for John's approval (docs/copy-review.md) before any build ships
---        it. No notification on a decline: she gave none.
+--        otherwise "on Monday, January 12". John approved the filled-in
+--        forms 2026-12-01 (docs/copy-review.md). No notification on a
+--        decline: she gave none.
 --   185  "Junior shows": junior session fees count on the board report,
 --        dated by the session's first class. "Is it easy to NOT show drop
 --        ins tho on the report?": yes, drop-in fees stay off.

@@ -1068,14 +1068,16 @@ Tara, 2026-11-27: "can I see (idk how if I can) when or what time someone cancel
 
 - On her phone and laptop, each row in a clinic's Canceled list gains a line under the name: `Canceled {Fri, Nov 27, 7:45 AM}`. The time is when the spot was canceled, by the player or by her.
 
-## A drop-in approved (2026-12-01) — awaiting John
+## A drop-in approved (2026-12-01) — approved by John
 
 Tara's words, 2026-12-01: "We have space today at 4pm! See you then". The
 server fills in the class's own day and time, so the parent always reads the
 right ones. Tick to approve the filled-in forms:
 
-- [ ] `We have space today at 4pm! See you then` (the class is today, New York)
-- [ ] `We have space on Monday, January 11 at 4:30pm! See you then` (any other day; "on" and the date are ours)
+- [x] `We have space today at 4pm! See you then` (the class is today, New York)
+- [x] `We have space on Monday, January 11 at 4:30pm! See you then` (any other day; "on" and the date are ours)
+
+John, 2026-12-01: "wording is good".
 
 Written by `junior_dropin_approved_text` (20261201000004). Nothing ships to a
 phone until the app shows it; the bell shows the text as it is.
