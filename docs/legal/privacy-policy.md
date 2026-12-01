@@ -29,6 +29,8 @@ We collect only the information necessary to provide and improve our Services. T
 
 If the app crashes, freezes or runs slowly, your phone's operating system (Apple's MetricKit) gives the app a technical report of what the app was doing at that moment: the app and iOS version, the iPhone model, and program addresses. The app sends that report to our own database and to no one else. The report is linked to your account for at most one day, only to limit how many reports one account can send, and is deleted after 90 days. It contains nothing you typed or saw, and is used only to find and fix bugs.
 
+Your coach may add photos to a clinic's messages, which can show you or other players. Before a photo is stored, the app removes the information phones attach to it, such as where and when it was taken. A photo can be seen only by people on that clinic who can see the message it is attached to, and by FXE's coaches.
+
 ### How we use your information
 
 The information collected is used solely for providing the Services: clinic registration, communication from your coach about clinics, charging for clinics you attend under the club's cancellation policy, and keeping your clinic history. We do not share or sell your personal information with external parties for marketing purposes.
@@ -73,7 +75,7 @@ The Services are intended to be used by U.S. residents. Personal information you
 
 ### Data retention
 
-We retain your personal information only as long as necessary to fulfill the purposes outlined in this Policy unless a longer retention period is required or permitted by law. You can delete your account from inside the app. When you do, your name, email address, phone number, note to your coach and card summary are removed; the record of clinics you attended and payments you made is kept, without your name, so that the club's records stay accurate. The notes you left for Tara are removed too. A waiver you signed is kept as a record that you signed it. A junior waiver you signed for a child is kept, with the child's name and date of birth, as a record that you signed it, even after you remove the child or delete your account. The record of your card permission is kept for 90 days, then removed. We will also retain and use personal information as necessary to comply with legal obligations, resolve disputes, and enforce our agreements.
+We retain your personal information only as long as necessary to fulfill the purposes outlined in this Policy unless a longer retention period is required or permitted by law. You can delete your account from inside the app. When you do, your name, email address, phone number, note to your coach and card summary are removed; the record of clinics you attended and payments you made is kept, without your name, so that the club's records stay accurate. The notes you left for Tara are removed too. A waiver you signed is kept as a record that you signed it. A junior waiver you signed for a child is kept, with the child's name and date of birth, as a record that you signed it, even after you remove the child or delete your account. The record of your card permission is kept for 90 days, then removed. A photo on a clinic's message is deleted 90 days after that clinic; the message's text is kept. We will also retain and use personal information as necessary to comply with legal obligations, resolve disputes, and enforce our agreements.
 
 ### Cookies and tracking technologies
 
@@ -87,7 +89,7 @@ If you have any concerns or questions about your data, please contact us at:
 
 fersctennispro@gmail.com
 
-Last updated: October 13, 2026
+Last updated: December 1, 2026
 
 ---
 
@@ -102,3 +104,4 @@ Last updated: October 13, 2026
 7. **Cookies**: the app has none; the admin web page keeps a session. Stated instead of Volee's generic cookie paragraph.
 8. **Contact and date**: placeholders, as in Volee's.
 9. **Crash reports** (2026-10-13, decision 0035): the paragraph after "Information collection" describes MetricKit reports to our own database. Alex approved this wording on 2026-10-03 ("crash report looks great").
+10. **Clinic photos** (2026-12-01): Information collection says Tara may add photos to a clinic's messages, that the location and time data phones attach is removed before a photo is stored (`clinic-photo-upload`), and who can see one; Data retention says photos are deleted 90 days after their clinic and the text kept (`clinic-photo-purge`). John approved this wording on 2026-12-01 ("privacy lines are good, add them").
