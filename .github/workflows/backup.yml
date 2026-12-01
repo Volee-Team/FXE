@@ -233,23 +233,35 @@ jobs:
           echo "Crash reports unlinked (older than 24 hours) and deleted (older than 90 days): $r"
       # Clinic photos go 90 days after their clinic ends (20261202000001; John,
       # 2026-12-01). Through the Storage API, never a SQL delete, so the file
-      # goes with its row: the clinic-photo-purge function does it with the
-      # service role key, which it compares with its own. The message and its
+      # goes with its row: the clinic-photo-purge function does it. Its
+      # credential is PHOTO_PURGE_TOKEN, one random value kept in two places:
+      # the function's secret (supabase secrets set PHOTO_PURGE_TOKEN=...) and
+      # this repository's Actions secret of the same name. Not the service
+      # role key, which never leaves the platform. The message and its
       # photo_paths stay. Pinned by tests/photos/run.sh (f).
+      #
+      # It must not quietly never run: a call with no token comes first. 404
+      # means the function is not deployed yet (nothing to do); 401 means it
+      # is, and then a missing secret fails the job.
       - name: Remove clinic photos 90 days after their clinic
         env:
-          SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          PURGE_TOKEN: ${{ secrets.PHOTO_PURGE_TOKEN }}
         run: |
-          if [ -z "$SERVICE_KEY" ]; then
-            echo "SUPABASE_SERVICE_ROLE_KEY not set; skipping the photo purge."
-            exit 0
-          fi
-          out=$(curl -s -w ' %{http_code}' -X POST https://amnaxvznkadkgzdxzegw.supabase.co/functions/v1/clinic-photo-purge \
-                -H "Authorization: Bearer $SERVICE_KEY")
-          code=${out##* }
-          echo "Clinic photos purge: ${out% *} (HTTP $code)"
-          if [ "$code" = "404" ]; then
+          URL=https://amnaxvznkadkgzdxzegw.supabase.co/functions/v1/clinic-photo-purge
+          probe=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL")
+          if [ "$probe" = "404" ]; then
             echo "clinic-photo-purge is not deployed yet; nothing to do."
             exit 0
           fi
+          if [ "$probe" != "401" ]; then
+            echo "clinic-photo-purge answered $probe to a call with no token; it must be 401."
+            exit 1
+          fi
+          if [ -z "$PURGE_TOKEN" ]; then
+            echo "clinic-photo-purge is deployed but the PHOTO_PURGE_TOKEN secret is not set: photos are not being removed."
+            exit 1
+          fi
+          out=$(curl -s -w ' %{http_code}' -X POST "$URL" -H "Authorization: Bearer $PURGE_TOKEN")
+          code=${out##* }
+          echo "Clinic photos purge: ${out% *} (HTTP $code)"
           [ "$code" = "200" ]

@@ -3,11 +3,17 @@
 // days works"). The message text stays, and so does photo_paths on the
 // message, so the apps can show "Photo removed" where a photo was.
 //
-// POST with "Authorization: Bearer <service role key>", from the nightly
-// retention job in .github/workflows/backup.yml. JWT verification is off at
-// the gateway (config.toml): the credential is the service role key itself,
-// compared with the one the platform injects, so a project whose keys are
-// not JWTs still works. An unset key refuses everyone.
+// POST with "Authorization: Bearer <PHOTO_PURGE_TOKEN>", from the nightly
+// retention job in .github/workflows/backup.yml. The token is a random
+// value made once and kept in two places: this function's secret
+// (supabase secrets set PHOTO_PURGE_TOKEN=<value>) and the GitHub Actions
+// secret of the same name. It is not the service role key (the sql-auditor,
+// 2026-12-01): that key opens the whole database, so it never leaves the
+// platform; this token can do one thing, remove expired photos. Compared in
+// constant time; an unset or empty token refuses everyone. JWT verification
+// is off at the gateway (config.toml): the token is not a JWT. The service
+// role the platform injects is used only inside, by the client in
+// _shared/supabase.ts.
 //
 // Which photos: public.expired_clinic_photos(), service_role only, every
 // object in clinic-photos whose clinic ended more than 90 days ago (sent or
@@ -32,9 +38,9 @@ function timingSafeEqual(a: string, b: string): boolean {
 
 async function handle(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
-  const key = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
+  const token = Deno.env.get("PHOTO_PURGE_TOKEN") ?? "";
   const given = (req.headers.get("Authorization") ?? "").replace(/^Bearer /, "");
-  if (!key || !timingSafeEqual(given, key)) return json({ error: "not_authorized" }, 401);
+  if (!token || !timingSafeEqual(given, token)) return json({ error: "not_authorized" }, 401);
 
   let removed = 0;
   // A few hundred at most on any night; the loop ends when a pass finds none.

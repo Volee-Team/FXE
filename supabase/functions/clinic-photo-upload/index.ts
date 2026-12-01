@@ -6,12 +6,14 @@
 //
 //   * The caller must be an admin: is_admin(), asked AS the caller, so the
 //     database decides, not a claim in the token.
-//   * The body must be a JPEG (FF D8 ... FF D9). Every APPn segment except
-//     APP0 and every COM segment is removed at the byte level (jpeg.ts):
-//     a phone's EXIF carries GPS, and where FXE plays is hidden fact 10.
-//   * After that it must be at most 1 MB (the bucket's own limit too). A
-//     body over 2 MB is refused before it is read: the apps send about
-//     1600 px, and metadata never makes up a megabyte.
+//   * The body must be a JPEG (FF D8 ... FF D9) made only of the markers
+//     jpeg.ts allows; every APPn but a plain JFIF APP0, and every COM
+//     segment, is removed at the byte level: a phone's EXIF carries GPS,
+//     and where FXE plays is hidden fact 10.
+//   * After that it must be at most 1 MB (the bucket's own limit too). The
+//     body is read as a stream and the read stops at the first byte past
+//     2 MB, with or without a Content-Length: the apps send about 1600 px,
+//     and metadata never makes up a megabyte.
 //   * Written with the service role to <clinic id, lower case>/<uuid>.jpg,
 //     never over an existing object; the answer is that path, which Tara's
 //     app then passes to send_clinic_message.
@@ -24,6 +26,7 @@ import { admin, json } from "../_shared/supabase.ts";
 import { withCors } from "../_shared/cors.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { stripJpegMetadata } from "./jpeg.ts";
+import { readAtMost } from "./body.ts";
 
 const MAX_STORED = 1024 * 1024;
 const MAX_BODY = 2 * 1024 * 1024;
@@ -55,8 +58,8 @@ async function handle(req: Request): Promise<Response> {
 
   const declared = Number(req.headers.get("Content-Length") ?? "0");
   if (declared > MAX_BODY) return json({ error: "too_large" }, 413);
-  const raw = new Uint8Array(await req.arrayBuffer());
-  if (raw.length > MAX_BODY) return json({ error: "too_large" }, 413);
+  const raw = await readAtMost(req, MAX_BODY);
+  if (!raw) return json({ error: "too_large" }, 413);
 
   const clean = stripJpegMetadata(raw);
   if (!clean) return json({ error: "not_jpeg" }, 415);
@@ -68,3 +71,4 @@ async function handle(req: Request): Promise<Response> {
   if (upErr) return json({ error: "upload_failed", detail: upErr.message }, 500);
   return json({ path });
 }
+

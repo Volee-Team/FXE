@@ -432,8 +432,8 @@ verify_jwt = true
 verify_jwt = true
 
 # The nightly removal of photos 90 days after their clinic ends. Called by
-# the retention job with the service role key, which the function compares
-# with the injected one itself, so the gateway's JWT check is off.
+# the retention job with PHOTO_PURGE_TOKEN, a random value that is not a JWT
+# and that the function compares itself, so the gateway's JWT check is off.
 [functions.clinic-photo-purge]
 verify_jwt = false
 

@@ -8,9 +8,11 @@
 --     <clinic_id>/<random uuid>.jpg.
 --   * No client role inserts into it, Tara included (there is no insert
 --     policy): photos enter only through the clinic-photo-upload edge
---     function, which checks is_admin() as the caller, removes every APPn
---     segment but APP0 and every COM segment (EXIF GPS: where FXE plays is
---     hidden fact 10, hard rule 1) and writes with the service role. Tara
+--     function, which checks is_admin() as the caller, keeps only the
+--     markers that describe the image and a plain JFIF APP0, drops every
+--     other APPn and COM segment (EXIF GPS: where FXE plays is hidden fact
+--     10, hard rule 1), refuses any other marker, and writes with the
+--     service role. Tara
 --     deletes. Nobody updates an object or touches a bucket row (no policy
 --     on either, so RLS refuses it). Every policy is TO authenticated.
 --   * clinic_messages.photo_paths text[], default none, no limit on how
@@ -35,12 +37,11 @@
 --     lives), listing a folder or reading its info. A photo uploaded and not
 --     yet sent is Tara's alone.
 --   * The pros' board (John, 2026-12-01: "make a message board for the
---     pros. also let them see photos"): pro_clinic_messages(clinic), the
---     messages a pro is told of by send_clinic_message (20261130000004):
---     every audience but Unpaid (a pro never sees money, decision 0025) and
---     one player (admin_message_player tells no pro), on a clinic that was
---     published when the message was sent; newest first; id, body, sent_at
---     and photo_paths, nothing else. One rule, pro_board_messages(), read by
+--     pros. also let them see photos"): pro_clinic_messages(clinic): every
+--     audience but Unpaid (a pro never sees money, decision 0025) and one
+--     player (admin_message_player tells no pro), sent since the clinic was
+--     published, never a juniors clinic (decision 0061); newest first; id,
+--     body, sent_at and photo_paths, nothing else. One rule, pro_board_messages(), read by
 --     both the board and the photo check.
 --   * my_clinic_messages appends photo_paths; its WHERE is unchanged.
 --     Tara has no read path for a clinic's messages today (none exists in
@@ -49,7 +50,8 @@
 --     days works"); the message and its photo_paths stay, so the apps can
 --     show "Photo removed". expired_clinic_photos() names them, for the
 --     service role only; the clinic-photo-purge edge function removes them
---     through the Storage API, called by the nightly retention job.
+--     through the Storage API, called by the nightly retention job with
+--     PHOTO_PURGE_TOKEN (not the service role key).
 --
 -- STORAGE OPERATION NAMES. Found 2026-12-01 by real requests against the
 -- local Storage API (storage-api v1.84.25, storage migration 74), logging
@@ -225,8 +227,13 @@ revoke all on public.my_clinic_messages from public, anon, authenticated;
 grant select on public.my_clinic_messages to authenticated;
 
 -- The pros' board ---------------------------------------------------------------
--- The one rule for which messages a pro is told of, read by the board and by
--- the photo check. Internal: no client calls it.
+-- The one rule for which messages are on the pros' board, read by the board
+-- and by the photo check. Internal: no client calls it. Every message but an
+-- Unpaid one (a pro never sees money, decision 0025) and one to one player,
+-- sent since the clinic was published, including messages sent before pros
+-- were notified of them (20261130000004): Tara, via John, "every pro sees
+-- every clinic message". Never a juniors clinic: decision 0061, a pro sees a
+-- child only from phase 3, on a day the child is rostered.
 create or replace function public.pro_board_messages()
  returns setof public.clinic_messages
  language sql
@@ -239,6 +246,7 @@ as $function$
     join public.clinics c on c.id = m.clinic_id
    where public.is_pro()
      and m.audience not in ('unpaid', 'player')
+     and c.audience <> 'juniors'
      and m.sent_at >= c.published_at;  -- null while a draft: never true
 $function$;
 

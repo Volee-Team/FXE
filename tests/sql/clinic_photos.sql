@@ -20,9 +20,10 @@
 --      their board (pro_clinic_messages); those two only by downloading
 --      (object.get_authenticated), never by signing a URL or listing. A
 --      photo not yet sent is Tara's alone.
---   6. pro_clinic_messages(clinic): the messages a pro is told of, every
---      audience but Unpaid and one player, on a clinic published when the
---      message was sent; newest first; id, body, sent_at, photo_paths.
+--   6. pro_clinic_messages(clinic): every audience but Unpaid and one
+--      player, sent once the clinic was published, never a juniors clinic
+--      (decision 0061: a pro sees a child only from phase 3); newest first;
+--      id, body, sent_at, photo_paths.
 --   7. Photos go 90 days after their clinic ends: expired_clinic_photos(),
 --      for the service role's nightly purge (tests/photos/run.sh deletes).
 --
@@ -100,7 +101,7 @@ declare
   RECENT  constant uuid := 'd0000000-0000-0000-0000-000000000004';
   F text := 'd0000000-0000-0000-0000-000000000002/';   -- FAR's prefix
   O text := 'd0000000-0000-0000-0000-000000000001/';   -- OTHER's prefix
-  six text[]; v text; n int; draft public.clinics;
+  six text[]; v text; n int; draft public.clinics; jr public.clinics;
 begin
   -- Fixtures ------------------------------------------------------------------
   delete from public.registrations where clinic_id in (FAR, OTHER);
@@ -124,9 +125,9 @@ begin
   -- The same name in another bucket is not a clinic photo.
   insert into storage.buckets (id, name, public) values ('probe-other', 'probe-other', false), ('probe-empty', 'probe-empty', false);
   insert into storage.objects (bucket_id, name) values ('probe-other', F || 'elsewhere.jpg');
-  -- OLD ended 91 days ago, RECENT 89 (rule 7).
-  update public.clinics set ends_at = now() - interval '91 days', starts_at = now() - interval '91 days 1 hour' where id = OLD;
-  update public.clinics set ends_at = now() - interval '89 days', starts_at = now() - interval '89 days 1 hour' where id = RECENT;
+  -- OLD ended 90 days and a minute ago, RECENT a minute short of 90 (rule 7).
+  update public.clinics set ends_at = now() - interval '90 days 1 minute', starts_at = now() - interval '90 days 1 hour 1 minute' where id = OLD;
+  update public.clinics set ends_at = now() - interval '89 days 23 hours 59 minutes', starts_at = now() - interval '90 days 59 minutes' where id = RECENT;
 
   -- 1. The bucket -------------------------------------------------------------
   select public::text || '|' || file_size_limit::text || '|' || allowed_mime_types::text into v
@@ -339,6 +340,20 @@ begin
   if v = 'ok' then v := current_setting('probe.v'); end if;
   insert into _probe_result values ('only_messages_sent_once_published_are', 'Probe after publish', v);
 
+  -- A juniors clinic, published, with a photo message to everyone: not on
+  -- a pro's board, and its photo not theirs to download.
+  perform pg_temp.act(TARA);
+  jr := public.admin_upsert_clinic(null, 'Probe Juniors Board', 'juniors', now() + interval '3 days', 60, 8, null, null, null, null, null);
+  perform public.publish_clinic(jr.id);
+  perform set_config('role', 'postgres', true);
+  insert into storage.objects (bucket_id, name) values ('clinic-photos', jr.id::text || '/kid.jpg');
+  perform pg_temp.try(TARA, format('select public.send_clinic_message(%L, %L, %L, %L)', jr.id, 'everyone', 'Probe juniors photo', array[jr.id::text || '/kid.jpg']));
+  v := pg_temp.try(CASEY, format('select set_config(''probe.v'', coalesce((select string_agg(body, '' | '') from public.pro_clinic_messages(%L)), ''''), true)', jr.id));
+  if v = 'ok' then v := current_setting('probe.v'); end if;
+  insert into _probe_result values ('a_juniors_clinic_is_not_on_the_pro_board', '', v);
+  insert into _probe_result values ('a_pro_cannot_see_a_juniors_clinics_photo', '0', pg_temp.sees(CASEY, array[jr.id::text || '/kid.jpg']));
+  insert into _probe_result values ('tara_sees_the_juniors_photo', '1', pg_temp.sees(TARA, array[jr.id::text || '/kid.jpg']));
+
   insert into _probe_result values ('a_player_cannot_read_the_pro_board', 'not_authorized',
     pg_temp.try(MARIA, format('select * from public.pro_clinic_messages(%L)', FAR)));
   insert into _probe_result values ('tara_is_not_a_pro', 'not_authorized',
@@ -375,12 +390,14 @@ begin
     from pg_proc p where p.oid = 'public.can_read_clinic_photo(text)'::regprocedure;
   insert into _probe_result values ('helper_definer_with_search_path', 't|search_path=public, pg_temp', v);
 
-  select string_agg(policyname || ':' || cmd || ':' || array_to_string(roles, ','), '|' order by policyname) into v
-    from pg_policies where schemaname = 'storage' and tablename = 'objects'
-     and (coalesce(qual, '') || coalesce(with_check, '')) like '%clinic-photos%';
-  insert into _probe_result values ('the_bucket_has_exactly_two_policies',
-    'clinic_photos_delete:DELETE:authenticated|clinic_photos_read:SELECT:authenticated',
-    coalesce(v, 'NONE'));
+  -- Every policy on the two storage tables, whatever its name or bucket: a
+  -- policy for another bucket, or one with no bucket in it, is still a door.
+  select coalesce(string_agg(tablename || ':' || policyname || ':' || cmd || ':' || array_to_string(roles, ','), '|'
+                             order by tablename, policyname), '') into v
+    from pg_policies where schemaname = 'storage' and tablename in ('objects', 'buckets');
+  insert into _probe_result values ('storage_has_exactly_these_policies',
+    'objects:clinic_photos_delete:DELETE:authenticated|objects:clinic_photos_read:SELECT:authenticated',
+    v);
 
   -- 8. Ninety days ------------------------------------------------------------------
   begin

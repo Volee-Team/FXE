@@ -8,14 +8,17 @@ base.jpg      a real 16x16 baseline JPEG (Pillow, quality 80), APP0 JFIF and
 gps.jpg       base.jpg with, after APP0: an APP1 Exif block whose GPS IFD says
               35.2271 N, 80.8431 W (Charlotte), an APP1 XMP block naming a
               place, an APP2 ICC-shaped block, a COM comment, an APP13
-              Photoshop block; and an APP1 Exif block again between the
+              Photoshop block, an APP0 JFXX thumbnail whose own bytes carry
+              the Exif GPS block; and an APP1 Exif block again between the
               tables, and trailing bytes after EOI (MPF puts images there).
               Stripped, it must be base.jpg byte for byte.
 png.png       a PNG signature and IHDR: refused.
 garbage.bin   not an image.
 truncated.jpg base.jpg without its EOI.
-app0big.jpg   base.jpg plus 17 APP0 segments of 65,533 bytes: APP0 is kept,
-              so it is over 1 MB after stripping and must be refused.
+app0big.jpg   base.jpg plus 17 APP0 segments of 65,533 bytes (about 1.1 MB):
+              not the plain JFIF header, so dropped; stored as base.jpg.
+bigscan.jpg   base.jpg with 1.1 MB more scan data: all of it image, so over
+              1 MB after stripping, and refused.
 commeta.jpg   base.jpg plus 23 COM segments of 65,533 bytes (about 1.5 MB):
               all metadata, so it strips to base.jpg and must be stored.
 huge.jpg      base.jpg plus 33 COM segments (over 2 MB): refused unread.
@@ -67,7 +70,8 @@ def main(d):
             + seg(0xE1, b"http://ns.adobe.com/xap/1.0/\x00<x:xmpmeta><photoshop:City>FXE court, Charlotte</photoshop:City></x:xmpmeta>")
             + seg(0xE2, b"ICC_PROFILE\x00\x01\x01" + b"\x00" * 64)
             + seg(0xFE, b"Taken at the FXE courts")
-            + seg(0xED, b"Photoshop 3.0\x008BIM GPS 35.2271 -80.8431"))
+            + seg(0xED, b"Photoshop 3.0\x008BIM GPS 35.2271 -80.8431")
+            + seg(0xE0, b"JFXX\x00\x10\xff\xd8" + seg(0xE1, exif_with_gps()) + b"\xff\xd9"))
     gps = head + meta + t1 + seg(0xE1, exif_with_gps()) + t2 + b"\xff\xd8\xff\xe1 MPF trailing image GPS"
     # The trailing image must not change where the file ends: end on FF D9.
     gps += b"\xff\xd9"
@@ -78,6 +82,7 @@ def main(d):
         "garbage.bin": b"this is not a photo" * 10,
         "truncated.jpg": BASE[:-2],
         "app0big.jpg": head + b"".join(seg(0xE0, b"\x00" * 65533) for _ in range(17)) + tail,
+        "bigscan.jpg": BASE[:-2] + b"\x11" * (1100 * 1024) + b"\xff\xd9",
         "commeta.jpg": head + b"".join(seg(0xFE, b"c" * 65533) for _ in range(23)) + tail,
         "huge.jpg": head + b"".join(seg(0xFE, b"c" * 65533) for _ in range(33)) + tail,
     }

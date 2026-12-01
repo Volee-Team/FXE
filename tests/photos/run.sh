@@ -2,8 +2,9 @@
 # Clinic photos end to end (20261202000001) against the local stack with the
 # Storage API running and the edge functions served:
 #
-#   supabase functions serve &
-#   bash tests/photos/run.sh
+#   bash tests/photos/make-env.sh > /tmp/photos.env
+#   supabase functions serve --env-file /tmp/photos.env &
+#   bash tests/photos/run.sh /tmp/photos.env
 #
 # What it proves, each check written from the rule, not the code:
 #   (a) only Tara uploads: signed out 401, a player 403, a pro 403; a bad or
@@ -15,15 +16,21 @@
 #       bare image, byte for byte, under <clinic id in lower case>/<uuid>.jpg;
 #   (c) not a JPEG (a PNG, junk, a file cut short) is refused with nothing
 #       written; over 1 MB after stripping is refused; a file of mostly
-#       metadata that strips under 1 MB is stored; over 2 MB is refused;
+#       metadata (comments, or APP0s that are not the plain JFIF header)
+#       that strips under 1 MB is stored; over 2 MB is refused, with a
+#       Content-Length and sent chunked (the local gateway forwards a
+#       chunked body with a Content-Length, so the function's own byte count
+#       is pinned by tests/photos/body.test.ts instead);
 #   (d) through the Storage API, a player on the message's audience
 #       downloads the photo, and cannot upsert over it, rewrite it, move it,
 #       copy it, sign a URL for it (one or several), list its folder or delete
-#       it; someone not on the clinic cannot download it; Tara can sign;
+#       it; someone not on the clinic cannot download it; Tara, with the
+#       same requests, signs one and several and lists the folder;
 #   (e) a pro downloads a photo on the pros' board and cannot sign one;
-#   (f) the nightly purge refuses anyone without the service key, removes
-#       photos whose clinic ended more than 90 days ago through the Storage
-#       API, keeps one that ended 89 days ago, and leaves the message and its
+#   (f) the nightly purge refuses anyone without PHOTO_PURGE_TOKEN (the
+#       service role key included), removes a photo whose clinic ended 90
+#       days and a minute ago through the Storage API, keeps one that ended
+#       a minute short of 90 days, and leaves the message and its
 #       photo_paths as they were.
 #
 # Fixtures: Maria is put on FAR (You're In!); two seed clinics are moved into
@@ -33,6 +40,8 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 
+ENVFILE=${1:-${PHOTOS_ENV_FILE:-/tmp/photos.env}}
+PURGE_TOKEN=${PHOTO_PURGE_TOKEN:-$(grep '^PHOTO_PURGE_TOKEN=' "$ENVFILE" 2>/dev/null | cut -d= -f2)}
 ENV=$(supabase status -o env 2>/dev/null)
 val() { echo "$ENV" | sed -n "s/^$1=\"\{0,1\}\([^\"]*\)\"\{0,1\}$/\1/p"; }
 API=${FXE_API_URL:-$(val API_URL)}
@@ -71,6 +80,7 @@ send() { # body clinic audience path -> message id
        select id from public.send_clinic_message('$2', '$3', '$STAMP $1', array['$4']);" | tail -1; }
 
 [ -n "$API" ] && [ -n "$ANON" ] && [ -n "$SERVICE" ] || { echo "No local API settings from supabase status"; exit 2; }
+[ -n "$PURGE_TOKEN" ] || { echo "No PHOTO_PURGE_TOKEN in $ENVFILE. Run: bash tests/photos/make-env.sh > $ENVFILE, and serve with it"; exit 2; }
 if [ "$(code -X POST "$FN")" = "404" ]; then echo "clinic-photo-upload is not being served. Run: supabase functions serve"; exit 1; fi
 
 TMP=$(mktemp -d)
@@ -117,13 +127,20 @@ N1=$(objects)
 out=$(upload "$TARA" "$FAR" "$TMP/png.png"); check "a PNG -> 415 not_jpeg" "415 not_jpeg" "${out%% *} $(echo "${out#* }" | field "['error']")"
 check "junk -> 415" "415" "$(upload "$TARA" "$FAR" "$TMP/garbage.bin" | cut -d' ' -f1)"
 check "a JPEG cut short -> 415" "415" "$(upload "$TARA" "$FAR" "$TMP/truncated.jpg" | cut -d' ' -f1)"
-out=$(upload "$TARA" "$FAR" "$TMP/app0big.jpg"); check "over 1 MB after stripping -> 413 too_large" "413 too_large" "${out%% *} $(echo "${out#* }" | field "['error']")"
+out=$(upload "$TARA" "$FAR" "$TMP/bigscan.jpg"); check "over 1 MB after stripping -> 413 too_large" "413 too_large" "${out%% *} $(echo "${out#* }" | field "['error']")"
 check "over 2 MB -> 413" "413" "$(upload "$TARA" "$FAR" "$TMP/huge.jpg" | cut -d' ' -f1)"
+check "over 2 MB sent chunked, with no Content-Length -> 413" "413" \
+  "$(curl -s -o /dev/null -w '%{http_code}' -X POST "$FN?clinic_id=$FAR" -H "apikey: $ANON" -H "Authorization: Bearer $TARA" \
+       -H "Content-Type: image/jpeg" -H "Transfer-Encoding: chunked" --data-binary "@$TMP/huge.jpg")"
 check "nothing written by the refusals" "$N1" "$(objects)"
 out=$(upload "$TARA" "$FAR" "$TMP/commeta.jpg")
 check "1.5 MB of mostly metadata strips under 1 MB and is stored" "200" "${out%% *}"
 P_META=$(echo "${out#* }" | field "['path']")
 check "  ... as the bare image" "$(wc -c < "$TMP/base.jpg" | tr -d ' ')" "$(sql "select (metadata->>'size') from storage.objects where bucket_id = 'clinic-photos' and name = '$P_META'")"
+out=$(upload "$TARA" "$FAR" "$TMP/app0big.jpg")
+check "1.1 MB of APP0s that are not plain JFIF is stored" "200" "${out%% *}"
+P_APP0=$(echo "${out#* }" | field "['path']")
+check "  ... as the bare image" "$(wc -c < "$TMP/base.jpg" | tr -d ' ')" "$(sql "select (metadata->>'size') from storage.objects where bucket_id = 'clinic-photos' and name = '$P_APP0'")"
 
 # ---- (d) the Storage API as a player
 MSG=$(send "everyone photo" "$FAR" "everyone" "$P")
@@ -160,6 +177,17 @@ out=$(curl -s -X POST "$S/object/sign/clinic-photos/$P" -H "apikey: $ANON" -H "A
 URL=$(echo "$out" | field "['signedURL']")
 check "Tara can sign a URL" "yes" "$([ -n "$URL" ] && echo yes || echo no)"
 check "  ... and it serves the photo" "200" "$(code "$S$URL")"
+T=(-H "apikey: $ANON" -H "Authorization: Bearer $TARA")
+out=$(curl -s -X POST "$S/object/sign/clinic-photos" "${T[@]}" -H "Content-Type: application/json" -d "{\"expiresIn\":60,\"paths\":[\"$P\"]}")
+check "Tara signs several with Maria's request" "1" "$(echo "$out" | python3 -c "
+import sys,json
+try: d=json.load(sys.stdin); print(sum(1 for x in d if x.get('signedURL')) if isinstance(d,list) else 0)
+except Exception: print(0)")"
+out=$(curl -s -X POST "$S/object/list/clinic-photos" "${T[@]}" -H "Content-Type: application/json" -d "{\"prefix\":\"$FAR\"}")
+check "Tara lists the folder with Maria's request (at least two names)" "yes" "$(echo "$out" | python3 -c "
+import sys,json
+try: d=json.load(sys.stdin); print('yes' if isinstance(d,list) and len(d) >= 2 else 'no: ' + str(d)[:80])
+except Exception: print('no')")"
 
 # ---- (e) a pro
 check "the pro downloads a photo on the pros' board" "200" "$(code "$S/object/authenticated/clinic-photos/$P" -H "apikey: $ANON" -H "Authorization: Bearer $PRO")"
@@ -167,22 +195,25 @@ out=$(curl -s -X POST "$S/object/sign/clinic-photos/$P" -H "apikey: $ANON" -H "A
 check "the pro cannot sign a URL" "" "$(echo "$out" | field "['signedURL']")"
 
 # ---- (f) ninety days
-sql "update public.clinics set ends_at = now() - interval '91 days', starts_at = now() - interval '91 days 1 hour' where id = '$OLD';
-     update public.clinics set ends_at = now() - interval '89 days', starts_at = now() - interval '89 days 1 hour' where id = '$RECENT';" >/dev/null
+sql "update public.clinics set ends_at = now() - interval '90 days 1 minute', starts_at = now() - interval '90 days 1 hour 1 minute' where id = '$OLD';
+     update public.clinics set ends_at = now() - interval '89 days 23 hours 59 minutes', starts_at = now() - interval '90 days 59 minutes' where id = '$RECENT';" >/dev/null
 P_OLD=$(upload "$TARA" "$OLD" "$TMP/base.jpg" | cut -d' ' -f2- | field "['path']")
 P_RECENT=$(upload "$TARA" "$RECENT" "$TMP/base.jpg" | cut -d' ' -f2- | field "['path']")
 M_OLD=$(send "old photo" "$OLD" "everyone" "$P_OLD")
-check "no key -> 401" "401" "$(code -X POST "$PURGE")"
+check "no token -> 401" "401" "$(code -X POST "$PURGE")"
+check "an empty bearer -> 401" "401" "$(code -X POST "$PURGE" -H "Authorization: Bearer ")"
 check "a player's token -> 401" "401" "$(code -X POST "$PURGE" -H "Authorization: Bearer $MARIA")"
 check "the anon key -> 401" "401" "$(code -X POST "$PURGE" -H "Authorization: Bearer $ANON")"
+check "the service role key -> 401 (it is not the purge's credential)" "401" "$(code -X POST "$PURGE" -H "Authorization: Bearer $SERVICE")"
+check "the token with one character changed -> 401" "401" "$(code -X POST "$PURGE" -H "Authorization: Bearer ${PURGE_TOKEN%?}x")"
 check "after the refusals the old photo is still there" "1" "$(sql "select count(*) from storage.objects where bucket_id = 'clinic-photos' and name = '$P_OLD'")"
-out=$(curl -s -w ' %{http_code}' -X POST "$PURGE" -H "Authorization: Bearer $SERVICE" | awk '{code=$NF; $NF=""; sub(/ $/, ""); print code " " $0}')
-check "the service key -> 200" "200" "${out%% *}"
-check "a photo of a clinic ended 91 days ago is removed" "0" "$(sql "select count(*) from storage.objects where bucket_id = 'clinic-photos' and name = '$P_OLD'")"
+out=$(curl -s -w ' %{http_code}' -X POST "$PURGE" -H "Authorization: Bearer $PURGE_TOKEN" | awk '{code=$NF; $NF=""; sub(/ $/, ""); print code " " $0}')
+check "PHOTO_PURGE_TOKEN -> 200" "200" "${out%% *}"
+check "a photo of a clinic ended 90 days and a minute ago is removed" "0" "$(sql "select count(*) from storage.objects where bucket_id = 'clinic-photos' and name = '$P_OLD'")"
 check "  ... and the Storage API no longer serves it" "400" "$(code "$S/object/authenticated/clinic-photos/$P_OLD" -H "apikey: $ANON" -H "Authorization: Bearer $TARA")"
-check "a photo of a clinic ended 89 days ago stays" "1" "$(sql "select count(*) from storage.objects where bucket_id = 'clinic-photos' and name = '$P_RECENT'")"
+check "a photo of a clinic ended a minute short of 90 days stays" "1" "$(sql "select count(*) from storage.objects where bucket_id = 'clinic-photos' and name = '$P_RECENT'")"
 check "the message and its photo_paths stay" "$STAMP old photo|{$P_OLD}" "$(sql "select body || '|' || photo_paths::text from public.clinic_messages where id = '$M_OLD'")"
-check "FAR's photos stay" "2" "$(sql "select count(*) from storage.objects where bucket_id = 'clinic-photos' and name in ('$P', '$P_META')")"
+check "FAR's photos stay" "3" "$(sql "select count(*) from storage.objects where bucket_id = 'clinic-photos' and name in ('$P', '$P_META', '$P_APP0')")"
 
 # ---- cleanup
 IFS=',' read -ra D <<< "$CLINIC_DATES"
