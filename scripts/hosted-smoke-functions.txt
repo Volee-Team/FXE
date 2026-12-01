@@ -7,6 +7,7 @@ admin_add_session_skip	{"p_date":"2026-01-01","p_note":"x","p_session":"00000000
 admin_add_to_session	{"p_child":"00000000-0000-0000-0000-000000000000","p_session":"00000000-0000-0000-0000-000000000000"}
 admin_app_diagnostics	{"p_limit":1}
 admin_app_link_visits	{}
+admin_app_versions	{}
 admin_archive_message_template	{"p_id":"00000000-0000-0000-0000-000000000000"}
 admin_board_report	{"p_from":"2026-01-01","p_to":"2026-01-01"}
 admin_board_report_clinics	{"p_from":"2026-01-01","p_to":"2026-01-01"}
@@ -24,6 +25,7 @@ admin_create_review_link	{"p_label":"x"}
 admin_decide_dropin	{"p_approve":false,"p_dropin":"00000000-0000-0000-0000-000000000000"}
 admin_decide_program_approval	{"p_approve":false,"p_child":"00000000-0000-0000-0000-000000000000","p_program":"00000000-0000-0000-0000-000000000000"}
 admin_delete_template	{"p_id":"00000000-0000-0000-0000-000000000000"}
+admin_everyone_count	{"p_audience":"x"}
 admin_fees_due	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 admin_invite_player	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}
 admin_junior_clinic_programs	{}
@@ -35,6 +37,7 @@ admin_junior_session_roster	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_sessions	{}
 admin_level_approvals	{}
 admin_mark_late_cancel	{"p_note":"x","p_registration":"00000000-0000-0000-0000-000000000000"}
+admin_message_everyone	{"p_audience":"x","p_body":"x"}
 admin_message_player	{"p_body":"x","p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}
 admin_message_templates	{}
 admin_money_clinics	{}
@@ -58,6 +61,7 @@ admin_save_junior_session	{"p_capacity":1,"p_dropin_member_price_cents":1,"p_dro
 admin_save_message_template	{"p_body":"x"}
 admin_set_board_share_percent	{"p_percent":1}
 admin_set_clinic_prices	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_member_cents":1,"p_nonmember_cents":1}
+admin_set_clinic_private	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_private":false}
 admin_set_clinic_program	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_program":"00000000-0000-0000-0000-000000000000"}
 admin_set_dropin_no_show	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_no_show":false}
 admin_set_dropin_price	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_price_cents":1}
@@ -105,6 +109,7 @@ default_closes_at	{"p_starts_at":"2026-01-01T00:00:00Z"}
 default_price_cents	{"p_duration_minutes":1,"p_is_member":false}
 delete_my_account	{}
 double_105_rule_enabled	{}
+everyone_recipients	{"p_audience":"x"}
 family_is_member	{"p_account":"00000000-0000-0000-0000-000000000000"}
 follow_junior_membership	{"p_child":"00000000-0000-0000-0000-000000000000"}
 follow_membership	{"p_player":"00000000-0000-0000-0000-000000000000"}
@@ -176,6 +181,7 @@ registration_mark_late_cancel	{"p_note":"x","p_registration":"00000000-0000-0000
 registration_set_no_show	{"p_no_show":false,"p_registration":"00000000-0000-0000-0000-000000000000"}
 remove_my_child	{"p_child":"00000000-0000-0000-0000-000000000000"}
 report_app_diagnostic	{"p_app_version":"x","p_build":"x","p_device":"x","p_kind":"x","p_os_version":"x","p_payload":{}}
+report_app_version	{"p_build":"x","p_version":"x"}
 reprice_clinic	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 request_late_spot	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_message":"x","p_player":"00000000-0000-0000-0000-000000000000"}
 request_level_approval	{"p_level":1,"p_player":"00000000-0000-0000-0000-000000000000"}

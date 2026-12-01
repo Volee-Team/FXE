@@ -135,7 +135,11 @@ begin
             select 1 from public.players p
              where p.id = nt.entity_id
                and (p.account_id = nt.account_id
-                    or exists (select 1 from public.accounts a where a.id = nt.account_id and a.role = 'admin')))));
+                    or exists (select 1 from public.accounts a where a.id = nt.account_id and a.role = 'admin'))))
+      -- Message everyone (20261130000006) to an account that owns no player
+      -- (a pro or staff account): a 'player' note with no id, opening nothing.
+      or (nt.entity_type = 'player' and nt.entity_id is null
+          and not exists (select 1 from public.players p where p.account_id = nt.account_id)));
   insert into _probe_result values ('every_row_points_at_something_its_recipient_may_open', '0', n::text);
 end $$;
 

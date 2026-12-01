@@ -263,13 +263,16 @@ where p.prokind = 'f'
 --    20261118000001, is phase 2's check that a child has signed; the eleven
 --    from family_is_member on, 20261201000002, are juniors phase 2's
 --    membership, class-date, fee and own-child checks, and
---    junior_signup_covers_dropins, 20261201000003, decision 0063.)
+--    junior_signup_covers_dropins, 20261201000003, decision 0063;
+--    junior_dropin_approved_text, 20261201000004, the words of an approved
+--    drop-in; everyone_recipients, 20261130000006, is who Message everyone
+--    tells, read by admin_message_everyone and admin_everyone_count.)
 insert into _probe_result
 select 'internal_helpers_not_callable_by_clients', '',
        coalesce(string_agg(p.proname, ', ' order by p.proname), '')
 from pg_proc p
 join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'public'
-where p.proname in ('admin_account_ids', 'notify_account', 'courtesy_available', 'courtesy_cancel_days', 'card_required', 'double_105_rule_enabled', 'waiver_accepted', 'purge_expired_card_consents', 'is_105', 'back_to_back_105_opens_at', 'registration_has_live_fee', 'player_has_live_fee', 'money_rows', 'stripe_cutover_to_live', 'stripe_record_dispute', 'payments_enabled_at', 'payment_is_real', 'require_pro_today', 'pro_clinic_locked', 'registration_set_no_show', 'registration_mark_late_cancel', 'calendar_feed_events', 'board_share_percent', 'record_app_link_visit', 'clean_player_note', 'purge_app_diagnostics', 'level_ok', 'clinic_taken', 'reprice_clinic', 'clinic_price_for', 'follow_membership', 'junior_waiver_signed', 'family_is_member', 'follow_junior_membership', 'junior_class_starts_at', 'junior_class_ends_at', 'junior_is_class_date', 'junior_session_dates', 'junior_has_live_fee', 'junior_fee_state', 'junior_own_child', 'junior_require_waiver', 'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_approved_text')
+where p.proname in ('admin_account_ids', 'notify_account', 'courtesy_available', 'courtesy_cancel_days', 'card_required', 'double_105_rule_enabled', 'waiver_accepted', 'purge_expired_card_consents', 'is_105', 'back_to_back_105_opens_at', 'registration_has_live_fee', 'player_has_live_fee', 'money_rows', 'stripe_cutover_to_live', 'stripe_record_dispute', 'payments_enabled_at', 'payment_is_real', 'require_pro_today', 'pro_clinic_locked', 'registration_set_no_show', 'registration_mark_late_cancel', 'calendar_feed_events', 'board_share_percent', 'record_app_link_visit', 'clean_player_note', 'purge_app_diagnostics', 'level_ok', 'clinic_taken', 'reprice_clinic', 'clinic_price_for', 'follow_membership', 'junior_waiver_signed', 'family_is_member', 'follow_junior_membership', 'junior_class_starts_at', 'junior_class_ends_at', 'junior_is_class_date', 'junior_session_dates', 'junior_has_live_fee', 'junior_fee_state', 'junior_own_child', 'junior_require_waiver', 'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_approved_text', 'everyone_recipients')
   and has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
 -- 4. TOO NARROW, the other direction: every function a signed-in client may
@@ -281,7 +284,7 @@ from pg_proc p
 join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'public'
 where p.prokind = 'f'
   and p.prorettype <> 'trigger'::regtype
-  and p.proname not in ('admin_account_ids', 'notify_account', 'courtesy_available', 'courtesy_cancel_days', 'card_required', 'double_105_rule_enabled', 'waiver_accepted', 'purge_expired_card_consents', 'is_105', 'back_to_back_105_opens_at', 'registration_has_live_fee', 'player_has_live_fee', 'money_rows', 'stripe_cutover_to_live', 'stripe_record_dispute', 'payments_enabled_at', 'payment_is_real', 'require_pro_today', 'pro_clinic_locked', 'registration_set_no_show', 'registration_mark_late_cancel', 'calendar_feed_events', 'board_share_percent', 'record_app_link_visit', 'clean_player_note', 'purge_app_diagnostics', 'level_ok', 'clinic_taken', 'reprice_clinic', 'clinic_price_for', 'follow_membership', 'junior_waiver_signed', 'family_is_member', 'follow_junior_membership', 'junior_class_starts_at', 'junior_class_ends_at', 'junior_is_class_date', 'junior_session_dates', 'junior_has_live_fee', 'junior_fee_state', 'junior_own_child', 'junior_require_waiver', 'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_approved_text')
+  and p.proname not in ('admin_account_ids', 'notify_account', 'courtesy_available', 'courtesy_cancel_days', 'card_required', 'double_105_rule_enabled', 'waiver_accepted', 'purge_expired_card_consents', 'is_105', 'back_to_back_105_opens_at', 'registration_has_live_fee', 'player_has_live_fee', 'money_rows', 'stripe_cutover_to_live', 'stripe_record_dispute', 'payments_enabled_at', 'payment_is_real', 'require_pro_today', 'pro_clinic_locked', 'registration_set_no_show', 'registration_mark_late_cancel', 'calendar_feed_events', 'board_share_percent', 'record_app_link_visit', 'clean_player_note', 'purge_app_diagnostics', 'level_ok', 'clinic_taken', 'reprice_clinic', 'clinic_price_for', 'follow_membership', 'junior_waiver_signed', 'family_is_member', 'follow_junior_membership', 'junior_class_starts_at', 'junior_class_ends_at', 'junior_is_class_date', 'junior_session_dates', 'junior_has_live_fee', 'junior_fee_state', 'junior_own_child', 'junior_require_waiver', 'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_approved_text', 'everyone_recipients')
   and not has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
 select

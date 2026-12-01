@@ -666,6 +666,90 @@ final class AdminFlowUITests: XCTestCase {
                       "The profile does not say Approved to attend: Ladies 3.0+")
     }
 
+    // MARK: - L. private clinics (decision 0062)
+
+    /// Tara, 2026-11-23: "private events/clinics and allow me to privately
+    /// invite people to that clinic". She switches Tuesday's clinic to
+    /// Private on its page: the page and her Manage card say Private. She
+    /// switches it back, so nothing after depends on it.
+    func testAdminL_PrivateSwitchAndChip() {
+        app.launch()
+        signIn(as: admin)
+        openAdminClinic(containing: "Tuesday Ladies")
+
+        let toggle = app.switches["admin.private"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "No Private switch on the clinic page")
+        XCTAssertEqual(toggle.value as? String, "0", "A seeded clinic started private")
+        func flip() { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        flip()
+        // The chip is drawn from the clinic as the server returns it after the switch.
+        XCTAssertTrue(app.descendants(matching: .any)["admin.clinic.private"].waitForExistence(timeout: 15),
+                      "No Private chip on the page after switching it on")
+        XCTAssertEqual(toggle.value as? String, "1")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let card = app.descendants(matching: .any).matching(identifier: "admin.clinic.card")
+            .matching(NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "Tuesday Ladies", "Private")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "The Manage card does not say Private")
+
+        // Back off, and the chip goes.
+        card.tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15))
+        flip()
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: app.descendants(matching: .any)["admin.clinic.private"])
+        waitForExpectations(timeout: 15)
+        XCTAssertEqual(toggle.value as? String, "0")
+    }
+
+    // MARK: - M. message everyone (John, 2026-11-30)
+
+    /// Players, Message everyone, the To menu on Non-members, a message, and
+    /// Send reads it back with who and how many before anything goes. The
+    /// number comes from admin_everyone_count; the server's rule is pinned
+    /// by tests/sql/message_everyone.sql, so only its shape is asserted here.
+    func testAdminM_MessagesEveryoneAfterARecap() {
+        app.launch()
+        signIn(as: admin)
+        // The iOS 26 tab bar drops a first tap now and then: tap again.
+        let manage = app.tabBars.buttons["Manage"].exists ? app.tabBars.buttons["Manage"] : app.buttons["Manage"].firstMatch
+        manage.tap()
+        let players = app.buttons["admin.players"]
+        if !players.waitForExistence(timeout: 5) { manage.tap() }
+        XCTAssertTrue(players.waitForExistence(timeout: 20), "No Players entry on Manage")
+        XCTAssertTrue(scrollUntilHittable(players), "Could not reach Players")
+        players.tap()
+
+        let everyone = app.buttons["admin.players.messageEveryone"]
+        XCTAssertTrue(everyone.waitForExistence(timeout: 15), "No Message everyone on Players")
+        everyone.tap()
+
+        let to = app.buttons["admin.everyone.audience"]
+        XCTAssertTrue(to.waitForExistence(timeout: 10), "No To menu on Message everyone")
+        XCTAssertTrue(to.label.contains("Everyone"), "The To menu starts on '\(to.label)', not Everyone")
+        to.tap()
+        let nonMembers = app.buttons["Non-members"].firstMatch
+        XCTAssertTrue(nonMembers.waitForExistence(timeout: 5), "No Non-members in the To menu")
+        nonMembers.tap()
+
+        let body = app.textViews["admin.messageBody"]
+        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        body.tap()
+        body.typeText("Courts open late Sunday")
+        app.buttons["admin.sendMessage"].tap()
+
+        // Nothing goes until she has read it back, with who and how many.
+        let recap = app.alerts["Send this message?"]
+        XCTAssertTrue(recap.waitForExistence(timeout: 10), "Send went without asking")
+        let who = recap.staticTexts.containing(NSPredicate(format: "label MATCHES %@", "(?s)To non-members \\(\\d+ people\\):.*")).firstMatch
+        XCTAssertTrue(who.exists, "The recap does not say 'To non-members (N people):': \(recap.staticTexts.allElementsBoundByIndex.map(\.label))")
+        XCTAssertTrue(recap.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Courts open late Sunday")).firstMatch.exists,
+                      "The recap does not show the message")
+        // The alert lists Send twice on iOS 26 (button and its label): the first.
+        recap.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(body.waitForNonExistence(timeout: 20), "The sheet stayed open after sending")
+    }
+
     private func openTuesdayLadies() {
         openClinicsTab()
         let card = app.buttons.matching(identifier: "clinic.card")

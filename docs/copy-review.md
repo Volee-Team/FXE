@@ -1111,3 +1111,46 @@ Found when "Show canceled" on Tara's phone clinic list went through the gate as 
 | ☐ | Show inactive players | Tara's phone, Players directory |
 | ☐ | Member / Active | Tara's phone, a player's page, her switches |
 | ☐ | Round / Court {n}, side {s}, spot {n} | Tara's phone, a 105's Rounds sheet (decision 0054) |
+
+## Private clinics (2026-11-27) — approved by John
+
+John approved this wording on 2026-11-30 ("wording is fine").
+
+Tara, 2026-11-23: "private events/clinics and allow me to privately invite people to that clinic for payment. Maybe I still can do this actually but not 'publish' it?" Decision 0062. Tara's side only; a player never sees either string. All chrome.
+
+| ☐ | Words | Where |
+|---|---|---|
+| ☐ | Private | Tara's phone, a lock icon and the word on her Manage clinic card and on the clinic page; the laptop, a chip beside the clinic's name on its card |
+| ☐ | Private: only people you invite or add see it | Tara's phone, a switch on the clinic page under the prices; the laptop, a checkbox on the clinic's card (not on a canceled clinic) |
+
+No message goes out when she switches it, either way, so there is nothing for a player to read.
+
+## Required update (2026-11-30) — approved by John
+
+John approved this wording on 2026-11-30 ("wording is good").
+
+John, 2026-11-30: when a release fixes something players must have, old app versions need to be made to update. The screen shows only when the app's version is below `app_settings.min_app_version`, which is raised only for a release players must have (it ships at 1.0.0, which blocks nobody). It replaces the whole app, for players, Tara and pros alike. Both strings are John's wording from the brief.
+
+| ☐ | Words | Where |
+|---|---|---|
+| ☐ | Please update FXE Tennis to keep using it. | The update screen, the one line under the logo (`UpdateRequiredView`) |
+| ☐ | Update | The update screen, its one button; opens FXE Tennis on the App Store |
+
+## Message everyone (2026-11-30) — approved by John
+
+John approved this wording on 2026-11-30 ("wording is good").
+
+John, 2026-11-30: Tara needs to message everyone on the app at once, and chooses who gets it: members, non-members, or both (`admin_message_everyone`, `20261130000006`). Tara's side only. Her typed message is the notification itself, so no new words reach a player. All chrome, all from John's brief. `scripts/extract-copy.py` catches only the button; the To menu's labels and the recap lines are built in code (`EveryoneAudience` in `MessagePlayerSheet.swift`, `EVERYONE_WHO` in `web/index.html`), so they are listed here by hand.
+
+| ☐ | Words | Where |
+|---|---|---|
+| ☐ | Message everyone | Tara's phone, a button at the top of Players, and the sheet's title; the laptop, a button at the top of the Players tab, and the dialog's title |
+| ☐ | Everyone / Members / Non-members | The To menu, phone sheet and laptop dialog; Everyone is the default |
+| ☐ | To everyone (N people): | The read-back before sending: phone, the `Send this message?` alert; laptop, in the dialog, where Send becomes `Yes, send` |
+| ☐ | To members (N people): | The same, with Members chosen |
+| ☐ | To non-members (N people): | The same, with Non-members chosen |
+| ☐ | To everyone: / To members: / To non-members: | The same, when the number could not be read |
+
+`Send this message?`, `Send`, `Keep editing` and `Yes, send` are not new: the phone's two message sheets and the laptop's two message dialogs already use them. One to check: with exactly one person the line reads `(1 people)`, because the brief gave only the plural form.
+- With one recipient the count reads `(1 person)`, otherwise `(N people)`.
+

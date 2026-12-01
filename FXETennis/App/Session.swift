@@ -155,6 +155,11 @@ final class SessionStore {
         guard let player = activePlayer else { return false }
         return player.gender == nil && !skipsPlayerSteps
     }
+    /// This app is below app_settings.min_app_version: UpdateRequiredView
+    /// replaces the app (20261130000005). Read with every profile load, so
+    /// after sign-in and on each return to the front; a read that fails, or
+    /// a value that is not a version, leaves it false (fail open).
+    var updateRequired = false
     var authError: String?
     /// Why the identity could not be loaded; shown by LoadFailedView.
     var loadFailureLine: String?
@@ -323,7 +328,22 @@ final class SessionStore {
         if let accepted = try? await ProfileRepository.myWaiverAccepted(), started == generation { waiverAccepted = accepted }
         if let consent = try? await PaymentsRepository.myCardConsent(), started == generation { cardConsent = consent }
         if let required = try? await PaymentsRepository.cardStepRequired(), started == generation { cardsRequired = required }
+        // The required-update gate. Unlike the gates above, a failed read
+        // does not keep its last answer: it opens the app.
+        let minimum = try? await ProfileRepository.minAppVersion()
+        // Written only when it changes: RootView reads it, and an
+        // @Observable write redraws the root even with the same value.
+        let required = AppVersion.updateRequired(current: AppVersion.bundleVersion, minimum: minimum)
+        if started == generation, required != updateRequired { updateRequired = required }
         guard started == generation else { return .superseded }
+        // Which version this account runs, for Tara's count before a
+        // minimum is raised. Fire and forget: never waited on, never shown.
+        if let version = AppVersion.bundleVersion {
+            let build = AppVersion.bundleBuild
+            Task.detached(priority: .background) {
+                try? await ProfileRepository.reportAppVersion(version, build: build)
+            }
+        }
         saveSnapshot()
         return result
     }
