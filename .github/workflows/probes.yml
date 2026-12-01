@@ -474,7 +474,7 @@ jobs:
     # a pass here is this PR's UI test record (ui-test-record below).
     if: github.event_name == 'pull_request' && needs.ios-changes.outputs.ios == 'true'
     runs-on: macos-15
-    timeout-minutes: 150
+    timeout-minutes: 210   # two runs of about 45 min, plus up to an hour waiting out midnight (ci-ui-tests.sh)
     outputs:
       passed: ${{ steps.run.outputs.passed }}
     # One project, one seed: two PRs resetting it at once would corrupt each

@@ -192,6 +192,7 @@ Message Player
 Message Players
 Message Tara
 Message \(player.firstName)
+Message everyone
 Message player
 Message players
 Message to players (optional)
@@ -261,10 +262,13 @@ Pick a birthday in the past.
 Pick something you'll remember. At least 8 characters.
 Player
 Players
+Please update FXE Tennis to keep using it.
 Policy changes
 Price set: \(cents.centsAsPrice)
 Privacy Policy
+Private
 Private note
+Private: only people you invite or add see it
 Processing
 Profile
 Programs
@@ -416,6 +420,7 @@ Type your first and last name.
 USTA ${ratingLabel(r)}
 USTA \(level.label)
 Undo
+Update
 Use the clinic's price
 View Open Clinics
 Waive

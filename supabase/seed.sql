@@ -276,8 +276,9 @@ update public.app_settings set value = 'false' where key = 'payments_enabled';
 update public.app_settings set value = '' where key = 'payments_enabled_at';
 
 -- Decision 0048: the level check was OFF on hosted from 2026-11-06
--- (20261106000002) and is back ON from 20261127000002. Local and CI run with
--- it on; level_approval.sql also tests it switched off.
+-- (20261106000002), ON from 20261127000002, and OFF again from
+-- 20261130000002 (Tara). Local and CI run with it on, so the gate stays
+-- tested; level_approval.sql also tests it switched off.
 update public.app_settings set value = 'true' where key = 'level_check_enabled';
 -- The double-105 rule likewise (20261125000001): off on hosted, on here so it stays tested.
 update public.app_settings set value = 'true' where key = 'double_105_rule_enabled';
