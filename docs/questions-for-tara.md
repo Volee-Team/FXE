@@ -777,7 +777,7 @@ day by day like the adult clinics. Elite, the six group names and when a
 session is charged are questions 173 to 175 (from the 2026-11-30 call).
 
 **176. Drop-ins: when can parents start asking for them? Members and non-members get the same access.**
-*Default: from the non-member opening time you set for that day's session, for everyone. Status: open.*
+*Default: from the non-member opening time you set for that day's session, for everyone. Status: answered 2026-12-01: "Drop ins anytime (we need to make it clear that drop ins are only when there is space. Like adults, I don't want juniors or their parents to see how many we are taking / capping at." Any time once the session is published (decision 0063, Tara's answers; 20261201000004).*
 
 **177. If you decline a drop-in date, may the parent ask for that same date again?**
 *Default: no. They can ask for other dates. Status: open.*
@@ -789,25 +789,25 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 *Default: until the class starts, and it cannot be taken back. It never changes the price. Status: open.*
 
 **180. Joining late: until when can a parent sign up for a session, and what do they pay?**
-*Default: until the last class starts, at the full price; you lower it for that child if you want (for example after the first two weeks). Status: open.*
+*Default: until the last class starts, at the full price; you lower it for that child if you want (for example after the first two weeks). Status: answered 2026-12-01: "Yes they can. I will Prorate and “set price”". The default, as built (decision 0063, Tara's answers).*
 
 **181. A parent who does not play has no player profile of their own. Should their children get member prices if the family are FXE members?**
 *Default: no. Member prices go to children whose parent's own profile is marked member, so such a parent would need you to set them up as a member player. Status: open.*
 
 **182. Members mark themselves member when they sign up, and you correct it on their profile. That choice now also sets their children's prices. Fine?**
-*Default: yes, as today; your correction moves the children's unpaid sign-ups to the right price. Status: open.*
+*Default: yes, as today; your correction moves the children's unpaid sign-ups to the right price. Status: answered 2026-12-01: "Yes" (decision 0063, Tara's answers).*
 
 **183. Must a parent have a card saved to sign up for a whole session, as for a drop-in?**
-*Default: yes, since you charge that card. Status: open.*
+*Default: yes, since you charge that card. Status: answered 2026-12-01: "Correct" (decision 0063, Tara's answers).*
 
 **184. Elite days work like the adult clinics. That means after Friday noon every child goes on the Waitlist, members' children too, and a non-member's child is never in automatically, only when you move them in. Is that what you want for Elite?**
 *Default: yes, exactly as the adults. Status: open.*
 
 **185. Juniors money and Foxcroft's share: should the board report include winter sessions and drop-ins?**
-*Default: no, juniors stay out of that report until you say. Status: open.*
+*Default: no, juniors stay out of that report until you say. Status: answered 2026-12-01: "Junior shows. Is it easy to NOT show drop ins tho on the report?" Session fees count, dated by the session's first class; drop-in fees stay off (decision 0063, Tara's answers; 20261201000004).*
 
 **186. Notifications for juniors: what should a parent get when a sign-up goes through, and when you approve or decline a drop-in? Your words, as for the adult ones.**
-*Default: no notification until you send the wording; the parent sees the status in the app. Status: open.*
+*Default: no notification until you send the wording; the parent sees the status in the app. Status: answered 2026-12-01 for an approved drop-in: "We have space today at 4pm! See you then", with the class's own day and time filled in (the template waits for John's approval). Nothing on a decline or a sign-up: she gave no words (decision 0063, Tara's answers; 20261201000004).*
 
 **187. A drop-in's price: if you change a session's drop-in price after a parent has asked but before you approve, which price?**
 *Default: the price the parent saw when they asked. You can still change one child's price yourself. Status: open.*

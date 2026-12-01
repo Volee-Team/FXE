@@ -313,3 +313,28 @@ CLI 2.90 here). No migration of this branch touches them.
   removed, none with it.
 - Every existing probe still passes except two rows of two probes that fail
   the same way on `main` locally (below).
+
+## Tara's answers, 2026-12-01
+
+Relayed by John, her words verbatim. Questions 176, 180, 182, 183, 185 and
+186; the junior waiver (her first answer, "Will send asap") is still to come.
+
+| Question | Her answer | What changed |
+|---|---|---|
+| 176 drop-in timing | "Drop ins anytime (we need to make it clear that drop ins are only when there is space. Like adults, I don't want juniors or their parents to see how many we are taking / capping at." | `junior_request_dropins` no longer waits for the public opening (20261201000004). Nothing a parent reads carries a cap or a count already; the "only when there is space" line is for the app and website screens, worded for John's approval |
+| 180 joining late | "Yes they can. I will Prorate and “set price”" | Nothing: the default (full price, `admin_set_signup_price`) |
+| 182 member rate | "Yes" | Nothing: the default |
+| 183 card for a session | "Correct" | Nothing: the default |
+| 186 notifications | "We have space today at 4pm! See you then" | Approving a drop-in tells the parent, with the class's own day ("today", or "on Monday, January 11") and time ("4pm", "4:30pm"): `junior_dropin_approved_text`, `admin_decide_dropin`. The filled-in template waits for John's approval. No notice on a decline or a sign-up |
+| 185 board report | "Junior shows. Is it easy to NOT show drop ins tho on the report?" | `admin_board_report` counts session fees (collected, and owed once the session has begun), dated by the session's first class; drop-in fees stay off. Attendance, people and clinic counts are unchanged |
+
+Pinned by `junior_dropins.sql` (d3, d6h, d6i, d12c) and
+`junior_tara_answers_1201.sql`. Each rule was broken on its own and went red
+on its predicted rows: the old board report (b1, b2), drop-in fees added to
+it (b1, b4), the session week filter removed (b1, b4), the approval notice
+removed (d6h), "today" never used (t3); the old drop-in timing turned d3a to
+d3c red.
+
+**Not settled:** 181 (a member parent who does not play) was not asked in
+her text and keeps its default.
+

@@ -7,8 +7,9 @@
 --       not, sign-up open or not. All dates or none. A second tap changes
 --       nothing. The price is the drop-in price for the family's membership.
 --   d2  A saved card, the junior waiver, the parent's own child.
---   d3  Same access for members and non-members: from the session's public
---       opening, for everyone (default, question 176).
+--   d3  Same access for members and non-members, any time once the session
+--       is published (Tara, 2026-12-01, question 176: "Drop ins anytime").
+--       Her approval is the gate.
 --   d4  No program approval asked: a Junior Elite drop-in is Tara's call,
 --       date by date.
 --   d5  A child already signed up for the session does not also drop in.
@@ -142,11 +143,16 @@ begin
   insert into _probe_result values ('d2f_and_nothing_written', '0', n::text);
 
   -- ------------------------------------------------------------ d3
+  -- s_soon opens to everyone tomorrow; drop-ins do not wait for that.
+  -- mon + 21 so no later lookup by (child, mon) finds two rows.
   perform pg_temp.as_user(MARIA);
-  insert into _probe_result values ('d3a_member_waits_for_public_open_too', 'registration_not_open',
-    pg_temp.try(format('select public.junior_request_dropins(%L, %L, %L::date[])', s_soon, ava, array[mon])));
+  v := pg_temp.val(format('select string_agg(x.status, '','') from public.junior_request_dropins(%L, %L, %L::date[]) x', s_soon, ava, array[mon + 21]));
+  insert into _probe_result values ('d3a_member_asks_before_public_open', 'requested', v);
+  perform pg_temp.as_user(ROB);
+  v := pg_temp.val(format('select string_agg(x.status, '','') from public.junior_request_dropins(%L, %L, %L::date[]) x', s_soon, cal, array[mon + 21]));
+  insert into _probe_result values ('d3b_nonmember_asks_before_public_open', 'requested', v);
   select count(*) into n from public.junior_dropins where session_id = s_soon;
-  insert into _probe_result values ('d3b_and_nothing_written', '0', n::text);
+  insert into _probe_result values ('d3c_two_rows_written', '2', n::text);
 
   -- ------------------------------------------------------------ d4
   perform pg_temp.as_user(ROB);
@@ -175,6 +181,15 @@ begin
   select string_agg(status || ':' || (decided_at is not null), ',' order by class_date) into v
     from public.junior_dropins where id in (d1, d2);
   insert into _probe_result values ('d6c_each_date_decided', 'approved:true,declined:true', v);
+  -- Approving tells the parent in Tara's words (question 186); declining
+  -- tells no one. d1 is s_full's 16:00 class on mon, a Monday.
+  select string_agg(type || '|' || entity_type || '|' || (entity_id = ava) || '|' || body, ',') into v
+    from public.notifications where account_id = MARIA and type = 'dropin_approved';
+  insert into _probe_result values ('d6h_approval_tells_the_parent',
+    'dropin_approved|player|true|We have space on Monday, ' || trim(to_char(mon, 'Month')) || ' '
+      || extract(day from mon)::int || ' at 4pm! See you then', coalesce(v, 'NONE'));
+  select count(*) into n from public.notifications where account_id = MARIA and created_at >= now() and type <> 'dropin_approved';
+  insert into _probe_result values ('d6i_decline_tells_no_one', '0', n::text);
   insert into _probe_result values ('d6d_decided_once', 'dropin_not_open',
     pg_temp.try(format('select public.admin_decide_dropin(%L, true)', d2)));
   select status into v from public.junior_dropins where id = d2;
@@ -260,7 +275,7 @@ begin
   insert into _probe_result values ('d12b_rob_sees_only_his', '0', n::text);
   perform pg_temp.as_user(TARA);
   select count(*) into n from public.admin_junior_dropins(null) x where x.status = 'requested';
-  insert into _probe_result values ('d12c_tara_sees_requests', '3', n::text);
+  insert into _probe_result values ('d12c_tara_sees_requests', '5', n::text);
 end $$;
 
 select check_name, expected, actual,

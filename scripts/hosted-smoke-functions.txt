@@ -117,6 +117,7 @@ junior_cant_attend	{"p_date":"2026-01-01","p_signup":"00000000-0000-0000-0000-00
 junior_class_ends_at	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
 junior_class_starts_at	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
 junior_clinics_for_child	{"p_child":"00000000-0000-0000-0000-000000000000"}
+junior_dropin_approved_text	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
 junior_fee_state	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_signup":"00000000-0000-0000-0000-000000000000"}
 junior_has_live_fee	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_signup":"00000000-0000-0000-0000-000000000000"}
 junior_is_class_date	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
