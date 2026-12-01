@@ -754,10 +754,10 @@ Spec 04 shows the treat price when a parent gives permission.
 From her answers to 145 to 155.
 
 **166. Winter session: when is the last class, and which days are off (for example Martin Luther King Day or February break)?**
-*Default: none. We need the end date before December 15.*
+*Default: none. We need the end date before December 15. You can now mark days off on each session yourself on the laptop (decision 0063); we still need the dates.*
 
 **167. Does each weekday have its own cap? For example, can Tuesdays be full while Thursdays still have room?**
-*Default: yes. Each weekday has its own cap, and a child on both days counts once on each.*
+*Default: yes. Each weekday has its own cap, and a child on both days counts once on each. Status: answered 2026-11-30 by John: yes, for example Red Dot takes 20 on Mondays and 20 on Wednesdays; you type each day's number (decision 0063).*
 
 **168. Siblings in summer: if one child is a regular camper and the other is in Elite on the same day, does anyone get $5 off?**
 *Default: no. The $5 applies only between two or more regular campers on the same day; Elite days are full price.*
@@ -767,6 +767,50 @@ From her answers to 145 to 155.
 
 **170. Should you get a notification when a parent asks for Junior Elite or Elite approval, and the parent one when you answer?**
 *Default: no notification for now; requests show in your Action Needed list on the laptop. The wording would come to John to sign off (decision 0061).*
+
+## AL. Winter sign-ups and drop-ins (added 2026-11-30, decision 0063)
+
+What we chose while building winter sign-ups and drop-ins, so you can say
+"yes" or change it. John decided the big parts on 2026-11-30: you charge
+each sign-up yourself, a full day means drop-ins you approve, and Elite runs
+day by day like the adult clinics. Elite, the six group names and when a
+session is charged are questions 173 to 175 (from the 2026-11-30 call).
+
+**176. Drop-ins: when can parents start asking for them? Members and non-members get the same access.**
+*Default: from the non-member opening time you set for that day's session, for everyone. Status: open.*
+
+**177. If you decline a drop-in date, may the parent ask for that same date again?**
+*Default: no. They can ask for other dates. Status: open.*
+
+**178. A child has drop-ins booked on, say, Mondays, then the parent signs them up for all the Mondays. What happens to the drop-ins?**
+*Default: the drop-ins still to come are canceled, since the sign-up covers them; a drop-in already played is still charged. Status: open.*
+
+**179. "Can't Attend": until when can a parent tell you, and can they take it back?**
+*Default: until the class starts, and it cannot be taken back. It never changes the price. Status: open.*
+
+**180. Joining late: until when can a parent sign up for a session, and what do they pay?**
+*Default: until the last class starts, at the full price; you lower it for that child if you want (for example after the first two weeks). Status: open.*
+
+**181. A parent who does not play has no player profile of their own. Should their children get member prices if the family are FXE members?**
+*Default: no. Member prices go to children whose parent's own profile is marked member, so such a parent would need you to set them up as a member player. Status: open.*
+
+**182. Members mark themselves member when they sign up, and you correct it on their profile. That choice now also sets their children's prices. Fine?**
+*Default: yes, as today; your correction moves the children's unpaid sign-ups to the right price. Status: open.*
+
+**183. Must a parent have a card saved to sign up for a whole session, as for a drop-in?**
+*Default: yes, since you charge that card. Status: open.*
+
+**184. Elite days work like the adult clinics. That means after Friday noon every child goes on the Waitlist, members' children too, and a non-member's child is never in automatically, only when you move them in. Is that what you want for Elite?**
+*Default: yes, exactly as the adults. Status: open.*
+
+**185. Juniors money and Foxcroft's share: should the board report include winter sessions and drop-ins?**
+*Default: no, juniors stay out of that report until you say. Status: open.*
+
+**186. Notifications for juniors: what should a parent get when a sign-up goes through, and when you approve or decline a drop-in? Your words, as for the adult ones.**
+*Default: no notification until you send the wording; the parent sees the status in the app. Status: open.*
+
+**187. A drop-in's price: if you change a session's drop-in price after a parent has asked but before you approve, which price?**
+*Default: the price the parent saw when they asked. You can still change one child's price yourself. Status: open.*
 
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 

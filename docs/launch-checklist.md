@@ -55,15 +55,16 @@ How this file works, so it can be trusted:
   released 2026-11-18, 7 ratings
   (`curl "https://itunes.apple.com/lookup?bundleId=com.fxetennis.app"`,
   2026-11-27).
-- **Hosted:** 95 migrations applied from `main`, plus the three in PR #153
-  that were pushed before it merged, newest `20261125000001` (the double-105
+- **Hosted:** `main`'s migrations through `20261127000002`, plus the three in PR #153
+  that were pushed before it merged (juniors phase 2's three, `20261201000001` to
+  `20261201000003`, are not pushed), newest `20261125000001` (the double-105
   rule switched off) (`scripts/live-status.sh`, 2026-11-27). **Payments live** since
   2026-10-14: 522 charges succeeded, 3 refunds, 1 failed, none stuck at
   Processing; 409 member accounts, 289 with a saved card. Push: 1150 of 1216
   delivered in 14 days, 367 devices. 12 clinics published through
   2026-12-04 (read-only query). The double-105 rule is off and the level
   check goes back on with `20261127000002` (`app_settings`, J3).
-- **Tests:** 63 SQL probes plus 23 shell probes, 337 unit tests, 29
+- **Tests:** 69 SQL probes plus 25 shell probes, 337 unit tests, 29
   XCUITests, 87 browser tests (`scripts/check-doc-claims.sh`, 2026-11-12).
   The UI suite runs on GitHub against `fxe-ci` on every PR that touches the
   app (section F).
@@ -173,7 +174,7 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-11-12 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 63 probes plus 23 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 69 probes plus 25 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 94 checks as of 2026-09-28 | real Stripe behaviour: one live charge and refund, 2026-10-14 (A10) |
 | Push pipeline against a mock APNs | every PR | 57 checks as of 2026-09-28 | real APNs delivering since 2026-11-05 (C3) |
 | Web admin browser tests (Playwright, real sign-in) | every PR | 87 | a cold-start flake after a local reset (backlog) |
