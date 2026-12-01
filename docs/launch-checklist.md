@@ -66,7 +66,7 @@ How this file works, so it can be trusted:
   are both off (`app_settings`, J3; the level check on 2026-11-27 and off
   again 2026-11-30).
 - **Tests:** 68 SQL probes plus 27 shell probes, 345 unit tests, 29
-  XCUITests, 89 browser tests (`scripts/check-doc-claims.sh`, 2026-11-12).
+  XCUITests, 100 browser tests (`scripts/check-doc-claims.sh`, 2026-11-12).
   The UI suite runs on GitHub against `fxe-ci` on every PR that touches the
   app (section F).
 - **Waiting on others:** Tara: questions 136 and 142 (J3), the winter
@@ -178,7 +178,7 @@ observer.
 | SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 68 probes plus 27 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 94 checks as of 2026-09-28 | real Stripe behaviour: one live charge and refund, 2026-10-14 (A10) |
 | Push pipeline against a mock APNs | every PR | 57 checks as of 2026-09-28 | real APNs delivering since 2026-11-05 (C3) |
-| Web admin browser tests (Playwright, real sign-in) | every PR | 89 | a cold-start flake after a local reset (backlog) |
+| Web admin browser tests (Playwright, real sign-in) | every PR | 100 | a cold-start flake after a local reset (backlog) |
 | Swift unit tests (pure logic) | every PR | 345 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 162 targets as of 2026-10-11, including a browser preflight to each function the web admin calls | only the signed-out side |
 | XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 34 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 26 and 18 (`scripts/check-ui-test-record.sh`); iOS 17 dropped 2026-10-30 |
