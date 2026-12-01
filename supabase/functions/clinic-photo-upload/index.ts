@@ -26,7 +26,7 @@ import { admin, json } from "../_shared/supabase.ts";
 import { withCors } from "../_shared/cors.ts";
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { stripJpegMetadata } from "./jpeg.ts";
-import { readAtMost } from "./body.ts";
+import { discardBody, readAtMost } from "./body.ts";
 
 const MAX_STORED = 1024 * 1024;
 const MAX_BODY = 2 * 1024 * 1024;
@@ -57,7 +57,7 @@ async function handle(req: Request): Promise<Response> {
   if (!row) return json({ error: "no_such_clinic" }, 404);
 
   const declared = Number(req.headers.get("Content-Length") ?? "0");
-  if (declared > MAX_BODY) return json({ error: "too_large" }, 413);
+  if (declared > MAX_BODY) { await discardBody(req); return json({ error: "too_large" }, 413); }
   const raw = await readAtMost(req, MAX_BODY);
   if (!raw) return json({ error: "too_large" }, 413);
 
