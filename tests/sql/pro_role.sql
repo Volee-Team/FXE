@@ -492,7 +492,11 @@ begin
                              -- Every pro is TOLD of Tara's clinic messages
                              -- (20261130000004) and her cancels (20261130000007);
                              -- a notice, no power.
-                             'send_clinic_message', 'cancel_clinic')
+                             'send_clinic_message', 'cancel_clinic',
+                             -- The pros' board and its photos (20261202000001):
+                             -- read only, what a pro is already told of;
+                             -- clinic_photos.sql checks both ways.
+                             'pro_board_messages', 'pro_clinic_messages', 'can_read_clinic_photo')
     union all
     select 'policy ' || pol.tablename || '.' || pol.policyname
       from pg_policies pol

@@ -425,6 +425,18 @@ verify_jwt = true
 [functions.admin-reset-link]
 verify_jwt = true
 
+# Tara's photos for a clinic's message board (20261202000001). The JWT is
+# required and the function also asks is_admin() as the caller; it strips
+# the photo's metadata (GPS) and writes it with the service role.
+[functions.clinic-photo-upload]
+verify_jwt = true
+
+# The nightly removal of photos 90 days after their clinic ends. Called by
+# the retention job with the service role key, which the function compares
+# with the injected one itself, so the gateway's JWT check is off.
+[functions.clinic-photo-purge]
+verify_jwt = false
+
 # Tara opens the review page from a text message and has no account, so the
 # request carries no JWT. The token in the body is the credential; the function
 # checks it against review_links.

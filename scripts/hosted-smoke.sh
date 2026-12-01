@@ -26,7 +26,7 @@ KEY="${SUPABASE_ANON_KEY:-$(grep -o 'sb_publishable_[A-Za-z0-9_-]*' "$(dirname "
 [ -n "$KEY" ] || { echo "no publishable key found"; exit 2; }
 
 RELATIONS="clinics registrations players accounts player_notes clinic_templates payments devices notifications app_settings waivers waiver_acceptances card_consents review_links review_responses reset_links_issued calendar_feeds app_link_visits app_diagnostics admin_settings late_requests clinic_messages clinic_message_recipients news_posts news_reads clinics_public my_registrations my_clinic_messages my_news my_past_clinics clinics_admin templates_admin registrations_admin payments_ledger revenue_by_clinic"
-EDGE="delete-account stripe-charge stripe-setup-intent push admin-reset-link stripe-payouts"
+EDGE="delete-account stripe-charge stripe-setup-intent push admin-reset-link stripe-payouts clinic-photo-upload clinic-photo-purge"
 # Edge functions that take no JWT on purpose, each with its own credential and
 # a refusal that is not 401: review-submit (the link token; 400/404 without
 # one) and stripe-webhook (Stripe's signature; 400 bad_signature). Their
@@ -36,7 +36,7 @@ EDGE="delete-account stripe-charge stripe-setup-intent push admin-reset-link str
 EDGE_EXEMPT="review-submit stripe-webhook calendar-feed app-visit"
 # Called from the web admin or the members' website in a browser, so they
 # need CORS (_shared/cors.ts).
-BROWSER_EDGE="review-submit stripe-charge admin-reset-link stripe-payouts stripe-setup-intent delete-account"
+BROWSER_EDGE="review-submit stripe-charge admin-reset-link stripe-payouts stripe-setup-intent delete-account clinic-photo-upload"
 
 bad=0; n=0
 check() {  # kind name code
@@ -71,6 +71,13 @@ done < "$(dirname "$0")/hosted-smoke-functions.txt"
 n=$((n+1))
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/rpc/register_for_clinic" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}')
 check rpc "register_for_clinic/2" "$code"
+# The call the 1.0.x apps and the website make to send a clinic message,
+# with the three arguments it had before photos (20261202000001 added
+# p_photo_paths with a default). The generated list sends all four, so
+# without this line a hosted function that lost the default would pass.
+n=$((n+1))
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/rpc/send_clinic_message" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{"p_audience":"x","p_body":"x","p_clinic":"00000000-0000-0000-0000-000000000000"}')
+check rpc "send_clinic_message/3" "$code"
 for e in $EDGE; do
   code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/functions/v1/$e" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
   check edge "$e" "$code"

@@ -195,7 +195,7 @@ jobs:
   # tests/sql/app_diagnostics.sql (a minute either side of 24 hours, a day
   # either side of 90 days).
   retention:
-    name: Retention purges (card consents, crash reports)
+    name: Retention purges (card consents, crash reports, clinic photos)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -231,3 +231,25 @@ jobs:
           fi
           r=$(psql "$DB_URL" -AtF ' ' -c "select unlinked, deleted from public.purge_app_diagnostics();")
           echo "Crash reports unlinked (older than 24 hours) and deleted (older than 90 days): $r"
+      # Clinic photos go 90 days after their clinic ends (20261202000001; John,
+      # 2026-12-01). Through the Storage API, never a SQL delete, so the file
+      # goes with its row: the clinic-photo-purge function does it with the
+      # service role key, which it compares with its own. The message and its
+      # photo_paths stay. Pinned by tests/photos/run.sh (f).
+      - name: Remove clinic photos 90 days after their clinic
+        env:
+          SERVICE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ -z "$SERVICE_KEY" ]; then
+            echo "SUPABASE_SERVICE_ROLE_KEY not set; skipping the photo purge."
+            exit 0
+          fi
+          out=$(curl -s -w ' %{http_code}' -X POST https://amnaxvznkadkgzdxzegw.supabase.co/functions/v1/clinic-photo-purge \
+                -H "Authorization: Bearer $SERVICE_KEY")
+          code=${out##* }
+          echo "Clinic photos purge: ${out% *} (HTTP $code)"
+          if [ "$code" = "404" ]; then
+            echo "clinic-photo-purge is not deployed yet; nothing to do."
+            exit 0
+          fi
+          [ "$code" = "200" ]
