@@ -417,7 +417,11 @@ begin
                              -- A parent reads their own child's waiver status,
                              -- Tara any child's (decision 0061);
                              -- juniors_family.sql checks the pro, a member and Tara.
-                             'child_waiver_status')
+                             'child_waiver_status',
+                             -- Who reads a clinic photo: Tara, or whoever sees
+                             -- the message on their board (20261202000001);
+                             -- clinic_photos.sql checks the pro sees none.
+                             'can_read_clinic_photo')
        and has_function_privilege('authenticated', p.oid, 'EXECUTE')
      order by p.proname
   loop

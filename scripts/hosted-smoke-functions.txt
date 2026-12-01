@@ -66,6 +66,7 @@ audience_open_to	{"p_audience":"x","p_gender":"x"}
 back_to_back_105_opens_at	{"p_a":"2026-01-01T00:00:00Z","p_b":"2026-01-01T00:00:00Z"}
 board_share_percent	{}
 calendar_feed_events	{"p_token":"x"}
+can_read_clinic_photo	{"p_name":"x"}
 cancel_clinic	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_message":"x"}
 cancel_cutoff_hours	{}
 cancel_invitation	{"p_registration":"00000000-0000-0000-0000-000000000000"}
@@ -154,7 +155,7 @@ resolve_late_request	{"p_approve":false,"p_request":"00000000-0000-0000-0000-000
 respond_to_invitation	{"p_accept":false,"p_registration":"00000000-0000-0000-0000-000000000000"}
 revenue_summary	{"p_from":"2026-01-01T00:00:00Z","p_to":"2026-01-01T00:00:00Z"}
 search_players	{"p_include_inactive":false,"p_query":"x"}
-send_clinic_message	{"p_audience":"x","p_body":"x","p_clinic":"00000000-0000-0000-0000-000000000000"}
+send_clinic_message	{"p_audience":"x","p_body":"x","p_clinic":"00000000-0000-0000-0000-000000000000","p_photo_paths":[]}
 service_week_start	{"p_starts_at":"2026-01-01T00:00:00Z"}
 set_my_gender	{"p_gender":"x","p_player":"00000000-0000-0000-0000-000000000000"}
 set_my_registration_note	{"p_note":"x","p_registration":"00000000-0000-0000-0000-000000000000"}

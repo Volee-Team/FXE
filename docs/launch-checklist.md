@@ -65,7 +65,7 @@ How this file works, so it can be trusted:
   2026-12-04 (read-only query). The double-105 rule and the level check
   are both off (`app_settings`, J3; the level check on 2026-11-27 and off
   again 2026-11-30).
-- **Tests:** 67 SQL probes plus 26 shell probes, 345 unit tests, 29
+- **Tests:** 68 SQL probes plus 26 shell probes, 345 unit tests, 29
   XCUITests, 89 browser tests (`scripts/check-doc-claims.sh`, 2026-11-12).
   The UI suite runs on GitHub against `fxe-ci` on every PR that touches the
   app (section F).
@@ -175,7 +175,7 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-11-12 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 67 probes plus 26 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 68 probes plus 26 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 94 checks as of 2026-09-28 | real Stripe behaviour: one live charge and refund, 2026-10-14 (A10) |
 | Push pipeline against a mock APNs | every PR | 57 checks as of 2026-09-28 | real APNs delivering since 2026-11-05 (C3) |
 | Web admin browser tests (Playwright, real sign-in) | every PR | 89 | a cold-start flake after a local reset (backlog) |
