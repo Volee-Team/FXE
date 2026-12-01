@@ -91,6 +91,9 @@ struct ClinicAdmin: Codable, Identifiable, Sendable {
     /// Charge half (rain) is on (decision 0053). Read on the clinic page only
     /// (AdminRepository.clinic); the list does not ask for it.
     var rainHalf: Bool? = nil
+    /// Private (decision 0062): listed only to who she invites or adds.
+    /// Optional, so a server from before 20261130000003 still decodes.
+    var isPrivate: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, audience, category, status
@@ -100,6 +103,7 @@ struct ClinicAdmin: Codable, Identifiable, Sendable {
         case memberPriceCents = "member_price_cents"
         case nonmemberPriceCents = "nonmember_price_cents"
         case rainHalf = "rain_half"
+        case isPrivate = "is_private"
     }
 
     var isCanceled: Bool { status == "canceled" }
@@ -251,10 +255,13 @@ enum AdminRepository {
 
     /// Every clinic, soonest first, including drafts. Returns zero rows to a
     /// non-admin because `clinics_admin` is `where is_admin()`.
+    /// Every column (`*`), so the Private chip's `is_private` arrives when
+    /// the server has it and a server without it still answers: naming a
+    /// column it lacks would fail the whole list.
     static func allClinics() async throws -> [ClinicAdmin] {
         try await supabase
             .from("clinics_admin")
-            .select("id,name,audience,category,starts_at,ends_at,status,internal_capacity,member_price_cents,nonmember_price_cents")
+            .select("*")
             .order("starts_at", ascending: true)
             .execute()
             .value
@@ -550,6 +557,27 @@ enum AdminRepository {
         try await supabase
             .rpc("admin_message_player", params: P(p_player: player, p_body: body, p_clinic: clinic))
             .execute()
+    }
+
+    /// Everyone on the app, or only members, or only non-members
+    /// (admin_message_everyone, 20261130000006). John, 2026-11-30. A
+    /// notification to each account, once; returns how many were told.
+    static func messageEveryone(_ audience: EveryoneAudience, body: String) async throws -> Int {
+        struct P: Encodable { let p_audience: String; let p_body: String }
+        return try await supabase
+            .rpc("admin_message_everyone", params: P(p_audience: audience.rawValue, p_body: body))
+            .execute()
+            .value
+    }
+
+    /// How many accounts Message everyone would reach, for the confirmation
+    /// (admin_everyone_count). The same rule the send uses.
+    static func everyoneCount(_ audience: EveryoneAudience) async throws -> Int {
+        struct P: Encodable { let p_audience: String }
+        return try await supabase
+            .rpc("admin_everyone_count", params: P(p_audience: audience.rawValue))
+            .execute()
+            .value
     }
 
     /// Invite anyone, not only the Waitlist (admin_invite_player,

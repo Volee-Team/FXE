@@ -206,6 +206,9 @@ table.signups th { font-weight: 600; color: #6E6552; }
 
     <div id="tab-players" role="tabpanel" class="hide">
     <h2>Players</h2>
+    <!-- John, 2026-11-30: Tara messages everyone on the app at once, or
+         members or non-members only (admin_message_everyone). -->
+    <p style="margin:0 0 10px"><button type="button" class="primary" id="open-messageeveryone">Message everyone</button></p>
     <div class="card">
       <div class="row">
         <input id="p-query" class="grow" placeholder="Search by name" aria-label="Search players by name">
@@ -532,6 +535,33 @@ table.signups th { font-weight: 600; color: #6E6552; }
     <span class="grow"></span>
     <button type="button" id="messageplayer-cancel">Cancel</button>
     <button type="button" class="primary" id="messageplayer-send">Send</button>
+  </div>
+</dialog>
+
+<!-- Everyone on the app, or members or non-members only
+     (admin_message_everyone, 20261130000006; John, 2026-11-30). A
+     notification to each account, once, nothing kept on a clinic. The first
+     Send reads it back with how many it reaches (admin_everyone_count). The
+     phone's MessageEveryoneSheet. -->
+<dialog id="messageeveryone">
+  <h3 style="margin-top:0">Message everyone</h3>
+  <label for="me-audience">To</label>
+  <select id="me-audience">
+    <option value="everyone">Everyone</option>
+    <option value="members">Members</option>
+    <option value="nonmembers">Non-members</option>
+  </select>
+  <p id="me-saved-label" class="muted" style="margin:10px 0 4px">Saved</p>
+  <div id="me-saved" class="saved-list" role="group" aria-labelledby="me-saved-label"></div>
+  <label for="me-body">Message</label>
+  <textarea id="me-body" rows="5"></textarea>
+  <button type="button" class="small" id="me-save" style="margin-top:8px">Save this message</button>
+  <div id="messageeveryone-recap" class="recap hide" aria-live="polite"></div>
+  <div id="messageeveryone-msg"></div>
+  <div class="row" style="margin-top:14px">
+    <span class="grow"></span>
+    <button type="button" id="messageeveryone-cancel">Cancel</button>
+    <button type="button" class="primary" id="messageeveryone-send">Send</button>
   </div>
 </dialog>
 
@@ -1534,7 +1564,7 @@ async function loadClinics() {
       <div class="row">
         <span class="grow"><span class="name">${esc(c.name)}</span><br>
           <span class="muted">${fmtDate(c.starts_at)}<br>${c.duration_minutes} min,
-          <span data-price-line="${c.id}">${priceLine(c)}</span></span>${c.rain_half ? ` <span class="chip rain" data-rain-chip="${c.id}">Rain: half price</span>` : ""}${c.status !== "canceled" && new Date(c.ends_at) < new Date() ? ` <span class="chip done" data-completed="${c.id}">Completed</span>` : ""}</span>
+          <span data-price-line="${c.id}">${priceLine(c)}</span></span>${c.rain_half ? ` <span class="chip rain" data-rain-chip="${c.id}">Rain: half price</span>` : ""}${c.is_private ? ` <span class="chip guest" data-private-chip="${c.id}">Private</span>` : ""}${c.status !== "canceled" && new Date(c.ends_at) < new Date() ? ` <span class="chip done" data-completed="${c.id}">Completed</span>` : ""}</span>
         <span class="muted" data-taken="${c.id}">${group("in").length + guests.length}/${c.internal_capacity}</span>
         <button class="small" data-edit="${c.id}">Edit</button>
         <button class="small" data-message="${c.id}">Message</button>
@@ -1545,6 +1575,7 @@ async function loadClinics() {
         ${c.status !== "canceled" ? `<button class="small" data-price="${c.id}">Change price</button>` : ""}
         ${c.status !== "canceled" ? `<button class="small" data-rain="${c.id}" data-on="${c.rain_half ? "" : "1"}">${c.rain_half ? "Back to full price" : "Charge half (rain)"}</button>` : ""}
         ${c.status !== "canceled" ? `<a class="button small" href="sheet.html?clinic=${c.id}" target="_blank" rel="noopener">Court sheet</a>` : ""}
+        ${c.status !== "canceled" ? `<label class="muted" style="display:inline-flex;align-items:center;gap:6px;margin:0"><input type="checkbox" data-private="${c.id}"${c.is_private ? " checked" : ""} style="width:auto;margin:0"> Private: only people you invite or add see it</label>` : ""}
         ${zelleOn && unpaidIn(c).length ? `<button class="small" data-remind="${c.id}" data-n="${unpaidIn(c).length}">Remind unpaid (${unpaidIn(c).length})</button>` : ""}
         ${c.status === "draft" ? `<button class="small primary" data-publish="${c.id}">Publish</button>` : ""}
         ${c.status !== "canceled" ? `<button class="small" data-cancelclinic="${c.id}">Cancel clinic</button>` : `<span class="chip canceled">Canceled</span>`}
@@ -1605,6 +1636,19 @@ document.addEventListener("change", async (e) => {
     if (error) throw error;
     await loadClinics();
   } catch (err) { note($("msg"), friendly(err)); sel.disabled = false; }
+});
+
+// Private (decision 0062, Tara 2026-11-23: "private events/clinics and allow
+// me to privately invite people to that clinic"): listed only to who she
+// invites or adds. Switching tells nobody, so no question first.
+document.addEventListener("change", async (e) => {
+  const box = e.target.closest("input[data-private]"); if (!box) return;
+  box.disabled = true;
+  try {
+    const { error } = await sb.rpc("admin_set_clinic_private", { p_clinic: box.dataset.private, p_private: box.checked });
+    if (error) throw error;
+    await loadClinics();
+  } catch (err) { note($("msg"), friendly(err)); box.checked = !box.checked; box.disabled = false; }
 });
 
 // A guest's court, the same five courts (admin_set_guest_court).
@@ -2552,6 +2596,40 @@ $("messageplayer-send").onclick = async () => {
   finally { btn.disabled = false; }
 };
 
+// Message everyone, from the Players tab. The recap names who and how many;
+// a count that fails to load leaves the number out ("To everyone:").
+const EVERYONE_WHO = { everyone: "everyone", members: "members", nonmembers: "non-members" };
+$("open-messageeveryone").onclick = () => {
+  $("me-audience").value = "everyone"; $("me-body").value = "";
+  note($("messageeveryone-msg"), ""); unrecap("messageeveryone");
+  $("messageeveryone").showModal();
+};
+$("messageeveryone-cancel").onclick = () => $("messageeveryone").close();
+$("me-body").addEventListener("input", () => unrecap("messageeveryone"));
+$("me-audience").addEventListener("change", () => unrecap("messageeveryone"));
+$("messageeveryone-send").onclick = async () => {
+  const btn = $("messageeveryone-send");
+  const audience = $("me-audience").value;
+  const body = $("me-body").value.trim();
+  btn.disabled = true;
+  try {
+    if (!body) throw new Error("Write a message first.");
+    if (btn.dataset.recapped !== "1") {
+      const { data, error } = await sb.rpc("admin_everyone_count", { p_audience: audience });
+      const who = EVERYONE_WHO[audience];
+      recapFirst("messageeveryone", error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`, body);
+      return;
+    }
+    const { error } = await sb.rpc("admin_message_everyone", { p_audience: audience, p_body: body });
+    if (error) throw error;
+    unrecap("messageeveryone");
+    $("messageeveryone").close();
+  } catch (err) {
+    note($("messageeveryone-msg"), friendly(err));
+  }
+  finally { btn.disabled = false; }
+};
+
 wireSavedMessages(sb, {
   dialog: $("message"), box: $("m-body"), list: $("m-saved"), save: $("m-save"),
   say: (text) => note($("message-msg"), text), friendly,
@@ -2559,6 +2637,10 @@ wireSavedMessages(sb, {
 wireSavedMessages(sb, {
   dialog: $("messageplayer"), box: $("mp-body"), list: $("mp-saved"), save: $("mp-save"),
   say: (text) => note($("messageplayer-msg"), text), friendly, idPrefix: "mp-saved-",
+});
+wireSavedMessages(sb, {
+  dialog: $("messageeveryone"), box: $("me-body"), list: $("me-saved"), save: $("me-save"),
+  say: (text) => note($("messageeveryone-msg"), text), friendly, idPrefix: "me-saved-",
 });
 
 $("forgot").onclick = async () => {

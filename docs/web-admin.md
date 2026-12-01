@@ -41,7 +41,9 @@ dispute alerts and the board report on the Money tab; Reset link and Review
 links on the Players tab; and since November the Sign-ups tab, level
 approvals and Tara's rating and gender, Invite player and Message one player
 (0051), guests (0052), Change price and Charge half (0053), Set price and the
-105 rounds (0054). `docs/architecture.md` section 8 has the detail.
+105 rounds (0054). **Message everyone** at the top of the Players tab
+(everyone, members or non-members, read back with how many before it goes;
+`admin_message_everyone`, 20261130000006). `docs/architecture.md` section 8 has the detail.
 **Date:** 2026-08-02
 **Decision owner:** Alex
 **Approved by:** Tara (split admin surface, per `docs/archive/for-tara.md` question 1)

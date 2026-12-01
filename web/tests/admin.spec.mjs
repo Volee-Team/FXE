@@ -1059,6 +1059,54 @@ test.describe("Tara's next update (2026-11-06)", () => {
     }
   });
 
+  // John, 2026-11-30: everyone on the app, or members or non-members only.
+  // The server's rule is pinned by tests/sql/message_everyone.sql; this is
+  // the button, the recap with its number, and the rows a send writes.
+  test("Message everyone reads back who and how many, then tells each member once", async ({ page, request }) => {
+    const db = service(request);
+    const stamp = `Playwright everyone ${Date.now()}`;
+    const enc = encodeURIComponent(stamp);
+    try {
+      await signIn(page, TARA);
+      await page.getByRole("tab", { name: "Players" }).click();
+      await page.getByRole("button", { name: "Message everyone" }).click();
+      const dialog = page.locator("dialog#messageeveryone");
+      await expect(dialog).toBeVisible();
+      const to = dialog.getByLabel("To", { exact: true });
+      await expect(to).toHaveValue("everyone");
+      await expect(to.locator("option")).toHaveText(["Everyone", "Members", "Non-members"]);
+      await dialog.getByLabel("Message", { exact: true }).fill(stamp);
+      await dialog.getByRole("button", { name: "Send" }).click();
+      const recap = dialog.locator("#messageeveryone-recap");
+      await expect(recap).toContainText(new RegExp(`To everyone \\(\\d+ people\\):\\n\\n${stamp}`));
+      // Another choice takes it back to Send, and the recap follows it.
+      await to.selectOption({ label: "Members" });
+      await expect(dialog.getByRole("button", { name: "Yes, send" })).toHaveCount(0);
+      await expect(recap).toBeHidden();
+      await dialog.getByRole("button", { name: "Send" }).click();
+      await expect(recap).toContainText(new RegExp(`To members \\(\\d+ people\\):\\n\\n${stamp}`));
+      const shown = Number((await recap.textContent()).match(/\((\d+) people\)/)[1]);
+      // Nothing goes until she has read it back.
+      expect(await db.get(`notifications?body=eq.${enc}&select=id`)).toEqual([]);
+      await dialog.getByRole("button", { name: "Yes, send" }).click();
+      await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+      const rows = await db.get(`notifications?body=eq.${enc}&select=account_id,type,entity_type,entity_id`);
+      expect(rows.length).toBe(shown);
+      expect(new Set(rows.map(r => r.account_id)).size).toBe(shown);
+      // Maria, a seeded member, once, naming her own player; Rob, a
+      // non-member, and Tara, the sender, not at all.
+      expect(rows.filter(r => r.account_id === MARIA_ACCT))
+        .toEqual([{ account_id: MARIA_ACCT, type: "clinic_message", entity_type: "player", entity_id: MARIA_P }]);
+      expect(rows.filter(r => r.account_id === ROB_ACCT)).toEqual([]);
+      expect(rows.filter(r => r.account_id === "11111111-1111-1111-1111-111111111111")).toEqual([]);
+      // A notification only: nothing is kept on any clinic.
+      expect(await db.get(`clinic_messages?body=eq.${enc}&select=id`)).toEqual([]);
+    } finally {
+      await db.del(`notifications?body=eq.${enc}`);
+    }
+  });
+
   test("Invite player invites someone not on the Waitlist and marks who is already on the clinic", async ({ page, request }) => {
     const db = service(request);
     const clinic = await db.insert("clinics", futureClinic("Browser Invite Clinic", 8));
@@ -1583,6 +1631,56 @@ test.describe("one player's price and the 105 rounds", () => {
     } finally {
       await cleanup(db, c105);
       await cleanup(db, plain);
+    }
+  });
+});
+
+// Decision 0062. Tara, 2026-11-23: "private events/clinics and allow me to
+// privately invite people to that clinic for payment". The switch on the
+// card, the chip beside the name, and what a member who is not on it sees
+// (the database decides that; tests/sql/private_clinics.sql pins the rest).
+test.describe("private clinics", () => {
+  test("the Private switch hides the clinic from members not on it, and the card says so", async ({ page, request }) => {
+    const db = service(request);
+    const env = stackEnv();
+    const clinic = await db.insert("clinics", {
+      name: "Browser Private Event", audience: "coed", category: "Clinic", description: "browser test",
+      starts_at: daysAgo(-2), ends_at: daysAgo(-2, 1),
+      member_opens_at: daysAgo(3), public_opens_at: daysAgo(2),
+      internal_capacity: 8, status: "published", duration_minutes: 60,
+    });
+    // What Ken, a member who is not on it, is listed.
+    const ken = await (await request.post(`${env.API_URL}/auth/v1/token?grant_type=password`,
+      { headers: { apikey: env.ANON_KEY }, data: { email: "ken@fxe.test", password: "password" } })).json();
+    const kenSees = async () => (await (await request.get(`${env.API_URL}/rest/v1/clinics_public?id=eq.${clinic.id}&select=id`,
+      { headers: { apikey: env.ANON_KEY, Authorization: `Bearer ${ken.access_token}` } })).json()).length;
+    try {
+      await signIn(page, TARA);
+      const card = page.locator("#clinics .card", { hasText: "Browser Private Event" });
+      const chip = card.locator(`[data-private-chip="${clinic.id}"]`);
+      const box = card.getByLabel("Private: only people you invite or add see it");
+      await expect(box).not.toBeChecked({ timeout: 15_000 });
+      await expect(chip).toHaveCount(0);
+      expect(await kenSees()).toBe(1);
+
+      await box.check();
+      await expect(chip).toHaveText("Private", { timeout: 15_000 });
+      await expect(box).toBeChecked();
+      expect((await db.get(`clinics?id=eq.${clinic.id}&select=is_private`))[0].is_private).toBe(true);
+      expect(await kenSees()).toBe(0);
+      // Switching tells nobody.
+      expect(await db.get(`notifications?entity_id=eq.${clinic.id}&select=id`)).toEqual([]);
+
+      // Still there after a reload: the page reads it from the server.
+      await page.reload();
+      await expect(chip).toHaveText("Private", { timeout: 15_000 });
+
+      await box.uncheck();
+      await expect(chip).toHaveCount(0, { timeout: 15_000 });
+      expect((await db.get(`clinics?id=eq.${clinic.id}&select=is_private`))[0].is_private).toBe(false);
+      expect(await kenSees()).toBe(1);
+    } finally {
+      await db.del(`clinics?id=eq.${clinic.id}`);
     }
   });
 });
