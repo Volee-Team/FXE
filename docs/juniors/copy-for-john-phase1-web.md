@@ -1,5 +1,7 @@
 # Juniors phase 1 on the websites: new wording for John to sign off (2026-11-18)
 
+**Approved by John 2026-11-30 ("juniors wording ok"), every row as written; on the app, `Age 8 · Waiver needed` became `Age 8, waiver needed` (decision 0034, no dots).**
+
 John, 2026-11-16: *"I will sign off on new wording."* (hard rule 13). This is
 every word the juniors phase 1 web branch puts in front of a person. The
 members' site rows are what a parent reads. The laptop rows are what Tara
