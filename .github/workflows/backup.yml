@@ -244,13 +244,25 @@ jobs:
       # means the function is not deployed yet (nothing to do); 401 means it
       # is, and then a missing secret fails the job.
       - name: Remove clinic photos 90 days after their clinic
+        # Runs even if an earlier retention step failed: a missed night of
+        # this one is a broken promise to members (90 days, John 2026-12-01).
+        if: always()
         env:
           PURGE_TOKEN: ${{ secrets.PHOTO_PURGE_TOKEN }}
         run: |
-          URL=https://amnaxvznkadkgzdxzegw.supabase.co/functions/v1/clinic-photo-purge
-          probe=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL")
+          BASE=https://amnaxvznkadkgzdxzegw.supabase.co/functions/v1
+          URL=$BASE/clinic-photo-purge
+          probe=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' -X POST "$URL") \
+            || { echo "clinic-photo-purge did not answer."; exit 1; }
           if [ "$probe" = "404" ]; then
-            echo "clinic-photo-purge is not deployed yet; nothing to do."
+            # Not deployed is fine only while uploads are not deployed either.
+            up=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' -X POST "$BASE/clinic-photo-upload") \
+              || { echo "clinic-photo-upload did not answer."; exit 1; }
+            if [ "$up" != "404" ]; then
+              echo "clinic-photo-upload is deployed but clinic-photo-purge is not: photos are not being removed."
+              exit 1
+            fi
+            echo "Clinic photos are not deployed yet; nothing to do."
             exit 0
           fi
           if [ "$probe" != "401" ]; then
@@ -261,7 +273,8 @@ jobs:
             echo "clinic-photo-purge is deployed but the PHOTO_PURGE_TOKEN secret is not set: photos are not being removed."
             exit 1
           fi
-          out=$(curl -s -w ' %{http_code}' -X POST "$URL" -H "Authorization: Bearer $PURGE_TOKEN")
+          out=$(curl -s --max-time 120 -w ' %{http_code}' -X POST "$URL" -H "Authorization: Bearer $PURGE_TOKEN") \
+            || { echo "clinic-photo-purge did not answer."; exit 1; }
           code=${out##* }
           echo "Clinic photos purge: ${out% *} (HTTP $code)"
           [ "$code" = "200" ]

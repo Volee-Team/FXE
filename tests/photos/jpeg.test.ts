@@ -54,6 +54,12 @@ Deno.test("everything after the first EOI goes (MPF's second image)", () => {
   assertEquals(stripJpegMetadata(input), B(...SOI, ...SOS, 0x01, ...EOI));
 });
 
+Deno.test("bytes after the EOI are dropped, not refused (padding, a camera trailer)", () => {
+  // Zero padding, then a trailer ending "SEFT" as a Samsung original's does.
+  const input = B(...SOI, ...SOS, 0x01, ...EOI, 0x00, 0x00, 0x00, 0x53, 0x45, 0x46, 0x54);
+  assertEquals(stripJpegMetadata(input), B(...SOI, ...SOS, 0x01, ...EOI));
+});
+
 Deno.test("broken files are refused", () => {
   assertEquals(stripJpegMetadata(B(0x89, 0x50, 0x4e, 0x47)), null);                 // PNG
   assertEquals(stripJpegMetadata(B(...SOI, ...SOS, 0x01)), null);                    // no EOI

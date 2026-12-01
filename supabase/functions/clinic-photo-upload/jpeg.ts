@@ -50,7 +50,10 @@ function plainJfif(b: Uint8Array, i: number, len: number): boolean {
 
 export function stripJpegMetadata(b: Uint8Array): Uint8Array | null {
   const n = b.length;
-  if (n < 4 || b[0] !== 0xff || b[1] !== SOI || b[n - 2] !== 0xff || b[n - 1] !== EOI) return null;
+  // Only the start is checked here: the loop below needs an EOI and stops at
+  // the first, so bytes after it (padding, a camera's trailer) are dropped
+  // rather than refused (review 2026-12-01).
+  if (n < 4 || b[0] !== 0xff || b[1] !== SOI) return null;
   const out = new Uint8Array(n);
   let o = 0;
   const copy = (from: number, to: number) => { out.set(b.subarray(from, to), o); o += to - from; };
