@@ -59,7 +59,9 @@ final class JuniorsFlowUITests: XCTestCase {
         let row = app.buttons.matching(identifier: "children.row").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "The new child was not listed")
         XCTAssertTrue(row.label.contains("Sam Tester"), "Row was '\(row.label)'")
-        XCTAssertTrue(row.label.contains("Waiver needed"), "Row was '\(row.label)'")
+        // After the age the waiver reads in lower case ("Age 9, waiver needed",
+        // John's wording, 2026-11-30).
+        XCTAssertTrue(row.label.contains(", waiver needed"), "Row was '\(row.label)'")
         XCTAssertEqual(try stack.count("players?account_id=eq.\(parentAccount)&kind=eq.junior&is_active=eq.true"), 1,
                        "the database agrees: one child on Priya's account")
 
@@ -120,7 +122,7 @@ final class JuniorsFlowUITests: XCTestCase {
 
         let row = app.buttons.matching(identifier: "children.row").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: 15), "The new child was not listed")
-        XCTAssertTrue(row.label.contains("Waiver not available yet"), "Row was '\(row.label)'")
+        XCTAssertTrue(row.label.contains(", waiver not available yet"), "Row was '\(row.label)'")
         row.tap()
 
         XCTAssertTrue(app.staticTexts["child.waiverNotAvailable"].waitForExistence(timeout: 15),
