@@ -1,5 +1,7 @@
 # Juniors phase 1, the app: new wording for John to sign off (2026-11-18)
 
+**Approved by John 2026-11-30 ("juniors wording ok"), every row as written; on the app, `Age 8 · Waiver needed` became `Age 8, waiver needed` (decision 0034, no dots).**
+
 John, 2026-11-16: *"I will sign off on new wording."* (hard rule 13). Every
 new word the phase 1 app screens put in front of a parent. Mark each row Keep,
 or write what it should say instead. All of it is in `docs/copy-approved.txt`

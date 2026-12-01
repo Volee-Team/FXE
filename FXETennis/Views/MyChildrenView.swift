@@ -138,10 +138,13 @@ struct MyChildrenView: View {
 private struct ChildRow: View {
     let child: Child
 
-    /// "Age 8 · Waiver needed", or the waiver alone when there is no age.
+    /// "Age 8, waiver needed", or the waiver alone ("Waiver needed") when
+    /// there is no age. A comma, not a dot (decision 0034); John approved
+    /// the wording 2026-11-30.
     private var statusLine: Text {
-        let age = child.age.map { Text("Age \($0) · ") } ?? Text("")
-        return age + Text(JuniorCopy.waiverLine(child.waiverStatus))
+        let waiver = JuniorCopy.waiverLine(child.waiverStatus)
+        guard let age = child.age else { return Text(waiver) }
+        return Text("Age \(age), ") + Text(waiver.prefix(1).lowercased() + waiver.dropFirst())
     }
 
     var body: some View {
