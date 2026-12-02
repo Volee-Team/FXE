@@ -1,6 +1,6 @@
 -- junior_money.sql
 --
--- Juniors phase 2, the money (decision 0063, 20261201000002). From John's
+-- Juniors phase 2, the money (decision 0063, 20261203000002). From John's
 -- rule of 2026-11-30, "there's a sign up and she charges the card", and
 -- spec 02 for drop-ins ("Bill after class. No-show is billable; canceled
 -- drop-ins are not"):

@@ -59,7 +59,7 @@ How this file works, so it can be trusted:
   plus `20261130000002` (the level check off again, Tara), pushed 2026-11-30
   from #162's code before its file reached a PR; newest `20261130000002`
   (`supabase migration list --linked`, 2026-11-30). Juniors phase 2's four
-  (`20261201000001` to `20261201000004`) are not pushed. **Payments live** since
+  (`20261203000001` to `20261203000004`) are not pushed. **Payments live** since
   2026-10-14: 522 charges succeeded, 3 refunds, 1 failed, none stuck at
   Processing; 409 member accounts, 289 with a saved card. Push: 1150 of 1216
   delivered in 14 days, 367 devices. 12 clinics published through

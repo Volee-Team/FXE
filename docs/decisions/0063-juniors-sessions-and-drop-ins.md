@@ -1,9 +1,9 @@
 # 0063. Juniors phase 2, the server: school-year sessions, drop-ins, Elite by the day (2026-11-30)
 
 **Status:** accepted by John, 2026-11-30. Built in
-`supabase/migrations/20261201000001_juniors_payment_kinds.sql`,
-`20261201000002_juniors_sessions.sql` and the review fixes
-`20261201000003_juniors_sessions_review.sql`. Pinned by
+`supabase/migrations/20261203000001_juniors_payment_kinds.sql`,
+`20261203000002_juniors_sessions.sql` and the review fixes
+`20261203000003_juniors_sessions_review.sql`. Pinned by
 `tests/sql/junior_sessions.sql`, `junior_dropins.sql`, `junior_money.sql`,
 `junior_elite_days.sql`, `junior_grants.sql`, `junior_review.sql`,
 `junior_capacity_race.sh` and `junior_delete_race.sh`. Not pushed to
@@ -259,10 +259,10 @@ sign-ups, not the sign-ups minus Can't Attend.
 
 ## Review (2026-11-30)
 
-The sql-auditor read `20261201000001` and `20261201000002` before they went
+The sql-auditor read `20261203000001` and `20261203000002` before they went
 anywhere. It found no critical issue. Every finding is fixed in
-`20261201000003` and pinned in `junior_review.sql`; 16 of its first 19 rows
-were red on `20261201000002` (the other three are states that already held).
+`20261203000003` and pinned in `junior_review.sql`; 16 of its first 19 rows
+were red on `20261203000002` (the other three are states that already held).
 
 | # | Finding | Fix |
 |---|---|---|
@@ -278,7 +278,7 @@ were red on `20261201000002` (the other three are states that already held).
 
 ### Second pass (2026-11-30)
 
-The sql-auditor read `20261201000003`. No new deadlock or recursion, grants
+The sql-auditor read `20261203000003`. No new deadlock or recursion, grants
 clean; one medium and three lows, fixed in the same file (it is on no
 database yet, as 20261118000002's second pass was). Six of the eight new
 `junior_review` rows were red on the first version of the file.
@@ -305,7 +305,7 @@ CLI 2.90 here). No migration of this branch touches them.
 - 88 single-rule mutations of the latest function bodies (the review
   migration's where it replaced one), constraints, triggers and grants, each
   inside a transaction the probe rolls back, every one red on its own rows of
-  the five first probes. `junior_review.sql` was red on `20261201000002` as
+  the five first probes. `junior_review.sql` was red on `20261203000002` as
   above.
 - `junior_capacity_race.sh` (12 and 24 racers at a cap of 3): 4 in with the
   session lock removed, exactly 3 with it.
@@ -321,7 +321,7 @@ Relayed by John, her words verbatim. Questions 176, 180, 182, 183, 185 and
 
 | Question | Her answer | What changed |
 |---|---|---|
-| 176 drop-in timing | "Drop ins anytime (we need to make it clear that drop ins are only when there is space. Like adults, I don't want juniors or their parents to see how many we are taking / capping at." | `junior_request_dropins` no longer waits for the public opening (20261201000004). Nothing a parent reads carries a cap or a count already; the "only when there is space" line is for the app and website screens, worded for John's approval |
+| 176 drop-in timing | "Drop ins anytime (we need to make it clear that drop ins are only when there is space. Like adults, I don't want juniors or their parents to see how many we are taking / capping at." | `junior_request_dropins` no longer waits for the public opening (20261203000004). Nothing a parent reads carries a cap or a count already; the "only when there is space" line is for the app and website screens, worded for John's approval |
 | 180 joining late | "Yes they can. I will Prorate and “set price”" | Nothing: the default (full price, `admin_set_signup_price`) |
 | 182 member rate | "Yes" | Nothing: the default |
 | 183 card for a session | "Correct" | Nothing: the default |

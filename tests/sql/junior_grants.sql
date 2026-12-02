@@ -1,6 +1,6 @@
 -- junior_grants.sql
 --
--- Juniors phase 2 (decision 0063, 20261201000002 and its review 20261201000003): what each role can do,
+-- Juniors phase 2 (decision 0063, 20261203000002 and its review 20261203000003): what each role can do,
 -- enumerated, never assumed (hard rule 11). has_*_privilege, never a call:
 -- the local image segfaults when a role without EXECUTE calls a function.
 --

@@ -1,7 +1,7 @@
 #!/bin/bash
 # junior_delete_race.sh
 #
-# 20261201000003, L1 (decision 0063, "Review"). A parent deleting their
+# 20261203000003, L1 (decision 0063, "Review"). A parent deleting their
 # account while Tara flips the same family's membership. The deletion
 # trigger (accounts_deleted_cancel_junior) used to take the child's sign-up
 # first and the players after (delete_my_account's own UPDATE), while Tara's

@@ -1,4 +1,4 @@
--- 20261201000002_juniors_sessions.sql
+-- 20261203000002_juniors_sessions.sql
 --
 -- Juniors phase 2, the server (decision 0063): school-year sessions,
 -- drop-ins, and Elite by the day. John, 2026-11-30: "Tara adjust price,
@@ -1455,7 +1455,7 @@ begin
                 and r.status in ('in', 'pool', 'response_needed'))
      or exists (select 1 from public.late_requests l
                  where l.player_id = p_child and l.status = 'pending')
-     -- 20261201000002: a session still running, or a drop-in still to come.
+     -- 20261203000002: a session still running, or a drop-in still to come.
      or exists (select 1 from public.junior_session_signups s
                  where s.player_id = p_child and s.status = 'in'
                    and now() < public.junior_class_ends_at(s.session_id,

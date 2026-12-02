@@ -1,6 +1,6 @@
 -- junior_sessions.sql
 --
--- Juniors phase 2, school-year sessions (decision 0063, 20261201000002).
+-- Juniors phase 2, school-year sessions (decision 0063, 20261203000002).
 -- Written from the rules John gave on 2026-11-30, not from the functions:
 --
 --   s1  A draft session is nobody's: no listing, no sign-up.

@@ -1,9 +1,9 @@
--- 20261201000003_juniors_sessions_review.sql
+-- 20261203000003_juniors_sessions_review.sql
 --
--- Decision 0063, "Review". The sql-auditor read 20261201000001 and
--- 20261201000002 before they went anywhere: no critical, one high, two
+-- Decision 0063, "Review". The sql-auditor read 20261203000001 and
+-- 20261203000002 before they went anywhere: no critical, one high, two
 -- mediums, six lows. Each fix below is pinned by a probe row that went red
--- on 20261201000002 first.
+-- on 20261203000002 first.
 --
 --  H1  A junior fee Stripe left held (processing, retry_window_passed), or
 --      that was declined or disputed, appeared on none of Tara's money
@@ -558,7 +558,7 @@ begin
 end;
 $$;
 
--- L3: children made before 20261201000002 had their membership flipped by
+-- L3: children made before 20261203000002 had their membership flipped by
 -- its backfill with nothing following; follow once now (a no-op where
 -- nothing is owed).
 select public.follow_membership(p.id), public.follow_junior_membership(p.id)

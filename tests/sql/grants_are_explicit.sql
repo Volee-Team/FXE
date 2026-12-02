@@ -261,10 +261,10 @@ where p.prokind = 'f'
 --    capacity count with Tara's guests in it; reprice_clinic, 20261107000004,
 --    the rate and rain-half reprice, with clinic_price_for; junior_waiver_signed,
 --    20261118000001, is phase 2's check that a child has signed; the eleven
---    from family_is_member on, 20261201000002, are juniors phase 2's
+--    from family_is_member on, 20261203000002, are juniors phase 2's
 --    membership, class-date, fee and own-child checks, and
---    junior_signup_covers_dropins, 20261201000003, decision 0063;
---    junior_dropin_approved_text, 20261201000004, the words of an approved
+--    junior_signup_covers_dropins, 20261203000003, decision 0063;
+--    junior_dropin_approved_text, 20261203000004, the words of an approved
 --    drop-in; everyone_recipients, 20261130000006, is who Message everyone
 --    tells, read by admin_message_everyone and admin_everyone_count.)
 insert into _probe_result

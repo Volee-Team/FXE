@@ -777,7 +777,7 @@ day by day like the adult clinics. Elite, the six group names and when a
 session is charged are questions 173 to 175 (from the 2026-11-30 call).
 
 **176. Drop-ins: when can parents start asking for them? Members and non-members get the same access.**
-*Default: from the non-member opening time you set for that day's session, for everyone. Status: answered 2026-12-01: "Drop ins anytime (we need to make it clear that drop ins are only when there is space. Like adults, I don't want juniors or their parents to see how many we are taking / capping at." Any time once the session is published (decision 0063, Tara's answers; 20261201000004).*
+*Default: from the non-member opening time you set for that day's session, for everyone. Status: answered 2026-12-01: "Drop ins anytime (we need to make it clear that drop ins are only when there is space. Like adults, I don't want juniors or their parents to see how many we are taking / capping at." Any time once the session is published (decision 0063, Tara's answers; 20261203000004).*
 
 **177. If you decline a drop-in date, may the parent ask for that same date again?**
 *Default: no. They can ask for other dates. Status: open.*
@@ -804,10 +804,10 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 *Default: yes, exactly as the adults. Status: open.*
 
 **185. Juniors money and Foxcroft's share: should the board report include winter sessions and drop-ins?**
-*Default: no, juniors stay out of that report until you say. Status: answered 2026-12-01: "Junior shows. Is it easy to NOT show drop ins tho on the report?" Session fees count, dated by the session's first class; drop-in fees stay off (decision 0063, Tara's answers; 20261201000004).*
+*Default: no, juniors stay out of that report until you say. Status: answered 2026-12-01: "Junior shows. Is it easy to NOT show drop ins tho on the report?" Session fees count, dated by the session's first class; drop-in fees stay off (decision 0063, Tara's answers; 20261203000004).*
 
 **186. Notifications for juniors: what should a parent get when a sign-up goes through, and when you approve or decline a drop-in? Your words, as for the adult ones.**
-*Default: no notification until you send the wording; the parent sees the status in the app. Status: answered 2026-12-01 for an approved drop-in: "We have space today at 4pm! See you then", with the class's own day and time filled in (the filled-in forms approved by John 2026-12-01). Nothing on a decline or a sign-up: she gave no words (decision 0063, Tara's answers; 20261201000004).*
+*Default: no notification until you send the wording; the parent sees the status in the app. Status: answered 2026-12-01 for an approved drop-in: "We have space today at 4pm! See you then", with the class's own day and time filled in (the filled-in forms approved by John 2026-12-01). Nothing on a decline or a sign-up: she gave no words (decision 0063, Tara's answers; 20261203000004).*
 
 **187. A drop-in's price: if you change a session's drop-in price after a parent has asked but before you approve, which price?**
 *Default: the price the parent saw when they asked. You can still change one child's price yourself. Status: open.*

@@ -1,4 +1,4 @@
--- 20261201000004_juniors_tara_answers_1201.sql
+-- 20261203000004_juniors_tara_answers_1201.sql
 --
 -- Tara's answers of 2026-12-01 to the juniors questions (decision 0063,
 -- "Tara's answers"), relayed by John. Only the three with a database
@@ -20,8 +20,8 @@
 --        ins tho on the report?": yes, drop-in fees stay off.
 --
 -- Each function below is the previous body with only the marked lines
--- changed (junior_request_dropins from 20261201000003, admin_decide_dropin
--- from 20261201000002, admin_board_report from 20260929000004).
+-- changed (junior_request_dropins from 20261203000003, admin_decide_dropin
+-- from 20261203000002, admin_board_report from 20260929000004).
 
 create or replace function public.junior_request_dropins(p_session uuid, p_child uuid, p_dates date[])
 returns table (dropin_id uuid, class_date date, status text, price_cents integer)

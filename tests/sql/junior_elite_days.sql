@@ -1,6 +1,6 @@
 -- junior_elite_days.sql
 --
--- Elite by the day (decision 0063, 20261201000002). John, 2026-11-30:
+-- Elite by the day (decision 0063, 20261203000002). John, 2026-11-30:
 -- "Elite should be sign up by the day, meaning only 12 people can come, and
 -- is by drop in basis only, like it's kinda like the adults: reg opens on
 -- Thursday for the following week and on Friday it opens for nonmembers."

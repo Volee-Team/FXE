@@ -1,8 +1,8 @@
 -- junior_review.sql
 --
--- 20261201000003 (decision 0063, "Review"): what the sql-auditor found in
--- 20261201000002, each row written from the finding and checked by the state
--- it leaves. Red on 20261201000002 alone, green after.
+-- 20261203000003 (decision 0063, "Review"): what the sql-auditor found in
+-- 20261203000002, each row written from the finding and checked by the state
+-- it leaves. Red on 20261203000002 alone, green after.
 --
 --   h1  Every held, declined or disputed junior fee reaches Tara with its
 --       payment id, so she can resolve it; her rosters carry the id too.
@@ -16,7 +16,7 @@
 --       and the unpaid booking follows.
 --   l5  An archived program's session is not bookable by id.
 --
--- Second pass (the sql-auditor on 20261201000003):
+-- Second pass (the sql-auditor on 20261203000003):
 --   h1i A refund Stripe holds is on her follow-up list with the refund's id;
 --   h1j a fee refunded in full reads refunded, not paid;
 --   h1k one row per booking: only its newest decline, and none once the

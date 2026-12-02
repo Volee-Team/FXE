@@ -1079,7 +1079,7 @@ right ones. Tick to approve the filled-in forms:
 
 John, 2026-12-01: "wording is good".
 
-Written by `junior_dropin_approved_text` (20261201000004). Nothing ships to a
+Written by `junior_dropin_approved_text` (20261203000004). Nothing ships to a
 phone until the app shows it; the bell shows the text as it is.
 
 ## The rule going forward

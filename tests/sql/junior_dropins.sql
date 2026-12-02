@@ -1,6 +1,6 @@
 -- junior_dropins.sql
 --
--- Juniors phase 2, drop-ins (decision 0063, 20261201000002). From the rules
+-- Juniors phase 2, drop-ins (decision 0063, 20261203000002). From the rules
 -- John gave on 2026-11-30 and spec 02:
 --
 --   d1  A parent asks for one or more class dates of a session, full or
