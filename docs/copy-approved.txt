@@ -1,6 +1,8 @@
 A clinic needs a name.
+A drop-in is booked on that date.
 A program already has that name.
 A program needs a name.
+A session with children in it can't move to another program.
 ACTION NEEDED
 About this clinic
 Accept
@@ -51,6 +53,7 @@ Cancel Registration
 Cancel clinic
 Cancel invite
 Cancel my spot
+Cancel session
 Cancel the invitation to \(entry.displayName)
 Canceled \(at.formatted(Self.canceledFormat))
 Canceled inside ${cutoffHours} hours
@@ -61,6 +64,7 @@ Charge \(due.amountCents.centsAsPrice)
 Charge \(entry.displayName) \(due.amountCents.centsAsPrice)
 Charged
 Check the box to continue
+Check the dates, times and prices.
 Check this charge in Stripe.
 Check your email for a reset link. It can take a few minutes.
 Checking your reset link…
@@ -81,6 +85,7 @@ Couldn't delete your account.
 Couldn't find that account.
 Couldn't find that child.
 Couldn't find that program.
+Couldn't find that session.
 Couldn't find this child on your account.
 Couldn't find your account. Sign out and sign in again.
 Couldn't load card payments.
@@ -114,12 +119,15 @@ Done
 Download CSV
 Download for email
 Draft
+Drop-in requests
 Edit
 Edit Child
 Edit details
 Email
 Enter a birthday that isn't in the future.
 Enter a price above $0.
+Enter a price of $0 or more.
+Everyone else opens
 Everyone not yet charged pays the new price.
 Everyone registered, waiting or asking to get in is told.
 FROM TARA
@@ -136,6 +144,7 @@ FXE Tennis, Tara's Review
 FXE-Tennis-QR.png
 Fee waived
 Fees at clinic prices
+Fill in every field.
 First and last name
 First name
 First time? Create your account
@@ -189,11 +198,15 @@ Loading
 Manage
 Manage payments in Stripe
 Mark all read
+Max children
 Max players must be at least 1.
 Member
+Member drop-in price
 Member price
+Member session price
 Members attended
 Members get 24-hour early access to all clinics
+Members open
 Members, 60 min
 Members, 90 min
 Message
@@ -220,6 +233,7 @@ No card payments yet.
 No child by that name.
 No children added yet
 No children added yet.
+No classes in this session.
 No clinics currently open for registration
 No clinics scheduled yet.
 No clinics this week or later. Use “New clinic” to add one.
@@ -228,6 +242,7 @@ No court
 No deposits yet.
 No description yet
 No description yet.
+No drop-ins yet.
 No earlier clinics.
 No notifications yet
 No phone number
@@ -239,11 +254,15 @@ No responses yet.
 No room
 No rounds yet.
 No saved messages yet.
+No sessions yet.
 No templates yet.
 No upcoming clinics.
 Nobody by that name yet. They may need to sign up in the app first.
 Nobody is in yet.
+Nobody is signed up yet.
+Non-member drop-in price
 Non-member price
+Non-member session price
 Non-members attended
 Non-members can take one 105 a day until 48 hours before.
 Non-members, 60 min
@@ -348,6 +367,7 @@ Saving\u2026
 Search by name
 Search by name, email or phone
 Search children by name
+Search children to add
 Search players by name
 Search sign-ups
 Sections
@@ -356,6 +376,7 @@ Selected. Press and hold to copy.
 Send
 Send reminder
 Send this message?
+Session program
 Set \(entry.displayName)'s price
 Set price
 She will let you know as soon as possible if there is room in this clinic
@@ -388,11 +409,13 @@ That account is not an administrator.
 That account was deleted.
 That charge is no longer held.
 That child is already on your account.
+That child is already signed up.
 That clinic ended before card payments were on.
 That clinic is already canceled.
 That clinic is canceled.
 That clinic is full now.
 That clinic is over.
+That date isn't a class in this session.
 That didn't save. Check your connection and try again.
 That didn't work. Check your connection and try again.
 That didn’t save. Try again.
@@ -406,10 +429,14 @@ That player has no card on file.
 That player's account was deleted.
 That program doesn't need approval.
 That program isn't offered now.
+That session is already published.
+That session is canceled.
 The Services are intended to be used by U.S. residents. Personal information you provide to us will be maintained and processed on servers located in the United States.
 The Services are used by adults. A parent or guardian may add their child to their own account so the child can take part in FXE junior programs. Children do not have their own accounts and do not use the Services themselves. For a child, we collect only the name and date of birth the parent or guardian gives us, and the record of the programs the child is signed up for. A parent or guardian can edit or remove a child at any time. We do not otherwise knowingly collect personal information from anyone under the age of 18; if we learn that we have, we will delete it upon notice.
 The Services may contain links to websites operated and maintained by third parties, over which we have no control. Privacy policies on such linked websites may be different from our privacy policy. You access such linked websites at your own risk. You should always read the privacy policy of a linked website before disclosing any of your information on such website.
 The app does not use cookies or tracking technologies. The web page your coach uses to manage clinics keeps you signed in with a browser session.
+The class hasn't ended yet.
+The class hasn't started yet.
 The clinic hasn't ended yet.
 The fee applies.
 The information collected is used solely for providing the Services: clinic registration, communication from your coach about clinics, charging for clinics you attend under the club's cancellation policy, and keeping your clinic history. We do not share or sell your personal information with external parties for marketing purposes.
@@ -431,6 +458,7 @@ This link isn't active, answers stay on this phone.
 This program doesn't need approval.
 This program isn't available anymore.
 Those don’t match.
+Times are Charlotte time.
 To
 To \(name)
 To \(name):\n\n\(body_.trimmingCharacters(in: .whitespacesAndNewlines))

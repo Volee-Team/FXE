@@ -263,7 +263,7 @@ test.describe("Elite approvals, parent to Tara and back", () => {
     const junior = await program(db, "Junior Elite");
     await signInAdmin(page);
     await page.getByRole("tab", { name: "Juniors" }).click();
-    await page.getByLabel("Program").selectOption({ label: "Junior Elite" });
+    await page.getByLabel("Program", { exact: true }).selectOption({ label: "Junior Elite" });
     await page.getByLabel("Search children by name").fill("Preapproved");
     const hit = page.locator(`#jr-results [data-child-result="${kid.id}"]`);
     await hit.getByRole("button", { name: "Approve" }).click();
@@ -323,7 +323,7 @@ test.describe("Tara's programs", () => {
       const row = page.locator(`[data-program-row="${made.id}"]`);
       await expect(row).toContainText("needs your approval");
       // A program that needs approval is offered under Approve a child.
-      await expect(page.getByLabel("Program").locator("option", { hasText: "Spec Program" })).toHaveCount(1);
+      await expect(page.getByLabel("Program", { exact: true }).locator("option", { hasText: "Spec Program" })).toHaveCount(1);
 
       await row.getByRole("button", { name: "Archive" }).click();
       await expect(row).toBeHidden();

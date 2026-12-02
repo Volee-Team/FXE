@@ -192,6 +192,10 @@ table.signups th { font-weight: 600; color: #6E6552; }
       <div id="levels" class="card hide"></div>
       <!-- Decision 0061: parents asking for Junior Elite or Elite. -->
       <div id="program-asks" class="card hide"></div>
+      <!-- Decision 0063: drop-in requests and junior fees to follow up
+           (junior-sessions.js). -->
+      <div id="dropin-asks" class="card hide"></div>
+      <div id="junior-fees" class="card hide"></div>
       <div id="money-needs" class="card hide"></div>
       <div id="notes" class="card hide"></div>
     </div>
@@ -231,6 +235,20 @@ table.signups th { font-weight: 600; color: #6E6552; }
          requests for Junior Elite and Elite, approving a child herself, and
          her programs. Nothing here decides who may ask: the server does. -->
     <div id="tab-juniors" role="tabpanel" class="hide">
+    <!-- Juniors phase 2 (decision 0063), drawn by junior-sessions.js: her
+         school-year sessions, each class against its cap, the children
+         signed up and the drop-ins. Counts are hers; parents see none. -->
+    <h2>Sessions</h2>
+    <div class="card">
+      <div class="row">
+        <span class="grow"></span>
+        <label class="muted" style="white-space:nowrap;display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="js-show-canceled" style="width:auto;margin:0"> Include canceled</label>
+        <button class="small primary" id="js-new">New session</button>
+      </div>
+      <div id="js-list" style="margin-top:10px"><p class="muted">Loading…</p></div>
+      <div id="js-msg"></div>
+    </div>
+    <div id="js-detail" class="card hide"></div>
     <h2>Program approvals</h2>
     <div class="card">
       <div id="jr-approvals"><p class="muted">Loading…</p></div>
@@ -340,6 +358,55 @@ table.signups th { font-weight: 600; color: #6E6552; }
     <p class="devlink"><button id="open-testing" type="button">Testing</button></p>
   </section>
 </main>
+
+<!-- A junior session (admin_save_junior_session, decision 0063). Start and
+     end are New York wall-clock times; the two openings are read on New
+     York's clock whatever zone the laptop is in (decision 0038). -->
+<dialog id="session">
+  <h3 id="se-title-h" style="margin-top:0">New session</h3>
+  <div class="grid">
+    <div><label for="se-program">Session program</label><select id="se-program"></select></div>
+    <div><label for="se-title">Title</label><input id="se-title" maxlength="80"></div>
+    <div><label for="se-first">First class</label><input id="se-first" type="date"></div>
+    <div><label for="se-last">Last class</label><input id="se-last" type="date"></div>
+    <div><label for="se-start">Starts</label><input id="se-start" type="time"></div>
+    <div><label for="se-end">Ends</label><input id="se-end" type="time"></div>
+    <div><label for="se-cap">Max children</label><input id="se-cap" type="number" min="1" step="1"></div>
+  </div>
+  <div class="grid">
+    <div><label for="se-member">Member session price</label><input id="se-member" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="se-nonmember">Non-member session price</label><input id="se-nonmember" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="se-dmember">Member drop-in price</label><input id="se-dmember" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="se-dnonmember">Non-member drop-in price</label><input id="se-dnonmember" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="se-mopens">Members open</label><input id="se-mopens" type="datetime-local"></div>
+    <div><label for="se-popens">Everyone else opens</label><input id="se-popens" type="datetime-local"></div>
+  </div>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer">
+    <input type="checkbox" id="se-signup" style="width:18px;height:18px;min-height:0">
+    Sign-up for the whole session
+  </label>
+  <p class="muted" style="margin-top:10px">Times are Charlotte time.</p>
+  <div id="session-msg"></div>
+  <div class="row" style="margin-top:14px">
+    <span class="grow"></span>
+    <button type="button" id="se-cancel">Cancel</button>
+    <button type="button" class="primary" id="se-save">Save</button>
+  </div>
+</dialog>
+
+<!-- One child's price on a sign-up or a drop-in (admin_set_signup_price,
+     admin_set_dropin_price). $0 means nothing to charge. -->
+<dialog id="jrprice">
+  <h3 id="jp-title" style="margin-top:0">Set price</h3>
+  <label for="jp-amount">Price</label>
+  <input id="jp-amount" inputmode="decimal" autocomplete="off">
+  <div id="jrprice-msg"></div>
+  <div class="row" style="margin-top:14px">
+    <span class="grow"></span>
+    <button type="button" id="jp-cancel">Cancel</button>
+    <button type="button" class="primary" id="jp-save">Save</button>
+  </div>
+</dialog>
 
 <!-- A junior program (admin_save_junior_program). Archive and Restore are
      buttons on the list, so the dialog keeps whether it is archived. -->
@@ -632,6 +699,7 @@ import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, ny
 import { readAll, readByIds } from "./read.js";
 import { wireSavedMessages } from "./saved-messages.js";
 import { wireJuniors, requestRow, approvalWords } from "./juniors.js";
+import { wireJuniorSessions } from "./junior-sessions.js";
 
 // implicit flow: a reset started on one device (the phone) must finish on
 // another (this page). PKCE ties the emailed code to the device that asked.
@@ -975,7 +1043,7 @@ async function showApp() {
   loadReviewResponses();
   if (!$("tab-money").classList.contains("hide")) loadPayouts();
   if (!$("tab-signups").classList.contains("hide")) loadSignups();
-  if (!$("tab-juniors").classList.contains("hide")) juniors.load();
+  if (!$("tab-juniors").classList.contains("hide")) loadJuniorsTab();
   loadBoardRate();
   loadAppLinkVisits();
 }
@@ -1037,6 +1105,9 @@ async function loadActionNeeded(clinics, byPlayer, owed, stale = () => false) {
   const { rows: programRows } = await juniors.readApprovals();
   if (stale()) return;
   const programAsks = programRows.filter(r => r.status === "requested");
+  // Drop-in requests and junior fees to follow up (decision 0063).
+  const juniorAction = await jrSessions.readAction();
+  if (stale()) return;
   // Held charges (20260927300003): Stripe may or may not have taken them, and
   // only Tara, looking in Stripe, can say. Until 2026-10-12 they were only on
   // the Money tab's newest 50 rows, and a busy week pushed them off it (audit).
@@ -1097,7 +1168,8 @@ async function loadActionNeeded(clinics, byPlayer, owed, stale = () => false) {
   programEl.classList.toggle("hide", !programAsks.length);
   programEl.innerHTML = programAsks.length
     ? `<div class="name">Program requests</div>` + programAsks.map(r => requestRow(r, esc)).join("") : "";
-  $("action").classList.toggle("hide", !(late || []).length && !(notes || []).length && !moneyRows.length && !asks.length && !programAsks.length);
+  const juniorRows = jrSessions.drawAction(juniorAction);
+  $("action").classList.toggle("hide", !(late || []).length && !(notes || []).length && !moneyRows.length && !asks.length && !programAsks.length && !juniorRows);
 
   // Approve lets them sign up for every clinic at that level and below, for
   // good, and tells them; Decline drops the request and they may ask again.
@@ -1680,6 +1752,12 @@ async function loadClinics() {
 // The Juniors tab (decision 0061). Its buttons, here and on Action Needed,
 // read the week and the Players tab again after each change.
 const juniors = wireJuniors(sb, { $, esc, friendly, note, reloadWeek: () => loadClinics(), reloadPlayers: () => searchPlayers() });
+// Sessions and drop-ins (decision 0063): on the same tab, and two cards on
+// Action Needed. Charge uses this page's settleLedger, as the adult Charge.
+const jrSessions = wireJuniorSessions(sb, { $, esc, friendly, note, money, toCents, toDollars, declineLabel, settleLedger,
+  paymentsOn: () => paymentsOn, reloadWeek: () => loadClinics(),
+  showJuniors: () => { showTab("juniors"); juniors.load(); } });
+const loadJuniorsTab = () => { juniors.load(); jrSessions.load(); };
 const TABS = ["week", "players", "juniors", "signups", "money"];
 const showTab = (name) => {
   for (const b of document.querySelectorAll(".tabs [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === name));
@@ -1691,7 +1769,7 @@ for (const b of document.querySelectorAll(".tabs [role=tab]")) b.addEventListene
   showTab(b.dataset.tab);
   if (b.dataset.tab === "money") loadPayouts();
   if (b.dataset.tab === "signups") loadSignups();
-  if (b.dataset.tab === "juniors") juniors.load();
+  if (b.dataset.tab === "juniors") loadJuniorsTab();
 });
 $("open-testing").addEventListener("click", () => { showTab("testing"); window.scrollTo(0, 0); });
 try { const t = localStorage.getItem("fxe.tab"); if (TABS.includes(t)) showTab(t); } catch {}

@@ -21,10 +21,10 @@ server, RPC-only authority) all still hold and are what the shipped page does.
 card) and `web/app/index.html` with `web/app/target.js` (the one link the QR
 code says, forwarding to the install link); `play/` (the members' site,
 decision 0043); `vercel.json` (redirects); the modules `config.js`, `week.js`,
-`read.js`, `saved-messages.js`, `tokens.css` and `vendor/supabase-js.js`;
+`read.js`, `saved-messages.js`, `juniors.js`, `junior-sessions.js`, `tokens.css` and `vendor/supabase-js.js`;
 the images `gator.png`, `gator-tile.png`, `app-qr.svg`, `app-qr.png`; and the
 Playwright tooling (`package.json`, `playwright.config.mjs`, `tests/` with
-`admin`, `juniors`, `pages`, `play`, `saved-messages`, `tools` and `week` specs), which
+`admin`, `juniors`, `juniors-sessions`, `pages`, `play`, `saved-messages`, `tools` and `week` specs), which
 `web/.vercelignore` keeps off the site, except `package.json` and
 `package-lock.json`, which it does not exclude.
 
@@ -43,7 +43,18 @@ approvals and Tara's rating and gender, Invite player and Message one player
 (0051), guests (0052), Change price and Charge half (0053), Set price and the
 105 rounds (0054); the **Juniors** tab, Program requests in Action
 Needed and children under their parent on Players (`juniors.js`, decision
-0061). **Message everyone** at the top of the Players tab
+0061); and since 2026-12-02 the tab's **Sessions** (`junior-sessions.js`,
+decision 0063): her school-year sessions grouped by program, made and edited
+in a dialog (times and openings on Charlotte's clock whatever the laptop's
+zone), published, canceled on a second click, with days off; an open session
+shows each class against her cap (signed up, can't attend, drop-ins, asking),
+the children signed up (Add from a search, Set price, Charge with her tap
+while payments are on, Remove on a second click) and the drop-ins (Approve,
+Decline, Came or No-show once the class starts, Set price, Charge once it
+ends); and two Action Needed cards on This week, Drop-in requests (Approve,
+Decline) and Junior fees (held, declined, disputed or a refund held or failed,
+with Resolved or Went through / Did not go through and Open). Elite days
+(`admin_set_clinic_program`) have no laptop screen yet. **Message everyone** at the top of the Players tab
 (everyone, members or non-members, read back with how many before it goes;
 `admin_message_everyone`, 20261130000006). `docs/architecture.md` section 8 has the detail.
 **Date:** 2026-08-02

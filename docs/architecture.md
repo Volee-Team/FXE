@@ -754,11 +754,14 @@ the one link the code says, forwarding to the install link in `web/app/target.js
 `web/qr.html`, Tara's printable card; `web/app-qr.svg` and `web/app-qr.png`, drawn and
 decode-checked by `scripts/make-qr.swift`; `web/gator.png`, the mark on navy, and `web/gator-tile.png`, on light pages, both written with the app icon and the in-app mark by `scripts/make-logo-assets.py` from `docs/brand/gator-2026-09-29.webp`, decision 0032), `web/sheet.html`
 (a clinic's court sheet to print, decision 0027 §3), `play/` (the members' website, decision 0043), `support.html`, `vercel.json` (redirects: `fxeclinics.com` and `/play` to `/play/`, `/app` to `/app/`), `config.js` (which picks local vs hosted by hostname), `tokens.css`,
-four small modules the admin page imports (`week.js`: the service week and which
+five small modules the admin page imports (`week.js`: the service week and which
 clinics This week lists; `read.js`: reads that page past PostgREST's 1000-row
 cap; `saved-messages.js`: Tara's saved messages in the Message dialog;
 `juniors.js`: the Juniors tab, its Program requests row in Action Needed and
-the programs a child holds on the Players tab, decision 0061), and `vendor/supabase-js.js`, plus the Playwright tooling (`package.json`,
+the programs a child holds on the Players tab, decision 0061;
+`junior-sessions.js`: the tab's Sessions, one session's classes, roster and
+drop-ins, and the Drop-in requests and Junior fees cards in Action Needed,
+decision 0063), and `vendor/supabase-js.js`, plus the Playwright tooling (`package.json`,
 `playwright.config.mjs`, `tests/`). **supabase-js is vendored**, never loaded
 from a CDN (MVP audit 2026-09-27, item 17; it came from esm.sh at a floating
 `@2` until then): the npm package's own browser bundle at the exact version
@@ -1003,7 +1006,7 @@ Supabase project was decided against on 2026-09-18 (`docs/launch-checklist.md`
 §F). They run on a Mac through `scripts/run-ui-tests.sh` on iOS 18 and 26 (17 too until 2026-10-30, when it stopped being downloadable),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 100 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 107 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the
@@ -1031,7 +1034,15 @@ a child's page, Request Approval reaching Tara's Action Needed and coming
 back Approved, a decline and her later Approve, a preapproval, a program's
 description reaching a parent, a new program's name rules with Archive and
 Restore, and a child under the parent on Players with none of an adult's
-controls. One
+controls; and juniors phase 2 on the laptop (`juniors-sessions.spec.mjs`,
+decision 0063): a session made in the dialog with its refusals, published,
+edited, canceled on the second click; a day off taken and put back, and one
+over a drop-in refused; a laptop in Los Angeles saving 16:00 and both
+openings on Charlotte's clock; a child added at the family's price, priced,
+charged as a pending fee, and removed with the fee canceled; drop-ins
+approved (the parent told), declined, marked No-show only after the class
+starts, priced and charged only after it ends; and Action Needed's drop-in
+request and declined junior fee, and Open taking her to the session. One
 worker, files in name order; the suite is not idempotent (cancel clinic is for
 keeps), so reset between runs.
 
