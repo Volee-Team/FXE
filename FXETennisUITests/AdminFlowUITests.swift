@@ -646,8 +646,14 @@ final class AdminFlowUITests: XCTestCase {
         signOut()
 
         signIn(as: admin)
-        app.buttons["Manage"].tap()
+        // The iOS 26 tab bar drops a first tap now and then (as in
+        // openAdminClinic): CI, 2026-12-01, Manage tapped and no Approve in
+        // 20 s, on iOS 26 only. Tap again if Manage did not open.
         let approve = app.buttons["admin.level.approve"].firstMatch
+        app.buttons["Manage"].tap()
+        if !approve.waitForExistence(timeout: 5) {
+            app.buttons["Manage"].tap()
+        }
         XCTAssertTrue(approve.waitForExistence(timeout: 20), "Gina's request is not in Action Needed")
         XCTAssertTrue(scrollUntilHittable(approve), "Could not reach Approve")
         approve.tap()
@@ -813,6 +819,9 @@ final class AdminFlowUITests: XCTestCase {
         openProfileTab()
         let out = app.buttons["profile.signOut"]
         XCTAssertTrue(out.waitForExistence(timeout: 10), "No sign-out control on Profile")
+        // Profile is taller than the screen since My Children (decision 0061):
+        // bring Sign Out up from under the floating tab bar before tapping it.
+        for _ in 0..<3 where out.frame.maxY > app.frame.height - 120 { app.swipeUp() }
         out.tap()
         XCTAssertTrue(app.textFields["auth.email"].waitForExistence(timeout: 15))
     }
