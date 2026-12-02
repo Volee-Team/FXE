@@ -243,6 +243,56 @@ jobs:
           tail -100 functions.log || true
           docker logs --tail 100 supabase_edge_runtime_FXE-Tennis || true
 
+  # Clinic photos (20261202000001): the clinic-photo-upload function strips
+  # a phone JPEG's GPS and every other APPn but APP0 at the byte level, and
+  # only Tara may call it; through the real Storage API a player downloads a
+  # photo she can see and cannot sign, list, upsert, move, copy or delete;
+  # the nightly purge removes photos 90 days after their clinic and nothing
+  # else. Needs the Storage API, unlike the other function jobs.
+  clinic-photos:
+    name: Clinic photos
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Supabase CLI
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.115.0
+
+      - uses: denoland/setup-deno@22d081ff2d3a40755e97629de92e3bcbfa7cf2ed # v2
+        with:
+          deno-version: v2.x
+
+      - name: Start local stack (auth, rest, storage, edge runtime)
+        run: supabase start -x realtime,imgproxy,studio,logflare,vector,supavisor
+
+      - name: Reset to the seed
+        run: supabase db reset
+
+      - name: The byte-level strip and the body limit, on edge cases
+        run: deno test tests/photos/
+
+      - name: Serve the edge functions (with a fresh PHOTO_PURGE_TOKEN)
+        run: |
+          bash tests/photos/make-env.sh > photos.env
+          nohup supabase functions serve --env-file photos.env > functions.log 2>&1 &
+          for i in $(seq 1 30); do
+            code=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:54321/functions/v1/clinic-photo-upload)
+            [ "$code" = "401" ] && break || sleep 2
+          done
+
+      - name: Run the photo harness
+        run: bash tests/photos/run.sh photos.env
+
+      - name: Logs on failure
+        if: failure()
+        run: |
+          tail -100 functions.log || true
+          docker logs --tail 100 supabase_storage_FXE-Tennis || true
+
   # A player's clinics as a subscribed calendar (decision 0029): the served
   # calendar-feed function with no apikey and no JWT, as a calendar app calls
   # it; exactly her You're In! and Response Needed clinics; nothing about
