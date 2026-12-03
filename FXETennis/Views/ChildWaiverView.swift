@@ -101,7 +101,7 @@ struct ChildWaiverView: View {
                     Image(systemName: agreed ? "checkmark.square.fill" : "square")
                         .font(.title2)
                         .foregroundStyle(agreed ? Brand.navy : Brand.textSecondary)
-                    Text("I am \(child.firstName)'s parent or guardian, and I have read and agree to this waiver for them.")
+                    Text("I confirm that I am this child’s parent or legal guardian, that I have read and agree to this form, and that I intend my typed name and selection of Sign agreement to serve as my electronic signature.")
                         .brandFont(.body)
                         .foregroundStyle(Brand.textPrimary)
                         .multilineTextAlignment(.leading)
@@ -136,7 +136,7 @@ struct ChildWaiverView: View {
             } label: {
                 Group {
                     if sending { ProgressView().tint(Brand.textOnNavy) }
-                    else { Text("Agree and sign").brandFont(.button) }
+                    else { Text("Sign agreement").brandFont(.button) }
                 }
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: Brand.Layout.comfortableTapTarget)
