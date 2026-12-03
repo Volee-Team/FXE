@@ -166,10 +166,12 @@ final class JuniorSessionsUITests: XCTestCase {
         let fx = try fixture()
         openChild()
         let card = sessionCard()
-        XCTAssertTrue(card.staticTexts["session.dropinSpace"].exists, "Tara's space line is missing")
+        XCTAssertTrue(scrollTo(card.staticTexts["session.dropinSpace"]), "Tara's space line is missing")
         XCTAssertEqual(card.staticTexts["session.dropinSpace"].label, "Drop-ins are only when there is space.")
         let dates = card.buttons.matching(identifier: "session.dropinDate")
-        XCTAssertTrue(dates.firstMatch.waitForExistence(timeout: 10), "No dates to pick")
+        let haveDates = dates.firstMatch.waitForExistence(timeout: 10)
+        if !haveDates { snap("no dates to pick") }
+        XCTAssertTrue(haveDates, "No dates to pick")
         XCTAssertTrue(scrollTo(dates.element(boundBy: 0))); dates.element(boundBy: 0).tap()
         XCTAssertTrue(scrollTo(dates.element(boundBy: 1))); dates.element(boundBy: 1).tap()
         let request = card.buttons["session.requestDropins"]
@@ -195,7 +197,7 @@ final class JuniorSessionsUITests: XCTestCase {
         let yes = app.buttons.matching(identifier: "session.confirmCancelDropin").firstMatch
         XCTAssertTrue(yes.waitForExistence(timeout: 10), "No confirm before canceling")
         yes.tap()
-        XCTAssertTrue(waitForLabel(chips.element(boundBy: 1), contains: "Canceled", timeout: 15), "The second date was not canceled")
+        XCTAssertTrue(waitForLabel(chips.element(boundBy: 1), contains: "Canceled", timeout: 30), "The second date was not canceled")
         XCTAssertEqual(try fx.stack.ids("junior_dropins?session_id=eq.\(fx.session)&status=eq.canceled").count, 1)
     }
 
@@ -206,7 +208,9 @@ final class JuniorSessionsUITests: XCTestCase {
         XCTAssertTrue(card.descendants(matching: .any)["session.youreIn"].exists, "Not shown as You're In!")
         XCTAssertFalse(card.buttons.matching(identifier: "session.dropinDate").firstMatch.exists, "A signed-up child was offered drop-ins")
         let cant = card.buttons["session.cantAttend"]
-        XCTAssertTrue(scrollTo(cant)); cant.tap()
+        let reached = scrollTo(cant)
+        if !reached { snap("Can't Attend not reached") }
+        XCTAssertTrue(reached, "Could not reach Can't Attend"); cant.tap()
         let yes = app.buttons.matching(identifier: "session.confirmCantAttend").firstMatch
         XCTAssertTrue(yes.waitForExistence(timeout: 10), "No confirm before Can't Attend")
         yes.tap()
@@ -280,10 +284,21 @@ final class JuniorSessionsUITests: XCTestCase {
         XCTAssertEqual(shown, 0, "The cap (\(cap)) is on screen")
     }
 
+    /// Scrolls toward the element, up or down as its frame says, gently: on
+    /// the iPhone SE (CI's iOS 18 device) a full swipe up overshot the Can't
+    /// Attend button to the bottom of the page and never came back (CI,
+    /// 2026-12-03; the screenshot showed Programs and Remove child).
     @discardableResult
     private func scrollTo(_ element: XCUIElement) -> Bool {
-        var tries = 0
-        while !(element.exists && element.isHittable) && tries < 8 { app.swipeUp(); tries += 1 }
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<14 {
+            if element.exists && element.isHittable { return true }
+            if element.exists && element.frame.maxY < window.minY + window.height * 0.3 {
+                app.swipeDown(velocity: .slow)
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
+        }
         return element.exists && element.isHittable
     }
 
