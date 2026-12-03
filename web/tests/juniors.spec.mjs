@@ -367,6 +367,9 @@ test.describe("children on the Players tab", () => {
     await signInAdmin(page);
     await page.getByRole("tab", { name: "Players" }).click();
     await page.getByLabel("Search players by name").fill(DANA.last);
+    // The full list drawn at sign-in also holds the child; wait for the
+    // search to draw (250 ms after typing), or it redraws under the open note.
+    await expect(page.locator("#p-results [data-player-row]", { hasNotText: DANA.last })).toHaveCount(0);
     const child = page.locator(`[data-junior="${kid.id}"]`);
     await expect(child).toContainText("Rosterchild");
     await expect(child).toContainText("(junior)");
