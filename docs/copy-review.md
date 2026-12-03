@@ -1082,6 +1082,21 @@ John, 2026-12-01: "wording is good".
 Written by `junior_dropin_approved_text` (20261203000004). Nothing ships to a
 phone until the app shows it; the bell shows the text as it is.
 
+## The junior waiver's signing words (2026-12-02), approved by John
+
+Tara's own form (`FXE_Junior_Tennis_and_Summer_Camp_Waiver.pdf`, 2026-12-02)
+replaces the words we wrote for phase 1 on the child's waiver screen, app and
+members' site. John, 2026-12-02: "yes" to her signature sentence and to
+dropping "during the coverage period" from her text (20261203000005).
+
+| ☑ | Words | Where |
+|---|---|---|
+| ☑ | I confirm that I am this child’s parent or legal guardian, that I have read and agree to this form, and that I intend my typed name and selection of Sign agreement to serve as my electronic signature. | The checkbox, app and site (was: "I am {Ava}'s parent or guardian, and I have read and agree to this waiver for them." / "I have read and agree to this waiver for {Ava} {Lee}.") |
+| ☑ | Sign agreement | The button, app and site (was "Agree and sign"; the adult waiver keeps "Agree and sign") |
+| ☑ | Participant {Ava} {Lee} | The site, above her text (the app already shows "For {Ava} {Lee}") |
+
+Her waiver text itself is hers, pinned by `tests/sql/junior_waiver_text.sql`.
+
 ## The rule going forward
 
 `docs/copy-approved.txt` snapshots every string the extractor can see: 148

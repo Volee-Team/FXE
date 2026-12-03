@@ -282,3 +282,10 @@ update public.app_settings set value = '' where key = 'payments_enabled_at';
 update public.app_settings set value = 'true' where key = 'level_check_enabled';
 -- The double-105 rule likewise (20261125000001): off on hosted, on here so it stays tested.
 update public.app_settings set value = 'true' where key = 'double_105_rule_enabled';
+
+-- Decision 0061: Tara's junior waiver is current on hosted from
+-- 20261203000005. Local and CI start with no junior text current, so the
+-- juniors probes and tests keep publishing their own versions and the
+-- "not available yet" path stays tested; junior_waiver_text.sql pins her
+-- text itself, which stays in waivers.
+delete from public.app_settings where key = 'junior_waiver_version';

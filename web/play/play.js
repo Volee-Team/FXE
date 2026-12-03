@@ -475,7 +475,10 @@ async function deleteAccount(errorId) {
 // short numbered line or her two headings as a heading. Both waivers use it.
 function waiverParagraphs(body) {
   return String(body || "").split("\n\n").map((p) => p.trim()).filter(Boolean).map((p) => {
-    const heading = p.length < 60 && (/^[0-9]+ {2}/.test(p) || p === "Participant Acknowledgment" || p.startsWith("IMPORTANT NOTICE"));
+    // Numbered (the adult waiver) or a short line ending without punctuation
+    // (the junior waiver's "Emergency care"); a sentence always ends in one.
+    const heading = p.length < 60 && (/^[0-9]+ {2}/.test(p) || p === "Participant Acknowledgment" || p.startsWith("IMPORTANT NOTICE")
+      || !/[.:;!?,)]$/.test(p));
     return heading ? `<h3>${esc(p)}</h3>` : `<p>${esc(p)}</p>`;
   }).join("");
 }
@@ -1274,13 +1277,14 @@ async function renderChildWaiver(id, error = "") {
     <div class="waiver">
       <h2 class="display" style="font-size:1.5rem">${esc(w.title)}</h2>
       <p class="muted">${esc(w.organizer)}</p>
+      <p id="cw-participant"><strong>Participant</strong> ${esc(k.first_name)} ${esc(k.last_name)}</p>
       ${waiverParagraphs(w.body)}
     </div>
     <div class="card stack">
-      <label class="check"><input type="checkbox" id="cw-agree"><span>I have read and agree to this waiver for ${esc(k.first_name)} ${esc(k.last_name)}.</span></label>
+      <label class="check"><input type="checkbox" id="cw-agree"><span>I confirm that I am this child’s parent or legal guardian, that I have read and agree to this form, and that I intend my typed name and selection of Sign agreement to serve as my electronic signature.</span></label>
       <label class="field">Your full legal name<input type="text" id="cw-name" autocomplete="name" placeholder="First and last name"></label>
       <p class="error" id="cw-error">${esc(error)}</p>
-      <button class="btn primary" id="cw-sign" disabled>Agree and sign</button>
+      <button class="btn primary" id="cw-sign" disabled>Sign agreement</button>
     </div>`;
   const name = () => document.getElementById("cw-name").value.trim();
   const check = () => {
