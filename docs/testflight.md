@@ -2,7 +2,7 @@
 
 How a build of this repo gets onto a phone. Written 2026-09-21 for John. Since 2026-11-11 the app is on Volee LLC's
 developer account (team FBJXDTHTN4, C12) and ships to the App Store; the
-latest upload is 1.0.4 build 19 (tag `v1.0.4-19`); 1.0.5 build 20 is next. TestFlight for testers is
+latest upload is 1.0.5 build 20 (tag `v1.0.5-20`, released 2026-12-02); 1.0.6 build 21 is next. TestFlight for testers is
 C8 (LATER). Everything a build needs is on `main`; nothing lives only on
 Alex's machine. Archive the tag, not `main`, so John gets exactly the build
 that was tested whatever lands on `main` afterwards.
