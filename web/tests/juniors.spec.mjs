@@ -47,7 +47,7 @@ async function childOfDana(db, first, dob = "2016-04-02") {
 }
 async function publishJuniorWaiver(db) {
   await db.insert("waivers", { version: WAIVER, kind: "junior", title: "Junior Waiver For Tests",
-    organizer: "FXE Tennis", body: "1  First part\n\nMade by juniors.spec.mjs.\n\n2  Second part\n\nNothing here is real." });
+    organizer: "FXE Tennis", body: "1  First part\n\nMade by juniors.spec.mjs.\n\nEmergency care\n\nNothing here is real." });
   const had = await db.get("app_settings?key=eq.junior_waiver_version&select=key");
   if (had.length) await db.patch("app_settings?key=eq.junior_waiver_version", { value: WAIVER });
   else await db.insert("app_settings", { key: "junior_waiver_version", value: WAIVER });
@@ -157,9 +157,16 @@ test.describe("a parent on the members' site", () => {
     await expect(page.getByRole("heading", { name: "Junior Waiver For Tests" })).toBeVisible();
     await expect(page.getByText("Made by juniors.spec.mjs.")).toBeVisible();
 
-    const sign = page.getByRole("button", { name: "Agree and sign" });
+    // Tara's form, 2026-12-02: the child named as Participant, her headings
+    // (a numbered one and an unnumbered one, as her junior text has), and
+    // her signature sentence and button.
+    await expect(page.locator("#cw-participant")).toHaveText(`Participant Signchild ${DANA.last}`);
+    await expect(page.getByRole("heading", { name: "1  First part" })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Emergency care" })).toBeVisible();
+    await expect(page.locator("p", { hasText: "Made by juniors.spec.mjs." })).toBeVisible();
+    const sign = page.getByRole("button", { name: "Sign agreement" });
     await expect(sign).toBeDisabled();
-    await page.getByLabel(`I have read and agree to this waiver for Signchild ${DANA.last}.`).check();
+    await page.getByLabel("I confirm that I am this child’s parent or legal guardian, that I have read and agree to this form, and that I intend my typed name and selection of Sign agreement to serve as my electronic signature.").check();
     await expect(sign).toBeDisabled();
     await page.getByLabel("Your full legal name").fill(`${DANA.first} ${DANA.last}`);
     await sign.click();

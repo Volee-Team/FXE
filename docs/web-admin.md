@@ -24,7 +24,7 @@ decision 0043); `vercel.json` (redirects); the modules `config.js`, `week.js`,
 `read.js`, `saved-messages.js`, `juniors.js`, `junior-sessions.js`, `tokens.css` and `vendor/supabase-js.js`;
 the images `gator.png`, `gator-tile.png`, `app-qr.svg`, `app-qr.png`; and the
 Playwright tooling (`package.json`, `playwright.config.mjs`, `tests/` with
-`admin`, `juniors`, `juniors-sessions`, `pages`, `play`, `saved-messages`, `tools` and `week` specs), which
+`admin`, `juniors`, `juniors-play`, `juniors-sessions`, `pages`, `play`, `saved-messages`, `tools` and `week` specs), which
 `web/.vercelignore` keeps off the site, except `package.json` and
 `package-lock.json`, which it does not exclude.
 

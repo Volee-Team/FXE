@@ -176,4 +176,15 @@ final class JuniorsTests: XCTestCase {
         XCTAssertNil(JuniorCopy.date(fromDateOnly: ""))
         XCTAssertNil(JuniorCopy.date(fromDateOnly: "2017-03"))
     }
+
+    /// Tara's junior waiver (2026-12-02) has unnumbered headings; the adult
+    /// waiver's numbered ones and its sentences must read exactly as before.
+    func testWaiverHeadingsNumberedOrUnpunctuated() {
+        let junior = Waiver(version: "j", title: "t", organizer: "o", body:
+            "Permission to participate\n\nI am the parent or legal guardian of the child named above.\n\nEmergency care\n\nIf my child is injured, staff may help.")
+        XCTAssertEqual(junior.paragraphs.map(\.isHeading), [true, false, true, false])
+        let adult = Waiver(version: "a", title: "t", organizer: "o", body:
+            "IMPORTANT NOTICE: This agreement includes a release.\n\n1  Activities and Released Parties\n\nI wish to participate.\n\nShort sentence, ended.")
+        XCTAssertEqual(adult.paragraphs.map(\.isHeading), [true, true, false, false])
+    }
 }

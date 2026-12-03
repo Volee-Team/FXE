@@ -293,13 +293,16 @@ struct Waiver: Codable, Sendable {
     let body: String
 
     struct Paragraph { let text: String; let isHeading: Bool }
-    /// Her document is headings ("1  Activities and Released Parties") and
-    /// paragraphs, stored blank-line separated. A heading is a short line
-    /// starting with a number and two spaces, as she typed them.
+    /// Her documents are headings and paragraphs, stored blank-line
+    /// separated. A heading is a short line that is numbered ("1  Activities
+    /// and Released Parties", the adult waiver) or ends without punctuation
+    /// ("Emergency care", the junior waiver of 2026-12-02); a sentence always
+    /// ends in punctuation. The adult waiver's headings are the same either way.
     var paragraphs: [Paragraph] {
         body.components(separatedBy: "\n\n").map { raw in
             let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            let heading = t.count < 60 && (t.range(of: "^[0-9]+  ", options: .regularExpression) != nil || t == "Participant Acknowledgment" || t.hasPrefix("IMPORTANT NOTICE"))
+            let heading = t.count < 60 && (t.range(of: "^[0-9]+  ", options: .regularExpression) != nil || t == "Participant Acknowledgment" || t.hasPrefix("IMPORTANT NOTICE")
+                || t.range(of: "[.:;!?,)]$", options: .regularExpression) == nil)
             return Paragraph(text: t, isHeading: heading)
         }.filter { !$0.text.isEmpty }
     }

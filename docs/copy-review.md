@@ -1082,6 +1082,21 @@ John, 2026-12-01: "wording is good".
 Written by `junior_dropin_approved_text` (20261203000004). Nothing ships to a
 phone until the app shows it; the bell shows the text as it is.
 
+## The junior waiver's signing words (2026-12-02), approved by John
+
+Tara's own form (`FXE_Junior_Tennis_and_Summer_Camp_Waiver.pdf`, 2026-12-02)
+replaces the words we wrote for phase 1 on the child's waiver screen, app and
+members' site. John, 2026-12-02: "yes" to her signature sentence and to
+dropping "during the coverage period" from her text (20261203000005).
+
+| ☑ | Words | Where |
+|---|---|---|
+| ☑ | I confirm that I am this child’s parent or legal guardian, that I have read and agree to this form, and that I intend my typed name and selection of Sign agreement to serve as my electronic signature. | The checkbox, app and site (was: "I am {Ava}'s parent or guardian, and I have read and agree to this waiver for them." / "I have read and agree to this waiver for {Ava} {Lee}.") |
+| ☑ | Sign agreement | The button, app and site (was "Agree and sign"; the adult waiver keeps "Agree and sign") |
+| ☑ | Participant {Ava} {Lee} | The site, above her text (the app already shows "For {Ava} {Lee}") |
+
+Her waiver text itself is hers, pinned by `tests/sql/junior_waiver_text.sql`.
+
 ## The rule going forward
 
 `docs/copy-approved.txt` snapshots every string the extractor can see: 148
@@ -1239,3 +1254,71 @@ child.`, `Someone already handled that one.`, `That just changed. Here's the
 latest.`, `That one is already charged.`, `Payments are switched off.`,
 `Couldn't reach Stripe. Try again.`, `Manage payments in Stripe`, `Resolved`,
 `Went through`, `Did not go through`, `Really remove?`, `Save`, `Cancel`.
+
+## Juniors sessions for parents on the members' site (2026-12-02), approved by John (standing default)
+
+The parents' half of decision 0063 on `web/play/` (`play.js`, "juniors
+sessions"): on a child's page, the Sessions section with Register for
+Session, Request Drop-In and Can't Attend; on My Children, the family's
+Bookings. **Parents read every word here** (hard rule 13). Words marked
+**Tara** are hers: the three button labels from her spec of 2026-11-07
+(`docs/juniors/spec-2026-11-07.md`, section 02 and "Keep the parent
+experience small"), and the space line from her text of 2026-12-01
+(decision 0063, "Tara's answers", question 176), written as the brief gave
+it. Everything else is chrome written by the model. `scripts/extract-copy.py`
+sees only some of these (sentences of 12 characters or more), so every one
+is listed here by hand. Words in braces are filled in.
+
+| ☑ | Words | Whose | Where |
+|---|---|---|---|
+| ☑ | Your card will be charged on the first day of your scheduled clinic(s) you have registered for | **Tara** (2026-12-02, verbatim) | The card step, when a parent arrives from a junior sign-up or drop-in; adults keep the clinic sentence |
+| ☑ | Register for Session | **Tara** (spec) | A session's button, and the confirm's Yes |
+| ☑ | Request Drop-In | **Tara** (spec) | Under the dates to pick |
+| ☑ | Can't Attend | **Tara** (spec) | A signed-up child's button, and the confirm's Yes |
+| ☑ | Drop-ins are only when there is space. | **Tara** (2026-12-01 text, as the brief worded it) | Above the dates to pick, on every session the child is not signed up for |
+| ☑ | Tara will confirm each date. | model | Under that line |
+| ☑ | Sessions | model | The child's page, the heading above Programs |
+| ☑ | No sessions yet | model | The same, when none is published for the child |
+| ☑ | {Mondays}, {Jan 11} to {Mar 8} | model | A session's first line |
+| ☑ | {4:00 PM} – {5:00 PM} | model (the clinic page's form) | A session's times, Charlotte's clock |
+| ☑ | Days off: {Jan 18, Feb 15} | model | When Tara took any |
+| ☑ | Session: {$200}, Drop-in: {$25} | model | The child's two prices, member or non-member by the family (the server picks) |
+| ☑ | Drop-in only | model | A session with sign-up off |
+| ☑ | Registration opens {Mon, Dec 15, 8:00 AM} | model (the clinic page's form) | Before the family's opening |
+| ☑ | Registration has closed for this session. | model | Once the last class has started, and the server's `session_over` |
+| ☑ | Register {Ava} for {Red Dot}? | model | The confirm before a sign-up; its No is `Cancel` |
+| ☑ | {Mon, Jan 11} | model | A date to pick, a drop-in's row, a Can't Attend date |
+| ☑ | Requested / Approved / Declined / Canceled | model | A drop-in date's chip (word and colour) |
+| ☑ | Cancel | model | A requested or approved drop-in, until class starts |
+| ☑ | Cancel the drop-in on {Mon, Jan 11}? / Yes, cancel / Keep it | model | That confirm |
+| ☑ | Date | model | The Can't Attend date picker |
+| ☑ | {Ava} can't attend {Mon, Jan 18}? | model | The Can't Attend confirm; its No is `Cancel` |
+| ☑ | Can't Attend: {Mon, Jan 18} | model | Each date reported, under You're In! |
+| ☑ | That session is full now. | model | The server's `session_full` |
+| ☑ | This session is drop-in only. | model | `dropin_only` (a page loaded before Tara switched sign-up off) |
+| ☑ | This session has been canceled. | model | `session_canceled` |
+| ☑ | That class has already started. | model | `class_started` |
+| ☑ | Tara declined one of those dates. | model | `dropin_declined` (a stale page; a declined date is not offered) |
+| ☑ | Bookings | model | My Children, the heading under Add a Child |
+| ☑ | {Ava}, {Red Dot} / {Mondays} at {4:00 PM} / {Mon, Jan 11} at {4:00 PM} | model | A booking row: a session, or a drop-in still to come |
+
+Not new and reused as they are: `You're In!` (locked), `Ask Tara for
+approval first.`, `Registration isn't open yet.`, `Sign the waiver first.`
+(then the child's waiver page), `The waiver isn't available yet.`, `Add a
+card on your Profile to register.` (then the card step), `Declined: {reason}`,
+`That just changed. Here's the latest.`, `That didn't save. Check your
+connection and try again.`, `Couldn't find that child.`, `Cancel`, `Close`.
+
+John, 2026-12-02: "for wording, default to yes unless it is something i should really look at." None of the rows above needed him: labels, confirms and one-line refusals. The items below are Tara's to write and stay open.
+
+**For Tara, not words to tick:**
+
+- Answered 2026-12-02: the card step now shows Tara's own junior sentence (row above). Before that it carried the clinic sentence, *"Your card
+  will only be charged after a clinic you attended, a late cancellation or
+  no-show. Cancel at least 3 hours before clinic and you will not be
+  charged."* It is Tara's and it is wrong for a session, which she charges
+  with her own tap after sign-up (decision 0063 §4). Left as it is: the
+  juniors version is hers to write.
+- Nothing tells a parent that Can't Attend gives no refund (spec 02), or when
+  a session is charged (question 175). Both are claims about how FXE works,
+  so they wait for Tara's words rather than ours.
