@@ -352,6 +352,8 @@ test.describe("no saved card", () => {
     await expect(page.locator("#bar-title")).toHaveText("Add a card");
     await expect(page.locator(".notice")).toHaveText("Add a card on your Profile to register.");
     await expect(page.locator("#c-perm")).toBeVisible();
+    // Tara's sentence for juniors (2026-12-02), not the clinic rule.
+    await expect(page.locator("#card-policy")).toHaveText("Your card will be charged on the first day of your scheduled clinic(s) you have registered for");
     // Close goes back to the child, not to a clinic.
     await page.getByRole("link", { name: "Close" }).click();
     await expect(page.locator("h2.display")).toHaveText("Specava Specfamily");

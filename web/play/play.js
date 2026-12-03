@@ -788,11 +788,11 @@ function downloadIcs(c) {
 
 // CardStepView: opened when Register or Accept is refused for the card, or a
 // child's sign-up or drop-in request (back is then the child's page).
-function renderCardStep(returnTo = null, notice = "", back = returnTo ? `#/clinic/${returnTo}` : null) {
+function renderCardStep(returnTo = null, notice = "", back = returnTo ? `#/clinic/${returnTo}` : null, junior = false) {
   chrome({ title: "Add a card", back: true });
   view.innerHTML = `${notice ? `<p class="notice">${esc(notice)}</p>` : ""}<div id="card-area"></div>
     ${back ? `<a class="btn quiet" style="margin-top:16px" href="${esc(back)}" id="card-close">Close</a>` : ""}`;
-  mountCardOnFile(document.getElementById("card-area"));
+  mountCardOnFile(document.getElementById("card-area"), false, junior);
   // The address never changed for this step, so a plain link to it fires no
   // hashchange and would leave the card step on screen: route by hand.
   const close = document.getElementById("card-close");
@@ -801,12 +801,14 @@ function renderCardStep(returnTo = null, notice = "", back = returnTo ? `#/clini
 
 // CardOnFileView, with Stripe's Payment Element in place of PaymentSheet.
 // The card number goes to Stripe only; the webhook writes the summary.
-function mountCardOnFile(el, afterRedirect = false) {
+// Tara, 2026-12-02, for a parent sent here from a junior session or drop-in.
+const JUNIOR_CARD_LINE = "Your card will be charged on the first day of your scheduled clinic(s) you have registered for";
+function mountCardOnFile(el, afterRedirect = false, junior = false) {
   const a = S.account || {};
   const hasCard = !!a.card_last4;
   el.innerHTML = `<div class="stack" style="gap:8px">
       <p class="emph" style="margin:0">Payment method</p>
-      <p class="caption" style="margin:0">Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged.</p>
+      <p class="caption" style="margin:0" id="card-policy">${junior ? esc(JUNIOR_CARD_LINE) : "Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged."}</p>
       <label class="check"><input type="checkbox" id="c-perm" ${S.cardConsent ? "checked" : ""}><span>${CARD_CONSENT}</span></label>
       <div class="card row" style="border-radius:var(--fxe-radius-md)">
         <div class="grow"><div>${hasCard ? `•••• ${esc(a.card_last4)}` : `<span class="muted">No card on file</span>`}</div>
@@ -827,12 +829,12 @@ function mountCardOnFile(el, afterRedirect = false) {
     note.textContent = "Saved. It may take a moment to show here.";
     for (let i = 0; i < 15; i++) {          // CardSavePoll: every 2 s, about 30 s
       await new Promise((r) => setTimeout(r, 2000));
-      if (await refreshAccount().catch(() => false)) { mountCardOnFile(el); document.getElementById("c-note").textContent = "Saved."; return; }
+      if (await refreshAccount().catch(() => false)) { mountCardOnFile(el, false, junior); document.getElementById("c-note").textContent = "Saved."; return; }
     }
     document.getElementById("c-refresh").hidden = false;
   };
   document.getElementById("c-refresh").onclick = async () => {
-    if (await refreshAccount().catch(() => false)) { mountCardOnFile(el); document.getElementById("c-note").textContent = "Saved."; }
+    if (await refreshAccount().catch(() => false)) { mountCardOnFile(el, false, junior); document.getElementById("c-note").textContent = "Saved."; }
   };
   if (afterRedirect) waitForCard();
 
@@ -1448,7 +1450,7 @@ function wireSessionCards(id, k, sessions, bookings, gen) {
     if (gen !== renderGen) return;          // the parent moved on meanwhile
     if (!error) { await renderChild(id); return; }
     const out = sessionOutcome(error);
-    if (out.reopens === "card") { await refreshAccount(); renderCardStep(null, out.notice, `#/child/${id}`); return; }
+    if (out.reopens === "card") { await refreshAccount(); renderCardStep(null, out.notice, `#/child/${id}`, true); return; }
     if (out.reopens === "waiver") { go(`#/child-waiver/${id}`); return; }
     await renderChild(id, "", { session: sid, notice: out.notice });
   };

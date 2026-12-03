@@ -1256,6 +1256,7 @@ is listed here by hand. Words in braces are filled in.
 
 | ☑ | Words | Whose | Where |
 |---|---|---|---|
+| ☑ | Your card will be charged on the first day of your scheduled clinic(s) you have registered for | **Tara** (2026-12-02, verbatim) | The card step, when a parent arrives from a junior sign-up or drop-in; adults keep the clinic sentence |
 | ☑ | Register for Session | **Tara** (spec) | A session's button, and the confirm's Yes |
 | ☑ | Request Drop-In | **Tara** (spec) | Under the dates to pick |
 | ☑ | Can't Attend | **Tara** (spec) | A signed-up child's button, and the confirm's Yes |
@@ -1297,7 +1298,7 @@ John, 2026-12-02: "for wording, default to yes unless it is something i should r
 
 **For Tara, not words to tick:**
 
-- The card step a parent lands on carries the clinic sentence, *"Your card
+- Answered 2026-12-02: the card step now shows Tara's own junior sentence (row above). Before that it carried the clinic sentence, *"Your card
   will only be charged after a clinic you attended, a late cancellation or
   no-show. Cancel at least 3 hours before clinic and you will not be
   charged."* It is Tara's and it is wrong for a session, which she charges
