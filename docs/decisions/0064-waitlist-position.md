@@ -19,10 +19,22 @@ same day: *"obv she moves people in order."*
 
 ## What stays hidden
 
-Hard rule 1 hides the Player Pool's size. A place shows how many are ahead,
-nothing more: never the Waitlist's length, never who is on it, never the cap
-or the count in the clinic. The view stays owner-run and own-rows-only; the
-probe asserts the one added column and that no other appears.
+Hard rule 1 hides the Player Pool's size. A place shows how many are ahead:
+never who is on it, never the cap or the count in the clinic. The view stays
+owner-run and own-rows-only; the probe asserts its columns exactly.
+
+**What a place does reveal** (the sql-auditor, 2026-12-03): the newest
+joiner's place minus one is everyone on the Waitlist, so whoever joins last
+learns its length, and anyone could join and leave just to look. Any exact
+place leaks this; a capped one ("#3 or later") leaks it only while the
+Waitlist is short. The probe pins it (`newest_joiners_place_is_the_length`)
+so no doc can claim otherwise. Whether Tara accepts it is question 188, and
+the migration waits for her answer before it goes to hosted.
+
+Someone Tara puts back on the Waitlist keeps the moment they first joined, so
+they return ahead of later joiners and the places behind them go up by one.
+That matches the order on her laptop; question 189 asks whether it is what
+she wants.
 
 ## Rejected
 

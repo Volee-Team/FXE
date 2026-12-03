@@ -812,6 +812,14 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 **187. A drop-in's price: if you change a session's drop-in price after a parent has asked but before you approve, which price?**
 *Default: the price the parent saw when they asked. You can still change one child's price yourself. Status: open.*
 
+## AM. A player's place on the Waitlist (added 2026-12-03, decision 0064)
+
+**188. When someone joins a Waitlist they'll see "You're #7 on the Waitlist", so they know 6 people are ahead of them. That also tells them how long the Waitlist is, and someone could join and leave just to look. Is that OK?**
+*Default: yes, show the exact place. Status: open.*
+
+**189. If you put someone back on the Waitlist (say they declined), they keep the spot they first joined in, so everyone who joined after them moves back one. Is that right?**
+*Default: yes, the order they first joined. Status: open.*
+
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
 **171. Christmas week: registration for the week of Sunday 12-27 would open Thursday 12-24 at 8:00 AM (members) and Friday 12-25 at noon (everyone else). Keep those, or move them?**
