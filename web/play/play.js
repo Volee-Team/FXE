@@ -789,22 +789,29 @@ function downloadIcs(c) {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 
-// CardStepView: opened when Register or Accept is refused for the card.
-function renderCardStep(returnTo = null, notice = "") {
+// CardStepView: opened when Register or Accept is refused for the card, or a
+// child's sign-up or drop-in request (back is then the child's page).
+function renderCardStep(returnTo = null, notice = "", back = returnTo ? `#/clinic/${returnTo}` : null, junior = false) {
   chrome({ title: "Add a card", back: true });
   view.innerHTML = `${notice ? `<p class="notice">${esc(notice)}</p>` : ""}<div id="card-area"></div>
-    ${returnTo ? `<a class="btn quiet" style="margin-top:16px" href="#/clinic/${returnTo}">Close</a>` : ""}`;
-  mountCardOnFile(document.getElementById("card-area"));
+    ${back ? `<a class="btn quiet" style="margin-top:16px" href="${esc(back)}" id="card-close">Close</a>` : ""}`;
+  mountCardOnFile(document.getElementById("card-area"), false, junior);
+  // The address never changed for this step, so a plain link to it fires no
+  // hashchange and would leave the card step on screen: route by hand.
+  const close = document.getElementById("card-close");
+  if (close) close.onclick = (ev) => { ev.preventDefault(); go(back); };
 }
 
 // CardOnFileView, with Stripe's Payment Element in place of PaymentSheet.
 // The card number goes to Stripe only; the webhook writes the summary.
-function mountCardOnFile(el, afterRedirect = false) {
+// Tara, 2026-12-02, for a parent sent here from a junior session or drop-in.
+const JUNIOR_CARD_LINE = "Your card will be charged on the first day of your scheduled clinic(s) you have registered for";
+function mountCardOnFile(el, afterRedirect = false, junior = false) {
   const a = S.account || {};
   const hasCard = !!a.card_last4;
   el.innerHTML = `<div class="stack" style="gap:8px">
       <p class="emph" style="margin:0">Payment method</p>
-      <p class="caption" style="margin:0">Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged.</p>
+      <p class="caption" style="margin:0" id="card-policy">${junior ? esc(JUNIOR_CARD_LINE) : "Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged."}</p>
       <label class="check"><input type="checkbox" id="c-perm" ${S.cardConsent ? "checked" : ""}><span>${CARD_CONSENT}</span></label>
       <div class="card row" style="border-radius:var(--fxe-radius-md)">
         <div class="grow"><div>${hasCard ? `•••• ${esc(a.card_last4)}` : `<span class="muted">No card on file</span>`}</div>
@@ -825,12 +832,12 @@ function mountCardOnFile(el, afterRedirect = false) {
     note.textContent = "Saved. It may take a moment to show here.";
     for (let i = 0; i < 15; i++) {          // CardSavePoll: every 2 s, about 30 s
       await new Promise((r) => setTimeout(r, 2000));
-      if (await refreshAccount().catch(() => false)) { mountCardOnFile(el); document.getElementById("c-note").textContent = "Saved."; return; }
+      if (await refreshAccount().catch(() => false)) { mountCardOnFile(el, false, junior); document.getElementById("c-note").textContent = "Saved."; return; }
     }
     document.getElementById("c-refresh").hidden = false;
   };
   document.getElementById("c-refresh").onclick = async () => {
-    if (await refreshAccount().catch(() => false)) { mountCardOnFile(el); document.getElementById("c-note").textContent = "Saved."; }
+    if (await refreshAccount().catch(() => false)) { mountCardOnFile(el, false, junior); document.getElementById("c-note").textContent = "Saved."; }
   };
   if (afterRedirect) waitForCard();
 
@@ -1102,8 +1109,8 @@ async function renderChildren() {
   const gen = renderGen;
   chrome({ title: "My Children", back: true, tab: "profile" });
   view.innerHTML = `<div class="placeholder"></div>`;
-  let kids;
-  try { kids = await readChildren(); } catch (e) {
+  let kids, bookings;
+  try { [kids, bookings] = await Promise.all([readChildren(), readBookings().catch(() => [])]); } catch (e) {
     if (gen === renderGen) view.innerHTML = `<p class="error">${esc(juniorLine(e, "Couldn't load your children."))}</p>`;
     return;
   }
@@ -1115,7 +1122,8 @@ async function renderChildren() {
         <span aria-hidden="true">›</span>
       </a>`).join("")}</div>`
       : `<p class="muted center">No children added yet</p>`}
-    <a class="btn primary" href="#/child/new" id="c-add">Add a Child</a>`;
+    <a class="btn primary" href="#/child/new" id="c-add">Add a Child</a>
+    ${familyBookings(bookings)}`;
 }
 
 // AddChildView / EditChildView: first and last name and a birthday.
@@ -1159,18 +1167,23 @@ async function renderChildForm(id = null, error = "", values = null) {
   };
 }
 
-// ChildView: the child, their waiver and the programs.
-async function renderChild(id, error = "") {
+// ChildView: the child, their waiver, their sessions and the programs.
+// `flash` is one session card's line after an action: { session, notice }.
+async function renderChild(id, error = "", flash = null) {
   const gen = renderGen;
   chrome({ title: "My Children", back: true, tab: "profile" });
   view.innerHTML = `<div class="placeholder"></div><div class="placeholder"></div>`;
-  let kids, programs, approvals;
+  let kids, programs, approvals, sessions, bookings;
   try {
-    const [k, g, a] = await Promise.all([
-      readChildren(), sb.rpc("list_junior_programs"), sb.rpc("my_program_approvals")]);
+    const [k, g, a, s, b] = await Promise.all([
+      readChildren(), sb.rpc("list_junior_programs"), sb.rpc("my_program_approvals"),
+      sb.rpc("junior_sessions_for_child", { p_child: id }), readBookings()]);
     if (g.error) throw g.error;
     if (a.error) throw a.error;
-    kids = k; programs = g.data || []; approvals = a.data || [];
+    // A child who is not this account's never gets this far (not_your_child
+    // is "Couldn't find that child." below).
+    if (s.error && !raw(s.error).includes("not_your_child")) throw s.error;
+    kids = k; programs = g.data || []; approvals = a.data || []; sessions = s.data || []; bookings = b;
   } catch (e) {
     if (gen === renderGen) view.innerHTML = `<p class="error">${esc(juniorLine(e, "Couldn't load your children."))}</p>`;
     return;
@@ -1205,6 +1218,9 @@ async function renderChild(id, error = "") {
     </div>
     <p class="section">Waiver</p>
     <div class="card">${waiver}</div>
+    <p class="section">Sessions</p>
+    ${sessions.length ? sessions.map((s) => sessionCard(s, k, bookings, flash?.session === s.session_id ? flash.notice : "")).join("")
+      : `<p class="muted">No sessions yet</p>`}
     <p class="section">Programs</p>
     <div class="card">${programs.length ? programs.map((g) => `<div class="list-row" data-program="${esc(g.id)}">
         <div class="grow"><div class="emph">${esc(g.name)}</div>
@@ -1226,6 +1242,7 @@ async function renderChild(id, error = "") {
     if (gen !== renderGen) return;
     renderChild(id, e ? juniorLine(e, "Couldn't send the request.") : "");
   };
+  wireSessionCards(id, k, sessions, bookings, gen);
   document.getElementById("c-remove").onclick = async () => {
     const ok = await confirmDialog(`Remove ${k.first_name} from your account?`, "Remove", "Keep");
     if (!ok) return;
@@ -1284,6 +1301,218 @@ async function renderChildWaiver(id, error = "") {
     if (!e) { go(`#/child/${id}`); return; }
     renderChildWaiver(id, juniorLine(e, "Couldn't save your signature."));
   };
+}
+
+// ---------------------------------------------------- juniors sessions ----
+//
+// Juniors phase 2 (decision 0063, spec 02): a child's school-year sessions,
+// Register for Session, Request Drop-In, Can't Attend and the family's
+// bookings. Reads: junior_sessions_for_child (this child's price and
+// opening, never a cap or a count: hard rule 1) and my_junior_bookings.
+// Writes: junior_sign_up, junior_request_dropins, junior_cancel_dropin and
+// junior_cant_attend. The server decides every one; this page only shows.
+// "Register for Session", "Request Drop-In" and "Can't Attend" are Tara's
+// labels (spec of 2026-11-07); the space line is her 2026-12-01 text. Every
+// other word is chrome awaiting John (docs/copy-review.md).
+
+const WEEKDAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
+// A class date (date) and a class time (time, no zone) are New York's wall
+// clock as stored: written as they are, so no laptop zone can move them.
+const ymdWords = (ymd, opts) => {
+  const [y, m, d] = String(ymd).split("-").map(Number);
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", ...opts }).format(new Date(Date.UTC(y, m - 1, d)));
+};
+const classDay = (ymd) => ymdWords(ymd, { weekday: "short", month: "short", day: "numeric" });
+const classMonthDay = (ymd) => ymdWords(ymd, { month: "short", day: "numeric" });
+const wallTime = (hms) => {
+  const [h, mi] = String(hms).split(":").map(Number);
+  return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" })
+    .format(new Date(Date.UTC(2000, 0, 1, h, mi)));
+};
+// Has a class started, on New York's clock? Display only: the server refuses
+// a late Can't Attend, drop-in or cancel itself (class_started).
+const nyWallNow = () => new Date().toLocaleString("sv-SE", { timeZone: TZ, hour12: false }).replace(" ", "T");
+const classStarted = (ymd, hms) => `${ymd}T${String(hms).slice(0, 8)}` <= nyWallNow();
+
+// A drop-in's state, always with its word (never colour alone).
+const DROPIN = {
+  requested: { label: "Requested", cls: "pool" },
+  approved: { label: "Approved", cls: "in" },
+  declined: { label: "Declined", cls: "canc" },
+  canceled: { label: "Canceled", cls: "canc" },
+};
+const dropinChip = (status) => DROPIN[status] ? `<span class="chip ${DROPIN[status].cls}">${DROPIN[status].label}</span>` : "";
+
+async function readBookings() {
+  const { data, error } = await sb.rpc("my_junior_bookings");
+  if (error) throw error;
+  return data || [];
+}
+
+// The sessions functions' refusals in words. One `return` each, so the copy
+// gate reads every line. `reopens` sends the parent where the fix is.
+function sessionOutcome(e) {
+  const m = raw(e);
+  if (m.includes("card_required")) return { notice: "Add a card on your Profile to register.", reopens: "card" };
+  if (m.includes("card_declined")) return { notice: declineLine(e?.hint), reopens: "card" };
+  if (m.includes("junior_waiver_required")) return { notice: "Sign the waiver first.", reopens: "waiver" };
+  if (m.includes("junior_waiver_not_available")) return { notice: "The waiver isn't available yet." };
+  if (m.includes("session_full")) return { notice: "That session is full now." };
+  if (m.includes("program_approval_required")) return { notice: "Ask Tara for approval first." };
+  if (m.includes("registration_not_open")) return { notice: "Registration isn't open yet." };
+  if (m.includes("dropin_only")) return { notice: "This session is drop-in only." };
+  if (m.includes("session_over")) return { notice: "Registration has closed for this session." };
+  if (m.includes("session_canceled")) return { notice: "This session has been canceled." };
+  if (m.includes("class_started")) return { notice: "That class has already started." };
+  if (m.includes("dropin_declined")) return { notice: "Tara declined one of those dates." };
+  if (m.includes("already_signed_up")) return { notice: "" };
+  if (m.includes("session_not_found") || m.includes("not_a_class_date") || m.includes("dropin_not_open") || m.includes("not_signed_up"))
+    return { notice: "That just changed. Here's the latest." };
+  return { notice: juniorLine(e, "That didn't save. Check your connection and try again.") };
+}
+
+// One drop-in row per date: a live one (asked for or approved) if there is
+// one, else Declined, else Canceled. A date canceled and asked for again has
+// two rows in my_junior_bookings; the live one is the one that matters.
+function dropinsByDate(rows) {
+  const rank = { requested: 0, approved: 0, declined: 1, canceled: 2 };
+  const best = new Map();
+  for (const r of rows) {
+    const had = best.get(r.class_date);
+    if (!had || rank[r.status] < rank[had.status]) best.set(r.class_date, r);
+  }
+  return [...best.values()].sort((a, b) => a.class_date.localeCompare(b.class_date));
+}
+
+// One session on the child's page: when, the child's two prices, and the one
+// thing the parent can do. Nothing here is a cap, a count or another child.
+function sessionCard(s, k, bookings, notice) {
+  const sid = esc(s.session_id);
+  const signedUp = s.my_signup_status === "in";
+  const mine = bookings.filter((b) => b.child_id === k.id && b.session_id === s.session_id);
+  const signup = mine.find((b) => b.kind === "session" && b.id === s.my_signup_id);
+  const drops = dropinsByDate(mine.filter((b) => b.kind === "dropin"));
+  const dates = s.class_dates || [];
+  const lastStarted = classStarted(s.last_date, s.start_time);
+
+  let action;
+  if (signedUp) {
+    const reported = signup?.cant_attend || [];
+    const ahead = dates.filter((d) => !classStarted(d, s.start_time) && !reported.includes(d));
+    action = `<div>${chip("in")}</div>
+      ${reported.map((d) => `<div class="caption" data-cant="${esc(d)}">Can't Attend: ${esc(classDay(d))}</div>`).join("")}
+      ${ahead.length ? `<label class="field">Date<select data-cant-date="${sid}">${ahead.map((d) =>
+        `<option value="${esc(d)}">${esc(classDay(d))}</option>`).join("")}</select></label>
+        <button class="btn quiet" data-cant-attend="${sid}">Can't Attend</button>` : ""}`;
+  } else if (!s.signup_open) action = `<p class="muted" style="margin:0">Drop-in only</p>`;
+  else if (s.signup_opens_at && now() < t(s.signup_opens_at))
+    action = `<p class="muted" style="margin:0">Registration opens ${esc(opensAt(s.signup_opens_at))}</p>`;
+  else if (lastStarted) action = `<p class="muted" style="margin:0">Registration has closed for this session.</p>`;
+  else if (s.needs_approval && s.approval_status !== "approved") action = `<p class="muted" style="margin:0">Ask Tara for approval first.</p>`;
+  else action = `<button class="btn primary" data-register="${sid}">Register for Session</button>`;
+
+  // Request Drop-In: any session, full or not, until a class starts. A child
+  // signed up for the whole session does not also drop in (decision 0063 §3).
+  let dropins = "";
+  if (!signedUp) {
+    const taken = new Set(drops.filter((x) => x.status !== "canceled").map((x) => x.class_date));
+    const pickable = dates.filter((d) => !classStarted(d, s.start_time) && !taken.has(d));
+    const rows = drops.map((x) => `<div class="list-row" data-dropin-row="${esc(x.class_date)}">
+        <div class="grow">${esc(classDay(x.class_date))}</div>${dropinChip(x.status)}
+        ${["requested", "approved"].includes(x.status) && !classStarted(x.class_date, s.start_time)
+          ? `<button class="link danger" data-cancel-dropin="${esc(x.id)}" data-date="${esc(x.class_date)}">Cancel</button>` : ""}
+      </div>`).join("");
+    if (pickable.length || rows) dropins = `<div class="stack" style="gap:8px;margin-top:16px" data-dropins="${sid}">
+        <p style="margin:0">Drop-ins are only when there is space.</p>
+        <p class="caption" style="margin:0">Tara will confirm each date.</p>
+        ${pickable.length ? `<div class="pills">${pickable.map((d) =>
+          `<button type="button" class="pill" data-dropin-date="${esc(d)}" aria-pressed="false">${esc(classDay(d))}</button>`).join("")}</div>
+          <button class="btn secondary" data-request-dropins="${sid}" disabled>Request Drop-In</button>` : ""}
+        ${rows ? `<div>${rows}</div>` : ""}
+      </div>`;
+  }
+
+  const days = (s.days_off || []).map(classMonthDay).join(", ");
+  return `<div class="card" data-session="${sid}">
+      <div class="title">${esc(s.program_name)}</div>
+      ${s.title && s.title !== s.program_name ? `<div class="caption">${esc(s.title)}</div>` : ""}
+      <div class="line">${icon("calendar")}<span>${esc(WEEKDAYS[s.weekday] || "")}, ${esc(classMonthDay(s.first_date))} to ${esc(classMonthDay(s.last_date))}</span></div>
+      <div class="line">${icon("clock")}<span>${esc(wallTime(s.start_time))} – ${esc(wallTime(s.end_time))}</span></div>
+      ${days ? `<div class="caption" style="margin-top:6px">Days off: ${esc(days)}</div>` : ""}
+      <div class="line">${icon("ball")}<span>Session: ${esc(price(s.price_cents))}, Drop-in: ${esc(price(s.dropin_price_cents))}</span></div>
+      ${notice ? `<p class="notice">${esc(notice)}</p>` : ""}
+      <div class="stack" style="gap:8px;margin-top:14px">${action}</div>
+      ${dropins}
+    </div>`;
+}
+
+// The buttons on every session card of one child's page.
+function wireSessionCards(id, k, sessions, bookings, gen) {
+  const run = async (sid, work) => {
+    for (const b of view.querySelectorAll("button")) b.disabled = true;
+    const { error } = await work();
+    if (gen !== renderGen) return;          // the parent moved on meanwhile
+    if (!error) { await renderChild(id); return; }
+    const out = sessionOutcome(error);
+    if (out.reopens === "card") { await refreshAccount(); renderCardStep(null, out.notice, `#/child/${id}`, true); return; }
+    if (out.reopens === "waiver") { go(`#/child-waiver/${id}`); return; }
+    await renderChild(id, "", { session: sid, notice: out.notice });
+  };
+  const byId = (sid) => sessions.find((s) => s.session_id === sid);
+
+  for (const b of view.querySelectorAll("[data-register]")) b.onclick = async () => {
+    const s = byId(b.dataset.register);
+    if (!(await confirmDialog(`Register ${k.first_name} for ${s.program_name}?`, "Register for Session", "Cancel"))) return;
+    run(s.session_id, () => sb.rpc("junior_sign_up", { p_session: s.session_id, p_child: id }));
+  };
+
+  for (const box of view.querySelectorAll("[data-dropins]")) {
+    const ask = box.querySelector("[data-request-dropins]");
+    const picked = () => [...box.querySelectorAll("[data-dropin-date][aria-pressed=true]")].map((p) => p.dataset.dropinDate);
+    for (const p of box.querySelectorAll("[data-dropin-date]")) p.onclick = () => {
+      p.setAttribute("aria-pressed", String(p.getAttribute("aria-pressed") !== "true"));
+      ask.disabled = picked().length === 0;
+    };
+    if (ask) ask.onclick = () => {
+      const dates = picked();
+      if (!dates.length) return;
+      run(box.dataset.dropins, () => sb.rpc("junior_request_dropins",
+        { p_session: box.dataset.dropins, p_child: id, p_dates: dates }));
+    };
+  }
+
+  for (const b of view.querySelectorAll("[data-cancel-dropin]")) b.onclick = async () => {
+    const sid = b.closest("[data-session]").dataset.session;
+    if (!(await confirmDialog(`Cancel the drop-in on ${classDay(b.dataset.date)}?`, "Yes, cancel", "Keep it"))) return;
+    run(sid, () => sb.rpc("junior_cancel_dropin", { p_dropin: b.dataset.cancelDropin }));
+  };
+
+  for (const b of view.querySelectorAll("[data-cant-attend]")) b.onclick = async () => {
+    const sid = b.dataset.cantAttend;
+    const date = view.querySelector(`[data-cant-date="${CSS.escape(sid)}"]`).value;
+    const signup = byId(sid).my_signup_id;
+    if (!(await confirmDialog(`${k.first_name} can't attend ${classDay(date)}?`, "Can't Attend", "Cancel"))) return;
+    run(sid, () => sb.rpc("junior_cant_attend", { p_signup: signup, p_date: date }));
+  };
+}
+
+// The family's bookings, on My Children: each child's sessions and each
+// drop-in still to come. Nothing about anyone else's.
+function familyBookings(rows) {
+  const items = rows.filter((b) => (b.kind === "session" && b.status === "in") ||
+    (b.kind === "dropin" && ["requested", "approved"].includes(b.status) && !classStarted(b.class_date, b.start_time)));
+  if (!items.length) return "";
+  return `<p class="section">Bookings</p><div class="card">${items.map((b) => {
+    const when = b.kind === "session"
+      ? `${WEEKDAYS[b.weekday] || ""} at ${wallTime(b.start_time)}`
+      : `${classDay(b.class_date)} at ${wallTime(b.start_time)}`;
+    const attr = b.kind === "session" ? `data-booking-session="${esc(b.session_id)}"` : `data-booking-dropin="${esc(b.id)}"`;
+    return `<a class="list-row" href="#/child/${esc(b.child_id)}" ${attr}>
+        <div class="grow"><div class="emph">${esc(b.child_first_name)}, ${esc(b.program_name)}</div>
+          <div class="caption">${esc(when)}</div></div>
+        ${b.kind === "session" ? chip("in") : dropinChip(b.status)}
+      </a>`;
+  }).join("")}</div>`;
 }
 
 // --------------------------------------------------------------- router ----

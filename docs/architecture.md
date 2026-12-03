@@ -780,6 +780,26 @@ in with the same publishable key as the phone and calls the same RPCs; the
 only gate is `is_admin()` in Postgres. The design record, including why there
 is no application server, is `docs/web-admin.md`.
 
+The members' site (`web/play/play.js`) is the player side in a browser and
+reads only what the app reads. For a parent it also carries juniors: My
+Children, a child's page, the junior waiver per child and Request Approval
+(phase 1, decision 0061), and since 2026-12-02 the child's **Sessions**
+(phase 2, decision 0063): each session from `junior_sessions_for_child` with
+its weekday, dates, days off, Charlotte times and the child's own two prices
+(the server picks member or non-member by the family), and one action:
+Register for Session (`junior_sign_up`), the opening time, Drop-in only, or
+You're In! with Can't Attend (`junior_cant_attend`). On every session the
+child is not signed up for, Tara's line that drop-ins are only when there is
+space, the class dates still to come to pick, Request Drop-In
+(`junior_request_dropins`, all or none) and each date asked for with its
+state and a Cancel before class (`junior_cancel_dropin`). My Children lists
+the family's bookings (`my_junior_bookings`). Nothing on these pages is a cap,
+a count or another child, because no read returns one (hard rule 1); a full
+session is the server's `session_full`, said in words. A refusal for the card
+opens the card step, whose Close returns to the child. Elite days
+(`junior_clinics_for_child`) have no screen here yet: Tara has no screen to
+make them either.
+
 Built: clinics from templates (with save-as-template), edit, publish, cancel,
 rosters with courts and paid, walk-up, message audiences, one-tap unpaid
 reminder, Action Needed (late requests, unread cancellations and replies),
@@ -1014,7 +1034,7 @@ Supabase project was decided against on 2026-09-18 (`docs/launch-checklist.md`
 §F). They run on a Mac through `scripts/run-ui-tests.sh` on iOS 18 and 26 (17 too until 2026-10-30, when it stopped being downloadable),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 107 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 117 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the
@@ -1050,7 +1070,17 @@ openings on Charlotte's clock; a child added at the family's price, priced,
 charged as a pending fee, and removed with the fee canceled; drop-ins
 approved (the parent told), declined, marked No-show only after the class
 starts, priced and charged only after it ends; and Action Needed's drop-in
-request and declined junior fee, and Open taking her to the session. One
+request and declined junior fee, and Open taking her to the session; and
+juniors phase 2 for parents on the members' site (`juniors-play.spec.mjs`,
+decision 0063): a member's child at the member prices with the days, days
+off and Charlotte times and no cap or count anywhere on the page, a
+non-member's child at the non-member prices, Register for Session to You're
+In! and the family's Bookings, a full session refused in words with nothing
+saved, the opening time before it opens, Drop-in only, two drop-in dates
+asked for, one approved by Tara's own call and the other canceled by the
+parent, Can't Attend recorded, no saved card sending both actions to the card
+step and Close back to the child, and a laptop in Los Angeles showing
+Charlotte's times. One
 worker, files in name order; the suite is not idempotent (cancel clinic is for
 keeps), so reset between runs.
 
