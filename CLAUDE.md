@@ -515,6 +515,10 @@ The local Supabase dev image segfaults the Postgres backend when a role without 
 * A wait loop polls a process or a status, never a log line for a word (2026-09-10: one of mine spun seven hours waiting for a word that never appeared).
 * **After a compaction, the summary is a claim, not a record.** The session-start hook replays Alex's last three prompts verbatim from the prompt log and the first lines of the last reply. Read them, then `git log --oneline -5`, section 0 of `docs/launch-checklist.md` and the newest changelog entry, before touching code. Where the summary and the repo disagree, the repo wins. (2026-09-23; a long session is compacted, never cleared, so this happens several times a day.)
 * End every reply with a "Still open" list grouped by who acts (Alex, Tara, the model, waiting on others), repeating everything not yet acknowledged (2026-10-04).
+* **Every step a person is asked to do comes with how to do it, nested under it** (John, 2026-12-03). In "Still open" and anywhere else: under each item for John, Alex or Tara, the concrete how: the exact text to send (ready to copy), where to click (app, screen, button), or the command to run. Not "send Tara the question" alone, but:
+  1. Send Tara the waitlist question.
+     1. Copy this into your text thread with Tara: "…"
+  An item whose how was given earlier repeats it, because the reader may not scroll back.
 * Player-facing polish first; Tara-side asks go into `docs/roadmap.md`, not straight into code, unless Alex says otherwise (2026-10-02).
 * Extra features, not just MVP: the launch build should be fully functional and impress on first open (2026-09-27, *"WE WANT EXTRA FEATURES NOT JUST MVP"*).
 * The model merges its own PRs once every check is green, keeping the guardrails (2026-09-01).
