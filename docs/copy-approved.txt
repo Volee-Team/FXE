@@ -47,6 +47,7 @@ Back
 Birthday
 Board report
 Call
+Can't Attend
 Cancel
 Cancel Invite
 Cancel Registration
@@ -119,7 +120,9 @@ Done
 Download CSV
 Download for email
 Draft
+Drop-in only
 Drop-in requests
+Drop-ins are only when there is space.
 Edit
 Edit Child
 Edit details
@@ -254,6 +257,7 @@ No responses yet.
 No room
 No rounds yet.
 No saved messages yet.
+No sessions yet
 No sessions yet.
 No templates yet.
 No upcoming clinics.
@@ -330,7 +334,9 @@ Recent deposits
 Refresh
 Refunded
 Register
+Register for Session
 Registration has closed for this clinic.
+Registration has closed for this session.
 Registration isn't open yet.
 Registration open
 Registration opens \(openMoment.formatted(.dateTime.month(.abbreviated).day()))
@@ -348,6 +354,7 @@ Remove guest
 Reply to Tara
 Request Approval
 Request Approval for \(program.name)
+Request Drop-In
 Request sent. Tara will let you know.
 Resolved
 Response Needed
@@ -401,6 +408,7 @@ Tara approval required
 Tara declined this request.
 Tara didn't approve this request. Contact Tara.
 Tara has your message.
+Tara will confirm each date.
 Tara, only what's new
 Text
 Text this to them. It works once, within an hour.
