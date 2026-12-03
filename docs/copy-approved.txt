@@ -46,7 +46,9 @@ At least 6 characters.
 Back
 Birthday
 Board report
+Bookings
 Call
+Can't Attend
 Cancel
 Cancel Invite
 Cancel Registration
@@ -107,6 +109,7 @@ Court \(court), side \(side), spot \(slot + 1)
 Court \(court): \(line)
 Court \(n)
 Data retention
+Date
 Date &amp; time
 Decline
 Declined
@@ -120,6 +123,7 @@ Download CSV
 Download for email
 Draft
 Drop-in requests
+Drop-ins are only when there is space.
 Edit
 Edit Child
 Edit details
@@ -179,6 +183,7 @@ Invite player
 Just coming back from a back injury - probably a low 3.5
 Keep
 Keep editing
+Keep it
 Keep my account
 Keep my spot
 Keep the clinic
@@ -254,6 +259,7 @@ No responses yet.
 No room
 No rounds yet.
 No saved messages yet.
+No sessions yet
 No sessions yet.
 No templates yet.
 No upcoming clinics.
@@ -330,7 +336,9 @@ Recent deposits
 Refresh
 Refunded
 Register
+Register for Session
 Registration has closed for this clinic.
+Registration has closed for this session.
 Registration isn't open yet.
 Registration open
 Registration opens \(openMoment.formatted(.dateTime.month(.abbreviated).day()))
@@ -348,6 +356,7 @@ Remove guest
 Reply to Tara
 Request Approval
 Request Approval for \(program.name)
+Request Drop-In
 Request sent. Tara will let you know.
 Resolved
 Response Needed
@@ -377,6 +386,7 @@ Send
 Send reminder
 Send this message?
 Session program
+Sessions
 Set \(entry.displayName)'s price
 Set price
 She will let you know as soon as possible if there is room in this clinic
@@ -398,9 +408,11 @@ Stripe isn't connected yet.
 Stripe, Inc. processes card payments. Your card details go to Stripe directly and are governed by Stripe's privacy policy.
 Subscribe in Calendar
 Tara approval required
+Tara declined one of those dates.
 Tara declined this request.
 Tara didn't approve this request. Contact Tara.
 Tara has your message.
+Tara will confirm each date.
 Tara, only what's new
 Text
 Text this to them. It works once, within an hour.
@@ -410,6 +422,7 @@ That account was deleted.
 That charge is no longer held.
 That child is already on your account.
 That child is already signed up.
+That class has already started.
 That clinic ended before card payments were on.
 That clinic is already canceled.
 That clinic is canceled.
@@ -431,6 +444,7 @@ That program doesn't need approval.
 That program isn't offered now.
 That session is already published.
 That session is canceled.
+That session is full now.
 The Services are intended to be used by U.S. residents. Personal information you provide to us will be maintained and processed on servers located in the United States.
 The Services are used by adults. A parent or guardian may add their child to their own account so the child can take part in FXE junior programs. Children do not have their own accounts and do not use the Services themselves. For a child, we collect only the name and date of birth the parent or guardian gives us, and the record of the programs the child is signed up for. A parent or guardian can edit or remove a child at any time. We do not otherwise knowingly collect personal information from anyone under the age of 18; if we learn that we have, we will delete it upon notice.
 The Services may contain links to websites operated and maintained by third parties, over which we have no control. Privacy policies on such linked websites may be different from our privacy policy. You access such linked websites at your own risk. You should always read the privacy policy of a linked website before disclosing any of your information on such website.
@@ -457,6 +471,8 @@ This link has no code, answers stay on this phone.
 This link isn't active, answers stay on this phone.
 This program doesn't need approval.
 This program isn't available anymore.
+This session has been canceled.
+This session is drop-in only.
 Those don’t match.
 Times are Charlotte time.
 To
@@ -504,12 +520,14 @@ When we believe it is necessary to disclose personal information to investigate,
 When's my next clinic in \(.applicationName)
 Write a message first.
 Write it the way you'd say it
+Yes, cancel
 You can add up to 10 children.
 You can still ask Tara to fit you in.
 You're not registered for any clinics this week
 Your answer
 Your answers as text
 Your answers of October 12 are in the app. This is only the words still waiting on you, and a few things to try on your laptop. Tap Keep, or Change and write it your way. Your answers save as you go.
+Your card will be charged on the first day of your scheduled clinic(s) you have registered for
 Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged.
 Your coach may add photos to a clinic's messages, which can show you or other players. Before a photo is stored, the app removes the information phones attach to it, such as where and when it was taken. A photo can be seen only by people on that clinic who can see the message it is attached to, and by FXE's coaches.
 Your full legal name

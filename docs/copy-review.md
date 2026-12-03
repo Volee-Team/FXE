@@ -1239,3 +1239,67 @@ child.`, `Someone already handled that one.`, `That just changed. Here's the
 latest.`, `That one is already charged.`, `Payments are switched off.`,
 `Couldn't reach Stripe. Try again.`, `Manage payments in Stripe`, `Resolved`,
 `Went through`, `Did not go through`, `Really remove?`, `Save`, `Cancel`.
+
+## Juniors sessions for parents in the app (2026-12-02), approved by John (standing default)
+
+The parents' half of decision 0063 in the app, for 1.0.6: on a child's page
+the Sessions section (`ChildSessionsSection.swift`) with Register for
+Session, Request Drop-In and Can't Attend; on My Children, the family's
+Bookings (`MyChildrenView.swift`). It mirrors the members' site (PR #172,
+"Juniors sessions for parents on the members' site" above), so **every word
+below is the site's, character for character**; none is new to the product.
+Parents read every one (hard rule 13). Words marked **Tara** are hers.
+`scripts/extract-copy.py` sees only some of these (the rest are built in
+`JuniorSessionWords`), so every one is listed here by hand. Words in braces
+are filled in.
+
+| ☑ | Words | Whose | Where |
+|---|---|---|---|
+| ☑ | Register for Session | **Tara** (spec) | A session's button, and the confirm's Yes |
+| ☑ | Request Drop-In | **Tara** (spec) | Under the dates to pick |
+| ☑ | Can't Attend | **Tara** (spec) | A signed-up child's button, and the confirm's Yes |
+| ☑ | Drop-ins are only when there is space. | **Tara** (2026-12-01 text) | Above the dates to pick, on every session the child is not signed up for |
+| ☑ | Your card will be charged on the first day of your scheduled clinic(s) you have registered for | **Tara** (2026-12-02, verbatim, no closing period) | The card step's policy line when a junior session sign-up or drop-in request opened it (`CardPolicy.juniorsLine`); clinics, Accept and Profile keep her clinic sentence |
+| ☑ | Tara will confirm each date. | model (site) | Under the space line |
+| ☑ | Sessions | model (site) | The child's page, between Waiver and Programs |
+| ☑ | No sessions yet | model (site) | The same, when none is published for the child |
+| ☑ | {Mondays}, {Jan 11} to {Mar 8} | model (site) | A session's first line |
+| ☑ | {4:00 PM} – {5:00 PM} | model (site; the clinic page's form) | A session's times, Charlotte's clock |
+| ☑ | Days off: {Jan 18, Feb 15} | model (site) | When Tara took any |
+| ☑ | Session: {$200}, Drop-in: {$25} | model (site) | The child's two prices as the server sends them (member or non-member is the server's choice) |
+| ☑ | Drop-in only | model (site) | A session with sign-up off |
+| ☑ | Registration opens {Tue, Dec 15, 8:00 AM} | model (site) | Before the family's opening, New York time |
+| ☑ | Registration has closed for this session. | model (site) | Once the last class has started, and the server's `session_over` |
+| ☑ | Register {Ava} for {Red Dot}? | model (site) | The confirm before a sign-up; its No is `Cancel` |
+| ☑ | {Mon, Jan 11} | model (site) | A date to pick, a drop-in's row, a Can't Attend date |
+| ☑ | Requested / Approved / Declined / Canceled | model (site) | A drop-in date's chip (word, colour and shape) |
+| ☑ | Cancel | model (site) | A requested or approved drop-in, until class starts |
+| ☑ | Cancel the drop-in on {Mon, Jan 11}? / Yes, cancel / Keep it | model (site) | That confirm |
+| ☑ | Date | model (site) | Beside the Can't Attend date menu |
+| ☑ | {Ava} can't attend {Mon, Jan 18}? | model (site) | The Can't Attend confirm; its No is `Cancel` |
+| ☑ | Can't Attend: {Mon, Jan 18} | model (site) | Each date reported, under You're In! |
+| ☑ | That session is full now. | model (site) | `session_full` |
+| ☑ | This session is drop-in only. | model (site) | `dropin_only` |
+| ☑ | This session has been canceled. | model (site) | `session_canceled` |
+| ☑ | That class has already started. | model (site) | `class_started` |
+| ☑ | Tara declined one of those dates. | model (site) | `dropin_declined` |
+| ☑ | Bookings | model (site) | My Children, the heading under Add a Child and Programs |
+| ☑ | {Ava}, {Red Dot} / {Mondays} at {4:00 PM} / {Mon, Jan 11} at {4:00 PM} | model (site) | A booking row: a session, or a drop-in still to come |
+
+Not new and reused as they are: `You're In!` (locked), `Ask Tara for
+approval first.`, `Registration isn't open yet.`, `Sign the waiver first.`
+(then the child's waiver sheet), `The waiver isn't available yet.`, `Add a
+card on your Profile to register.` (then the card step, with Tara's juniors
+sentence), `Declined: {reason}` (then the card step), `That just changed.
+Here's the latest.`, `That didn't save. Check your connection and try
+again.`, `Couldn't load your children.`, `Couldn't reach the server. Check
+your connection.`, `Cancel`. A refusal the sessions functions share with
+phase 1 (`not_your_child` and the like) reads the app's phase 1 line
+(`JuniorCopy`), which differs in a few words from the site's phase 1 line
+(for example "Couldn't find this child on your account." against "Couldn't
+find that child."); both were approved in their own sections.
+
+**For John:** no new claim. Tara's card sentence above is a claim about money
+(when a junior's card is charged), and it is hers, verbatim. Nothing tells a
+parent that Can't Attend gives no refund (spec 02); that stays Tara's to
+write, as on the site.
