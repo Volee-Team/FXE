@@ -8,7 +8,9 @@
 //  program and carry between school-year and summer offerings"). The child's
 //  name stays at the top of the page, as spec 06 asks.
 //
-//  No program here is booked or paid for: that is phase 2.
+//  Phase 2 (decision 0063): between the waiver and the programs, the child's
+//  Sessions (ChildSessionsSection): Register for Session, Request Drop-In and
+//  Can't Attend, as on the members' site.
 //
 
 import SwiftUI
@@ -38,6 +40,7 @@ struct ChildDetailView: View {
                         header(child)
                         detailsCard(child)
                         waiverCard(child)
+                        ChildSessionsSection(model: model, child: child, openWaiver: { signing = true })
                         programsSection(child)
                         removeButton(child)
                     } else if model.loaded {
@@ -54,11 +57,16 @@ struct ChildDetailView: View {
         }
         .navyTitle(child?.firstName ?? "")
         .navigationBarTitleDisplayMode(.inline)
-        .refreshable { await model.load() }
+        .task { await model.loadSessions(for: childId) }
+        .refreshable {
+            async let all: Void = model.load()
+            async let sessions: Void = model.loadSessions(for: childId)
+            _ = await (all, sessions)
+        }
         .sheet(isPresented: $editing, onDismiss: { Task { await model.load() } }) {
             if let child { ChildFormView(child: child) }
         }
-        .sheet(isPresented: $signing, onDismiss: { Task { await model.load() } }) {
+        .sheet(isPresented: $signing, onDismiss: { Task { await model.load(); await model.loadSessions(for: childId) } }) {
             if let child { ChildWaiverView(child: child) }
         }
     }

@@ -35,6 +35,31 @@ enum CardConsent {
     static let words = "I give permission for my card to be charged"
 }
 
+/// The policy sentence above the permission box: Tara's, one for clinics and
+/// one for juniors. The card step opened from a junior session sign-up or
+/// drop-in request reads the juniors one (Tara, 2026-12-02, verbatim);
+/// clinics, Accept and Profile keep the clinic one. The members' site does
+/// the same (JUNIOR_CARD_LINE in web/play/play.js).
+enum CardPolicy: Equatable, Sendable {
+    case clinics, juniors
+
+    // Tara's sentence, verbatim, as she edited it on 2026-09-22 (decision 0016).
+    static let clinicsLine = "Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged."
+    // Tara, 2026-12-02, verbatim (no closing period: hers).
+    static let juniorsLine = "Your card will be charged on the first day of your scheduled clinic(s) you have registered for"
+
+    var line: String { self == .juniors ? Self.juniorsLine : Self.clinicsLine }
+
+    /// Which sentence the card step shows after a juniors refusal sends the
+    /// parent there.
+    static func forJuniorRefusal(_ reopens: JuniorSessionPlan.Reopen) -> CardPolicy? {
+        switch reopens {
+        case .card, .cardDeclined: return .juniors
+        case .waiver: return nil
+        }
+    }
+}
+
 enum PaymentsRepository {
     static func setupIntent() async throws -> SetupIntentPayload {
         do {
