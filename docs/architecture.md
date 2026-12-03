@@ -60,7 +60,7 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 107 migrations on `main` (`ls supabase/migrations`), the newest `20261203000004_juniors_tara_answers_1201.sql` (juniors phase 2, its four not pushed). Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 108 migrations on `main` (`ls supabase/migrations`), the newest `20261204000001_players_change_own_rating.sql`; all on hosted. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
 | Probe suite: 76 SQL probes and 29 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
@@ -439,7 +439,7 @@ JSON. The hiding is done in the database by three mechanisms:
    push audit columns `delivered_at` and `delivery_error` are withheld), column
    `UPDATE` on `accounts(first_name, last_name, phone)`,
    `players(first_name, last_name, adult_rating, date_of_birth, level_note)`
-   (a rating change is dropped by `guard_player_rating`) and
+   (a player sets their own rating since 20261204000001, Tara's ask of 2026-12-03) and
    `notifications(read_at)`, `SELECT` on the narrow views, and `EXECUTE` on the
    client RPCs. That is what the migrations write; hosted also holds writes
    and `MAINTAIN` on `news_reads` and `MAINTAIN` on `accounts` and `players`
