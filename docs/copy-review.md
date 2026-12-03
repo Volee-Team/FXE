@@ -1240,7 +1240,7 @@ latest.`, `That one is already charged.`, `Payments are switched off.`,
 `Couldn't reach Stripe. Try again.`, `Manage payments in Stripe`, `Resolved`,
 `Went through`, `Did not go through`, `Really remove?`, `Save`, `Cancel`.
 
-## Juniors sessions for parents on the members' site (2026-12-02), awaiting John
+## Juniors sessions for parents on the members' site (2026-12-02), approved by John (standing default)
 
 The parents' half of decision 0063 on `web/play/` (`play.js`, "juniors
 sessions"): on a child's page, the Sessions section with Register for
@@ -1254,37 +1254,37 @@ it. Everything else is chrome written by the model. `scripts/extract-copy.py`
 sees only some of these (sentences of 12 characters or more), so every one
 is listed here by hand. Words in braces are filled in.
 
-| ☐ | Words | Whose | Where |
+| ☑ | Words | Whose | Where |
 |---|---|---|---|
-| ☐ | Register for Session | **Tara** (spec) | A session's button, and the confirm's Yes |
-| ☐ | Request Drop-In | **Tara** (spec) | Under the dates to pick |
-| ☐ | Can't Attend | **Tara** (spec) | A signed-up child's button, and the confirm's Yes |
-| ☐ | Drop-ins are only when there is space. | **Tara** (2026-12-01 text, as the brief worded it) | Above the dates to pick, on every session the child is not signed up for |
-| ☐ | Tara will confirm each date. | model | Under that line |
-| ☐ | Sessions | model | The child's page, the heading above Programs |
-| ☐ | No sessions yet | model | The same, when none is published for the child |
-| ☐ | {Mondays}, {Jan 11} to {Mar 8} | model | A session's first line |
-| ☐ | {4:00 PM} – {5:00 PM} | model (the clinic page's form) | A session's times, Charlotte's clock |
-| ☐ | Days off: {Jan 18, Feb 15} | model | When Tara took any |
-| ☐ | Session: {$200}, Drop-in: {$25} | model | The child's two prices, member or non-member by the family (the server picks) |
-| ☐ | Drop-in only | model | A session with sign-up off |
-| ☐ | Registration opens {Mon, Dec 15, 8:00 AM} | model (the clinic page's form) | Before the family's opening |
-| ☐ | Registration has closed for this session. | model | Once the last class has started, and the server's `session_over` |
-| ☐ | Register {Ava} for {Red Dot}? | model | The confirm before a sign-up; its No is `Cancel` |
-| ☐ | {Mon, Jan 11} | model | A date to pick, a drop-in's row, a Can't Attend date |
-| ☐ | Requested / Approved / Declined / Canceled | model | A drop-in date's chip (word and colour) |
-| ☐ | Cancel | model | A requested or approved drop-in, until class starts |
-| ☐ | Cancel the drop-in on {Mon, Jan 11}? / Yes, cancel / Keep it | model | That confirm |
-| ☐ | Date | model | The Can't Attend date picker |
-| ☐ | {Ava} can't attend {Mon, Jan 18}? | model | The Can't Attend confirm; its No is `Cancel` |
-| ☐ | Can't Attend: {Mon, Jan 18} | model | Each date reported, under You're In! |
-| ☐ | That session is full now. | model | The server's `session_full` |
-| ☐ | This session is drop-in only. | model | `dropin_only` (a page loaded before Tara switched sign-up off) |
-| ☐ | This session has been canceled. | model | `session_canceled` |
-| ☐ | That class has already started. | model | `class_started` |
-| ☐ | Tara declined one of those dates. | model | `dropin_declined` (a stale page; a declined date is not offered) |
-| ☐ | Bookings | model | My Children, the heading under Add a Child |
-| ☐ | {Ava}, {Red Dot} / {Mondays} at {4:00 PM} / {Mon, Jan 11} at {4:00 PM} | model | A booking row: a session, or a drop-in still to come |
+| ☑ | Register for Session | **Tara** (spec) | A session's button, and the confirm's Yes |
+| ☑ | Request Drop-In | **Tara** (spec) | Under the dates to pick |
+| ☑ | Can't Attend | **Tara** (spec) | A signed-up child's button, and the confirm's Yes |
+| ☑ | Drop-ins are only when there is space. | **Tara** (2026-12-01 text, as the brief worded it) | Above the dates to pick, on every session the child is not signed up for |
+| ☑ | Tara will confirm each date. | model | Under that line |
+| ☑ | Sessions | model | The child's page, the heading above Programs |
+| ☑ | No sessions yet | model | The same, when none is published for the child |
+| ☑ | {Mondays}, {Jan 11} to {Mar 8} | model | A session's first line |
+| ☑ | {4:00 PM} – {5:00 PM} | model (the clinic page's form) | A session's times, Charlotte's clock |
+| ☑ | Days off: {Jan 18, Feb 15} | model | When Tara took any |
+| ☑ | Session: {$200}, Drop-in: {$25} | model | The child's two prices, member or non-member by the family (the server picks) |
+| ☑ | Drop-in only | model | A session with sign-up off |
+| ☑ | Registration opens {Mon, Dec 15, 8:00 AM} | model (the clinic page's form) | Before the family's opening |
+| ☑ | Registration has closed for this session. | model | Once the last class has started, and the server's `session_over` |
+| ☑ | Register {Ava} for {Red Dot}? | model | The confirm before a sign-up; its No is `Cancel` |
+| ☑ | {Mon, Jan 11} | model | A date to pick, a drop-in's row, a Can't Attend date |
+| ☑ | Requested / Approved / Declined / Canceled | model | A drop-in date's chip (word and colour) |
+| ☑ | Cancel | model | A requested or approved drop-in, until class starts |
+| ☑ | Cancel the drop-in on {Mon, Jan 11}? / Yes, cancel / Keep it | model | That confirm |
+| ☑ | Date | model | The Can't Attend date picker |
+| ☑ | {Ava} can't attend {Mon, Jan 18}? | model | The Can't Attend confirm; its No is `Cancel` |
+| ☑ | Can't Attend: {Mon, Jan 18} | model | Each date reported, under You're In! |
+| ☑ | That session is full now. | model | The server's `session_full` |
+| ☑ | This session is drop-in only. | model | `dropin_only` (a page loaded before Tara switched sign-up off) |
+| ☑ | This session has been canceled. | model | `session_canceled` |
+| ☑ | That class has already started. | model | `class_started` |
+| ☑ | Tara declined one of those dates. | model | `dropin_declined` (a stale page; a declined date is not offered) |
+| ☑ | Bookings | model | My Children, the heading under Add a Child |
+| ☑ | {Ava}, {Red Dot} / {Mondays} at {4:00 PM} / {Mon, Jan 11} at {4:00 PM} | model | A booking row: a session, or a drop-in still to come |
 
 Not new and reused as they are: `You're In!` (locked), `Ask Tara for
 approval first.`, `Registration isn't open yet.`, `Sign the waiver first.`
@@ -1293,7 +1293,9 @@ card on your Profile to register.` (then the card step), `Declined: {reason}`,
 `That just changed. Here's the latest.`, `That didn't save. Check your
 connection and try again.`, `Couldn't find that child.`, `Cancel`, `Close`.
 
-**For John, not words to tick:**
+John, 2026-12-02: "for wording, default to yes unless it is something i should really look at." None of the rows above needed him: labels, confirms and one-line refusals. The items below are Tara's to write and stay open.
+
+**For Tara, not words to tick:**
 
 - The card step a parent lands on carries the clinic sentence, *"Your card
   will only be charged after a clinic you attended, a late cancellation or
