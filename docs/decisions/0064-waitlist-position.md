@@ -28,8 +28,8 @@ joiner's place minus one is everyone on the Waitlist, so whoever joins last
 learns its length, and anyone could join and leave just to look. Any exact
 place leaks this; a capped one ("#3 or later") leaks it only while the
 Waitlist is short. The probe pins it (`newest_joiners_place_is_the_length`)
-so no doc can claim otherwise. Whether Tara accepts it is question 188, and
-the migration waits for her answer before it goes to hosted.
+so no doc can claim otherwise. Tara accepts it: 2026-12-03, relayed by John,
+*"yes thats okay"* (question 188).
 
 Someone Tara puts back on the Waitlist keeps the moment they first joined, so
 they return ahead of later joiners and the places behind them go up by one.
