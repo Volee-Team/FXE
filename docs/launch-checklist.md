@@ -66,8 +66,8 @@ How this file works, so it can be trusted:
   2026-12-04 (read-only query). The double-105 rule and the level check
   are both off (`app_settings`, J3; the level check on 2026-11-27 and off
   again 2026-11-30).
-- **Tests:** 75 SQL probes plus 29 shell probes, 394 unit tests, 29
-  XCUITests, 107 browser tests (`scripts/check-doc-claims.sh`, 2026-11-12).
+- **Tests:** 76 SQL probes plus 29 shell probes, 395 unit tests, 29
+  XCUITests, 117 browser tests (`scripts/check-doc-claims.sh`, 2026-11-12).
   The UI suite runs on GitHub against `fxe-ci` on every PR that touches the
   app (section F).
 - **Waiting on others:** Tara: questions 136 and 142 (J3), the winter
@@ -176,11 +176,11 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-11-12 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 75 probes plus 29 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 76 probes plus 29 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 94 checks as of 2026-09-28 | real Stripe behaviour: one live charge and refund, 2026-10-14 (A10) |
 | Push pipeline against a mock APNs | every PR | 57 checks as of 2026-09-28 | real APNs delivering since 2026-11-05 (C3) |
-| Web admin browser tests (Playwright, real sign-in) | every PR | 107 | a cold-start flake after a local reset (backlog) |
-| Swift unit tests (pure logic) | every PR | 394 | fine |
+| Web admin browser tests (Playwright, real sign-in) | every PR | 117 | a cold-start flake after a local reset (backlog) |
+| Swift unit tests (pure logic) | every PR | 395 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 162 targets as of 2026-10-11, including a browser preflight to each function the web admin calls | only the signed-out side |
 | XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 40 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 26 and 18 (`scripts/check-ui-test-record.sh`); iOS 17 dropped 2026-10-30 |
 | Copy gate, secret scan (now Stripe keys too), migration immutability, icon gate, doc checks | every PR | – | none |
@@ -258,7 +258,7 @@ each checked by an independent reviewer or the sql-auditor, then merged on
 | J2 | Ask Stripe about a charge it never answered for (decision 0057, PR #144), the backup to J1 | [John] | **LATER**: PR #144 closed unmerged (`gh pr view 144`, 2026-11-27); J1 has held since: none stuck at Processing (`scripts/live-status.sh`, 2026-11-27) |
 | J3 | Switch the level check back on (decision 0048; `app_settings.level_check_enabled`) | [Tara] then [me] | **BLOCKED** on questions 136 (no rating) and 142 (a 3.5 in a beginner clinic). 1.0.3 on the App Store can explain a refusal (Request Approval, since 1.0.2) |
 | J4 | 1.0.4: the pros set the 105 rounds in their week (decision 0056) | [John] | **DONE 2026-11-18**: PR #142 merged 2026-11-16; 1.0.4 on the App Store from 2026-11-18 (Apple's lookup, 2026-11-27) |
-| J5 | Juniors and summer camp (Tara's six-page flow of 2026-11-07) | [John] | **OPEN**: phase 1's server on hosted 2026-11-18 (`20261118000001`, `20261118000002`); the app and the site in PRs #151 and #152; winter session from 2027-01-04, sign-ups 2026-12-15 (decision 0060); questions 166 to 170 open |
+| J5 | Juniors and summer camp (Tara's six-page flow of 2026-11-07) | [John] | **OPEN**: phase 1's server on hosted 2026-11-18 (`20261118000001`, `20261118000002`); the app and the site in PRs #151 and #152; winter session from 2027-01-04, sign-ups 2026-12-15 (decision 0060); questions 166 to 170 open; phase 2 live: the server and Tara's laptop (#169, 2026-12-02), Tara's junior waiver (#171, 2026-12-02), the parents' screens on the members' site (`juniors-p2-play`, merged 2026-12-03 as #172); the app's in 1.0.6 (#173) |
 | J6 | Court reservations and the pool | [Alex]+[Tara] | **DECIDE** (Alex and Tara): the money and ownership terms, since Tara may run it through her own LLC and the repo is public. John's server for courts, step 1, is in PR #148 (2026-11-18) |
 | J7 | Tara's note "Next update from 11/12" (her words in `docs/roadmap.md`) | [John] | **OPEN**: in review: #157 (old asks on canceled clinics), #158 (a message when canceling, a recap before sending, a name opens a message, a declined same-day ask told of a cancel), #159 (a notification opens its spot), #160 (cancel time). Not started: pictures on the message board, private clinics, pros getting every message, a message to all ladies, all men or everyone. The double-105 line is overruled (J3 switch, 2026-11-25) |
 

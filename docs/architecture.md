@@ -60,10 +60,10 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 106 migrations on `main` (`ls supabase/migrations`), the newest `20261203000004_juniors_tara_answers_1201.sql` (juniors phase 2, its four not pushed). Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 107 migrations on `main` (`ls supabase/migrations`), the newest `20261203000004_juniors_tara_answers_1201.sql` (juniors phase 2, its four not pushed). Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 75 SQL probes and 29 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
+| Probe suite: 76 SQL probes and 29 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -793,6 +793,26 @@ in with the same publishable key as the phone and calls the same RPCs; the
 only gate is `is_admin()` in Postgres. The design record, including why there
 is no application server, is `docs/web-admin.md`.
 
+The members' site (`web/play/play.js`) is the player side in a browser and
+reads only what the app reads. For a parent it also carries juniors: My
+Children, a child's page, the junior waiver per child and Request Approval
+(phase 1, decision 0061), and since 2026-12-02 the child's **Sessions**
+(phase 2, decision 0063): each session from `junior_sessions_for_child` with
+its weekday, dates, days off, Charlotte times and the child's own two prices
+(the server picks member or non-member by the family), and one action:
+Register for Session (`junior_sign_up`), the opening time, Drop-in only, or
+You're In! with Can't Attend (`junior_cant_attend`). On every session the
+child is not signed up for, Tara's line that drop-ins are only when there is
+space, the class dates still to come to pick, Request Drop-In
+(`junior_request_dropins`, all or none) and each date asked for with its
+state and a Cancel before class (`junior_cancel_dropin`). My Children lists
+the family's bookings (`my_junior_bookings`). Nothing on these pages is a cap,
+a count or another child, because no read returns one (hard rule 1); a full
+session is the server's `session_full`, said in words. A refusal for the card
+opens the card step, whose Close returns to the child. Elite days
+(`junior_clinics_for_child`) have no screen here yet: Tara has no screen to
+make them either.
+
 Built: clinics from templates (with save-as-template), edit, publish, cancel,
 rosters with courts and paid, walk-up, message audiences, one-tap unpaid
 reminder, Action Needed (late requests, unread cancellations and replies),
@@ -895,7 +915,7 @@ revealing the same summary text the page's Copy my answers produces.
 
 ## 9. Testing and CI
 
-**SQL probes** in `tests/sql/`, 75 SQL probes, each printing PASS/FAIL rows,
+**SQL probes** in `tests/sql/`, 76 SQL probes, each printing PASS/FAIL rows,
 plus 29 shell probes that race transactions or call the API. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 Every migration that adds a rule adds a probe that is **red first**.
@@ -936,6 +956,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `junior_dropins` | 20261203000002 (decision 0063): drop-ins on a full session and a drop-in-only one at the family's drop-in price, all dates or none, a second tap changes nothing; card, waiver and own child; members and non-members ask any time once published (Tara, 20261203000004); no program approval asked; a signed-up child does not drop in; Tara decides each date once, an approval tells the parent in her words and a decline tells no one, a declined date is not asked again; requests are counted apart from the cap and Tara approves past it; the parent cancels before class, not after, and nothing after start; no-show from class start, Tara's only; no day off or session edit strands a live drop-in; a child with one to come is not removed. 51 checks |
 | `junior_money` | 20261203000002 (decision 0063): nothing charges by itself; Tara's tap writes one pending `session_fee` at her price on the booking account, no registration; a second tap and a second live row refused; a live success marks paid, `admin_refund_payment` and a dashboard refund find the sign-up, a full refund unmarks it, test mode does neither; a failed charge shows failed and is charged again once; Tara's price is fixed once a fee is on its way; drop-ins after class, approved only, no-show billed; one parent per row and the kind matches; a canceled session and a deleted account cancel unsent fees; the money reports still run and clinic fees are untouched; only Tara, only while payments are on. 42 checks |
 | `junior_tara_answers_1201` | 20261203000004 (decision 0063, Tara's answers): the approved drop-in's words, with "today" or the class's weekday and date and its start time (4pm, 4:30pm, 12am), not callable by any client; the board report counts a session fee once collected and owed once the session has begun, dated by its first class, drop-in fees and test mode left out, a canceled sign-up owing nothing, the attendance counts unchanged. 9 checks |
+| `junior_waiver_text` | 20261203000005 (decision 0061): Tara's junior waiver of 2026-12-02, a `waivers` row of kind junior with her title, organizer and text character for character (md5), the coverage period gone, her two curly apostrophes kept. The seed removes `junior_waiver_version` locally so the juniors probes start from no text; on hosted the migration makes it current. 6 checks |
 | `junior_elite_days` | 20261203000002 (decision 0063): an Elite day takes the adult windows (Thursday 08:00, Friday noon New York); only a juniors clinic carries a program; an unapproved child is refused by Register and a late request (a request is not approval), Tara places anyone; a member family's child is in during the members' window, a non-member's waits for Friday noon, then the Waitlist, and full is the Waitlist; the family's membership sets and follows the price, an inactive adult is no member family; the old apps' `clinics_public` and `my_registrations` show nothing new; the new read shows the child's own price, opening and status to the parent only; an adult registers as before. 30 checks |
 | `junior_grants` | 20261203000002 and 20261203000003 (decision 0063): no client privilege on the five new tables, RLS on; anon and PUBLIC execute none of the 47 functions; authenticated executes exactly the client ones; every definer pins `search_path`; the new payments and clinics columns are not client-readable. Asserted with `has_*_privilege`, never by calling |
 | `junior_review` | 20261203000003 (decision 0063, Review): held, declined and disputed junior fees and held refunds listed for Tara with their ids, a fee refunded in full reads refunded, one row per booking and none once it no longer owes; an ended session and a played drop-in keep their price on a membership change; a sign-up (parent or Tara) cancels the child's drop-ins to come; a canceled session closes every open request; a child moved to another family takes its membership and is billed to it; an archived program is not bookable. 27 checks; 16 of the first 19 red on 20261203000002, 6 of the second pass's 8 red on the first version of the fix |
@@ -1003,7 +1024,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `public_open_backfill.sh` | 20261101000001's backfill (decision 0046), run for real: three planted clinics, the migration file applied over them in one rolled-back transaction. A future week on the old Friday 08:00 moves to noon with its member open unchanged; a hand-set time and a week already open stay (each guard shown red by a copy of the migration without it, 2026-11-01) |
 | `beginner_backfill.sh` | 20261106000001's rewrite of existing clinics (decision 0049), run for real: two planted clinics carrying the old value, the migration file applied over them in one rolled-back transaction; the beginner row loses its minimum, the 3.0+ row keeps it, and neither row's published date or price moves |
 
-**Swift**: 394 unit tests (`FXETennisTests`: price formatting, per-viewer
+**Swift**: 395 unit tests (`FXETennisTests`: price formatting, per-viewer
 pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Player Pool's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day); since 2026-12-02 juniors sessions for parents (`JuniorSessionsTests`: both RPCs' rows with nulls and absent fields, the one action a session shows at hand-pinned moments, drop-in and Can't Attend dates, the family's bookings, the site's words on a phone outside New York, every refusal's line, Tara's juniors card sentence)) and 40
 XCUITests: 9 player flows
 (`PlayerFlowUITests`: sign in / browse / register, undo, sign-up end to end,
@@ -1029,7 +1050,7 @@ Supabase project was decided against on 2026-09-18 (`docs/launch-checklist.md`
 §F). They run on a Mac through `scripts/run-ui-tests.sh` on iOS 18 and 26 (17 too until 2026-10-30, when it stopped being downloadable),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 107 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 117 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the
@@ -1065,7 +1086,17 @@ openings on Charlotte's clock; a child added at the family's price, priced,
 charged as a pending fee, and removed with the fee canceled; drop-ins
 approved (the parent told), declined, marked No-show only after the class
 starts, priced and charged only after it ends; and Action Needed's drop-in
-request and declined junior fee, and Open taking her to the session. One
+request and declined junior fee, and Open taking her to the session; and
+juniors phase 2 for parents on the members' site (`juniors-play.spec.mjs`,
+decision 0063): a member's child at the member prices with the days, days
+off and Charlotte times and no cap or count anywhere on the page, a
+non-member's child at the non-member prices, Register for Session to You're
+In! and the family's Bookings, a full session refused in words with nothing
+saved, the opening time before it opens, Drop-in only, two drop-in dates
+asked for, one approved by Tara's own call and the other canceled by the
+parent, Can't Attend recorded, no saved card sending both actions to the card
+step and Close back to the child, and a laptop in Los Angeles showing
+Charlotte's times. One
 worker, files in name order; the suite is not idempotent (cancel clinic is for
 keeps), so reset between runs.
 
