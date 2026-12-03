@@ -51,7 +51,8 @@ How this file works, so it can be trusted:
   the site, J5), #148 (court reservations, step 1, J6), #149 (dead code)
   (`gh pr list`, 2026-11-27).
 - **At Apple:** FXE Tennis is on **Volee LLC's** account (team `FBJXDTHTN4`)
-  since the App Transfer of 2026-11-11 (C12). The App Store has **1.0.4**,
+  since the App Transfer of 2026-11-11 (C12). John released **1.0.5** (build 20)
+  on 2026-12-02 (`docs/live-facts.md`); before it **1.0.4**,
   released 2026-11-18, 7 ratings
   (`curl "https://itunes.apple.com/lookup?bundleId=com.fxetennis.app"`,
   2026-11-27).
