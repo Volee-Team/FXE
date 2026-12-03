@@ -60,10 +60,10 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 107 migrations on `main` (`ls supabase/migrations`), the newest `20261203000004_juniors_tara_answers_1201.sql` (juniors phase 2, its four not pushed). Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 108 migrations on `main` (`ls supabase/migrations`), the newest `20261203000004_juniors_tara_answers_1201.sql` (juniors phase 2, its four not pushed). Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 76 SQL probes and 29 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
+| Probe suite: 77 SQL probes and 29 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -452,7 +452,7 @@ JSON. The hiding is done in the database by three mechanisms:
    | View | What it is | Who sees what |
    |---|---|---|
    | `clinics_public` | Published clinics that have not ended, and a canceled one only to an account with a player who was on it (20261120000002); a private one only to an account with a player on it in You're In!, Waitlist or Response Needed (20261130000003, decision 0062); both price rates, no capacity or counts | any authenticated user |
-   | `my_registrations` | The caller's own registrations (no court, no `canceled_by`), with her own note for Tara (`player_note`, decision 0039) | scoped by `owns_player()` |
+   | `my_registrations` | The caller's own registrations (no court, no `canceled_by`), with her own note for Tara (`player_note`, decision 0039) | scoped by `owns_player()` ; and, on a Waitlist row, her own place in it (`waitlist_position`, decision 0064, 20261204000002), never its length |
    | `my_clinic_messages` | `everyone` messages for your clinics plus targeted messages sent to you, with their `photo_paths` (20261202000001) | scoped to the caller |
    | `my_news` | Published news for your audience with a per-account read flag | scoped to the caller |
    | `clinics_admin`, `registrations_admin`, `templates_admin` | Explicit column lists (never `select *`, which freezes at creation) `where is_admin()`. `registrations_admin` adds the computed `has_card` and `charge_status` so the roster can offer Charge, and carries `player_note` (decision 0039), `fee_waived_at` (decision 0040), `price_cents_charged` and `price_set_by_admin` (decision 0054) | admin only, else zero rows |
@@ -915,7 +915,7 @@ revealing the same summary text the page's Copy my answers produces.
 
 ## 9. Testing and CI
 
-**SQL probes** in `tests/sql/`, 76 SQL probes, each printing PASS/FAIL rows,
+**SQL probes** in `tests/sql/`, 77 SQL probes, each printing PASS/FAIL rows,
 plus 29 shell probes that race transactions or call the API. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 Every migration that adds a rule adds a probe that is **red first**.
@@ -965,6 +965,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `schema_decisions` | Tara's decisions with a DB consequence stay true |
 | `notification_targets` | Every notification opens something (MVP audit item 12): `invite_from_pool` writes `registration` with the registration id, which the player resolves through `my_registrations` and nobody else can; Tara's accept and cancel rows name the registration and resolve through `registrations_admin` (never `my_registrations`, hence the app's second branch), a canceled one included; the seed's invitation is the producer's own and resolves for Maria; every row points at something its recipient may open; every `notify_account` caller names `clinic` or `registration` as a literal, and the nine known producers are found (`register_for_clinic` and `place_player` since 20260928000001; `cancel_invitation`, a tenth producer since 20260928500001, is covered by the enumerating checks but not named in that list). Red first under three mutants (the old hand-typed seed row, 2 checks; an invite that names the clinic, 3; a third entity type and a variable one, 2) |
 | `waitlist_move_in` | Decision 0047: before the clinic's New York day, `invite_from_pool` puts a Waitlist player straight into You're In! with Tara's #1 and no invitation; on clinic day, or after it, it invites as before; 12:30 AM tomorrow counts as before clinic day; a draft moves in and tells nobody; a second tap is refused and sends nothing; a player cannot press it. 11:30 PM tonight is clinic day (a UTC-date rule goes red there); tomorrow inside the 3-hour cutoff invites. Red on 8 rows against the old function |
+| `waitlist_position` | 20261204000002 (decision 0064): a player's own place on the Waitlist is 1 + the Waitlist entries that joined before them; a canceled entry does not count; when one ahead is moved in, everyone behind moves up; null off the Waitlist; still one's own row only; the view gains this one column and nothing like a length; anon still reads nothing. 10 checks |
 | `level_approval` | Decision 0048: the level read from a clinic's name; a 2.5 refused Register and the late request at a 3.0 clinic and offered nothing else; at the level, or unrated, as before; asking records once and tells Tara once; Tara approves once and tells the player once; the approval lasts, covers lower levels and not higher; Remove refuses again but keeps the spot taken; Tara places anyone; the rating cannot be changed by its player, only by Tara; no second player row on the account. Red on 6 rows with the triggers disabled |
 | `next_update_1107` | Tara's 11-06 list (20261107000002), from the rule: one player's message reaches only them (and shows on that clinic for them alone, not for the rest of it); a player in nothing can be messaged; empty refused; the group sender refuses `player`; players and pros cannot message. Invite anyone: Response Needed, source `invite`, her sentence; a full clinic still invites; never someone already In or waiting, never a draft, never by a player or a pro; a decline cancels (Tara reads "Rob Delgado declined Probe Next Week.") and asked again he accepts; a Waitlist decline still waits. The pros' week: today to six days out, You're In! only, `pro_today`'s exact columns; a court set and cleared; refused past the week, on a Waitlist row and court 0; players cannot read it or set courts. |
 | `clinic_guests` | Decision 0052, from the rule: only Tara adds, lists, courts and removes a guest (a player and a pro are refused; nobody reads the table); both names needed, trimmed; never on a canceled clinic; a guest notifies nobody and is not a registration; a guest takes the spot (a member in the window waits, a late request is `clinic_full`), and once removed the row is kept and the spot is free again; `clinic_taken` is internal. |
@@ -1050,7 +1051,7 @@ Supabase project was decided against on 2026-09-18 (`docs/launch-checklist.md`
 §F). They run on a Mac through `scripts/run-ui-tests.sh` on iOS 18 and 26 (17 too until 2026-10-30, when it stopped being downloadable),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 117 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 118 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the

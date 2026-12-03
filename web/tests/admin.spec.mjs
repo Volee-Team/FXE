@@ -1273,7 +1273,9 @@ test.describe("guests", () => {
 
       await guest.getByLabel("Court").selectOption("3");
       await expect(card.locator("[data-guest-row]", { hasText: "Pat Visitor" }).getByLabel("Court")).toHaveValue("3", { timeout: 15_000 });
-      expect((await db.get(`clinic_guests?id=eq.${row.id}&select=court_number`))[0].court_number).toBe(3);
+      // The select shows 3 the moment it is picked; the save lands after it, so wait for it.
+      await expect.poll(async () => (await db.get(`clinic_guests?id=eq.${row.id}&select=court_number`))[0].court_number,
+        { timeout: 15_000 }).toBe(3);
 
       // The court sheet: by court, marked as a guest; Ken has no court yet.
       await page.goto(`/sheet.html?clinic=${clinic.id}`);
