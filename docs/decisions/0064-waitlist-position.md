@@ -33,8 +33,9 @@ the migration waits for her answer before it goes to hosted.
 
 Someone Tara puts back on the Waitlist keeps the moment they first joined, so
 they return ahead of later joiners and the places behind them go up by one.
-That matches the order on her laptop; question 189 asks whether it is what
-she wants.
+That matches the order on her laptop, and it is what she wants: Tara,
+2026-12-03, relayed by John: *"old spot"* (question 189). Pinned through her
+own move, `place_player` (`put_back_keeps_old_place`).
 
 ## Rejected
 

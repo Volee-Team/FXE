@@ -818,7 +818,7 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 *Default: yes, show the exact place. Status: open.*
 
 **189. If you put someone back on the Waitlist (say they declined), they keep the spot they first joined in, so everyone who joined after them moves back one. Is that right?**
-*Default: yes, the order they first joined. Status: open.*
+*Default: yes, the order they first joined. Status: answered 2026-12-03 (relayed by John): "old spot". As built (decision 0064; `put_back_keeps_old_place` in `tests/sql/waitlist_position.sql`).*
 
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 

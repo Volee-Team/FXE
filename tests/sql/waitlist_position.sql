@@ -16,6 +16,7 @@
 -- The ids run opposite to the join order, so ordering by id alone is wrong
 -- on every row. Places: Rob 1, Maria 2, Casey 3, Lena 4, Ken 5.
 -- Rob is moved in: Maria 1, Casey 2, Lena 3, Ken 4; Rob has no place.
+-- Tara puts Rob back: he keeps his first spot, 1; Ken is 5 again.
 --
 -- What a place does reveal (the sql-auditor, 2026-12-03): the newest
 -- joiner's place is the Waitlist's length. Pinned, so no doc can claim
@@ -95,6 +96,18 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', ROB)::text, true);
   select coalesce(waitlist_position::text, 'null') into v from public.my_registrations where clinic_id = c;
   insert into _probe_result values ('youre_in_has_no_place', 'null', coalesce(v, 'NONE'));
+
+  -- Tara puts Rob back on the Waitlist through her own move: he keeps the
+  -- spot he first joined in, so he is 1 again and everyone behind him moves
+  -- back one (Tara, 2026-12-03: "old spot", question 189).
+  perform set_config('request.jwt.claims', json_build_object('sub', '11111111-1111-1111-1111-111111111111')::text, true);
+  perform public.place_player(c, 'a0000000-0000-0000-0000-000000000003', 'pool');
+  perform set_config('request.jwt.claims', json_build_object('sub', ROB)::text, true);
+  select coalesce(waitlist_position::text, 'null') into v from public.my_registrations where clinic_id = c;
+  insert into _probe_result values ('put_back_keeps_old_place', '1', coalesce(v, 'NONE'));
+  perform set_config('request.jwt.claims', json_build_object('sub', KEN)::text, true);
+  select coalesce(waitlist_position::text, 'null') into v from public.my_registrations where clinic_id = c;
+  insert into _probe_result values ('behind_him_moves_back_one', '5', coalesce(v, 'NONE'));
 
   perform set_config('role', 'postgres', true);
   -- Every column the view had, in order, then the one new column and nothing else.
