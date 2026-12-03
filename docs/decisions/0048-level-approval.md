@@ -119,3 +119,21 @@ the rest through; the rule (only Tara moves a set rating) is unchanged.
 to land with 2.5 kept, and `the_rest_of_that_save_lands`. Same lesson as the
 switch above: a refusal the store app cannot explain does more harm than the
 thing it refuses.
+
+## Amended 2026-12-03: players set their own rating
+
+Tara, relayed by John, with a player's note on her screen ("Probably a 3.0
+not a 2.5 but I can't change in the app!"): *"Just need to make sure players
+can change their rating. Usta released 2026 ratings yesterday so many people
+requesting to change in app."* `20261204000001` drops `guard_player_rating`:
+a player's own change now saves, from the app (every version, since they all
+send the rating with Edit details) and the members' site. Tara still sets
+anyone's (`admin_set_player_rating`). `level_approval.sql`:
+`player_changes_her_own_rating` (red on the old trigger, where 3.0 came back
+2.5) and `not_someone_elses_rating`.
+
+The trade, written down so it is not rediscovered: the lock existed because
+a player could otherwise raise their rating past the level check. The check
+is off on hosted (`20261130000002`). If Tara switches it on again, a player
+can rate themselves into a higher clinic; she decides then whether that
+matters more than letting people update their USTA rating.
