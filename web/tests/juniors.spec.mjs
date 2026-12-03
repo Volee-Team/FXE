@@ -360,6 +360,11 @@ test.describe("children on the Players tab", () => {
     await signInAdmin(page);
     await page.getByRole("tab", { name: "Players" }).click();
     await page.getByLabel("Search players by name").fill(DANA.last);
+    // The tab lists everyone on opening and the search re-draws 250 ms after
+    // typing, closing any open note. Wait for the filtered list (Maria gone)
+    // before touching a row: CI, 2026-12-01 and 12-02, the re-draw closed
+    // the note under the Save click and the test timed out.
+    await expect(page.locator("#p-results")).not.toContainText("Alvarez");
     const child = page.locator(`[data-junior="${kid.id}"]`);
     await expect(child).toContainText("Rosterchild");
     await expect(child).toContainText("(junior)");
