@@ -71,4 +71,21 @@ if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*(supabase db reset
     echo "gate: a UI test run holds the local database (/tmp/fxe-ui-tests.lock). Wait for it to finish." >&2; exit 2
   fi
 fi
+# 3. A reset where supabase/.temp/postgres-version is missing. The directory
+# is the last `cd` before the reset in the command, else the hook's cwd.
+# A reset of a remote database (--db-url, --linked) is not this case.
+if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\||\()[[:space:]]*supabase db reset' \
+   && ! printf '%s' "$cmd" | grep -qE 'supabase db reset[^;&|]*--(db-url|linked)'; then
+  dir=$(printf '%s' "$input" | python3 -c '
+import json, re, sys
+d = json.load(sys.stdin)
+cmd = d.get("tool_input", {}).get("command", "")
+head = cmd[:cmd.find("supabase db reset")]
+cds = re.findall(r"(?:^|&&|;|\|\||\()\s*cd\s+(\"[^\"]+\"|\x27[^\x27]+\x27|[^\s;&|)]+)", head)
+print(cds[-1].strip("\"\x27") if cds else d.get("cwd", ""))' 2>/dev/null)
+  if [ -n "$dir" ] && [ -d "$dir/supabase" ] && [ ! -f "$dir/supabase/.temp/postgres-version" ]; then
+    echo "gate: $dir has no supabase/.temp/postgres-version, so a reset would rebuild the local database on a Postgres that crashes in the probes. Copy it first: mkdir -p $dir/supabase/.temp && cp <main checkout>/supabase/.temp/* $dir/supabase/.temp/" >&2
+    exit 2
+  fi
+fi
 exit 0

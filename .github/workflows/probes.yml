@@ -50,7 +50,7 @@ jobs:
       # with no explanation, because the only diagnostic step ran `supabase logs
       # db` against a stack that had never come up.
       - name: Start local Postgres stack
-        run: supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
+        run: bash scripts/ci-supabase-start.sh -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
 
       - name: Show container state
         if: always()
@@ -100,7 +100,7 @@ jobs:
           version: 2.115.0
 
       - name: Start local stack (with auth, which the page signs in through)
-        run: supabase start -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
+        run: bash scripts/ci-supabase-start.sh -x realtime,storage-api,imgproxy,studio,edge-runtime,logflare,vector,supavisor
 
       - name: Reset to the seed
         run: supabase db reset
@@ -162,7 +162,7 @@ jobs:
       # Edge runtime stays ON here: the three Stripe functions are the thing
       # under test. Everything else optional is off, as in the other jobs.
       - name: Start local stack (auth, rest, edge runtime)
-        run: supabase start -x realtime,storage-api,imgproxy,studio,logflare,vector,supavisor
+        run: bash scripts/ci-supabase-start.sh -x realtime,storage-api,imgproxy,studio,logflare,vector,supavisor
 
       - name: Reset to the seed
         run: supabase db reset
@@ -220,7 +220,7 @@ jobs:
           version: 2.115.0
 
       - name: Start local stack (auth, rest, edge runtime)
-        run: supabase start -x realtime,storage-api,imgproxy,studio,logflare,vector,supavisor
+        run: bash scripts/ci-supabase-start.sh -x realtime,storage-api,imgproxy,studio,logflare,vector,supavisor
 
       - name: Reset to the seed
         run: supabase db reset
@@ -267,7 +267,7 @@ jobs:
           deno-version: v2.x
 
       - name: Start local stack (auth, rest, storage, edge runtime)
-        run: supabase start -x realtime,imgproxy,studio,logflare,vector,supavisor
+        run: bash scripts/ci-supabase-start.sh -x realtime,imgproxy,studio,logflare,vector,supavisor
 
       - name: Reset to the seed
         run: supabase db reset
@@ -316,7 +316,7 @@ jobs:
           deno-version: v2.x
 
       - name: Start local stack (auth, rest, edge runtime)
-        run: supabase start -x realtime,storage-api,imgproxy,studio,logflare,vector,supavisor
+        run: bash scripts/ci-supabase-start.sh -x realtime,storage-api,imgproxy,studio,logflare,vector,supavisor
 
       - name: Reset to the seed
         run: supabase db reset
@@ -363,7 +363,7 @@ jobs:
           deno-version: v2.x
 
       - name: Start local stack (auth, rest, edge runtime)
-        run: supabase start -x realtime,storage-api,imgproxy,studio,logflare,vector,supavisor
+        run: bash scripts/ci-supabase-start.sh -x realtime,storage-api,imgproxy,studio,logflare,vector,supavisor
 
       - name: Reset to the seed
         run: supabase db reset

@@ -1178,82 +1178,82 @@ John, 2026-11-30: Tara needs to message everyone on the app at once, and chooses
 - With one recipient the count reads `(1 person)`, otherwise `(N people)`.
 
 
-## Juniors sessions on the laptop (2026-12-02), awaiting John
+## Juniors sessions on the laptop (2026-12-02), approved by John
 
 Tara's laptop only (`web/junior-sessions.js`, decision 0063): her school-year
 sessions and drop-ins on the Juniors tab, and two new cards on This week's
 Action Needed. No word here reaches a parent: the only parent-facing words of
 phase 2 are the drop-in approval, approved above. All chrome, written by the
-model. `scripts/extract-copy.py` sees only some of these (labels, headings and
+model. John, 2026-12-02: "okay those". `scripts/extract-copy.py` sees only some of these (labels, headings and
 the errors written as plain returns), so every one is listed here by hand.
 Words in braces are filled in.
 
-| ☐ | Words | Where |
+| ☑ | Words | Where |
 |---|---|---|
-| ☐ | Sessions | Juniors tab, the new heading above Program approvals |
-| ☐ | Include canceled | Sessions card, a checkbox; canceled sessions are hidden without it |
-| ☐ | New session / Edit session | Sessions card's button, and the dialog's title |
-| ☐ | No sessions yet. | Sessions card, when there are none |
-| ☐ | Draft / Published / Canceled | The chip beside a session's title |
-| ☐ | {Mondays}, {4:00 PM} to {5:00 PM}, {Jan 11} to {Mar 8} | A session's first line |
-| ☐ | Max {20}. Session {$200} member / {$240} non-member. Drop-in {$25} member / {$30} non-member. | A session's second line |
-| ☐ | Sign-up open. / Drop-in only. | A session's third line, then the counts |
-| ☐ | {3} signed up, {2} drop-ins waiting. | The same line (Tara only) |
-| ☐ | Days off: {Feb 15, Mar 1}. | The same line, when she has taken any |
-| ☐ | Open / Edit / Publish / Cancel session | A session's buttons |
-| ☐ | Really cancel? | Cancel session after the first click; the second cancels |
-| ☐ | Close | An open session's card |
-| ☐ | Classes / Signed up / Drop-ins | An open session's three headings |
-| ☐ | {Mon, Jan 11} | A class date |
-| ☐ | {8} signed up, {1} can't attend, {2} drop-ins, {1} asking. Max {20}. | Under each class date (Tara only) |
-| ☐ | Day off | A class date's button |
-| ☐ | {Mon, Feb 15}, day off | A day off, under the classes |
-| ☐ | Remove | A day off's button (puts the class back), and a child's (takes them out, after `Really remove?`) |
-| ☐ | No classes in this session. | Classes, when every date is a day off |
-| ☐ | Nobody is signed up yet. | Signed up, when empty |
-| ☐ | Search children to add | The search box under Signed up; results reuse `Add` and `No child by that name.` |
-| ☐ | Parent: {name} {phone} | Under a child, on the roster, a drop-in and a drop-in request |
-| ☐ | {$200}, member price. / {$240}, non-member price. / {$150}, set by you. | A signed-up child's price |
-| ☐ | Not charged yet / Processing / Held: check Stripe / Paid / Declined / Declined: {reason} / Declined, resolved / Refund pending / Refunded | Where a child's fee stands, after the price |
-| ☐ | Can't attend: {Jan 18, Feb 1}. | The same line, the dates a parent reported |
-| ☐ | Set price | A child's or a drop-in's button, until a fee is on its way |
-| ☐ | Set price for {name} | The price dialog's title; its box is `Price` |
-| ☐ | Charge {$200} | A child's button while payments are on; a drop-in's once its class has ended |
-| ☐ | {name} (age {8}) on {Mon, Jan 11} | A drop-in's first line |
-| ☐ | Asking. / Approved. / Declined. / Canceled. | Where a drop-in stands |
-| ☐ | , set by you / . No-show | The same line, when they apply |
-| ☐ | Approve / Decline | A drop-in asked for, on the session and on Action Needed |
-| ☐ | Came / No-show | An approved drop-in once its class has started, the same toggle as a clinic roster |
-| ☐ | No drop-ins yet. | Drop-ins, when empty |
-| ☐ | Session program / Title / First class / Last class / Starts / Ends / Max children | The session dialog's fields |
-| ☐ | Member session price / Non-member session price / Member drop-in price / Non-member drop-in price | The same |
-| ☐ | Members open / Everyone else opens | The same, the two openings |
-| ☐ | Sign-up for the whole session | The same, a checkbox, on by default; off is drop-in only |
-| ☐ | Times are Charlotte time. | The same, under the fields |
-| ☐ | Fill in every field. | The dialog, something left empty |
-| ☐ | The last class can't be before the first. | The same |
-| ☐ | The last class must be on the same weekday as the first. | The same |
-| ☐ | The class must end after it starts. | The same |
-| ☐ | Max children must be at least 1. | The same |
-| ☐ | Enter a price of $0 or more. | The dialog and the price dialog |
-| ☐ | Everyone else can't open before members. | The dialog |
-| ☐ | Check the dates, times and prices. | The server refused the dates, times or prices |
-| ☐ | Couldn't find that session. | A session that is gone |
-| ☐ | That session is canceled. | Editing or adding to a canceled session (a second tab) |
-| ☐ | That session is already published. | Publish twice (a second tab) |
-| ☐ | A session with children in it can't move to another program. | Edit, changing the program of a session with bookings |
-| ☐ | A drop-in is booked on that date. | Day off, or an edit that drops a date, under a live drop-in |
-| ☐ | That date isn't a class in this session. | Day off on a date that is not a class |
-| ☐ | That child is already signed up. | Add, twice |
-| ☐ | The class hasn't started yet. / The class hasn't ended yet. | No-show or Charge too early (a stale page) |
-| ☐ | Drop-in requests | Action Needed, the card's heading |
-| ☐ | {name} (age {8}) asked to drop in to {Red Dot} on {Mon, Jan 11, 4:00 PM} | A drop-in request on Action Needed |
-| ☐ | Junior fees | Action Needed, the card's heading |
-| ☐ | {name}'s card was declined / {Red Dot} on {Mon, Jan 11}: {reason} | A declined junior fee; `Resolved` and `Open` beside it |
-| ☐ | {Red Dot}: Check this charge in Stripe. | A held junior fee; `Went through` and `Did not go through` beside it |
-| ☐ | {Red Dot}: Check this refund in Stripe. | A held refund of one, the same two buttons |
-| ☐ | {name}'s refund didn't go through / {Red Dot} | A refund of a junior fee that failed, with the Stripe link |
-| ☐ | {name} disputed a charge | An open dispute on a junior fee, with the Stripe link |
+| ☑ | Sessions | Juniors tab, the new heading above Program approvals |
+| ☑ | Include canceled | Sessions card, a checkbox; canceled sessions are hidden without it |
+| ☑ | New session / Edit session | Sessions card's button, and the dialog's title |
+| ☑ | No sessions yet. | Sessions card, when there are none |
+| ☑ | Draft / Published / Canceled | The chip beside a session's title |
+| ☑ | {Mondays}, {4:00 PM} to {5:00 PM}, {Jan 11} to {Mar 8} | A session's first line |
+| ☑ | Max {20}. Session {$200} member / {$240} non-member. Drop-in {$25} member / {$30} non-member. | A session's second line |
+| ☑ | Sign-up open. / Drop-in only. | A session's third line, then the counts |
+| ☑ | {3} signed up, {2} drop-ins waiting. | The same line (Tara only) |
+| ☑ | Days off: {Feb 15, Mar 1}. | The same line, when she has taken any |
+| ☑ | Open / Edit / Publish / Cancel session | A session's buttons |
+| ☑ | Really cancel? | Cancel session after the first click; the second cancels |
+| ☑ | Close | An open session's card |
+| ☑ | Classes / Signed up / Drop-ins | An open session's three headings |
+| ☑ | {Mon, Jan 11} | A class date |
+| ☑ | {8} signed up, {1} can't attend, {2} drop-ins, {1} asking. Max {20}. | Under each class date (Tara only) |
+| ☑ | Day off | A class date's button |
+| ☑ | {Mon, Feb 15}, day off | A day off, under the classes |
+| ☑ | Remove | A day off's button (puts the class back), and a child's (takes them out, after `Really remove?`) |
+| ☑ | No classes in this session. | Classes, when every date is a day off |
+| ☑ | Nobody is signed up yet. | Signed up, when empty |
+| ☑ | Search children to add | The search box under Signed up; results reuse `Add` and `No child by that name.` |
+| ☑ | Parent: {name} {phone} | Under a child, on the roster, a drop-in and a drop-in request |
+| ☑ | {$200}, member price. / {$240}, non-member price. / {$150}, set by you. | A signed-up child's price |
+| ☑ | Not charged yet / Processing / Held: check Stripe / Paid / Declined / Declined: {reason} / Declined, resolved / Refund pending / Refunded | Where a child's fee stands, after the price |
+| ☑ | Can't attend: {Jan 18, Feb 1}. | The same line, the dates a parent reported |
+| ☑ | Set price | A child's or a drop-in's button, until a fee is on its way |
+| ☑ | Set price for {name} | The price dialog's title; its box is `Price` |
+| ☑ | Charge {$200} | A child's button while payments are on; a drop-in's once its class has ended |
+| ☑ | {name} (age {8}) on {Mon, Jan 11} | A drop-in's first line |
+| ☑ | Asking. / Approved. / Declined. / Canceled. | Where a drop-in stands |
+| ☑ | , set by you / . No-show | The same line, when they apply |
+| ☑ | Approve / Decline | A drop-in asked for, on the session and on Action Needed |
+| ☑ | Came / No-show | An approved drop-in once its class has started, the same toggle as a clinic roster |
+| ☑ | No drop-ins yet. | Drop-ins, when empty |
+| ☑ | Session program / Title / First class / Last class / Starts / Ends / Max children | The session dialog's fields |
+| ☑ | Member session price / Non-member session price / Member drop-in price / Non-member drop-in price | The same |
+| ☑ | Members open / Everyone else opens | The same, the two openings |
+| ☑ | Sign-up for the whole session | The same, a checkbox, on by default; off is drop-in only |
+| ☑ | Times are Charlotte time. | The same, under the fields |
+| ☑ | Fill in every field. | The dialog, something left empty |
+| ☑ | The last class can't be before the first. | The same |
+| ☑ | The last class must be on the same weekday as the first. | The same |
+| ☑ | The class must end after it starts. | The same |
+| ☑ | Max children must be at least 1. | The same |
+| ☑ | Enter a price of $0 or more. | The dialog and the price dialog |
+| ☑ | Everyone else can't open before members. | The dialog |
+| ☑ | Check the dates, times and prices. | The server refused the dates, times or prices |
+| ☑ | Couldn't find that session. | A session that is gone |
+| ☑ | That session is canceled. | Editing or adding to a canceled session (a second tab) |
+| ☑ | That session is already published. | Publish twice (a second tab) |
+| ☑ | A session with children in it can't move to another program. | Edit, changing the program of a session with bookings |
+| ☑ | A drop-in is booked on that date. | Day off, or an edit that drops a date, under a live drop-in |
+| ☑ | That date isn't a class in this session. | Day off on a date that is not a class |
+| ☑ | That child is already signed up. | Add, twice |
+| ☑ | The class hasn't started yet. / The class hasn't ended yet. | No-show or Charge too early (a stale page) |
+| ☑ | Drop-in requests | Action Needed, the card's heading |
+| ☑ | {name} (age {8}) asked to drop in to {Red Dot} on {Mon, Jan 11, 4:00 PM} | A drop-in request on Action Needed |
+| ☑ | Junior fees | Action Needed, the card's heading |
+| ☑ | {name}'s card was declined / {Red Dot} on {Mon, Jan 11}: {reason} | A declined junior fee; `Resolved` and `Open` beside it |
+| ☑ | {Red Dot}: Check this charge in Stripe. | A held junior fee; `Went through` and `Did not go through` beside it |
+| ☑ | {Red Dot}: Check this refund in Stripe. | A held refund of one, the same two buttons |
+| ☑ | {name}'s refund didn't go through / {Red Dot} | A refund of a junior fee that failed, with the Stripe link |
+| ☑ | {name} disputed a charge | An open dispute on a junior fee, with the Stripe link |
 
 Not new and reused as they are: `Couldn't find that program.`, `Couldn't find that
 child.`, `Someone already handled that one.`, `That just changed. Here's the
