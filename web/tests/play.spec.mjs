@@ -407,7 +407,10 @@ test.describe("the rest of a member's day", () => {
   // membership, with no caption (Tara, decision 0024: "Remove 'set my
   // Tara' from view by user"). Until 2026-11-05 this test changed Maria's
   // rating from here, which is now the hole the level gate closes.
-  test("Edit details saves her phone; her rating and membership are not hers to change", async ({ page, request }) => {
+  // Membership stays Tara's, shown as text with no caption (decision 0024).
+  // The rating is the player's own again (Tara, 2026-12-03, 20261204000001):
+  // from 2026-11-05 it was read only here and on the app.
+  test("Edit details saves her phone and her own new rating; membership is not hers to change", async ({ page, request }) => {
     const db = service(request);
     const [before] = await db.get(`accounts?id=eq.${ACCOUNT.maria}&select=phone`);
     try {
@@ -415,24 +418,23 @@ test.describe("the rest of a member's day", () => {
       await page.getByRole("link", { name: "Profile" }).click();
       await page.getByRole("link", { name: "Edit details" }).click();
       await expect(page.locator("#view input[type=checkbox], #view [data-member]")).toHaveCount(0);
-      // Seeded 3.5, shown as text: no rating buttons, and no caption.
-      await expect(page.locator("#e-rating")).toHaveText("3.5");
-      await expect(page.getByRole("button", { name: /^USTA / })).toHaveCount(0);
       await expect(page.getByText(/Set by Tara|Only Tara can/)).toHaveCount(0);
+      // Seeded 3.5: the pills are offered with 3.5 selected.
+      await expect(page.getByRole("button", { name: "USTA 3.5" })).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "USTA 4.0" }).click();
       await page.getByLabel("Phone").fill("704-555-0199");
       await page.getByRole("button", { name: "Save" }).click();
       await expect(page.locator("h2.display")).toHaveText("Maria Alvarez");
       await expect(page.getByText("704-555-0199")).toBeVisible();
-      // The save went through (guard_player_rating refuses only a change)
-      // and the rating is what Tara set.
       const [row] = await db.get(`players?id=eq.${P.maria}&select=adult_rating`);
-      expect(row.adult_rating).toBe(3.5);
+      expect(row.adult_rating).toBe(4);
     } finally {
       await db.patch(`accounts?id=eq.${ACCOUNT.maria}`, { phone: before.phone });
+      await db.patch(`players?id=eq.${P.maria}`, { adult_rating: 3.5 });
     }
   });
 
-  test("a player who never gave a rating picks it once, and then it is read only", async ({ page, request }) => {
+  test("a player who never gave a rating picks one, and can change it later", async ({ page, request }) => {
     const db = service(request);
     try {
       await db.patch(`players?id=eq.${P.theo}`, { adult_rating: null });
@@ -442,11 +444,14 @@ test.describe("the rest of a member's day", () => {
       await page.getByRole("button", { name: "Save" }).click();
       await expect(page.locator("h2.display")).toHaveText("Theo Grant");
       await expect(page.getByText("3.5", { exact: true })).toBeVisible();
-      const [row] = await db.get(`players?id=eq.${P.theo}&select=adult_rating`);
+      let [row] = await db.get(`players?id=eq.${P.theo}&select=adult_rating`);
       expect(row.adult_rating).toBe(3.5);
       await page.getByRole("link", { name: "Edit details" }).click();
-      await expect(page.locator("#e-rating")).toHaveText("3.5");
-      await expect(page.getByRole("button", { name: /^USTA / })).toHaveCount(0);
+      await page.getByRole("button", { name: "USTA 3.0" }).click();
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.locator("h2.display")).toHaveText("Theo Grant");
+      [row] = await db.get(`players?id=eq.${P.theo}&select=adult_rating`);
+      expect(row.adult_rating).toBe(3);
     } finally {
       await db.patch(`players?id=eq.${P.theo}`, { adult_rating: 3.0 });
     }

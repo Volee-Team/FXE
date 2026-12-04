@@ -394,6 +394,57 @@ final class PlayerFlowUITests: XCTestCase {
     /// clinics, not the browse list. Either the empty state or a card is
     /// acceptable: which one depends on whether an earlier test left Maria
     /// registered, and both are correct.
+    /// Tara, 2026-12-03: "players can change their rating" (20261204000001).
+    /// From 2026-11-05 a set rating showed here as text only. Maria (3.5)
+    /// picks 4.0, saves, and the database has 4.0; put back afterwards.
+    func testPlayerChangesTheirOwnRating() throws {
+        guard let key = ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"], !key.isEmpty else {
+            throw XCTSkip("Needs the local stack's service key (TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY)")
+        }
+        let stack = ServiceRest(base: ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321", key: key)
+        let maria = "a0000000-0000-0000-0000-000000000001"
+        addTeardownBlock { try? stack.patch("players?id=eq.\(maria)", ["adult_rating": "3.5"]) }
+
+        app.launch()
+        signIn(as: memberEmail)
+        dismissSavePasswordSheetIfPresent()
+        openProfileTab()
+        let edit = app.buttons["profile.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 20), "No Edit details button on Profile")
+        for _ in 0..<3 where edit.frame.maxY > app.frame.height - 120 { app.swipeUp() }
+        edit.tap()
+
+        let current = app.buttons["USTA 3.5"]
+        XCTAssertTrue(current.waitForExistence(timeout: 10), "The rating is not offered to change")
+        XCTAssertTrue(current.isSelected, "Her current 3.5 is not the one selected")
+        let higher = app.buttons["USTA 4.0"]
+        XCTAssertTrue(higher.exists, "No 4.0 to pick")
+        higher.tap()
+        app.buttons["edit.save"].tap()
+        XCTAssertTrue(app.buttons["profile.edit"].waitForExistence(timeout: 20), "Save did not return to Profile")
+
+        let deadline = Date().addingTimeInterval(10)
+        var saved = ""
+        while Date() < deadline {
+            saved = (try? rating(stack, maria)) ?? ""
+            if saved == "4" || saved == "4.0" { break }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        XCTAssertTrue(saved == "4" || saved == "4.0", "the database has \(saved), not 4.0")
+    }
+
+    private func rating(_ stack: ServiceRest, _ player: String) throws -> String {
+        var request = URLRequest(url: URL(string: "\(stack.base)/rest/v1/players?id=eq.\(player)&select=adult_rating")!)
+        request.setValue(stack.key, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(stack.key)", forHTTPHeaderField: "Authorization")
+        let done = DispatchSemaphore(value: 0)
+        var body = Data()
+        URLSession.shared.dataTask(with: request) { data, _, _ in body = data ?? Data(); done.signal() }.resume()
+        _ = done.wait(timeout: .now() + 20)
+        let rows = try JSONSerialization.jsonObject(with: body) as? [[String: Any]]
+        return rows?.first?["adult_rating"].map { "\($0)" } ?? ""
+    }
+
     func testProfileOpensMyClinics() {
         app.launch()
         signIn(as: memberEmail)
