@@ -26,6 +26,10 @@ import SwiftUI
 @_spi(ExperimentalAllowsRemovalOfLastSavedPaymentMethodAPI) import StripePaymentSheet
 
 struct CardOnFileView: View {
+    /// Which of Tara's policy sentences shows: the clinic one (Profile, a
+    /// clinic's card step) or the juniors one (the card step opened from a
+    /// junior session sign-up or drop-in request, Tara 2026-12-02).
+    var policy: CardPolicy = .clinics
     @Environment(SessionStore.self) private var session
     @State private var sheet: PaymentSheet?
     @State private var presenting = false
@@ -42,10 +46,13 @@ struct CardOnFileView: View {
             Text("Payment method")
                 .brandFont(.bodyEmphasis)
                 .foregroundStyle(Brand.textPrimary)
-            // Tara's sentence, verbatim, as she edited it on 2026-09-22 (decision 0016).
-            Text("Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged.")
+            // Tara's sentence for clinics, verbatim, as she edited it on
+            // 2026-09-22 (decision 0016), or hers for juniors (2026-12-02).
+            Text(policy.line)
                 .brandFont(.caption)
                 .foregroundStyle(Brand.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("card.policy")
 
             // Their words, verbatim. A real Button so the element is a
             // button with this identifier to XCUITest and VoiceOver.

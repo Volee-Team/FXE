@@ -8,6 +8,12 @@
 //  `players`: the server keeps that view adults-only for the apps already on
 //  phones (decision 0057).
 //
+//  Phase 2 for parents (decision 0063): a child's sessions, Register for
+//  Session, Request Drop-In, Cancel a drop-in, Can't Attend, and the family's
+//  bookings. None of these reads carries a cap, a count or another family's
+//  child (hard rule 1); the writes return rows the screens do not need, so
+//  each screen reloads instead.
+//
 
 import Foundation
 import Supabase
@@ -74,5 +80,56 @@ enum JuniorsRepository {
     static func requestApproval(child: UUID, program: UUID) async throws {
         struct P: Encodable { let p_child: UUID; let p_program: UUID }
         _ = try await supabase.rpc("request_program_approval", params: P(p_child: child, p_program: program)).execute()
+    }
+
+    // MARK: - phase 2: sessions and drop-ins (20261203000002 to 000004)
+
+    /// The published sessions open to this child: dates, times, this child's
+    /// prices and opening, and this child's own sign-up. Refuses
+    /// not_your_child.
+    static func sessions(child: UUID) async throws -> [JuniorSession] {
+        struct P: Encodable { let p_child: UUID }
+        return try await supabase.rpc("junior_sessions_for_child", params: P(p_child: child)).execute().value
+    }
+
+    /// Every sign-up and drop-in of the caller's own children.
+    static func myBookings() async throws -> [JuniorBooking] {
+        try await supabase.rpc("my_junior_bookings").execute().value
+    }
+
+    /// Register for Session. Refuses junior_waiver_required,
+    /// junior_waiver_not_available, card_required, card_declined,
+    /// session_not_found, session_canceled, dropin_only,
+    /// program_approval_required, registration_not_open, session_over,
+    /// already_signed_up, session_full.
+    static func signUp(session: UUID, child: UUID) async throws {
+        struct P: Encodable { let p_session: UUID; let p_child: UUID }
+        _ = try await supabase.rpc("junior_sign_up", params: P(p_session: session, p_child: child)).execute()
+    }
+
+    /// Request Drop-In for one or more class dates ("yyyy-MM-dd"), all or
+    /// none. Refuses the waiver and card refusals, session_not_found,
+    /// session_canceled, already_signed_up, not_a_class_date, class_started,
+    /// dropin_declined. A date already asked for changes nothing.
+    static func requestDropins(session: UUID, child: UUID, dates: [String]) async throws {
+        struct P: Encodable { let p_session: UUID; let p_child: UUID; let p_dates: [String] }
+        _ = try await supabase
+            .rpc("junior_request_dropins", params: P(p_session: session, p_child: child, p_dates: dates))
+            .execute()
+    }
+
+    /// Cancels one drop-in, asked for or approved, before the class starts.
+    /// Refuses not_your_child, class_started, dropin_not_open.
+    static func cancelDropin(_ id: UUID) async throws {
+        struct P: Encodable { let p_dropin: UUID }
+        _ = try await supabase.rpc("junior_cancel_dropin", params: P(p_dropin: id)).execute()
+    }
+
+    /// Can't Attend for one class date of a sign-up: for Tara's information,
+    /// no refund. Refuses not_your_child, not_signed_up, not_a_class_date,
+    /// class_started.
+    static func cantAttend(signup: UUID, date: String) async throws {
+        struct P: Encodable { let p_signup: UUID; let p_date: String }
+        _ = try await supabase.rpc("junior_cant_attend", params: P(p_signup: signup, p_date: date)).execute()
     }
 }

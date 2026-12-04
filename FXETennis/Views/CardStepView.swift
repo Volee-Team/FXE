@@ -35,6 +35,9 @@ import SwiftUI
 struct CardStepView: View {
     /// Opened for a declined card rather than a missing one: it can be closed.
     var canClose = false
+    /// The juniors sentence when a junior session sign-up or drop-in request
+    /// opened the step (SessionStore.cardStepPolicy).
+    var policy: CardPolicy = .clinics
     @Environment(SessionStore.self) private var session
 
     var body: some View {
@@ -43,7 +46,7 @@ struct CardStepView: View {
                 CourtBackdrop(strength: .front)
                 ScrollView {
                     VStack(alignment: .leading, spacing: Brand.Spacing.lg) {
-                        CardOnFileView()
+                        CardOnFileView(policy: policy)
                         AccountExitFooter(signOutID: "cardStep.signOut", deleteID: "cardStep.delete")
                     }
                     .padding(Brand.Spacing.pageMargin)
@@ -77,8 +80,8 @@ private struct CardGate: ViewModifier {
                 get: { session.waiverAccepted == true && session.cardStepShown },
                 // Every card step can be closed since decision 0041: it opens
                 // only when Register or Accept asked for it.
-                set: { if !$0 { session.cardChangeRequested = false; session.cardAskRequested = false } }
-            )) { CardStepView(canClose: true) }
+                set: { if !$0 { session.cardChangeRequested = false; session.cardAskRequested = false; session.cardStepPolicy = .clinics } }
+            )) { CardStepView(canClose: true, policy: session.cardStepPolicy) }
     }
 }
 

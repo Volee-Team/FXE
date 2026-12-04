@@ -1009,19 +1009,15 @@ function renderEdit(error = "") {
   chrome({ title: "Edit details", back: true });
   const a = S.account, p = S.player;
   let rating = p.adult_rating;
-  // Decision 0048: once set, the rating is Tara's (guard_player_rating), so it
-  // shows as the membership row does, read only and with no caption (decision
-  // 0024). A player who never gave one still picks it here, once.
-  const ratingSet = p.adult_rating != null;
+  // The player sets their own rating (Tara, 2026-12-03, 20261204000001:
+  // "players can change their rating"); it was read only from 2026-11-05.
   view.innerHTML = `<div class="stack">
       <label class="field">First Name<input type="text" id="e-first" value="${esc(p.first_name)}" autocomplete="given-name"></label>
       <label class="field">Last Name<input type="text" id="e-last" value="${esc(p.last_name)}" autocomplete="family-name"></label>
       <label class="field">Phone<input type="tel" id="e-phone" value="${esc(a.phone || "")}" autocomplete="tel"></label>
       <p class="emph" style="margin:12px 0 0">Your tennis rating</p>
-      ${ratingSet
-        ? `<div class="card" id="e-rating" style="margin:0;border-radius:var(--fxe-radius-md)">${esc(ratingLabel(p.adult_rating))}</div>`
-        : `<div class="pills">${RATINGS.map((r) =>
-        `<button type="button" class="pill" data-rating="${r}" aria-pressed="${Number(rating) === r}" aria-label="USTA ${ratingLabel(r)}">${ratingLabel(r)}</button>`).join("")}</div>`}
+      <div class="pills">${RATINGS.map((r) =>
+        `<button type="button" class="pill" data-rating="${r}" aria-pressed="${Number(rating) === r}" aria-label="USTA ${ratingLabel(r)}">${ratingLabel(r)}</button>`).join("")}</div>
       <p class="emph" style="margin:12px 0 0">Note for Tara (optional)</p>
       <textarea id="e-note" maxlength="${NOTE_LIMIT}" placeholder="Just coming back from a back injury - probably a low 3.5">${esc(p.level_note || "")}</textarea>
       <p class="caption" style="margin:0">Only Tara sees this.</p>
@@ -1041,7 +1037,7 @@ function renderEdit(error = "") {
     const btn = document.getElementById("e-save"); btn.disabled = true; btn.textContent = "Saving…";
     const one = await sb.from("accounts").update({ first_name: v("e-first"), last_name: v("e-last"), phone: v("e-phone") || null }).eq("id", a.id);
     const fields = { first_name: v("e-first"), last_name: v("e-last"), level_note: v("e-note") || null };
-    if (!ratingSet) fields.adult_rating = rating;
+    if (rating != null) fields.adult_rating = rating;
     const two = one.error ? one : await sb.from("players").update(fields).eq("id", p.id);
     if (one.error || two.error) { renderEdit("That didn't save. Check your connection and try again."); return; }
     await loadProfile();

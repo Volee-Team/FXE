@@ -138,6 +138,10 @@ final class SessionStore {
     /// step it can be closed, and it closes itself once the webhook has
     /// recorded a new card (the decline is cleared, `account` above).
     var cardChangeRequested = false
+    /// Which policy sentence the card step shows: the juniors one when a
+    /// junior session sign-up or drop-in request opened it (Tara,
+    /// 2026-12-02), else the clinic one. Set by `reopen`.
+    var cardStepPolicy: CardPolicy = .clinics
     /// The card step is up: due at onboarding, or asked for after a decline.
     /// A declined card alone takes nothing over: browsing, My Clinics and
     /// cancelling all still work; only Register and Accept are refused.
@@ -302,6 +306,7 @@ final class SessionStore {
         cardsRequired = false
         cardChangeRequested = false
         cardAskRequested = false
+        cardStepPolicy = .clinics
     }
 
     /// Loads the account, its players and the two gates. A failure changes
@@ -377,7 +382,9 @@ final class SessionStore {
     /// passed (a new waiver version, a check that failed at launch, a card
     /// removed, payments switched on since). Reopen the step instead of only
     /// saying so: WaiverView's promise, and decision 0013 §4.
-    func reopen(_ gate: Gate) async {
+    /// `policy`: the card step's sentence (juniors' sessions pass .juniors).
+    func reopen(_ gate: Gate, policy: CardPolicy = .clinics) async {
+        if gate != .waiver { cardStepPolicy = policy }
         switch gate {
         case .waiver:
             // The waiver sheet opens on false (admins are exempt there, and

@@ -60,7 +60,7 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 107 migrations on `main` (`ls supabase/migrations`), the newest `20261203000004_juniors_tara_answers_1201.sql` (juniors phase 2, its four not pushed). Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 108 migrations on `main` (`ls supabase/migrations`), the newest `20261204000001_players_change_own_rating.sql`; all on hosted. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
 | Probe suite: 76 SQL probes and 29 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
@@ -193,7 +193,9 @@ FXETennis/
 │   ├── Repositories.swift       player reads/writes: Clinic, Registration, News, Profile
 │   ├── PaymentsRepository.swift asks stripe-setup-intent for what PaymentSheet needs; that is all
 │   ├── JuniorsRepository.swift juniors phase 1 (decision 0061): my_children, add/update/remove_my_child, current_junior_waiver,
-│   │                            accept_child_waiver, list_junior_programs, my_program_approvals, request_program_approval
+│   │                            accept_child_waiver, list_junior_programs, my_program_approvals, request_program_approval;
+│   │                            phase 2 for parents (decision 0063): junior_sessions_for_child, my_junior_bookings,
+│   │                            junior_sign_up, junior_request_dropins, junior_cancel_dropin, junior_cant_attend
 │   ├── Snapshot.swift           instant open (decision 0028): the last good answer per signed-in person,
 │   │                            shown at launch and refreshed behind; removed at sign-out (unit-tested)
 │   ├── SavedMessagesRepository.swift Tara's saved messages (decision 0030): list, save, remove,
@@ -243,6 +245,10 @@ FXETennis/
 │   │                            for the label and the profile line (pure, unit-tested)
 │   ├── Juniors.swift            decision 0061: Child, JuniorProgram, ProgramApproval, what a child's page offers per program,
 │   │                            each server refusal's one line, date-only birthdays that never move a day (JuniorsTests.swift)
+│   ├── JuniorSessions.swift     decision 0063, parents: JuniorSession and JuniorBooking as the RPCs return them (no cap,
+│   │                            no count), the one thing a session offers, drop-in dates offered, Can't Attend dates, the
+│   │                            family's bookings, the members' site's words on Charlotte's clock, each refusal's line and
+│   │                            where it sends the parent (pure, JuniorSessionsTests.swift)
 │   ├── ReplyToTara.swift        Reply to Tara under her messages (bell, clinic page): an email to her
 │   │                            address with her message quoted; Contact Tara's address (pure, unit-tested)
 │   ├── ClinicFull.swift         Tara's "Your clinic is full (25/25). Are you sure..." question
@@ -279,9 +285,15 @@ FXETennis/
     ├── MyClinicsView.swift      the clinics I hold a live registration in, grouped by week, with chips,
     │                            then Past: what I played and what it cost me (my_past_clinics)
     ├── MyChildrenView.swift     Profile → My Children (decision 0061): the parent's children with age and waiver status,
-    │                            Add a Child, Programs; JuniorsModel shares children, programs and approvals
+    │                            Add a Child, Programs, then Bookings (sessions and drop-ins still to come, decision 0063);
+    │                            JuniorsModel shares children, programs, approvals, bookings and each child's sessions
     ├── ChildDetailView.swift    one child: birthday and Edit, the waiver (Sign the waiver, or "not available yet"),
-    │                            Tara's programs with Request Approval where she must approve, Remove child
+    │                            Sessions (ChildSessionsSection), Tara's programs with Request Approval where she must
+    │                            approve, Remove child
+    ├── ChildSessionsSection.swift a child's sessions (decision 0063): dates, times, days off, the child's two prices, one
+    │                            action (Register for Session behind a confirm, the opening, Drop-in only, approval first,
+    │                            closed), Request Drop-In with each asked date's chip and Cancel, You're In! with Can't
+    │                            Attend; a card refusal opens the card step with Tara's juniors sentence; DropinChip
     ├── ChildFormView.swift      Add a Child / Edit Child: names and a birthday wheel; Save waits for a chosen birthday
     ├── ChildWaiverView.swift    the parent/guardian waiver signed for one child, the adult mechanism (decision 0013 §4)
     ├── JuniorProgramsView.swift Tara's programs, read only, before any child or card
@@ -296,7 +308,8 @@ FXETennis/
     ├── ProfileView.swift        the player's own details, My Children (decision 0061), Subscribe in Calendar (decision 0029), Payment method (only while payments are on), version, sign out, Delete my account
     ├── EditProfileView.swift    name, phone, rating; membership shown as Tara's to correct
     ├── CardOnFileView.swift     the permission box (their words), the card as •••• 4242 with its decline under it ("Declined: Insufficient funds (NSF)", CardDecline), or Add a card → Stripe's PaymentSheet; after it, CardSavePoll waits about 30 s for the webhook's summary (for a declined card, for the decline to clear), then Refresh
-    ├── CardStepView.swift       the card screen with a Close, opened when Register or Accept is refused for no card or a
+    ├── CardStepView.swift       the card screen with a Close, opened when Register or Accept (or a junior session sign-up
+    │                            or drop-in request, then with Tara's juniors sentence, CardPolicy) is refused for no card or a
     │                            declined card (no longer an onboarding step since decision 0041)
     ├── Components/BrandHeader.swift the straight navy header with the green line, the Wordmark, NavRowLabel
     ├── Components/CourtBackdrop.swift Tara's court photo under a porcelain wash, behind the main screens
@@ -426,7 +439,7 @@ JSON. The hiding is done in the database by three mechanisms:
    push audit columns `delivered_at` and `delivery_error` are withheld), column
    `UPDATE` on `accounts(first_name, last_name, phone)`,
    `players(first_name, last_name, adult_rating, date_of_birth, level_note)`
-   (a rating change is dropped by `guard_player_rating`) and
+   (a player sets their own rating since 20261204000001, Tara's ask of 2026-12-03) and
    `notifications(read_at)`, `SELECT` on the narrow views, and `EXECUTE` on the
    client RPCs. That is what the migrations write; hosted also holds writes
    and `MAINTAIN` on `news_reads` and `MAINTAIN` on `accounts` and `players`
@@ -1011,8 +1024,8 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `public_open_backfill.sh` | 20261101000001's backfill (decision 0046), run for real: three planted clinics, the migration file applied over them in one rolled-back transaction. A future week on the old Friday 08:00 moves to noon with its member open unchanged; a hand-set time and a week already open stay (each guard shown red by a copy of the migration without it, 2026-11-01) |
 | `beginner_backfill.sh` | 20261106000001's rewrite of existing clinics (decision 0049), run for real: two planted clinics carrying the old value, the migration file applied over them in one rolled-back transaction; the beginner row loses its minimum, the 3.0+ row keeps it, and neither row's published date or price moves |
 
-**Swift**: 363 unit tests (`FXETennisTests`: price formatting, per-viewer
-pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Player Pool's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day)) and 36
+**Swift**: 395 unit tests (`FXETennisTests`: price formatting, per-viewer
+pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Player Pool's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day); since 2026-12-02 juniors sessions for parents (`JuniorSessionsTests`: both RPCs' rows with nulls and absent fields, the one action a session shows at hand-pinned moments, drop-in and Can't Attend dates, the family's bookings, the site's words on a phone outside New York, every refusal's line, Tara's juniors card sentence)) and 41
 XCUITests: 9 player flows
 (`PlayerFlowUITests`: sign in / browse / register, undo, sign-up end to end,
 the bell, profile edit, My Clinics, prices, hidden information, a declined card
@@ -1027,7 +1040,10 @@ the pro's screens, the status bar, the Return key) and 3 pro flows
 row at the XXXL text size keeps the name readable, the controls under it) and 2 juniors flows
 (`JuniorsFlowUITests`, decision 0061: Add a Child, sign the waiver for them on a local
 fixture text, Request Approval for Elite; and with no text published, the page says
-so and Remove child archives them). The UI tests run against the
+so and Remove child archives them), and 4 juniors session flows (`JuniorSessionsUITests`,
+decision 0063: Register for Session showing the price and never the cap, drop-ins asked,
+approved and canceled, Can't Attend, and no card opening the card step with Tara's junior
+sentence). The UI tests run against the
 local stack and are order-dependent on a fresh seed. **They do not run in
 CI**: the macOS runner has no Docker for the stack, and a separate CI
 Supabase project was decided against on 2026-09-18 (`docs/launch-checklist.md`
@@ -1136,7 +1152,7 @@ that finishes it, `web/reset.html`, is the browser suite's "reset page" test.
 `project.yml` change? gates the next job so a docs PR does not wait on Xcode),
 `ios-build-and-test` (XcodeGen, Debug and Release builds, unit tests, app-icon
 gate, simulator chosen at run time), `copy-gate` (with `scripts/check-no-dots.sh` since 2026-10-01, decision 0034), `ui-test-record` ("UI tests passed on this exact code", 2026-10-01: `scripts/check-ui-test-record.sh` fails unless `docs/ui-test-runs.log` holds a green run of the whole suite for the fingerprint `scripts/app-fingerprint.sh` computes over the app, its tests, `project.yml`, the migrations and the seed; the runs are made on a Mac by `scripts/run-ui-tests.sh`, which holds a lock so two runs never overlap, resets the database, passes the service key, refuses skipped tests and writes the record), `secret-scan` (`scripts/secret-scan.sh`, which fails on a check that cannot run as well as on a match, 2026-10-13), `hosted-smoke` (read-only, printing its own count of hosted targets: every function taken from `scripts/hosted-smoke-functions.txt`, which `scripts/gen-smoke-functions.sh` writes from the schema and `check-doc-inventory.sh` keeps honest; every table, view, RPC and function must refuse a signed-out caller with 401/403, and the four functions the web admin calls from a browser must answer a preflight from the admin site with a 2xx and its origin; `scripts/hosted-smoke.sh`),
-`calendar-feed` (the calendar-feed harness against the served function), `migration-immutability`, `ios-ui-tests` (the 36 XCUITests against a
+`calendar-feed` (the calendar-feed harness against the served function), `migration-immutability`, `ios-ui-tests` (the 41 XCUITests against a
 throwaway CI Supabase project, reset to the seed first; added 2026-09-13 and
 green with a notice, because that project's secrets do not exist and §F of
 `docs/launch-checklist.md` decided not to create one), and `doc-paths` ("Docs are consistent": `scripts/check-doc-paths.sh`,

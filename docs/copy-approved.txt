@@ -46,6 +46,7 @@ At least 6 characters.
 Back
 Birthday
 Board report
+Bookings
 Call
 Can't Attend
 Cancel
@@ -108,6 +109,7 @@ Court \(court), side \(side), spot \(slot + 1)
 Court \(court): \(line)
 Court \(n)
 Data retention
+Date
 Date &amp; time
 Decline
 Declined
@@ -182,6 +184,7 @@ Invite player
 Just coming back from a back injury - probably a low 3.5
 Keep
 Keep editing
+Keep it
 Keep my account
 Keep my spot
 Keep the clinic
@@ -384,6 +387,7 @@ Send
 Send reminder
 Send this message?
 Session program
+Sessions
 Set \(entry.displayName)'s price
 Set price
 She will let you know as soon as possible if there is room in this clinic
@@ -406,6 +410,7 @@ Stripe isn't connected yet.
 Stripe, Inc. processes card payments. Your card details go to Stripe directly and are governed by Stripe's privacy policy.
 Subscribe in Calendar
 Tara approval required
+Tara declined one of those dates.
 Tara declined this request.
 Tara didn't approve this request. Contact Tara.
 Tara has your message.
@@ -419,6 +424,7 @@ That account was deleted.
 That charge is no longer held.
 That child is already on your account.
 That child is already signed up.
+That class has already started.
 That clinic ended before card payments were on.
 That clinic is already canceled.
 That clinic is canceled.
@@ -440,6 +446,7 @@ That program doesn't need approval.
 That program isn't offered now.
 That session is already published.
 That session is canceled.
+That session is full now.
 The Services are intended to be used by U.S. residents. Personal information you provide to us will be maintained and processed on servers located in the United States.
 The Services are used by adults. A parent or guardian may add their child to their own account so the child can take part in FXE junior programs. Children do not have their own accounts and do not use the Services themselves. For a child, we collect only the name and date of birth the parent or guardian gives us, and the record of the programs the child is signed up for. A parent or guardian can edit or remove a child at any time. We do not otherwise knowingly collect personal information from anyone under the age of 18; if we learn that we have, we will delete it upon notice.
 The Services may contain links to websites operated and maintained by third parties, over which we have no control. Privacy policies on such linked websites may be different from our privacy policy. You access such linked websites at your own risk. You should always read the privacy policy of a linked website before disclosing any of your information on such website.
@@ -466,6 +473,8 @@ This link has no code, answers stay on this phone.
 This link isn't active, answers stay on this phone.
 This program doesn't need approval.
 This program isn't available anymore.
+This session has been canceled.
+This session is drop-in only.
 Those don’t match.
 Times are Charlotte time.
 To
@@ -513,6 +522,7 @@ When we believe it is necessary to disclose personal information to investigate,
 When's my next clinic in \(.applicationName)
 Write a message first.
 Write it the way you'd say it
+Yes, cancel
 You can add up to 10 children.
 You can still ask Tara to fit you in.
 You're not registered for any clinics this week

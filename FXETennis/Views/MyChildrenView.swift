@@ -7,19 +7,27 @@
 //  children." Each child opens their own page: the waiver signed for them,
 //  the programs, and Request Approval for the ones that need Tara's yes.
 //
-//  Nothing here books a child into anything (that is phase 2), and a child is
-//  never the session's player (decision 0057).
+//  A child is never the session's player (decision 0057). Phase 2 (decision
+//  0063): under Programs, the family's Bookings (my_junior_bookings): each
+//  child's sessions and each drop-in still to come, a tap opening the child.
 //
 
 import SwiftUI
 
-/// The parent's children, programs and approvals, shared by the list and a
-/// child's page so a change on one shows on the other.
+/// The parent's children, programs, approvals, bookings and each child's
+/// sessions, shared by the list and a child's page so a change on one shows
+/// on the other.
 @MainActor @Observable
 final class JuniorsModel {
     var children: [Child] = []
     var programs: [JuniorProgram] = []
     var approvals: [ProgramApproval] = []
+    /// Every sign-up and drop-in of this family's children (phase 2).
+    var bookings: [JuniorBooking] = []
+    /// Each child's sessions, loaded when their page opens; nil until then.
+    var sessions: [UUID: [JuniorSession]] = [:]
+    /// The last sessions load for a child failed; what is on screen may be old.
+    var sessionsError: [UUID: String] = [:]
     var loading = false
     var loaded = false
     /// The last load failed; what is on screen may be old.
@@ -32,10 +40,14 @@ final class JuniorsModel {
             async let kids = JuniorsRepository.myChildren()
             async let progs = JuniorsRepository.programs()
             async let asks = JuniorsRepository.myApprovals()
+            // Leniently, as the members' site: the Bookings list is extra,
+            // and a failure keeps the children on screen.
+            async let books: [JuniorBooking]? = try? JuniorsRepository.myBookings()
             let (k, p, a) = try await (kids, progs, asks)
             children = k
             programs = p
             approvals = a
+            if let b = await books { bookings = b }
             loadError = nil
             loaded = true
         } catch {
@@ -46,6 +58,31 @@ final class JuniorsModel {
     }
 
     func child(_ id: UUID) -> Child? { children.first { $0.id == id } }
+
+    /// A child's sessions and the family's bookings together, so a session
+    /// card never pairs fresh sessions with old drop-ins. Both or neither: a
+    /// failure keeps what was shown and says so. A child no longer on the
+    /// account (not_your_child) has no sessions; the page says the child is
+    /// gone.
+    func loadSessions(for child: UUID) async {
+        do {
+            async let s = JuniorsRepository.sessions(child: child)
+            async let b = JuniorsRepository.myBookings()
+            let (rows, books) = try await (s, b)
+            sessions[child] = rows
+            bookings = books
+            sessionsError[child] = nil
+        } catch {
+            let failure = RequestFailure(error)
+            if failure == .cancelled { return }
+            if failure == .other, String(describing: error).contains("not_your_child") {
+                sessions[child] = []
+                sessionsError[child] = nil
+                return
+            }
+            sessionsError[child] = failure.line ?? JuniorCopy.loadFailedLine
+        }
+    }
 }
 
 struct MyChildrenView: View {
@@ -119,6 +156,8 @@ struct MyChildrenView: View {
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("children.programs")
+
+                    bookingsSection
                 }
                 .padding(Brand.Spacing.pageMargin)
             }
@@ -131,6 +170,66 @@ struct MyChildrenView: View {
         .sheet(isPresented: $adding, onDismiss: { Task { await model.load() } }) {
             ChildFormView(child: nil)
         }
+    }
+}
+
+extension MyChildrenView {
+    /// The family's bookings (phase 2): each child's sessions and each
+    /// drop-in still to come. Nothing about anyone else's. Hidden when empty,
+    /// as on the members' site.
+    @ViewBuilder fileprivate var bookingsSection: some View {
+        let items = JuniorSessionPlan.familyBookings(model.bookings, now: .now)
+        if model.loaded && !items.isEmpty {
+            SectionBlock(title: "Bookings") {
+                VStack(spacing: 0) {
+                    ForEach(items) { b in
+                        NavigationLink {
+                            ChildDetailView(model: model, childId: b.childId)
+                        } label: {
+                            BookingRow(booking: b)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("bookings.row")
+                        if b.id != items.last?.id {
+                            Divider().overlay(Brand.hairline)
+                        }
+                    }
+                }
+                .padding(.horizontal, Brand.Spacing.cardPadding)
+                .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.lg))
+                .overlay(RoundedRectangle(cornerRadius: Brand.Radius.lg).stroke(Brand.hairline))
+            }
+        }
+    }
+}
+
+/// "Ava, Red Dot" over "Mondays at 4:00 PM", and You're In! or the drop-in's chip.
+private struct BookingRow: View {
+    let booking: JuniorBooking
+
+    var body: some View {
+        HStack(alignment: .center, spacing: Brand.Spacing.sm) {
+            VStack(alignment: .leading, spacing: 2) {
+                Text(JuniorSessionWords.bookingTitle(booking))
+                    .brandFont(.bodyEmphasis)
+                    .foregroundStyle(Brand.navy)
+                    .multilineTextAlignment(.leading)
+                Text(JuniorSessionWords.bookingWhen(booking))
+                    .brandFont(.subheadline)
+                    .foregroundStyle(Brand.textSecondary)
+                    .multilineTextAlignment(.leading)
+            }
+            Spacer(minLength: Brand.Spacing.sm)
+            if let status = booking.dropinStatus {
+                DropinChip(status: status)
+            } else {
+                StatusChip(.youreIn)
+            }
+        }
+        .padding(.vertical, Brand.Spacing.sm)
+        .frame(minHeight: Brand.Layout.comfortableTapTarget)
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .combine)
     }
 }
 
