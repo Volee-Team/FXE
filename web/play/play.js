@@ -650,7 +650,9 @@ async function renderClinic(id, notice = "") {
   if (canceled || !hasPlayer) action = "";
   else if (reg) {
     if (reg.status === "in" && !started) action = `<button class="btn danger" id="a-cancel">Cancel Registration</button>`;
-    else if (reg.status === "pool") action = `<button class="btn danger" id="a-leave">Leave Waitlist</button>`;
+    // Decision 0064: the player's own place, in the order Tara moves people
+    // in (my_registrations.waitlist_position); never the Waitlist's length.
+    else if (reg.status === "pool") action = `${reg.waitlist_position ? `<p class="center emph" id="waitlist-position">You're #${esc(reg.waitlist_position)} on the Waitlist</p>` : ""}<button class="btn danger" id="a-leave">Leave Waitlist</button>`;
     else if (reg.status === "response_needed") action = `<div class="two">
         <button class="btn primary" id="a-accept">Accept</button>
         <button class="btn secondary" id="a-decline">Decline</button></div>`;

@@ -188,6 +188,23 @@ test.describe("a member's clinics", () => {
     } finally { await cleanUp(db, [c]); }
   });
 
+  // Decision 0064: her own place, in the order the Waitlist was joined.
+  test("on the Waitlist she sees her own place, and nothing about its length", async ({ page, request }) => {
+    const db = service(request);
+    let c;
+    try {
+      c = await makeClinic(db, "Play Spec Place", { ...MEMBER_WINDOW, capacity: 1 });
+      await seat(db, c, P.ken);
+      await seat(db, c, P.theo, "pool");
+      await signIn(page, LENA);
+      await openClinic(page, c);
+      await page.getByRole("button", { name: "Register" }).click();
+      await expect(page.locator(".chip").first()).toHaveText("Waitlist");
+      await expect(page.locator("#waitlist-position")).toHaveText("You're #2 on the Waitlist");
+      await expect(page.getByText(/of \d|people|spots?|capacity|full/i)).toHaveCount(0);
+    } finally { await cleanUp(db, [c]); }
+  });
+
   test("a full clinic puts her on the Waitlist, and she can leave it", async ({ page, request }) => {
     const db = service(request);
     let c;
