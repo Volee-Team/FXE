@@ -1097,6 +1097,12 @@ dropping "during the coverage period" from her text (20261203000005).
 
 Her waiver text itself is hers, pinned by `tests/sql/junior_waiver_text.sql`.
 
+## A player's place on the Waitlist (2026-12-03), approved by John (standing default)
+
+| ☑ | Words | Where |
+|---|---|---|
+| ☑ | You're #{2} on the Waitlist | The members' site's clinic page, above Leave Waitlist (decision 0064); the app from 1.0.7 |
+
 ## The rule going forward
 
 `docs/copy-approved.txt` snapshots every string the extractor can see: 148
