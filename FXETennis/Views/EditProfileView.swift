@@ -2,8 +2,8 @@
 //  EditProfileView.swift
 //  FXETennis
 //
-//  Fix a typo in your name, change your phone. The rating and membership
-//  are shown, not edited, once set (decision 0048 for the rating). Membership
+//  Fix a typo in your name, change your phone or your rating (the player's
+//  own again since 2026-12-03, Tara; decision 0048 amended). Membership
 //  is shown but not editable here: it decides which registration window opens
 //  first and which rate is shown, so after sign-up it is Tara's to correct
 //  (for-tara.md q5). The same fields and the same rating pills as the profile
@@ -73,16 +73,9 @@ struct EditProfileView: View {
                                 RatingGuideButton(identifier: "edit.ratingGuide") { showNTRP = true }
                                 Spacer()
                             }
-                            if let set = session.activePlayer?.adultRating {
-                                // Decision 0048: once given, the rating is
-                                // Tara's (a 2.5 who could type 3.0 would walk
-                                // round her approval). Shown, not offered, and
-                                // with no caption, as membership (decision 0024).
-                                Text(NTRPRating(rating: set)?.label ?? String(format: "%.1f", set))
-                                    .brandFont(.body)
-                                    .foregroundStyle(Brand.textPrimary)
-                                    .accessibilityIdentifier("edit.ratingValue")
-                            } else {
+                            // The player sets their own rating (Tara,
+                            // 2026-12-03, 20261204000001); from 2026-11-05 a
+                            // set rating was shown here as text only.
                             ScrollView(.horizontal, showsIndicators: false) {
                                 HStack(spacing: Brand.Spacing.xs) {
                                     ForEach(NTRPRating.displayOrdered) { level in
@@ -104,7 +97,6 @@ struct EditProfileView: View {
                                     }
                                 }
                                 .padding(.vertical, Brand.Spacing.xxs)
-                            }
                             }
                         }
 
