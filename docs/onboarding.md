@@ -9,7 +9,7 @@ the four status files, below), so it does not go stale.
 
 | Thing | How it reaches you |
 |---|---|
-| `CLAUDE.md`: the rules, the hard-won lessons, who is who, the changelog | Loaded into every Claude Code session in this folder |
+| `CLAUDE.md`: the rules, the hard-won lessons, who is who (the diary is `docs/changelog/`, one file per session) | Loaded into every Claude Code session in this folder |
 | Team memory: how to work with Alex and Tara, one lesson per file | `.claude/team-memory/`, its index printed by the session-start hook |
 | Working state at session start: branch, uncommitted files, recent commits, overdue audits, unread Tara answers | `.claude/hooks/session-start.sh` |
 | Guardrails: no merge with a red check, no push that fails the doc checks, no database reset during a UI run | `.claude/hooks/gate.sh`, plus GitHub's 15 required checks on `main` |

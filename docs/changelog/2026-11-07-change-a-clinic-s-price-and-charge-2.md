@@ -1,0 +1,3 @@
+# 2026-11-07 (evening, later)
+
+**2026-11-07 (evening, later)** — **Change a clinic's price, and charge half when it rains (decision 0053).** Tara, question 143: *"I have the option to change the clinic rate always ... if I could have the option to charge half, then that means everybody would be charged half if it were to rain"*; John: *"build this"*. `20261107000004`: `admin_set_clinic_prices` and `admin_set_rain_half` (`clinics.rain_half`, in `clinics_admin`), both through the internal `reprice_clinic`, which moves only registrations not marked Paid and holding no charge, because every charge and report reads `price_cents_charged`. The laptop: Change price, Charge half (rain) / Back to full price, the halved price line.

@@ -1,5 +1,5 @@
 #!/bin/bash
-# gate.sh: a PreToolUse hook on Bash that refuses three commands outright
+# gate.sh: a PreToolUse hook on Bash that refuses four commands outright
 # (exit 2: the command does not run and the model is told why).
 #
 #   1. `gh pr merge` while any check on that PR is not green. "CI is the
@@ -63,6 +63,29 @@ if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git push'; then
       fi
     done
   fi
+fi
+
+#   4. `supabase db push` while a local migration is not on origin/main.
+#      Hosted then holds a version `main` does not have, and the next person's
+#      push from main is refused for it. It happened three times in eleven
+#      days: 11-20 and 11-25 (#153, five days unmerged) and 11-30 (the level
+#      check, from an unmerged branch). A real emergency (Tara needs it live
+#      now) can still go: put FXE_PUSH_BEFORE_MERGE=1 in the command, and
+#      merge the PR the same day.
+if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*([A-Z_]+=[^ ]+ )*supabase db push'; then
+  case "$cmd" in *FXE_PUSH_BEFORE_MERGE=1*) ;; *)
+    root=$(git rev-parse --show-toplevel 2>/dev/null)
+    if [ -n "$root" ]; then
+      (cd "$root" && git fetch -q origin main 2>/dev/null)
+      unmerged=$(cd "$root" && for f in supabase/migrations/*.sql; do git cat-file -e "origin/main:$f" 2>/dev/null || echo "$f"; done)
+      if [ -n "$unmerged" ]; then
+        echo "gate: these migrations are not on origin/main yet, so pushing them makes hosted ahead of main:" >&2
+        printf '%s\n' "$unmerged" | head -5 >&2
+        echo "Merge the PR first, then push from main. For a real emergency put FXE_PUSH_BEFORE_MERGE=1 in the command and merge the same day." >&2
+        exit 2
+      fi
+    fi
+  esac
 fi
 
 if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*(supabase db reset|docker exec[^|;]*supabase_db_FXE-Tennis[^|;]*psql)'; then
