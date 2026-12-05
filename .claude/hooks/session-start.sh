@@ -90,6 +90,34 @@ if command -v gh >/dev/null 2>&1; then
   fi
 fi
 
+# Who else is working, and on which files (2026-12-05). Two people each with
+# their own Claude cannot read each other's chats; the open PRs are the only
+# shared signal. Three collisions this autumn came from not looking: question
+# numbers 145-146 taken twice, migrations pushed to hosted from unmerged
+# branches, and docs both branches edited. This prints the teammates' open PRs
+# with the files they touch, and caches the list so the PostToolUse hook
+# (overlap-check.sh) can warn the moment an edit lands on one of those files.
+# Idea from Alex's hackathon kit (claim refuses a folder someone holds) and
+# team-repo-setup; here it warns rather than refuses, since PRs live for days.
+if command -v gh >/dev/null 2>&1; then
+  mkdir -p .claude/.cache
+  ME=$(perl -e 'alarm 5; exec @ARGV' gh api user --jq .login 2>/dev/null || true)
+  perl -e 'alarm 8; exec @ARGV' gh pr list --state open --limit 30 \
+    --json number,title,author,headRefName,files \
+    -q '.[] | . as $p | .files[] | [$p.author.login, ($p.number|tostring), $p.headRefName, $p.title, .path] | @tsv' \
+    > .claude/.cache/open-pr-files.tsv.new 2>/dev/null && mv .claude/.cache/open-pr-files.tsv.new .claude/.cache/open-pr-files.tsv
+  rm -f .claude/.cache/open-pr-files.tsv.new .claude/.cache/overlap-warned
+  printf '%s' "$ME" > .claude/.cache/me
+  if [ -n "$ME" ] && [ -s .claude/.cache/open-pr-files.tsv ]; then
+    OTHERS=$(awk -F'\t' -v me="$ME" '$1!=me' .claude/.cache/open-pr-files.tsv)
+    if [ -n "$OTHERS" ]; then
+      echo ""
+      echo "Teammates' open PRs (do not edit these files without coordinating; the overlap hook warns if you do):"
+      printf '%s\n' "$OTHERS" | awk -F'\t' '{k=$2; t[k]=$1" #"$2" "$4" ("$3")"; n[k]++; if (n[k]<=6) f[k]=f[k]"\n      "$5} END {for (k in t) {print "  - " t[k] ": " n[k] " files" f[k]; if (n[k]>6) print "      ..."}}'
+    fi
+  fi
+fi
+
 # After a compaction (and on resume), put Alex's last prompts back in front
 # of Claude VERBATIM. The compaction summary is written by the model, so it
 # is a claim (hard rule 12), and a paraphrase of "tiny rounding of the
@@ -130,6 +158,6 @@ if files:
         print("\n".join(lines))
         print("```")
     print()
-    print("Before touching code: check the summary's pending list against these prompts, `git log --oneline -5`, section 0 of docs/launch-checklist.md (the one list of what is left) and the newest CLAUDE.md changelog entry. If they disagree, the repo wins over the summary.")
+    print("Before touching code: check the summary's pending list against these prompts, `git log --oneline -5`, section 0 of docs/launch-checklist.md (the one list of what is left) and the newest file in docs/changelog/. If they disagree, the repo wins over the summary.")
 PY
 fi

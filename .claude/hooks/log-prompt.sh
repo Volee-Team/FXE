@@ -83,7 +83,7 @@ if [ ! -s "$LOG_FILE" ]; then
     printf 'Written automatically by `.claude/hooks/log-prompt.sh`. Do not hand-edit except to\n'
     printf 'redact personal data before committing (see the header comment in that script).\n\n'
     printf 'This is the raw record. The *decisions* that came out of it live in\n'
-    printf '`docs/decisions/`, and the running summary lives in the CLAUDE.md changelog.\n'
+    printf '`docs/decisions/`, and the running summary lives in docs/changelog/.\n'
   } >> "$LOG_FILE" 2>/dev/null
 fi
 

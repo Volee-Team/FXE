@@ -44,7 +44,7 @@ it as pending).
 | 8 | Player, phone | Replace the card with `4000 0000 0000 0341` (Stripe's "attaches fine, every charge declines" card) and repeat 3 and 4 | Money tab: Failed, "Declined:" with the reason, the player's name in bold. The roster row shows Declined beside a Charge button again |
 | 9 | Player, phone | Replace the card with `4000 0025 0000 3155` (Stripe's 3-D Secure card) and repeat 3 and 4 | Saving the card opens the bank's 3-D Secure page and returns to the app; Profile shows `•••• 3155`. Stripe documents that a card set up this way is charged later without asking again, so row 4's outcome repeats |
 
-Record the outcome of each row in the CLAUDE.md changelog entry for the day,
+Record the outcome of each row in the day's file in `docs/changelog/`,
 with the Stripe payment id of row 5 (an id, not a card number).
 
 On hosted, the switch to live money (`stripe_cutover_to_live()`, procedure
