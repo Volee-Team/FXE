@@ -8,6 +8,10 @@ the new stuff for tara"*.
   the first class is 2027-01-04 (Tara, 2026-11-17, decision 0060). It was
   2027-01-01 for spring. John told Tara yes on 2026-11-05: *"Just wondering if
   it's possible to have this done by January 1?"*
+- **2026-11-30 call (Tara, John, Alex):** Tara still opens sign-ups
+  **2026-12-15**; John tells her by about 2026-12-10 whether that holds. If
+  not, her fallback date is **2027-02-01**. Where the call differs from her
+  document: questions 173, 174 and 184.
 - **Scope:** her document puts pool, court reservations and Volee outside this
   update. They stay in `docs/roadmap.md` (v2).
 
