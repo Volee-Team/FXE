@@ -53,3 +53,6 @@ docs/prompt-log/*
 # A one-off claude.ai build of Tara's review page (2026-10-12). The live page
 # is web/review.html; the first one is history in docs/archive/tara-review/.
 docs/tara-review/
+
+# Session caches written by the hooks (open PR files, who I am)
+.claude/.cache/
