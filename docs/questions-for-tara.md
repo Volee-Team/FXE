@@ -828,6 +828,16 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 **172. Your pros on a clinic's roster show as owing a fee after it. Do pros ever pay for a clinic?**
 *Default: no, pros never pay; we would then take them off the list of fees to charge (today the app still lists a pro on a roster as owing, backlog). Status: open, first asked 2026-10-21.*
 
+## AN. Juniors, from the 2026-11-30 call
+
+Two places where the call differs from her 2026-11-07 document. Elite on the call (weekly, cap 12, like the adults) is question 184.
+
+**173. Programs: the call named six (Red Dot, Orange Dot, Green Dot, Junior Elite, Elite, Yellow Ball Recreational) and said you will rename them. Your document has five, without Green Dot. Which names should parents see?**
+*Default: the five from your document until you send the new names. Status: open.*
+
+**174. A full session: is the card charged the moment a parent registers, or when you tap Charge, as with clinics today? On the call you said "I charge their card".**
+*Default: when the parent registers, as your document says ("charge the full session amount upon confirmed registration"). Status: open.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her

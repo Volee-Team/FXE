@@ -242,6 +242,16 @@ Her words, in her order. Nothing here is decided beyond them.
 11. *"pros should get all messages"*
 12. *"it’s 9:30 AM on Monday. and somebody said they can’t see the 10:30 AM lesson today on the app to request a spot"* (2026-11-23; that clinic closed at 7:30 and was canceled at 9:45; the player is not known).
 
+### The 2026-11-30 call (Tara, John, Alex)
+
+Recorded as said; prices were thrown out on the call and are not decisions.
+
+- **Next update:** a message to everyone on the app, to members only, or to non-members only. Tara's first use: thank people and ask for an App Store review, with a link to the listing (no reward for a review: Apple forbids it).
+- **Juniors:** checklist J5 and `docs/juniors/plan.md`.
+- **Court reservations, juniors, the pool:** John hopes to have courts and juniors done by about 2027-01-15; the pool in February or March. Tara expects to keep ReserveMyCourt about one more year (checklist J6).
+- **Selling it to other clubs:** tiers were discussed (sign-ups; plus Stripe; plus court reservations; plus a minimal pool check-in), with a one-time setup fee and a monthly price, not before February. Public prices, read 2026-11-30: ReserveMyCourt at most $360 or $450 a year (per reservable amenity, about 700 clubs); CourtReserve from $159 to $549 a month, its branded app only on the top tier with a $499 setup; PlayByPoint from $199 a month. Apple 4.2.6: see "Kat's ask" below.
+- **Volee inside it:** a button or tab that opens Volee.
+
 ## v2 and beyond
 
 ### The dream, in Tara's words (2026-09-12, relayed by Alex)
