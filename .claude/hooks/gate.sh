@@ -49,6 +49,19 @@ fi
 #      changes to tracked files is refused: what is checked must be what goes.
 if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git push'; then
   root=$(git rev-parse --show-toplevel 2>/dev/null)
+  # Hooks run on every prompt and reply, and a shell-quoting slip (an
+  # apostrophe inside a python -c '...' block) breaks one silently: it
+  # happened 2026-10-04 and again 2026-12-06. Refuse a push while any hook
+  # fails `bash -n`.
+  if [ -n "$root" ]; then
+    for h in "$root"/.claude/hooks/*.sh; do
+      if ! err=$(bash -n "$h" 2>&1); then
+        echo "gate: ${h#$root/} has a shell syntax error, so it fails on every run. Fix it before pushing:" >&2
+        printf '%s\n' "$err" | head -3 >&2
+        exit 2
+      fi
+    done
+  fi
   if [ -n "$root" ] && ! (cd "$root" && git diff --quiet HEAD --); then
     echo "gate: tracked files have uncommitted changes, so the doc checks would judge files this push does not carry. Commit or stash them, then push in a command of its own:" >&2
     (cd "$root" && git diff --name-only HEAD --) | head -5 >&2
