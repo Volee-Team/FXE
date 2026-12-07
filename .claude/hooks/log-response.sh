@@ -32,8 +32,8 @@
 # hook, that flag is true and we skip, otherwise a hook that causes further
 # output could log itself in a loop.
 #
-# PRIVACY: same rule as log-prompt.sh. This file is committed. Redact personal
-# data before committing. Tara's roster does not belong in git.
+# PRIVACY: same rule as log-prompt.sh. The log is gitignored since 2026-10-04
+# (public repo); redact() still runs so a pasted secret never sits in plain text.
 
 set -uo pipefail
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0

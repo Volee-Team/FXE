@@ -26,8 +26,10 @@
 #
 # The hook must never block Alex. Every failure path exits 0.
 #
-# PRIVACY: THIS FILE IS COMMITTED TO GIT
-# --------------------------------------
+# PRIVACY: LOCAL ONLY SINCE 2026-10-04
+# ------------------------------------
+# docs/prompt-log/ is gitignored (the repo is public). Until 2026-10-04 it
+# was committed, which is why the rules below were written for git:
 # Whatever gets pasted into a prompt lands in the repository permanently, and
 # git history is very hard to scrub. Tara forwards real club emails containing
 # hundreds of members' addresses. Those are real people who gave her an address
