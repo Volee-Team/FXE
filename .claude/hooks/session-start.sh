@@ -72,6 +72,21 @@ if [ -f docs/.last-doc-audit ]; then
   fi
 fi
 
+# The launch checklist's full re-derivation is a CI gate at 21 days
+# (check-launch-checklist.sh), and on 2026-12-06 it went red on every PR at
+# once, John's included, because nothing said it was coming. Warn from day 14.
+if [ -f docs/launch-checklist.md ]; then
+  RD=$(grep -oE 'Last full[[:space:]]*$|re-derivation: \*\*[0-9-]{10}' docs/launch-checklist.md | grep -oE '[0-9]{4}-[0-9]{2}-[0-9]{2}' | head -1)
+  if [ -n "$RD" ]; then
+    RAGE=$(( ( $(date +%s) - $(date -j -f %Y-%m-%d "$RD" +%s 2>/dev/null || date -d "$RD" +%s) ) / 86400 ))
+    if [ "$RAGE" -ge 14 ]; then
+      echo ""
+      echo "Launch checklist last fully re-derived $RD ($RAGE days ago). CI fails every PR past 21 days:"
+      echo "re-check every row by command (parallel read-only reviewers work) and update the date in docs/launch-checklist.md, as its own docs-only PR."
+    fi
+  fi
+fi
+
 # The prompt log is local only since 2026-10-04 (gitignored; the repo is
 # public), so there is nothing to commit and nothing to remind about.
 
