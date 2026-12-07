@@ -69,8 +69,12 @@ awk '/^## Changelog/{exit} {print "CLAUDE.md:" NR ":" $0}' CLAUDE.md >> "$TMP"
 # XCUITests while the repo had 18, and this script passed (2026-09-28). So
 # every line that ends in a number is also checked joined to the start of the
 # next line, keeping the end of the first line so "was 13" still excuses it.
+# Both sides are trimmed before the join: an indented continuation ("29" /
+# "  XCUITests") joined to "29   XCUITests", which the one-space patterns
+# below never matched, so a stale 29 sat in State today while the repo had 41
+# and this script said consistent (found 2026-12-06).
 for f in $DOCS; do [ -f "$f" ] && awk -v F="$f" '
-  prev ~ /[0-9]+[[:space:]]*$/ { print F ":" NR-1 ":" substr(prev, length(prev) - 40) " " substr($0, 1, 60) }
+  prev ~ /[0-9]+[[:space:]]*$/ { p = prev; sub(/[[:space:]]+$/, "", p); n = $0; sub(/^[[:space:]]+/, "", n); print F ":" NR-1 ":" substr(p, length(p) - 40) " " substr(n, 1, 60) }
   { prev = $0 }' "$f"; done >> "$TMP"
 
 check_count() { # label regex expected

@@ -67,7 +67,7 @@ except Exception: print("   (could not read)")'
 
 echo "-- GitHub"
 gh pr list --state open --json number,title,isDraft -q '.[] | "   #\(.number)\(if .isDraft then " (draft)" else "" end) \(.title)"' 2>/dev/null
-echo "   newest tags: $(git tag -l 'v0.1.0-*' --sort=-creatordate | head -3 | tr '\n' ' ')"
+echo "   newest tags: $(git tag -l 'v*' --sort=-creatordate | head -3 | tr '\n' ' ')"
 echo "   tara-answers issues open: $(gh issue list --label tara-answers --state open --json number -q 'length' 2>/dev/null)"
 
 echo "-- Verified by hand (docs/live-facts.md; re-check anything older than a few days)"
