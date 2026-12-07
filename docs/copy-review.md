@@ -1418,3 +1418,4 @@ Decision 0066. Plain chrome, so John's standing default applies.
 | ☐ | Sign up from your child's page in My Children. | app, Profile → My Children → Programs | Top of the read-only Programs page |
 | ☐ | {Lena Brooks} {3.5} (read aloud as "rated 3.5") | app, a pro's Manage tab | Each adult on today's and the week's rosters |
 | ☐ | the parent's note, as written | Tara's phone (Action Needed) and laptop (Juniors, Action Needed) | Under a program request |
+| ☑ | Click on your child's name to register your player. | app and members' site, My Children | **Tara's words** (2026-12-07: "click on your child's name to register your player"), capitalised and closed with a period; above the children |

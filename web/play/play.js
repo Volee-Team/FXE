@@ -1113,7 +1113,10 @@ async function renderChildren() {
     return;
   }
   if (gen !== renderGen) return;
+  // Tara, 2026-12-07: "Or maybe just say 'click on your child's name to
+  // register your player'" (decision 0066).
   view.innerHTML = `
+    ${kids.length ? `<p class="emph" id="c-register-hint">Click on your child's name to register your player.</p>` : ""}
     ${kids.length ? `<div class="card">${kids.map((k) => `<a class="list-row" href="#/child/${esc(k.id)}" data-child="${esc(k.id)}">
         <div class="grow"><div class="emph">${esc(k.first_name)} ${esc(k.last_name)}</div>
           <div class="caption">Age ${esc(k.age)}${waiverStatusLine(k.waiver_status) ? `, ${esc(waiverStatusLine(k.waiver_status))}` : ""}</div></div>

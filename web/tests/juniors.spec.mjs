@@ -121,6 +121,8 @@ test.describe("a parent on the members' site", () => {
     await expect(page.locator("h2.display")).toHaveText(`Renamedchild ${DANA.last}`);
     await page.goto("/play/#/children");
     await expect(page.locator(`[data-child="${rows[0].id}"]`)).toContainText("Renamedchild");
+    // Tara, 2026-12-07 (decision 0066): where sign-up is.
+    await expect(page.locator("#c-register-hint")).toHaveText("Click on your child's name to register your player.");
     await expect(page.locator(`[data-child="${rows[0].id}"]`)).toContainText(/Age \d+/);
   });
 
