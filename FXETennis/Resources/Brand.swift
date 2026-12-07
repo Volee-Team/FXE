@@ -159,6 +159,14 @@ public enum Brand {
 
     /// Focus and selection ring. Navy, for ~13.6:1 against the surface.
     public static let focusRing = Color(hex: 0x0A1B3D)
+
+    /// Juniors programs' ball colours (decision 0065, Tara 2026-12-06: "label
+    /// the orange dot ... with an orange line/bar/background color behind the
+    /// words"). Behind white text: red 6.5:1, orange 5.2:1; yellow carries
+    /// navy text, 10.5:1. Green is `courtText` (6.3:1), other programs navy.
+    public static let programRed = Color(hex: 0xB3261E)
+    public static let programOrange = Color(hex: 0xC2410C)
+    public static let programYellow = Color(hex: 0xF5C542)
 }
 
 // MARK: - Status

@@ -1031,3 +1031,53 @@ extension AdminRepository {
             .execute()
     }
 }
+
+/// A parent asking Tara to approve a child for a program that needs it
+/// (decision 0061), as `admin_program_approvals` returns it. Her phone shows
+/// the waiting ones in Action Needed (decision 0065; her laptop's Juniors tab
+/// has had them since 2026-11-18).
+struct AdminProgramApproval: Decodable, Identifiable, Hashable, Sendable {
+    let playerId: UUID
+    let childFirstName: String
+    let childLastName: String
+    let age: Int?
+    let parentFirstName: String?
+    let parentLastName: String?
+    let programId: UUID
+    let programName: String
+    let status: String
+
+    var id: String { "\(playerId.uuidString)-\(programId.uuidString)" }
+    var isRequest: Bool { status == "requested" }
+    var childName: String { "\(childFirstName) \(childLastName)" }
+    var parentName: String? {
+        let n = [parentFirstName, parentLastName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+        return n.isEmpty ? nil : n
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case age, status
+        case playerId = "player_id"
+        case childFirstName = "child_first_name"
+        case childLastName = "child_last_name"
+        case parentFirstName = "parent_first_name"
+        case parentLastName = "parent_last_name"
+        case programId = "program_id"
+        case programName = "program_name"
+    }
+}
+
+extension AdminRepository {
+    static func programApprovals() async throws -> [AdminProgramApproval] {
+        try await supabase.rpc("admin_program_approvals").execute().value
+    }
+
+    /// Approve or Decline a waiting request. Refuses approval_already_decided
+    /// when it was answered meanwhile (on her laptop, say).
+    static func decideProgramApproval(child: UUID, program: UUID, approve: Bool) async throws {
+        struct P: Encodable { let p_child: UUID; let p_program: UUID; let p_approve: Bool }
+        try await supabase
+            .rpc("admin_decide_program_approval", params: P(p_child: child, p_program: program, p_approve: approve))
+            .execute()
+    }
+}

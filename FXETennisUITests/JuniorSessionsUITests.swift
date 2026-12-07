@@ -61,6 +61,9 @@ final class JuniorSessionsUITests: XCTestCase {
         }
         let base = ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321"
         let stack = ServiceRest(base: base, key: key)
+        // Inside Red Dot's "Ages 3-6" (4 or 5) every year this runs: a child
+        // outside a program's ages does not see its sessions (decision 0065).
+        let redDotBirthday = "\(Calendar(identifier: .gregorian).component(.year, from: Date()) - 5)-04-02"
         let clean: () -> Void = { [parentAccount, fixtureVersion] in
             try? stack.patch("app_settings?key=eq.payments_enabled", ["value": "false"])
             try? stack.patch("accounts?id=eq.\(parentAccount)", ["stripe_customer_id": nil, "card_last4": nil, "card_brand": nil])
@@ -84,11 +87,11 @@ final class JuniorSessionsUITests: XCTestCase {
         try stack.delete("app_settings?key=eq.junior_waiver_version")
         try post(stack, "app_settings", ["key": "junior_waiver_version", "value": fixtureVersion])
         let child = try stack.insert("players", ["account_id": parentAccount, "kind": "junior", "first_name": childFirst,
-                                                 "last_name": "Raman", "date_of_birth": "2018-04-02"])
+                                                 "last_name": "Raman", "date_of_birth": redDotBirthday])
         _ = try stack.insert("junior_waiver_acceptances", ["player_id": child, "account_id": parentAccount,
                                                            "version": fixtureVersion, "legal_name": "Priya Raman",
                                                            "email": parentEmail, "child_first_name": childFirst,
-                                                           "child_last_name": "Raman", "child_date_of_birth": "2018-04-02"])
+                                                           "child_last_name": "Raman", "child_date_of_birth": redDotBirthday])
         let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Red%20Dot").first, "No Red Dot program")
         let (first, firstDate) = nyDay(14), (last, _) = nyDay(35)
         let session = try stack.insert("junior_sessions", [

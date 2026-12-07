@@ -150,14 +150,18 @@ struct ChildDetailView: View {
 
     private func programsSection(_ child: Child) -> some View {
         SectionBlock(title: "Programs") {
-            if model.programs.isEmpty {
-                EmptyLine("No programs yet.")
-            } else {
-                VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
-                    ForEach(model.programs) { program in
-                        programCard(program, child: child)
+            if let programs = model.childPrograms[child.id] {
+                if programs.isEmpty {
+                    EmptyLine("No programs yet.")
+                } else {
+                    VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
+                        ForEach(programs) { program in
+                            programCard(program, child: child)
+                        }
                     }
                 }
+            } else {
+                PlaceholderRows()
             }
         }
     }
@@ -263,21 +267,31 @@ struct ChildDetailView: View {
     }
 }
 
-/// A program's name, Tara's age guidance and her description. Shared by a
-/// child's page and the Programs list.
+/// A program's name on its colour, Tara's age guidance in large type, and
+/// her description behind Details. Shared by a child's page and the
+/// Programs list. Tara, 2026-12-06: "maybe we hide description and color
+/// coordinate these w 'ages' being but larger so people see" (decision 0065).
 struct ProgramSummary: View {
     let program: JuniorProgram
+    @State private var showDetails = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Brand.Spacing.xxs) {
+        let color = ProgramColor.of(program.name)
+        VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
             Text(program.name)
                 .brandFont(.headline)
-                .foregroundStyle(Brand.navy)
+                .foregroundStyle(color.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Brand.Spacing.sm)
+                .padding(.vertical, Brand.Spacing.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(color.band, in: RoundedRectangle(cornerRadius: Brand.Radius.sm))
                 .accessibilityIdentifier("program.name")
             if !program.ageGuidance.isEmpty {
                 Text(program.ageGuidance)
-                    .brandFont(.subheadline)
-                    .foregroundStyle(Brand.textSecondary)
+                    .brandFont(.title)
+                    .foregroundStyle(Brand.navy)
+                    .accessibilityIdentifier("program.ages")
             }
             if program.needsApproval {
                 // Her table, spec 01: "Tara approval required".
@@ -286,10 +300,29 @@ struct ProgramSummary: View {
                     .foregroundStyle(Brand.textSecondary)
             }
             if !program.description.isEmpty {
-                Text(program.description)
-                    .brandFont(.body)
-                    .foregroundStyle(Brand.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                Button {
+                    withAnimation(.easeInOut(duration: 0.2)) { showDetails.toggle() }
+                } label: {
+                    HStack(spacing: Brand.Spacing.xxs) {
+                        Text(showDetails ? "Hide details" : "Details")
+                            .brandFont(.bodyEmphasis)
+                        Image(systemName: showDetails ? "chevron.up" : "chevron.down")
+                            .font(.footnote.weight(.semibold))
+                            .accessibilityHidden(true)
+                    }
+                    .foregroundStyle(Brand.navy)
+                    .frame(minHeight: Brand.Layout.minTapTarget)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("program.details")
+                if showDetails {
+                    Text(program.description)
+                        .brandFont(.body)
+                        .foregroundStyle(Brand.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("program.description")
+                }
             }
         }
     }

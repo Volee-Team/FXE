@@ -31,6 +31,11 @@
 
 begin;
 create temporary table _probe_result (check_name text, expected text, actual text) on commit drop;
+
+-- A program's ages are junior_ages.sql's (decision 0065). This probe's
+-- children have fixed birthdays and would age out of "Ages 6-10" with the
+-- calendar, so the ages are cleared inside this rolled-back transaction.
+update public.junior_programs set age_guidance = '';
 create function pg_temp.try(q text) returns text language plpgsql as $f$
 begin
   execute q;

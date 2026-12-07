@@ -54,7 +54,7 @@ begin
     insert into public.accounts (id, first_name, last_name, email, role, stripe_customer_id, card_last4)
     values (uid, 'Racer', i::text, 'jrracer' || i || '@probe.test', 'member', 'cus_race_' || i, '4242');
     perform set_config('request.jwt.claims', json_build_object('sub', uid)::text, true);
-    select id into kid from public.add_my_child('Kid', i::text, date '2016-01-01');
+    select id into kid from public.add_my_child('Kid', i::text, (current_date - interval '8 years')::date);
     perform public.accept_child_waiver(kid, 'race-p2', 'Racer Parent');
     perform set_config('request.jwt.claims', '', true);
   end loop;

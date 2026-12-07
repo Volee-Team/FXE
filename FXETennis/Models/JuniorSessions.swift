@@ -371,6 +371,7 @@ enum JuniorSessionPlan {
         if m.contains("junior_waiver_required") { return say(JuniorSessionCopy.waiverRequiredLine, .waiver) }
         if m.contains("junior_waiver_not_available") { return say(JuniorSessionCopy.waiverNotAvailableLine) }
         if m.contains("session_full") { return say(JuniorSessionCopy.sessionFullLine) }
+        if m.contains("age_out_of_range") { return say(JuniorSessionCopy.outsideAgesLine) }
         if m.contains("program_approval_required") { return say(JuniorSessionCopy.askApprovalLine) }
         if m.contains("registration_not_open") { return say(JuniorSessionCopy.notOpenLine) }
         if m.contains("dropin_only") { return say(JuniorSessionCopy.dropinOnlyRefusalLine) }
@@ -484,6 +485,8 @@ enum JuniorSessionCopy {
 
     static let closedLine = "Registration has closed for this session."
     static let askApprovalLine = "Ask Tara for approval first."
+    /// Decision 0065: only Tara puts a child outside a program's ages.
+    static let outsideAgesLine = "That's outside this program's ages."
 
     // Refusals.
     static let cardRequiredLine = "Add a card on your Profile to register."
