@@ -1101,7 +1101,7 @@ Her waiver text itself is hers, pinned by `tests/sql/junior_waiver_text.sql`.
 
 | ☑ | Words | Where |
 |---|---|---|
-| ☑ | You're #{2} on the Waitlist | The members' site's clinic page, above Leave Waitlist (decision 0064); the app from 1.0.7 |
+| ☑ | You're #{2} on the Waitlist | The members' site's clinic page, above Leave Waitlist (decision 0064); the app's clinic page from 1.1.1 (build 23) |
 
 ## The rule going forward
 
