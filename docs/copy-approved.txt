@@ -116,6 +116,7 @@ Declined
 Delete my account
 Delete your account? Your name, phone, email and card are removed and you are signed out. This can't be undone.
 Description (players see this under the “?”)
+Details
 Did not go through
 Disclosure of your information
 Done
@@ -400,6 +401,7 @@ Sign in on the admin page first.
 Sign out
 Sign the waiver
 Sign the waiver first.
+Sign up from your child's page in My Children.
 Signs you out, you can finish later if needed
 Someone already handled that one.
 Something went wrong. Please try again.
@@ -416,6 +418,8 @@ Tara didn't approve this request. Contact Tara.
 Tara has your message.
 Tara will confirm each date.
 Tara, only what's new
+Tell Tara about \(childFirstName)'s tennis background
+Tell Tara about \(childFirstName)'s tennis background.
 Text
 Text this to them. It works once, within an hour.
 That account is an administrator.
@@ -538,3 +542,4 @@ Your next FXE Tennis clinic and your status in it.
 Your tennis rating
 asking to get in
 please put me on court with my friend Jane
+rated \(LevelGate.number(rating))

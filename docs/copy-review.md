@@ -1406,3 +1406,15 @@ really look at"). Listed by hand: the copy gate reads only the first.
 | ☐ | Add anyway | laptop, Juniors, a session's roster | Tara's Add on a child outside the program's ages, the second click |
 | ☐ | {Olderkid Okonkwo} is {9}, outside {Red Dot}'s ages ({Ages 3-6}). | laptop, the same | The line above it |
 | ☐ | {Shae Okonkwo} ({10}) asks for {Junior Elite} / Parent: {Dana Okonkwo} / Approve / Decline | Tara's phone, Manage, Action Needed | A parent's program request |
+
+## Juniors order, parent's note, pros' ratings (2026-12-07), John's standing default
+
+Decision 0066. Plain chrome, so John's standing default applies.
+
+| ☐ | Words | Where | When |
+|---|---|---|---|
+| ☐ | Request Approval (title) / Tell Tara about {Shae}'s tennis background. / Send / Cancel | app and members' site, a child's page | Request Approval on Junior Elite or Elite; Send waits for a note |
+| ☐ | ? (read aloud as Details / Hide details) | app and members' site, each program | The description, folded |
+| ☐ | Sign up from your child's page in My Children. | app, Profile → My Children → Programs | Top of the read-only Programs page |
+| ☐ | {Lena Brooks} {3.5} (read aloud as "rated 3.5") | app, a pro's Manage tab | Each adult on today's and the week's rosters |
+| ☐ | the parent's note, as written | Tara's phone (Action Needed) and laptop (Juniors, Action Needed) | Under a program request |

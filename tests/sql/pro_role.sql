@@ -248,11 +248,15 @@ begin
     from unnest((select p.proargnames from pg_proc p where p.oid = 'public.pro_today()'::regprocedure))
          with ordinality as a(n, i);
   insert into _probe_result values ('r2_pro_today_columns_exactly',
-    'clinic_id,clinic_name,starts_at,ends_at,registration_id,first_name,last_name,court_number,no_show,late_cancel', v);
+    'clinic_id,clinic_name,starts_at,ends_at,registration_id,first_name,last_name,court_number,no_show,late_cancel,adult_rating', v);
   -- The same list read the other way: nothing named like a hidden fact.
+  -- The rating is allowed by name since decision 0066 (Tara, 2026-12-07: "allow
+  -- pros to see usta ratings on everyone"); the exact list above still pins it
+  -- to the one column.
   select coalesce(string_agg(a.n, ','), '') into v
     from unnest((select p.proargnames from pg_proc p where p.oid = 'public.pro_today()'::regprocedure)) a(n)
-   where a.n ~ '(price|paid|charge|cent|card|stripe|note|phone|email|member|pool|capacity|rating|level|location|address|source|courtesy)';
+   where a.n <> 'adult_rating'
+     and a.n ~ '(price|paid|charge|cent|card|stripe|note|phone|email|member|pool|capacity|rating|level|location|address|source|courtesy)';
   insert into _probe_result values ('r2_pro_today_names_no_hidden_fact', '', v);
 
   perform pg_temp.act_as(CASEY);

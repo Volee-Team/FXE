@@ -84,9 +84,16 @@ enum JuniorsRepository {
 
     /// Asks Tara to approve this child for a program that needs it. A second
     /// tap changes nothing. Refuses approval_declined, approval_not_needed.
-    static func requestApproval(child: UUID, program: UUID) async throws {
-        struct P: Encodable { let p_child: UUID; let p_program: UUID }
-        _ = try await supabase.rpc("request_program_approval", params: P(p_child: child, p_program: program)).execute()
+    static func requestApproval(child: UUID, program: UUID, note: String? = nil) async throws {
+        // The note rides only when there is one (decision 0066): a server
+        // before 20261207000002 knows the two-argument call alone.
+        if let note, !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            struct P: Encodable { let p_child: UUID; let p_program: UUID; let p_note: String }
+            _ = try await supabase.rpc("request_program_approval", params: P(p_child: child, p_program: program, p_note: note)).execute()
+        } else {
+            struct P: Encodable { let p_child: UUID; let p_program: UUID }
+            _ = try await supabase.rpc("request_program_approval", params: P(p_child: child, p_program: program)).execute()
+        }
     }
 
     // MARK: - phase 2: sessions and drop-ins (20261203000002 to 000004)

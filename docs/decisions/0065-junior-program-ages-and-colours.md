@@ -8,8 +8,8 @@
    "Junior Elite/Elite", empty) hides nothing. Both directions: a 10-year-old
    does not see Red Dot (3-6); a 9-year-old does not see "Ages 10+". The age
    is the child's age on today's New York date (the database's own date
-   turns over at 7 PM there); whether it should be the session's first class
-   instead is question 190 for Tara.
+   turns over at 7 PM there), the day the parent signs up, not the first
+   class (question 190; John, 2026-12-07: *"sign up counts"*).
    - `junior_programs_for_child(p_child)` lists them; `junior_sessions_for_child`
      and `junior_clinics_for_child` leave out a program the child is outside
      of. The server filters, so the 1.1.0 app gets the sessions change the

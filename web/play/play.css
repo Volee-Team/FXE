@@ -138,4 +138,8 @@ dialog .quiet { background: var(--fxe-surface-raised); color: var(--fxe-navy); b
 .band.yellow { background: #F5C542; color: #0A1B3D; }
 .band.green { background: #446A30; }
 .ages { font-family: var(--fxe-font-display, serif); font-size: var(--fxe-text-title); font-weight: 600; color: #0A1B3D; margin-top: 6px; }
-.program-details summary { cursor: pointer; font-weight: 600; color: #0A1B3D; min-height: 44px; display: flex; align-items: center; }
+.program-details summary { cursor: pointer; list-style: none; font-weight: 700; color: #0A1B3D;
+  width: 44px; height: 44px; box-sizing: border-box; border: 2px solid #0A1B3D; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; margin-top: 6px; }
+.program-details summary::-webkit-details-marker { display: none; }
+.program-details[open] summary { background: #0A1B3D; color: #FFFFFF; }

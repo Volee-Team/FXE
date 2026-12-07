@@ -258,13 +258,22 @@ struct ProTodayView: View {
         .accessibilityIdentifier("pro.row")
     }
 
-    /// The name. The court is on the menu beside it, or under it on today's
-    /// clinics.
+    /// The name, and the player's rating after it (decision 0066). The court
+    /// is on the menu beside it, or under it on today's clinics.
     private func identity(_ player: ProTodayPlayer) -> some View {
-        Text(player.name)
-            .brandFont(.bodyEmphasis)
-            .foregroundStyle(Brand.textPrimary)
-            .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: Brand.Spacing.xs) {
+            Text(player.name)
+                .brandFont(.bodyEmphasis)
+                .foregroundStyle(Brand.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let rating = player.rating {
+                Text(LevelGate.number(rating))
+                    .brandFont(.subheadline)
+                    .foregroundStyle(Brand.textSecondary)
+                    .accessibilityLabel("rated \(LevelGate.number(rating))")
+                    .accessibilityIdentifier("pro.rating")
+            }
+        }
     }
 
     /// The two controls, side by side; stacked too at the accessibility

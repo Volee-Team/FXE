@@ -195,7 +195,7 @@ test.describe("a program's ages and colour (decision 0065)", () => {
       await expect(orange.locator(".band")).toHaveClass(/\borange\b/);
       await expect(orange.locator(".ages")).toHaveText("Ages 6-10");
       await expect(orange.getByText("Spec orange description.")).toBeHidden();
-      await orange.getByText("Details").click();
+      await orange.locator(".program-details summary").click();
       await expect(orange.getByText("Spec orange description.")).toBeVisible();
     } finally {
       await db.patch(`junior_programs?id=eq.${orangeDot.id}`, { description: orangeDot.description });

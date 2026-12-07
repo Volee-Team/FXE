@@ -97,6 +97,13 @@ final class JuniorsFlowUITests: XCTestCase {
         XCTAssertTrue(request.waitForExistence(timeout: 15), "Elite offered no Request Approval")
         scrollTo(request)
         request.tap()
+        // Decision 0066: a note for Tara, and Send waits for one.
+        let note = app.textViews["approval.note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 10), "Request Approval opened no note box")
+        XCTAssertFalse(app.buttons["approval.send"].isEnabled, "Send was on with no note")
+        note.tap()
+        note.typeText("Plays USTA L6.")
+        app.buttons["approval.send"].tap()
         let requested = app.staticTexts.matching(identifier: "program.approvalStatus")
             .matching(NSPredicate(format: "label == %@", "Approval requested")).firstMatch
         XCTAssertTrue(requested.waitForExistence(timeout: 15), "No 'Approval requested' after the tap")
@@ -122,6 +129,8 @@ final class JuniorsFlowUITests: XCTestCase {
         XCTAssertTrue(approve.waitForExistence(timeout: 20), "Priya's request for Sam is not in Tara's Action Needed")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Sam Tester (")).firstMatch.exists,
                       "The row does not name the child")
+        XCTAssertEqual(app.staticTexts["admin.program.note"].firstMatch.label, "Plays USTA L6.",
+                       "Tara does not see the parent's note")
         approve.tap()
         XCTAssertTrue(approve.waitForNonExistence(timeout: 15), "The request stayed after Approve")
         XCTAssertEqual(try RawRest(base: stack.base, key: stack.key)

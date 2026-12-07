@@ -823,7 +823,7 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 ## AO. Juniors programs by age (added 2026-12-07, decision 0065)
 
 **190. A child sees only the programs that fit their age. Which day counts: the day they sign up, or the first class of the session? (A child turning 3 on January 2 could not sign up in December for January's Red Dot if it is the sign-up day.)**
-*Default: the day they sign up, and you can always add any child yourself. Status: open.*
+*Default: the day they sign up, and you can always add any child yourself. Status: answered 2026-12-07 by John: "sign up counts". As built (decision 0065; `g1k_today_is_new_york` in `tests/sql/junior_ages.sql`).*
 
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 

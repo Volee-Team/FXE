@@ -18,6 +18,13 @@ struct JuniorProgramsView: View {
             CourtBackdrop()
             ScrollView {
                 VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
+                    // Tony, 2026-12-07, looked for sign-up here; it is on each
+                    // child's page (decision 0066).
+                    Text("Sign up from your child's page in My Children.")
+                        .brandFont(.bodyEmphasis)
+                        .foregroundStyle(Brand.navy)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("programs.signUpHint")
                     if let loadError = model.loadError, model.programs.isEmpty {
                         Text(loadError)
                             .brandFont(.subheadline)
