@@ -1,3 +1,0 @@
-# 2026-11-06
-
-**2026-11-06** — **The level check switched off at noon.** Stephanie, a 2.5, could not register for Ladies 3.0+ and the 1.0.1 app told her "someone beat you to the punch"; about 60 players are rated below 3.0 and the store app has no Request Approval button. Tara: *"Turn off now!"*. `20261106000002` adds `app_settings.level_check_enabled` (false on hosted, pushed and smoke-checked within the hour; the seed sets it true so local and CI keep testing the gate); `level_approval.sql` gained the switched-off rows. Decision 0048 amended with the lesson: a new refusal ships after the app that can explain it, or behind a switch that starts off. 1.0.2 (build 15, Request Approval and the rating popup) archived the same afternoon.

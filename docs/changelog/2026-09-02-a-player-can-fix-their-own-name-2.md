@@ -1,3 +1,0 @@
-# 2026-09-02
-
-**2026-09-02** — **A player can fix their own name, phone and rating.** Profile was read-only since the day it was built. "Edit details" opens the same fields and rating pills as the sign-up profile screen, and saves with two narrow UPDATEs on exactly the columns `authenticated` holds column-level UPDATE for (20260802000003). Membership is shown with "Set by Tara" and is not editable: it decides pricing and the head-start window, so after sign-up it is hers to correct (for-tara.md q5, hard rule 2). Seventh XCUITest changes the phone to a per-run value and reads it back off Profile after the session reloads.

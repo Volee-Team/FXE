@@ -60,22 +60,30 @@ def main():
         date, qual, rest = m.group(1), m.group(2).strip(), m.group(3)
         while body and not body[-1].strip():
             body.pop()
-        name = f"{date}-{slug(rest)}.md"
-        n = 2
-        while name in taken:
-            name = f"{date}-{slug(rest)}-{n}.md"
-            n += 1
-        taken.add(name)
         first = body[0][2:]  # drop the leading "- "
         rest_lines = [l[2:] if l.startswith("  ") else l for l in body[1:]]
         label = f"{date} {qual}".strip()
         content = f"# {label}\n\n" + "\n".join([first] + rest_lines).rstrip() + "\n"
+        # Idempotent by content: an entry already in the folder is skipped,
+        # not written again as "-2". The first conflict resolution with this
+        # script (2026-12-06) ran it on a tree that already held the files and
+        # made 118 duplicates.
+        base = f"{date}-{slug(rest)}"
+        same = [n for n in taken if n.startswith(base) and open(os.path.join(OUT, n), encoding="utf-8").read() == content]
+        if same:
+            continue
+        name = f"{base}.md"
+        n = 2
+        while name in taken:
+            name = f"{base}-{n}.md"
+            n += 1
+        taken.add(name)
         with open(os.path.join(OUT, name), "w", encoding="utf-8") as f:
             f.write(content)
         moved += 1
     with open(CLAUDE, "w", encoding="utf-8") as f:
         f.write(before + POINTER)
-    print(f"moved {moved} entr{'y' if moved == 1 else 'ies'} to docs/changelog/")
+    print(f"moved {moved} new entr{'y' if moved == 1 else 'ies'} to docs/changelog/ ({len(entries)} found)")
 
 
 if __name__ == "__main__":

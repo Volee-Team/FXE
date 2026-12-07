@@ -1,3 +1,0 @@
-# 2026-11-08
-
-**2026-11-08** — **Sign-ups on the laptop.** Tara, relayed by John: *"Tara wants to be able to see all of the people who have signed up"*. A fourth tab, Sign-ups: every account that is not deleted and not staff, newest first, with its players, email, phone, the date it signed up, member and waiver; a search by name, email or phone, and Download CSV of what the search shows (`csvCell`, formula-defused). Read only: accounts and players under their `is_admin()` policies, the waiver from `search_players`; no migration. The Players tab already listed everyone, but one heavy row each with no contact details or dates. `admin.spec.mjs` gained the case and the review-links test's tab list; 84 web tests green.

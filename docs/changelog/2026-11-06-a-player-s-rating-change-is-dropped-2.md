@@ -1,3 +1,0 @@
-# 2026-11-06 (evening)
-
-**2026-11-06 (evening)** — **A player's rating change is dropped, not refused.** John asked why hosted Postgres showed so many errors: 4,041 of 4,154 in 24 hours were the signed-out smoke check's own refusals (about 160 per PR push), the rest mostly rules working. The one real fault: 13 `rating_set_by_tara`, from 1.0.1 players editing their rating, whose whole save failed behind "Check your connection" (one player nine times in a minute). John: *"yeah do it"*. `20261106000004`: `guard_player_rating` keeps the old rating and saves the rest. `level_approval.sql` red on the two predicted checks, green after. Decision 0048 amended.

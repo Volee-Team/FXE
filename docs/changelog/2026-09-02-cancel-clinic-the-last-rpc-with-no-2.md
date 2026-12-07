@@ -1,3 +1,0 @@
-# 2026-09-02
-
-**2026-09-02** — **Cancel clinic, the last RPC with no caller.** `cancel_clinic` flips the status, stamps `canceled_at`, and notifies everyone in You're In!, the Player Pool and Response Needed; it has done so since July with no button anywhere. Web: a two-click button on the clinic card (the second click reads "Really cancel? Everyone is told." and disarms after five seconds), chosen over a native `confirm()` because that is unstyleable and blocks browser tests. iOS: a More menu on the admin roster with a confirmation dialog that spells out the consequence, then pops back to a reloaded list. The already-canceled error is mapped to words. Archive, never delete (hard rule 4): the row and its registrations remain, and the card shows a Canceled chip.

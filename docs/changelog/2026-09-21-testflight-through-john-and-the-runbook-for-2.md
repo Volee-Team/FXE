@@ -1,3 +1,0 @@
-# 2026-09-21 (night)
-
-**2026-09-21 (night)** — **TestFlight through John, and the runbook for it.** Kat asked for a TestFlight build for the Tuesday 7:30 call; the LLC enrollment is still in Apple's queue, so Alex chose an internal build from John's account (decision 0014). `docs/testflight.md` is the runbook: clone `main`, `brew install xcodegen`, generate, automatic signing on his team, archive Release (Debug points at localhost and would be an empty app), Distribute → TestFlight Internal, tag. `main` was confirmed identical to `origin/main`, so nothing a build needs is only on this Mac. No `DEVELOPMENT_TEAM` is committed; the LLC's team replaces John's later without a code change.

@@ -1,3 +1,0 @@
-# 2026-09-21 (evening)
-
-**2026-09-21 (evening)** — **Hosted caught up.** PRs #48 and #49 merged on green. `supabase db push` applied the five 2026-09-21 migrations (`supabase migration list --linked`: 33 of 33 paired); `delete-account` and `review-submit` (`--no-verify-jwt`) deployed; the web admin redeployed to Vercel (the first `vercel --prod` printed nothing and changed nothing, again; the second took, verified by `curl`: `review.html` 200 and the `zelle_allowed` gate in `index.html`). Live probes: `review-submit` answers 400 to a malformed token and `delete-account` 401 without a JWT. Nothing charges anyone: the switch is still off. The September docs audit ran (four agents, parts A to D applied, `docs/.last-doc-audit` 2026-09-21).

@@ -1,3 +1,0 @@
-# 2026-12-03 (ratings)
-
-**2026-12-03 (ratings)** — **Players set their own rating again** (`20261204000001`, decision 0048 amended). Tara: *"Just need to make sure players can change their rating. Usta released 2026 ratings yesterday so many people requesting to change in app"*, with a player's note on her roster that she could not. Since 11-05 a trigger had put a player's rating change back, quietly since 11-06, while the app and the site kept offering it: the screen said saved and nothing changed. The trigger is gone; server only, so every app version and the site work at once. The level check is off on hosted; if it comes back on, a player can rate themselves past it (written in 0048). `level_approval.sql` red on the old trigger (3.0 came back 2.5), 48 PASS after.
