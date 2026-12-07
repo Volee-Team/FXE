@@ -70,6 +70,13 @@ enum JuniorsRepository {
         try await supabase.rpc("list_junior_programs").execute().value
     }
 
+    /// The programs one child sees: inside the program's ages, or already in
+    /// it (decision 0065, junior_programs_for_child). Refuses not_your_child.
+    static func programs(child: UUID) async throws -> [JuniorProgram] {
+        struct P: Encodable { let p_child: UUID }
+        return try await supabase.rpc("junior_programs_for_child", params: P(p_child: child)).execute().value
+    }
+
     /// Every approval row for the caller's children.
     static func myApprovals() async throws -> [ProgramApproval] {
         try await supabase.rpc("my_program_approvals").execute().value

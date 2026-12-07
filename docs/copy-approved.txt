@@ -447,6 +447,7 @@ That program isn't offered now.
 That session is already published.
 That session is canceled.
 That session is full now.
+That's outside this program's ages.
 The Services are intended to be used by U.S. residents. Personal information you provide to us will be maintained and processed on servers located in the United States.
 The Services are used by adults. A parent or guardian may add their child to their own account so the child can take part in FXE junior programs. Children do not have their own accounts and do not use the Services themselves. For a child, we collect only the name and date of birth the parent or guardian gives us, and the record of the programs the child is signed up for. A parent or guardian can edit or remove a child at any time. We do not otherwise knowingly collect personal information from anyone under the age of 18; if we learn that we have, we will delete it upon notice.
 The Services may contain links to websites operated and maintained by third parties, over which we have no control. Privacy policies on such linked websites may be different from our privacy policy. You access such linked websites at your own risk. You should always read the privacy policy of a linked website before disclosing any of your information on such website.

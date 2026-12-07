@@ -16,6 +16,11 @@
 import { test, expect } from "@playwright/test";
 import { execSync } from "node:child_process";
 
+// Inside Red Dot's "Ages 3-6" every year the suite runs (4 or 5): the
+// sessions here are Red Dot, and a child outside a program's ages does
+// not see it (decision 0065).
+const RED_DOT_BIRTHDAY = `${new Date().getUTCFullYear() - 5}-03-03`;
+
 const PW = "password";
 const TARA = { email: "tara@fxe.test" };
 const DANA = { last: "Okonkwo", account: "66666666-6666-6666-6666-666666666666" };
@@ -63,9 +68,9 @@ async function program(db, name) {
   return (await db.get(`junior_programs?name=eq.${encodeURIComponent(name)}&select=*`))[0];
 }
 // A child on Dana's account, made the way add_my_child would leave it.
-async function childOfDana(db, first) {
+async function childOfDana(db, first, dob = RED_DOT_BIRTHDAY) {
   await db.patch(`accounts?id=eq.${DANA.account}`, { account_type: "both" });
-  return db.insert("players", { account_id: DANA.account, kind: "junior", first_name: first, last_name: DANA.last, date_of_birth: "2017-03-03" });
+  return db.insert("players", { account_id: DANA.account, kind: "junior", first_name: first, last_name: DANA.last, date_of_birth: dob });
 }
 // A published session, as admin_save_junior_session plus publish would leave it.
 async function session(db, over = {}) {
@@ -278,6 +283,43 @@ test.describe("Tara's sessions", () => {
 });
 
 test.describe("a session's roster", () => {
+  // Decision 0065: John, 2026-12-06, "only make it so she specially adds
+  // them or it will be like yo ts person is NOT at this lvl, pls confirm".
+  test("a child outside the program's ages takes a second click, after saying so", async ({ page, request }) => {
+    const db = service(request);
+    const s = await session(db);   // Red Dot, "Ages 3-6"
+    const year = new Date().getUTCFullYear();
+    const kid = await childOfDana(db, "Olderkid", `${year - 9}-03-03`);   // 8 or 9
+    await signInAdmin(page);
+    await juniorsTab(page);
+    await openSession(page, s);
+    await page.getByLabel("Search children to add").fill("Olderkid");
+    const add = page.locator(`[data-add-child="${kid.id}"]`).getByRole("button");
+    await add.click();
+    await expect(add).toHaveText("Add anyway");
+    // Born March 3, nine years before this year: 9 from March 3 on, 8 before.
+    const now = new Date();
+    const age = now.getUTCMonth() > 2 || (now.getUTCMonth() === 2 && now.getUTCDate() >= 3) ? 9 : 8;
+    await expect(page.locator("#js-msg")).toHaveText(`Olderkid ${DANA.last} is ${age}, outside Red Dot's ages (Ages 3-6).`);
+    expect(await db.get(`junior_session_signups?session_id=eq.${s.id}&select=id`)).toEqual([]);
+    await add.click();
+    await expect(page.locator("#js-detail [data-signup]")).toHaveCount(1, { timeout: 15_000 });
+    const rows = await db.get(`junior_session_signups?session_id=eq.${s.id}&select=player_id,source,status`);
+    expect(rows).toEqual([{ player_id: kid.id, source: "tara", status: "in" }]);
+  });
+
+  test("a child inside the ages is added on the first click", async ({ page, request }) => {
+    const db = service(request);
+    const s = await session(db);
+    const kid = await childOfDana(db, "Youngkid");
+    await signInAdmin(page);
+    await juniorsTab(page);
+    await openSession(page, s);
+    await page.getByLabel("Search children to add").fill("Youngkid");
+    await page.locator(`[data-add-child="${kid.id}"]`).getByRole("button", { name: "Add" }).click();
+    await expect(page.locator("#js-detail [data-signup]")).toHaveCount(1, { timeout: 15_000 });
+  });
+
   test("adds a child at the family's price, sets one price, charges with her tap, and removes", async ({ page, request }) => {
     const db = service(request);
     const s = await session(db);

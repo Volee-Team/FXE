@@ -216,7 +216,9 @@ test.describe("Elite approvals, parent to Tara and back", () => {
 
   test("a parent asks for Elite; Tara approves on Action Needed; the parent sees Approved", async ({ page, browser, request }) => {
     const db = service(request);
-    const kid = await childOfDana(db, "Elitechild");
+    // Inside Red Dot's "Ages 3-6" (4 or 5), so its card is on the page
+    // (decision 0065: a program outside a child's ages is not listed).
+    const kid = await childOfDana(db, "Elitechild", `${new Date().getUTCFullYear() - 5}-04-02`);
     const elite = await program(db, "Elite");
     const red = await program(db, "Red Dot");
     await signInPlay(page, DANA);
@@ -300,11 +302,14 @@ test.describe("Tara's programs", () => {
       expect((await program(db, "Red Dot")).description).toBe("Written by juniors.spec.mjs.");
 
       await cleanUp(db);
-      const kid = await childOfDana(db, "Readerchild");
+      const kid = await childOfDana(db, "Readerchild", `${new Date().getUTCFullYear() - 5}-04-02`);
       const parent = await (await browser.newContext()).newPage();
       await signInPlay(parent, DANA);
       await parent.goto(`/play/#/child/${kid.id}`);
-      await expect(parent.locator(`[data-program="${red.id}"]`)).toContainText("Written by juniors.spec.mjs.");
+      // Folded behind Details (decision 0065), then read.
+      await expect(parent.locator(`[data-program="${red.id}"]`).getByText("Written by juniors.spec.mjs.")).toBeHidden();
+      await parent.locator(`[data-program="${red.id}"]`).getByText("Details").click();
+      await expect(parent.locator(`[data-program="${red.id}"]`).getByText("Written by juniors.spec.mjs.")).toBeVisible();
     } finally {
       await db.patch(`junior_programs?id=eq.${red.id}`, { description: red.description });
       await cleanUp(db);

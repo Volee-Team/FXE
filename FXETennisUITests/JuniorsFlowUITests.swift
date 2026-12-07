@@ -109,6 +109,24 @@ final class JuniorsFlowUITests: XCTestCase {
         // Programs that need no approval offer nothing to ask.
         XCTAssertEqual(app.buttons.matching(identifier: "program.requestApproval").count, 1,
                        "Only Junior Elite should still offer Request Approval")
+
+        // Decision 0065: Tara answers it on her phone, in Action Needed
+        // (Tara, 2026-12-06: "I don't see the request on my phone").
+        signOut()
+        signIn(email: "tara@fxe.test", landing: "home.greeting")
+        let manage = app.tabBars.buttons["Manage"].exists ? app.tabBars.buttons["Manage"] : app.buttons["Manage"].firstMatch
+        let approve = app.buttons["admin.program.approve"].firstMatch
+        manage.tap()
+        // The iOS 26 tab bar drops a first tap now and then (testAdminK).
+        if !approve.waitForExistence(timeout: 5) { manage.tap() }
+        XCTAssertTrue(approve.waitForExistence(timeout: 20), "Priya's request for Sam is not in Tara's Action Needed")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Sam Tester (")).firstMatch.exists,
+                      "The row does not name the child")
+        approve.tap()
+        XCTAssertTrue(approve.waitForNonExistence(timeout: 15), "The request stayed after Approve")
+        XCTAssertEqual(try RawRest(base: stack.base, key: stack.key)
+                        .count("program_approvals?requested_by=eq.\(parentAccount)&status=eq.approved", column: "player_id"), 1,
+                       "the database agrees: Tara's Approve from her phone")
     }
 
     /// Hosted's state until Tara's text arrives: no waiver to sign, said
@@ -180,15 +198,31 @@ final class JuniorsFlowUITests: XCTestCase {
 
     // MARK: - helpers
 
-    private func signIn() {
+    private func signIn(email address: String? = nil, landing: String = "home.greeting") {
         let email = app.textFields["auth.email"]
         XCTAssertTrue(email.waitForExistence(timeout: 20), "Sign-in screen never appeared")
-        email.tap(); email.typeText(parentEmail)
+        email.tap(); email.typeText(address ?? parentEmail)
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText(seedPassword)
         app.buttons["auth.submit"].tap()
         dismissSavePasswordSheetIfPresent()
-        XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20), "Home never appeared")
+        XCTAssertTrue(app.staticTexts[landing].waitForExistence(timeout: 20), "Home never appeared")
+    }
+
+    private func signOut() {
+        let profileTab = app.tabBars.buttons["Profile"].exists ? app.tabBars.buttons["Profile"] : app.buttons["Profile"].firstMatch
+        profileTab.tap()
+        let out = app.buttons["profile.signOut"]
+        // The child's page and My Children sit on the Profile tab: back out.
+        var backs = 0
+        while !out.waitForExistence(timeout: 3) && backs < 3 {
+            app.navigationBars.buttons.firstMatch.tap()
+            backs += 1
+        }
+        XCTAssertTrue(out.waitForExistence(timeout: 10), "No Sign Out on Profile")
+        scrollTo(out)
+        out.tap()
+        XCTAssertTrue(app.textFields["auth.email"].waitForExistence(timeout: 20), "Sign Out did not return to sign-in")
     }
 
     private func openMyChildren() {

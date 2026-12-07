@@ -37,7 +37,7 @@ begin
   insert into public.players (account_id, kind, first_name, last_name, adult_rating, is_member)
   values (uid, 'adult', 'Del', 'Race', '3.5', true) returning id into adult;
   perform set_config('request.jwt.claims', json_build_object('sub', uid)::text, true);
-  select id into kid from public.add_my_child('Kid', 'Race', date '2016-01-01');
+  select id into kid from public.add_my_child('Kid', 'Race', (current_date - interval '8 years')::date);
   perform public.accept_child_waiver(kid, 'race-del', 'Del Race');
   perform set_config('request.jwt.claims', '', true);
   insert into public.junior_sessions (program_id, title, first_date, last_date, start_time, end_time, capacity,

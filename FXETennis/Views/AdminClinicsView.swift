@@ -39,6 +39,8 @@ final class AdminClinicsModel {
     var held: [HeldCharge] = []
     /// Players asking for clinics above their rating (decision 0048).
     var levelRequests: [AdminLevelApproval] = []
+    /// Parents asking for a juniors program that needs her (decision 0065).
+    var programRequests: [AdminProgramApproval] = []
 
     /// Clinics that ended with someone who still owes a fee.
     /// Only while payments are on: the tap is the resolving action.
@@ -71,6 +73,7 @@ final class AdminClinicsModel {
             disputes = (try? await AdminRepository.moneyDisputes()) ?? []
             held = (try? await AdminRepository.heldCharges()) ?? []
             levelRequests = ((try? await AdminRepository.levelApprovals()) ?? []).filter(\.isRequest)
+            programRequests = ((try? await AdminRepository.programApprovals()) ?? []).filter(\.isRequest)
             error = nil
             await loadCounts()
         } catch {
@@ -105,6 +108,21 @@ final class AdminClinicsModel {
             try await AdminRepository.setLevelApproval(playerId: request.playerId, level: request.level, approved: approve)
         } catch {
             line = RequestFailure(error).line ?? "That didn't go through. Check your connection and try again."
+        }
+        await load()
+        if let line { self.error = line }
+    }
+
+    /// Approve or Decline on a program request, one tap as the level ones.
+    /// Answered meanwhile on her laptop: the list reloads and says so.
+    func answer(_ request: AdminProgramApproval, approve: Bool) async {
+        var line: String?
+        do {
+            try await AdminRepository.decideProgramApproval(child: request.playerId, program: request.programId, approve: approve)
+        } catch {
+            line = String(describing: error).contains("approval_already_decided")
+                ? AdminClinicModel.changedUnderYou
+                : (RequestFailure(error).line ?? "That didn't go through. Check your connection and try again.")
         }
         await load()
         if let line { self.error = line }
@@ -292,7 +310,7 @@ struct AdminClinicsView: View {
         let asks = perClinic(openOnly: true) { id in model.lateRequests.filter { $0.clinicId == id }.count }.reduce(0) { $0 + $1.count }
         let news = model.notices.count
         let money = !model.uncharged.isEmpty || !model.declines.isEmpty || !model.disputes.isEmpty || !model.held.isEmpty
-        let levels = model.levelRequests.count
+        let levels = model.levelRequests.count + model.programRequests.count
 
         return Group {
             if waiting > 0 || unpaid > 0 || pool > 0 || asks > 0 || news > 0 || money || levels > 0 {
@@ -374,6 +392,22 @@ struct AdminClinicsView: View {
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("admin.actionNeeded.level")
                         }
+                        // Decision 0065: a parent asks for a program that
+                        // needs her (Junior Elite, Elite); she answers here.
+                        ForEach(model.programRequests) { r in
+                            VStack(alignment: .leading, spacing: 2) {
+                                needRow(Brand.Status.responseNeeded,
+                                        "\(r.childName)\(r.age.map { " (\($0))" } ?? "") asks for \(r.programName)",
+                                        detail: r.parentName.map { "Parent: \($0)" })
+                                HStack(spacing: Brand.Spacing.sm) {
+                                    programAnswer(r, label: "Approve", approve: true)
+                                    programAnswer(r, label: "Decline", approve: false)
+                                }
+                                .padding(.leading, 17)
+                            }
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("admin.actionNeeded.program")
+                        }
                         // Every row opens what it counts (Tara, 2026-10-30:
                         // she tapped "2 in the Player Pool" and nothing
                         // happened). The cancellations and replies open the
@@ -435,6 +469,19 @@ struct AdminClinicsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("admin.level.\(approve ? "approve" : "decline")")
+    }
+
+    private func programAnswer(_ r: AdminProgramApproval, label: String, approve: Bool) -> some View {
+        Button {
+            Task { await model.answer(r, approve: approve) }
+        } label: {
+            Text(label)
+                .brandFont(.chip)
+                .foregroundStyle(Brand.navy)
+                .frame(minHeight: Brand.Layout.minTapTarget)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("admin.program.\(approve ? "approve" : "decline")")
     }
 
     private func heldAnswer(_ h: HeldCharge, label: String, outcome: String) -> some View {

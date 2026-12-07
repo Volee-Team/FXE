@@ -1392,3 +1392,17 @@ John, 2026-12-02: "for wording, default to yes unless it is something i should r
 - Nothing tells a parent that Can't Attend gives no refund (spec 02), or when
   a session is charged (question 175). Both are claims about how FXE works,
   so they wait for Tara's words rather than ours.
+
+## Juniors program ages, colours and phone requests (2026-12-06), John's standing default
+
+Decision 0065. Plain chrome and one-line refusals, so John's standing
+default applies (2026-12-02: "default to yes unless it is something i should
+really look at"). Listed by hand: the copy gate reads only the first.
+
+| ☐ | Words | Where | When |
+|---|---|---|---|
+| ☐ | That's outside this program's ages. | app and members' site | `age_out_of_range`: a parent reached a program outside the child's ages on an old app or page |
+| ☐ | Details / Hide details | app and members' site | A program card: the description is folded behind it |
+| ☐ | Add anyway | laptop, Juniors, a session's roster | Tara's Add on a child outside the program's ages, the second click |
+| ☐ | {Olderkid Okonkwo} is {9}, outside {Red Dot}'s ages ({Ages 3-6}). | laptop, the same | The line above it |
+| ☐ | {Shae Okonkwo} ({10}) asks for {Junior Elite} / Parent: {Dana Okonkwo} / Approve / Decline | Tara's phone, Manage, Action Needed | A parent's program request |
