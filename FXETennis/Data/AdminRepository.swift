@@ -1046,6 +1046,9 @@ struct AdminProgramApproval: Decodable, Identifiable, Hashable, Sendable {
     let programId: UUID
     let programName: String
     let status: String
+    /// The parent's note with the request (decision 0066); nil before
+    /// 20261207000002 or when none was written.
+    var requestNote: String? = nil
 
     var id: String { "\(playerId.uuidString)-\(programId.uuidString)" }
     var isRequest: Bool { status == "requested" }
@@ -1064,6 +1067,7 @@ struct AdminProgramApproval: Decodable, Identifiable, Hashable, Sendable {
         case parentLastName = "parent_last_name"
         case programId = "program_id"
         case programName = "program_name"
+        case requestNote = "request_note"
     }
 }
 

@@ -81,8 +81,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         // "8:31 PM to 9:31 PM" landed on a white court line in the photo:
         // 12.7:1 by scripts/measure-contrast.py from the run's own app
         // screenshot at frame (24, 472.5, 114.5, 16), in the dark text style.
+        // The Programs page's sign-up line joined them on 2026-12-07 (iPhone
+        // SE, iOS 18.6): navy on the porcelain wash, 14.9:1 by
+        // scripts/measure-contrast.py from the run's own app screenshot at
+        // frame (24, 92, 240, 38).
         if issue.auditType == .contrast,
-           ["roster.count", "today.count", "roster.dateLine", "week.heading", "clinics.week", "pro.timeLine"].contains(e.identifier) { return true }
+           ["roster.count", "today.count", "roster.dateLine", "week.heading", "clinics.week", "pro.timeLine", "programs.signUpHint"].contains(e.identifier) { return true }
         // iOS 17 only: a clinic card's name and status chip on My Clinics are
         // called "partially unsupported" for Dynamic Type. Seen growing on the
         // iPhone 15 (iOS 17.5) at accessibility-extra-large, 2026-10-01: the

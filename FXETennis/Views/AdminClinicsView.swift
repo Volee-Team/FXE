@@ -399,6 +399,15 @@ struct AdminClinicsView: View {
                                 needRow(Brand.Status.responseNeeded,
                                         "\(r.childName)\(r.age.map { " (\($0))" } ?? "") asks for \(r.programName)",
                                         detail: r.parentName.map { "Parent: \($0)" })
+                                // The parent's note (decision 0066): what she decides from.
+                                if let note = r.requestNote, !note.isEmpty {
+                                    Text(note)
+                                        .brandFont(.subheadline)
+                                        .foregroundStyle(Brand.textPrimary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .padding(.leading, 17)
+                                        .accessibilityIdentifier("admin.program.note")
+                                }
                                 HStack(spacing: Brand.Spacing.sm) {
                                     programAnswer(r, label: "Approve", approve: true)
                                     programAnswer(r, label: "Decline", approve: false)

@@ -133,6 +133,8 @@ junior_has_live_fee	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_signup
 junior_is_class_date	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
 junior_own_child	{"p_child":"00000000-0000-0000-0000-000000000000"}
 junior_program_approved	{"p_child":"00000000-0000-0000-0000-000000000000","p_program":"00000000-0000-0000-0000-000000000000"}
+junior_program_day	{"p_name":"x"}
+junior_program_rank	{"p_name":"x"}
 junior_programs_for_child	{"p_child":"00000000-0000-0000-0000-000000000000"}
 junior_request_dropins	{"p_child":"00000000-0000-0000-0000-000000000000","p_dates":[],"p_session":"00000000-0000-0000-0000-000000000000"}
 junior_require_card	{"p_account":"00000000-0000-0000-0000-000000000000"}
@@ -194,7 +196,7 @@ report_app_version	{"p_build":"x","p_version":"x"}
 reprice_clinic	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 request_late_spot	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_message":"x","p_player":"00000000-0000-0000-0000-000000000000"}
 request_level_approval	{"p_level":1,"p_player":"00000000-0000-0000-0000-000000000000"}
-request_program_approval	{"p_child":"00000000-0000-0000-0000-000000000000","p_program":"00000000-0000-0000-0000-000000000000"}
+request_program_approval	{"p_child":"00000000-0000-0000-0000-000000000000","p_note":"x","p_program":"00000000-0000-0000-0000-000000000000"}
 require_admin	{}
 require_pro	{}
 require_pro_today	{"p_registration":"00000000-0000-0000-0000-000000000000"}

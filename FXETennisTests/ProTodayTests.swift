@@ -124,6 +124,25 @@ final class ProTodayTests: XCTestCase {
         XCTAssertEqual(clinics[1].players, [])
     }
 
+    /// Decision 0066: the rating rides from pro_today's adult_rating to the
+    /// player on the row; an old server (no column) decodes as unrated.
+    func testTheRatingTravelsAndAnOldServerIsUnrated() throws {
+        let json = """
+        [{"clinic_id":"00000000-0000-0000-0000-00000000000A","clinic_name":"Today Drill",
+          "starts_at":"2026-09-28T04:30:00Z","ends_at":"2026-09-28T05:30:00Z",
+          "registration_id":"00000000-0000-0000-0000-0000000000C1","first_name":"Lena","last_name":"Brooks",
+          "court_number":1,"no_show":false,"late_cancel":false,"adult_rating":3.5},
+         {"clinic_id":"00000000-0000-0000-0000-00000000000A","clinic_name":"Today Drill",
+          "starts_at":"2026-09-28T04:30:00Z","ends_at":"2026-09-28T05:30:00Z",
+          "registration_id":"00000000-0000-0000-0000-0000000000C2","first_name":"Al","last_name":"Avery",
+          "court_number":2,"no_show":false,"late_cancel":false}]
+        """
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let players = ProToday.group(try decoder.decode([ProTodayRow].self, from: Data(json.utf8)))[0].players
+        XCTAssertEqual(players.map(\.rating), [3.5, nil])
+    }
+
     // MARK: - Late cancel, where the server would accept it
 
     func testLateCancelNotOfferedBeforeTheCutoff() {

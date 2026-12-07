@@ -580,6 +580,14 @@ struct ClinicDetailView: View {
                     }
                 }
             case .pool:
+                if let line = reg.waitlistLine {
+                    // Decision 0064: her own place, never the Waitlist's length.
+                    Text(line)
+                        .brandFont(.bodyEmphasis)
+                        .foregroundStyle(Brand.navy)
+                        .frame(maxWidth: .infinity)
+                        .accessibilityIdentifier("clinic.waitlistPosition")
+                }
                 destructiveButton("Leave Waitlist") {
                     try await RegistrationRepository.leavePool(registrationId: reg.id)
                 }

@@ -131,6 +131,15 @@ struct MyChildrenView: View {
                                 .overlay(RoundedRectangle(cornerRadius: Brand.Radius.lg).stroke(Brand.hairline))
                                 .accessibilityIdentifier("children.empty")
                         } else {
+                            // Tara, 2026-12-07: "Or maybe just say 'click on
+                            // your child's name to register your player'"
+                            // (decision 0066).
+                            Text("Click on your child's name to register your player.")
+                                .brandFont(.bodyEmphasis)
+                                .foregroundStyle(Brand.navy)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("children.registerHint")
                             VStack(spacing: 0) {
                                 ForEach(model.children) { child in
                                     NavigationLink {
