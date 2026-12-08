@@ -70,6 +70,13 @@ enum JuniorsRepository {
         try await supabase.rpc("list_junior_programs").execute().value
     }
 
+    /// The programs one child sees: inside the program's ages, or already in
+    /// it (decision 0065, junior_programs_for_child). Refuses not_your_child.
+    static func programs(child: UUID) async throws -> [JuniorProgram] {
+        struct P: Encodable { let p_child: UUID }
+        return try await supabase.rpc("junior_programs_for_child", params: P(p_child: child)).execute().value
+    }
+
     /// Every approval row for the caller's children.
     static func myApprovals() async throws -> [ProgramApproval] {
         try await supabase.rpc("my_program_approvals").execute().value
@@ -77,9 +84,16 @@ enum JuniorsRepository {
 
     /// Asks Tara to approve this child for a program that needs it. A second
     /// tap changes nothing. Refuses approval_declined, approval_not_needed.
-    static func requestApproval(child: UUID, program: UUID) async throws {
-        struct P: Encodable { let p_child: UUID; let p_program: UUID }
-        _ = try await supabase.rpc("request_program_approval", params: P(p_child: child, p_program: program)).execute()
+    static func requestApproval(child: UUID, program: UUID, note: String? = nil) async throws {
+        // The note rides only when there is one (decision 0066): a server
+        // before 20261207000002 knows the two-argument call alone.
+        if let note, !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+            struct P: Encodable { let p_child: UUID; let p_program: UUID; let p_note: String }
+            _ = try await supabase.rpc("request_program_approval", params: P(p_child: child, p_program: program, p_note: note)).execute()
+        } else {
+            struct P: Encodable { let p_child: UUID; let p_program: UUID }
+            _ = try await supabase.rpc("request_program_approval", params: P(p_child: child, p_program: program)).execute()
+        }
     }
 
     // MARK: - phase 2: sessions and drop-ins (20261203000002 to 000004)

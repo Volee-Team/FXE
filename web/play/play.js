@@ -1113,7 +1113,10 @@ async function renderChildren() {
     return;
   }
   if (gen !== renderGen) return;
+  // Tara, 2026-12-07: "Or maybe just say 'click on your child's name to
+  // register your player'" (decision 0066).
   view.innerHTML = `
+    ${kids.length ? `<p class="emph" id="c-register-hint">Click on your child's name to register your player.</p>` : ""}
     ${kids.length ? `<div class="card">${kids.map((k) => `<a class="list-row" href="#/child/${esc(k.id)}" data-child="${esc(k.id)}">
         <div class="grow"><div class="emph">${esc(k.first_name)} ${esc(k.last_name)}</div>
           <div class="caption">Age ${esc(k.age)}${waiverStatusLine(k.waiver_status) ? `, ${esc(waiverStatusLine(k.waiver_status))}` : ""}</div></div>
@@ -1165,7 +1168,18 @@ async function renderChildForm(id = null, error = "", values = null) {
   };
 }
 
+// A program's colour from its name (decision 0065; the app's ProgramColor):
+// Tara's programs are named for the ball, so "Orange Dot Tuesdays" is orange.
+// No colour in the name (the Elites, camps) is navy.
+function programColor(name) {
+  const words = new Set(String(name).toLowerCase().split(/[^a-z]+/));
+  for (const c of ["red", "orange", "yellow", "green"]) if (words.has(c)) return c;
+  return "plain";
+}
+
 // ChildView: the child, their waiver, their sessions and the programs.
+// Programs: only those inside the child's ages, or that the child is already
+// in (junior_programs_for_child, decision 0065).
 // `flash` is one session card's line after an action: { session, notice }.
 async function renderChild(id, error = "", flash = null) {
   const gen = renderGen;
@@ -1174,14 +1188,18 @@ async function renderChild(id, error = "", flash = null) {
   let kids, programs, approvals, sessions, bookings;
   try {
     const [k, g, a, s, b] = await Promise.all([
-      readChildren(), sb.rpc("list_junior_programs"), sb.rpc("my_program_approvals"),
+      readChildren(), sb.rpc("junior_programs_for_child", { p_child: id }), sb.rpc("my_program_approvals"),
       sb.rpc("junior_sessions_for_child", { p_child: id }), readBookings()]);
-    if (g.error) throw g.error;
+    // Before 20261207000001 is live the function does not exist (PGRST202):
+    // the full list stands in, so the deploy order cannot break this page.
+    let g2 = g;
+    if (g.error?.code === "PGRST202") g2 = await sb.rpc("list_junior_programs");
+    if (g2.error && !raw(g2.error).includes("not_your_child")) throw g2.error;
     if (a.error) throw a.error;
     // A child who is not this account's never gets this far (not_your_child
     // is "Couldn't find that child." below).
     if (s.error && !raw(s.error).includes("not_your_child")) throw s.error;
-    kids = k; programs = g.data || []; approvals = a.data || []; sessions = s.data || []; bookings = b;
+    kids = k; programs = g2.data || []; approvals = a.data || []; sessions = s.data || []; bookings = b;
   } catch (e) {
     if (gen === renderGen) view.innerHTML = `<p class="error">${esc(juniorLine(e, "Couldn't load your children."))}</p>`;
     return;
@@ -1201,7 +1219,12 @@ async function renderChild(id, error = "", flash = null) {
   // The button goes under the program's name, full width: beside it, at
   // phone width, it squeezed "Junior Elite" to two letters a line.
   const requestButton = (g) => g.needs_approval && !mine[g.id]
-    ? `<button class="btn secondary" style="min-height:44px;margin-top:8px;width:100%" data-request="${esc(g.id)}">Request Approval</button>`
+    ? `<div data-ask="${esc(g.id)}" class="stack" style="margin-top:8px" hidden>
+         <label class="caption" for="note-${esc(g.id)}">Tell Tara about ${esc(k.first_name)}'s tennis background.</label>
+         <textarea id="note-${esc(g.id)}" rows="4" maxlength="1000" data-ask-note="${esc(g.id)}"></textarea>
+         <button class="btn primary" style="min-height:44px" data-ask-send="${esc(g.id)}" disabled>Send</button>
+       </div>
+       <button class="btn secondary" style="min-height:44px;margin-top:8px;width:100%" data-request="${esc(g.id)}">Request Approval</button>`
     : "";
   const waiver = k.waiver_status === "signed"
     ? `<span class="chip in" id="c-waiver">Signed</span>`
@@ -1221,9 +1244,9 @@ async function renderChild(id, error = "", flash = null) {
       : `<p class="muted">No sessions yet</p>`}
     <p class="section">Programs</p>
     <div class="card">${programs.length ? programs.map((g) => `<div class="list-row" data-program="${esc(g.id)}">
-        <div class="grow"><div class="emph">${esc(g.name)}</div>
-          ${g.age_guidance ? `<div class="caption">${esc(g.age_guidance)}</div>` : ""}
-          ${g.description ? `<div class="muted" style="white-space:pre-wrap">${esc(g.description)}</div>` : ""}
+        <div class="grow"><div class="band ${programColor(g.name)}">${esc(g.name)}</div>
+          ${g.age_guidance ? `<div class="ages">${esc(g.age_guidance)}</div>` : ""}
+          ${g.description ? `<details class="program-details"><summary aria-label="Details">?</summary><div class="muted" style="white-space:pre-wrap">${esc(g.description)}</div></details>` : ""}
           ${requestButton(g)}</div>
         ${approvalCell(g)}
       </div>`).join("") : `<p class="muted">No programs yet</p>`}</div>
@@ -1234,9 +1257,21 @@ async function renderChild(id, error = "", flash = null) {
     <div class="center" style="margin-top:20px">
       <button class="link danger" id="c-remove">Remove ${esc(k.first_name)}</button>
     </div>`;
-  for (const b of view.querySelectorAll("[data-request]")) b.onclick = async () => {
+  // Request Approval opens a note for Tara (decision 0066, her words: "a box
+  // for parent to write message - about the child's background"); Send waits
+  // for one.
+  for (const b of view.querySelectorAll("[data-request]")) b.onclick = () => {
+    const box = view.querySelector(`[data-ask="${b.dataset.request}"]`);
+    box.hidden = false; b.hidden = true;
+    box.querySelector("textarea").focus();
+  };
+  for (const t of view.querySelectorAll("[data-ask-note]")) t.oninput = () => {
+    view.querySelector(`[data-ask-send="${t.dataset.askNote}"]`).disabled = !t.value.trim();
+  };
+  for (const b of view.querySelectorAll("[data-ask-send]")) b.onclick = async () => {
     b.disabled = true;
-    const { error: e } = await sb.rpc("request_program_approval", { p_child: id, p_program: b.dataset.request });
+    const note = view.querySelector(`[data-ask-note="${b.dataset.askSend}"]`).value.trim();
+    const { error: e } = await sb.rpc("request_program_approval", { p_child: id, p_program: b.dataset.askSend, p_note: note });
     if (gen !== renderGen) return;
     renderChild(id, e ? juniorLine(e, "Couldn't send the request.") : "");
   };
@@ -1357,6 +1392,7 @@ function sessionOutcome(e) {
   if (m.includes("junior_waiver_not_available")) return { notice: "The waiver isn't available yet." };
   if (m.includes("session_full")) return { notice: "That session is full now." };
   if (m.includes("program_approval_required")) return { notice: "Ask Tara for approval first." };
+  if (m.includes("age_out_of_range")) return { notice: "That's outside this program's ages." };
   if (m.includes("registration_not_open")) return { notice: "Registration isn't open yet." };
   if (m.includes("dropin_only")) return { notice: "This session is drop-in only." };
   if (m.includes("session_over")) return { notice: "Registration has closed for this session." };

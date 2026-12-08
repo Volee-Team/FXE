@@ -29,6 +29,10 @@ struct ProTodayRow: Decodable, Sendable, Equatable {
     let courtNumber: Int?
     let noShow: Bool?
     let lateCancel: Bool?
+    /// The adult's NTRP rating (decision 0066, Tara 2026-12-07: "allow pros
+    /// to see usta ratings on everyone"); nil when unrated, or from a server
+    /// before 20261207000002.
+    var adultRating: Double? = nil
 
     enum CodingKeys: String, CodingKey {
         case clinicId = "clinic_id"
@@ -41,6 +45,7 @@ struct ProTodayRow: Decodable, Sendable, Equatable {
         case courtNumber = "court_number"
         case noShow = "no_show"
         case lateCancel = "late_cancel"
+        case adultRating = "adult_rating"
     }
 }
 
@@ -52,6 +57,7 @@ struct ProTodayPlayer: Identifiable, Sendable, Equatable {
     let lastName: String
     let court: Int?
     let noShow: Bool
+    var rating: Double? = nil
 
     var name: String { "\(firstName) \(lastName)" }
 }
@@ -91,7 +97,8 @@ enum ProToday {
                     firstName: row.firstName ?? "",
                     lastName: row.lastName ?? "",
                     court: row.courtNumber,
-                    noShow: row.noShow ?? false))
+                    noShow: row.noShow ?? false,
+                    rating: row.adultRating))
             }
             clinics[row.clinicId] = clinic
         }

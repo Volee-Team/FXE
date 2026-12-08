@@ -71,6 +71,10 @@ done < "$(dirname "$0")/hosted-smoke-functions.txt"
 n=$((n+1))
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/rpc/register_for_clinic" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}')
 check rpc "register_for_clinic/2" "$code"
+# The call the 1.1.0 app makes, with two arguments (decision 0066 added an
+# optional note): 404 here means no 1.1.0 parent can ask for Junior Elite.
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/rpc/request_program_approval" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{"p_child":"00000000-0000-0000-0000-000000000000","p_program":"00000000-0000-0000-0000-000000000000"}')
+check rpc "request_program_approval/2" "$code"
 # The call the 1.0.x apps and the website make to send a clinic message,
 # with the three arguments it had before photos (20261202000001 added
 # p_photo_paths with a default). The generated list sends all four, so

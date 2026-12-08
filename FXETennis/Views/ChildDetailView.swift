@@ -25,6 +25,8 @@ struct ChildDetailView: View {
     @State private var confirmRemove = false
     @State private var removing = false
     @State private var requesting: UUID?
+    /// The program whose Request Approval sheet is open (decision 0066).
+    @State private var asking: JuniorProgram?
     /// The last action's refusal, shown under the section it came from.
     @State private var detailsError: String?
     @State private var programError: (program: UUID, line: String)?
@@ -68,6 +70,14 @@ struct ChildDetailView: View {
         }
         .sheet(isPresented: $signing, onDismiss: { Task { await model.load(); await model.loadSessions(for: childId) } }) {
             if let child { ChildWaiverView(child: child) }
+        }
+        .sheet(item: $asking) { program in
+            if let child {
+                ApprovalRequestSheet(childFirstName: child.firstName, programName: program.name) { note in
+                    asking = nil
+                    Task { await request(program: program, child: child, note: note) }
+                }
+            }
         }
     }
 
@@ -150,14 +160,18 @@ struct ChildDetailView: View {
 
     private func programsSection(_ child: Child) -> some View {
         SectionBlock(title: "Programs") {
-            if model.programs.isEmpty {
-                EmptyLine("No programs yet.")
-            } else {
-                VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
-                    ForEach(model.programs) { program in
-                        programCard(program, child: child)
+            if let programs = model.childPrograms[child.id] {
+                if programs.isEmpty {
+                    EmptyLine("No programs yet.")
+                } else {
+                    VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
+                        ForEach(programs) { program in
+                            programCard(program, child: child)
+                        }
                     }
                 }
+            } else {
+                PlaceholderRows()
             }
         }
     }
@@ -175,7 +189,7 @@ struct ChildDetailView: View {
             }
             if state == .canRequest {
                 Button {
-                    Task { await request(program: program, child: child) }
+                    asking = program
                 } label: {
                     Group {
                         if requesting == program.id { ProgressView().tint(Brand.textOnNavy) }
@@ -235,12 +249,12 @@ struct ChildDetailView: View {
         }
     }
 
-    private func request(program: JuniorProgram, child: Child) async {
+    private func request(program: JuniorProgram, child: Child, note: String) async {
         requesting = program.id
         programError = nil
         defer { requesting = nil }
         do {
-            try await JuniorsRepository.requestApproval(child: child.id, program: program.id)
+            try await JuniorsRepository.requestApproval(child: child.id, program: program.id, note: note)
             await model.load()
         } catch {
             if let line = JuniorCopy.line(for: error) { programError = (program.id, line) }
@@ -263,34 +277,139 @@ struct ChildDetailView: View {
     }
 }
 
-/// A program's name, Tara's age guidance and her description. Shared by a
-/// child's page and the Programs list.
+/// A program's name on its colour, Tara's age guidance in large type, and
+/// her description behind a "?". Shared by a child's page and the
+/// Programs list. Tara, 2026-12-06: "maybe we hide description and color
+/// coordinate these w 'ages' being but larger so people see" (decision 0065).
 struct ProgramSummary: View {
     let program: JuniorProgram
+    @State private var showDetails = false
+
+    // Her table, spec 01: "Tara approval required".
+    private var approvalLine: some View {
+        Text("Tara approval required")
+            .brandFont(.subheadline)
+            .foregroundStyle(Brand.textSecondary)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Brand.Spacing.xxs) {
+        let color = ProgramColor.of(program.name)
+        VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
             Text(program.name)
                 .brandFont(.headline)
-                .foregroundStyle(Brand.navy)
+                .foregroundStyle(color.text)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Brand.Spacing.sm)
+                .padding(.vertical, Brand.Spacing.xs)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(color.band, in: RoundedRectangle(cornerRadius: Brand.Radius.sm))
                 .accessibilityIdentifier("program.name")
-            if !program.ageGuidance.isEmpty {
-                Text(program.ageGuidance)
-                    .brandFont(.subheadline)
-                    .foregroundStyle(Brand.textSecondary)
+            // Tara, 2026-12-07: "minimize basically description unless you
+            // click on the '?' and increase 'age'" (decision 0066).
+            HStack(alignment: .center, spacing: Brand.Spacing.xs) {
+                if !program.ageGuidance.isEmpty {
+                    Text(program.ageGuidance)
+                        .brandFont(.title)
+                        .foregroundStyle(Brand.navy)
+                        .accessibilityIdentifier("program.ages")
+                } else if program.needsApproval {
+                    approvalLine
+                }
+                Spacer(minLength: 0)
+                if !program.description.isEmpty {
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.2)) { showDetails.toggle() }
+                    } label: {
+                        Image(systemName: showDetails ? "questionmark.circle.fill" : "questionmark.circle")
+                            .font(.title2)
+                            .foregroundStyle(Brand.navy)
+                            .frame(minWidth: Brand.Layout.minTapTarget, minHeight: Brand.Layout.minTapTarget)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel(showDetails ? "Hide details" : "Details")
+                    .accessibilityIdentifier("program.details")
+                }
             }
-            if program.needsApproval {
-                // Her table, spec 01: "Tara approval required".
-                Text("Tara approval required")
-                    .brandFont(.subheadline)
-                    .foregroundStyle(Brand.textSecondary)
+            if program.needsApproval && !program.ageGuidance.isEmpty {
+                approvalLine
             }
             if !program.description.isEmpty {
-                Text(program.description)
+                if showDetails {
+                    Text(program.description)
+                        .brandFont(.body)
+                        .foregroundStyle(Brand.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("program.description")
+                }
+            }
+        }
+    }
+}
+
+/// Request Approval with the parent's note (decision 0066). Tara, 2026-12-07:
+/// "have a box for parent to write message - about the child's background -
+/// if they can be in junior elite based on this feedback they write in box".
+/// Send waits for a note: she decides from it.
+struct ApprovalRequestSheet: View {
+    let childFirstName: String
+    let programName: String
+    let send: (String) -> Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var note = ""
+    @FocusState private var focused: Bool
+
+    private var trimmed: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        NavigationStack {
+            VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
+                Text(programName)
+                    .brandFont(.headline)
+                    .foregroundStyle(Brand.navy)
+                Text("Tell Tara about \(childFirstName)'s tennis background.")
                     .brandFont(.body)
                     .foregroundStyle(Brand.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
+                TextEditor(text: $note)
+                    .focused($focused)
+                    .frame(minHeight: 140)
+                    .padding(Brand.Spacing.xs)
+                    .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
+                    .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md).stroke(Brand.border))
+                    .accessibilityLabel("Tell Tara about \(childFirstName)'s tennis background")
+                    .accessibilityIdentifier("approval.note")
+                    .onChange(of: note) { _, new in if new.count > 1000 { note = String(new.prefix(1000)) } }
+                Button {
+                    send(trimmed)
+                } label: {
+                    Text("Send")
+                        .brandFont(.button)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: Brand.Layout.comfortableTapTarget)
+                        .foregroundStyle(Brand.textOnNavy)
+                        .background(trimmed.isEmpty ? Brand.disabled : Brand.navy,
+                                    in: RoundedRectangle(cornerRadius: Brand.Radius.md))
+                }
+                .buttonStyle(.plain)
+                .disabled(trimmed.isEmpty)
+                .accessibilityIdentifier("approval.send")
+                Spacer(minLength: 0)
             }
+            .padding(Brand.Spacing.pageMargin)
+            .background(Brand.surface)
+            .crispTopEdge()
+            .navyTitle("Request Approval")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Cancel") { dismiss() }
+                        .accessibilityIdentifier("approval.cancel")
+                        .tint(Brand.textOnNavy)
+                }
+                .onNavy()
+            }
+            .onAppear { focused = true }
         }
     }
 }

@@ -43,7 +43,8 @@ export function requestRow(r, esc) {
   return `<div class="row" data-program-request="${esc(r.player_id)}" data-program="${esc(r.program_id)}">
     <span class="grow"><span class="name">${esc(r.child_first_name + " " + r.child_last_name)}</span> <span class="muted">(age ${esc(r.age)})</span>
       <span class="muted"> asked for </span><span class="name">${esc(r.program_name)}</span><br>
-      <span class="muted">Parent: ${esc(parent)}${phone}${r.requested_at ? `, asked ${esc(day(r.requested_at))}` : ""}</span></span>
+      <span class="muted">Parent: ${esc(parent)}${phone}${r.requested_at ? `, asked ${esc(day(r.requested_at))}` : ""}</span>
+      ${r.request_note ? `<br><span data-request-note style="white-space:pre-wrap">${esc(r.request_note)}</span>` : ""}</span>
     <button class="small primary" data-progapprove="${esc(r.player_id)}" data-program="${esc(r.program_id)}">Approve</button>
     <button class="small" data-progdecline="${esc(r.player_id)}" data-program="${esc(r.program_id)}">Decline</button>
   </div>`;

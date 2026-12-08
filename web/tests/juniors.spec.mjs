@@ -121,6 +121,8 @@ test.describe("a parent on the members' site", () => {
     await expect(page.locator("h2.display")).toHaveText(`Renamedchild ${DANA.last}`);
     await page.goto("/play/#/children");
     await expect(page.locator(`[data-child="${rows[0].id}"]`)).toContainText("Renamedchild");
+    // Tara, 2026-12-07 (decision 0066): where sign-up is.
+    await expect(page.locator("#c-register-hint")).toHaveText("Click on your child's name to register your player.");
     await expect(page.locator(`[data-child="${rows[0].id}"]`)).toContainText(/Age \d+/);
   });
 
@@ -216,7 +218,9 @@ test.describe("Elite approvals, parent to Tara and back", () => {
 
   test("a parent asks for Elite; Tara approves on Action Needed; the parent sees Approved", async ({ page, browser, request }) => {
     const db = service(request);
-    const kid = await childOfDana(db, "Elitechild");
+    // Inside Red Dot's "Ages 3-6" (4 or 5), so its card is on the page
+    // (decision 0065: a program outside a child's ages is not listed).
+    const kid = await childOfDana(db, "Elitechild", `${new Date().getUTCFullYear() - 5}-04-02`);
     const elite = await program(db, "Elite");
     const red = await program(db, "Red Dot");
     await signInPlay(page, DANA);
@@ -225,8 +229,14 @@ test.describe("Elite approvals, parent to Tara and back", () => {
     await expect(page.locator(`[data-program="${red.id}"]`)).toContainText("Ages 3-6");
     await expect(page.locator(`[data-program="${red.id}"] button`)).toHaveCount(0);
     await page.locator(`[data-program="${elite.id}"]`).getByRole("button", { name: "Request Approval" }).click();
+    // Decision 0066: a note for Tara first; Send waits for one.
+    const send = page.locator(`[data-ask-send="${elite.id}"]`);
+    await expect(send).toBeDisabled();
+    await page.locator(`[data-program="${elite.id}"]`).getByLabel("Tell Tara about Elitechild's tennis background.").fill("Plays USTA L6.");
+    await send.click();
     await expect(page.locator(`[data-approval="${elite.id}"]`)).toHaveText("Approval requested");
-    expect(await db.get(`program_approvals?player_id=eq.${kid.id}&select=status,source`)).toEqual([{ status: "requested", source: "parent" }]);
+    expect(await db.get(`program_approvals?player_id=eq.${kid.id}&select=status,source,request_note`))
+      .toEqual([{ status: "requested", source: "parent", request_note: "Plays USTA L6." }]);
 
     const tara = await (await browser.newContext()).newPage();
     await signInAdmin(tara);
@@ -234,6 +244,7 @@ test.describe("Elite approvals, parent to Tara and back", () => {
     await expect(ask).toContainText("Elitechild");
     await expect(ask).toContainText("asked for Elite");
     await expect(ask).toContainText(`Parent: ${DANA.first} ${DANA.last}`);
+    await expect(ask.locator("[data-request-note]")).toHaveText("Plays USTA L6.");
     await ask.getByRole("button", { name: "Approve" }).click();
     await expect(tara.locator("#program-asks")).toBeHidden({ timeout: 15_000 });
     expect(await db.get(`program_approvals?player_id=eq.${kid.id}&select=status`)).toEqual([{ status: "approved" }]);
@@ -300,11 +311,14 @@ test.describe("Tara's programs", () => {
       expect((await program(db, "Red Dot")).description).toBe("Written by juniors.spec.mjs.");
 
       await cleanUp(db);
-      const kid = await childOfDana(db, "Readerchild");
+      const kid = await childOfDana(db, "Readerchild", `${new Date().getUTCFullYear() - 5}-04-02`);
       const parent = await (await browser.newContext()).newPage();
       await signInPlay(parent, DANA);
       await parent.goto(`/play/#/child/${kid.id}`);
-      await expect(parent.locator(`[data-program="${red.id}"]`)).toContainText("Written by juniors.spec.mjs.");
+      // Folded behind Details (decision 0065), then read.
+      await expect(parent.locator(`[data-program="${red.id}"]`).getByText("Written by juniors.spec.mjs.")).toBeHidden();
+      await parent.locator(`[data-program="${red.id}"] .program-details summary`).click();
+      await expect(parent.locator(`[data-program="${red.id}"]`).getByText("Written by juniors.spec.mjs.")).toBeVisible();
     } finally {
       await db.patch(`junior_programs?id=eq.${red.id}`, { description: red.description });
       await cleanUp(db);

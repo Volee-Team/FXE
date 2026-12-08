@@ -103,6 +103,15 @@ final class AdminFlowUITests: XCTestCase {
         app.launch()
         signIn(as: nonMember)
         ensureRegistered(forClinicContaining: "Tuesday Ladies")
+        // Decision 0064: on the Waitlist he sees his own place; the seed puts
+        // nobody else on this one, so he is first.
+        openClinicsTab()
+        app.buttons.matching(identifier: "clinic.card")
+            .matching(NSPredicate(format: "label CONTAINS[c] 'Tuesday Ladies'")).firstMatch.tap()
+        let place = app.staticTexts["clinic.waitlistPosition"]
+        XCTAssertTrue(place.waitForExistence(timeout: 20), "No Waitlist place on the clinic page")
+        XCTAssertEqual(place.label, "You're #1 on the Waitlist")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         signOut()
 
         signIn(as: admin)

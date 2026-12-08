@@ -577,12 +577,25 @@ final class PlayerFlowUITests: XCTestCase {
         return false
     }
 
+    /// Waits for the element and taps it, scrolling it up into view when it
+    /// sits below the screen. On the iPhone SE the Waitlist place line
+    /// (1.1.1) pushes Leave Waitlist under the tab bar (seen in CI,
+    /// 2026-12-07: the button at y 630.5, the tab bar from 619), where a
+    /// person scrolls and the test, until then, did not.
     private func tapWhenReady(_ element: XCUIElement, timeout: TimeInterval = 20) -> Bool {
-        let hittable = NSPredicate(format: "isHittable == true")
-        let exp = XCTNSPredicateExpectation(predicate: hittable, object: element)
-        guard XCTWaiter().wait(for: [exp], timeout: timeout) == .completed else { return false }
-        element.tap()
-        return true
+        let deadline = Date().addingTimeInterval(timeout)
+        let window = app.windows.firstMatch.frame
+        var swipes = 0
+        while Date() < deadline {
+            if element.exists && element.isHittable { element.tap(); return true }
+            if element.exists, swipes < 4, element.frame.minY > window.minY + window.height * 0.6 {
+                app.swipeUp(velocity: .slow)
+                swipes += 1
+            } else {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            }
+        }
+        return false
     }
 
     /// Leaves the open clinic with NO live registration, whatever state it was

@@ -1101,7 +1101,7 @@ Her waiver text itself is hers, pinned by `tests/sql/junior_waiver_text.sql`.
 
 | ☑ | Words | Where |
 |---|---|---|
-| ☑ | You're #{2} on the Waitlist | The members' site's clinic page, above Leave Waitlist (decision 0064); the app from 1.0.7 |
+| ☑ | You're #{2} on the Waitlist | The members' site's clinic page, above Leave Waitlist (decision 0064); the app's clinic page from 1.1.1 (build 23) |
 
 ## The rule going forward
 
@@ -1392,3 +1392,30 @@ John, 2026-12-02: "for wording, default to yes unless it is something i should r
 - Nothing tells a parent that Can't Attend gives no refund (spec 02), or when
   a session is charged (question 175). Both are claims about how FXE works,
   so they wait for Tara's words rather than ours.
+
+## Juniors program ages, colours and phone requests (2026-12-06), John's standing default
+
+Decision 0065. Plain chrome and one-line refusals, so John's standing
+default applies (2026-12-02: "default to yes unless it is something i should
+really look at"). Listed by hand: the copy gate reads only the first.
+
+| ☐ | Words | Where | When |
+|---|---|---|---|
+| ☐ | That's outside this program's ages. | app and members' site | `age_out_of_range`: a parent reached a program outside the child's ages on an old app or page |
+| ☐ | Details / Hide details | app and members' site | A program card: the description is folded behind it |
+| ☐ | Add anyway | laptop, Juniors, a session's roster | Tara's Add on a child outside the program's ages, the second click |
+| ☐ | {Olderkid Okonkwo} is {9}, outside {Red Dot}'s ages ({Ages 3-6}). | laptop, the same | The line above it |
+| ☐ | {Shae Okonkwo} ({10}) asks for {Junior Elite} / Parent: {Dana Okonkwo} / Approve / Decline | Tara's phone, Manage, Action Needed | A parent's program request |
+
+## Juniors order, parent's note, pros' ratings (2026-12-07), John's standing default
+
+Decision 0066. Plain chrome, so John's standing default applies.
+
+| ☐ | Words | Where | When |
+|---|---|---|---|
+| ☐ | Request Approval (title) / Tell Tara about {Shae}'s tennis background. / Send / Cancel | app and members' site, a child's page | Request Approval on Junior Elite or Elite; Send waits for a note |
+| ☐ | ? (read aloud as Details / Hide details) | app and members' site, each program | The description, folded |
+| ☐ | Sign up from your child's page in My Children. | app, Profile → My Children → Programs | Top of the read-only Programs page |
+| ☐ | {Lena Brooks} {3.5} (read aloud as "rated 3.5") | app, a pro's Manage tab | Each adult on today's and the week's rosters |
+| ☐ | the parent's note, as written | Tara's phone (Action Needed) and laptop (Juniors, Action Needed) | Under a program request |
+| ☑ | Click on your child's name to register your player. | app and members' site, My Children | **Tara's words** (2026-12-07: "click on your child's name to register your player"), capitalised and closed with a period; above the children |

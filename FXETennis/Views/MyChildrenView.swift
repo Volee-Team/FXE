@@ -26,6 +26,9 @@ final class JuniorsModel {
     var bookings: [JuniorBooking] = []
     /// Each child's sessions, loaded when their page opens; nil until then.
     var sessions: [UUID: [JuniorSession]] = [:]
+    /// Each child's programs (decision 0065: outside the child's ages is not
+    /// listed), loaded with the sessions; nil until then.
+    var childPrograms: [UUID: [JuniorProgram]] = [:]
     /// The last sessions load for a child failed; what is on screen may be old.
     var sessionsError: [UUID: String] = [:]
     var loading = false
@@ -68,7 +71,12 @@ final class JuniorsModel {
         do {
             async let s = JuniorsRepository.sessions(child: child)
             async let b = JuniorsRepository.myBookings()
+            // Leniently: a server without the per-child list (before
+            // 20261207000001) answers 404: the last list, else the full one,
+            // stands in. The server still refuses a sign-up outside the ages.
+            async let g: [JuniorProgram]? = try? JuniorsRepository.programs(child: child)
             let (rows, books) = try await (s, b)
+            childPrograms[child] = await g ?? childPrograms[child] ?? programs
             sessions[child] = rows
             bookings = books
             sessionsError[child] = nil
@@ -123,6 +131,15 @@ struct MyChildrenView: View {
                                 .overlay(RoundedRectangle(cornerRadius: Brand.Radius.lg).stroke(Brand.hairline))
                                 .accessibilityIdentifier("children.empty")
                         } else {
+                            // Tara, 2026-12-07: "Or maybe just say 'click on
+                            // your child's name to register your player'"
+                            // (decision 0066).
+                            Text("Click on your child's name to register your player.")
+                                .brandFont(.bodyEmphasis)
+                                .foregroundStyle(Brand.navy)
+                                .fixedSize(horizontal: false, vertical: true)
+                                .frame(maxWidth: .infinity, alignment: .leading)
+                                .accessibilityIdentifier("children.registerHint")
                             VStack(spacing: 0) {
                                 ForEach(model.children) { child in
                                     NavigationLink {

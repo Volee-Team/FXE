@@ -335,6 +335,22 @@ export function wireJuniorSessions(sb, d) {
       setTimeout(() => { if (b.isConnected) { ds.armed = ""; b.textContent = label; b.classList.remove("danger"); } }, 5000);
       return;
     }
+    // Decision 0065: a child outside the program's ages is hidden from the
+    // parent, and only Tara adds one, after saying so here. Her Add asks the
+    // server first; outside the ages it becomes "Add anyway" until clicked.
+    // If the check itself fails, the Add goes ahead: it never blocks her.
+    if (ds.jsadd && ds.armed !== "1") {
+      b.disabled = true;
+      const { data, error } = await sb.rpc("admin_junior_age_check", { p_session: openId, p_child: ds.jsadd });
+      b.disabled = false;
+      const c = !error && (data || [])[0];
+      if (c && c.fits === false) {
+        const who = b.closest("[data-add-child]")?.querySelector(".name")?.textContent || "This child";
+        ds.armed = "1"; b.textContent = "Add anyway"; b.classList.add("danger");
+        note($("js-msg"), `${who} is ${c.age}, outside ${c.program_name}'s ages (${c.age_guidance}).`);
+        return;
+      }
+    }
     const onWeek = !!b.closest("#action");
     const msg = onWeek ? $("msg") : $("js-msg");
     b.disabled = true;

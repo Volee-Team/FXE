@@ -12,6 +12,11 @@
 import { test, expect } from "@playwright/test";
 import { execSync } from "node:child_process";
 
+// Inside Red Dot's "Ages 3-6" every year the suite runs (4 or 5): the
+// sessions here are Red Dot, and a child outside a program's ages does
+// not see it (decision 0065).
+const RED_DOT_BIRTHDAY = `${new Date().getUTCFullYear() - 5}-03-03`;
+
 const PW = "password";
 const DANA = { email: "dana@fxe.test", first: "Dana", last: "Okonkwo", account: "66666666-6666-6666-6666-666666666666" };
 const ROB = { email: "rob@fxe.test", first: "Rob", account: "44444444-4444-4444-4444-444444444444" };
@@ -87,15 +92,15 @@ async function publishJuniorWaiver(db) {
 }
 // A child on a parent's account, made the way add_my_child would leave it,
 // with the junior waiver signed for it unless told otherwise.
-async function child(db, parent, first, { signed = true } = {}) {
+async function child(db, parent, first, { signed = true, dob = RED_DOT_BIRTHDAY } = {}) {
   await db.patch(`accounts?id=eq.${parent.account}`, { account_type: "both" });
   const kid = await db.insert("players", { account_id: parent.account, kind: "junior", first_name: first,
-    last_name: "Specfamily", date_of_birth: "2017-03-03" });
+    last_name: "Specfamily", date_of_birth: dob });
   if (signed) {
     await publishJuniorWaiver(db);
     await db.insert("junior_waiver_acceptances", { player_id: kid.id, account_id: parent.account, version: WAIVER,
       legal_name: "Spec Parent", email: "spec@fxe.test", child_first_name: first, child_last_name: "Specfamily",
-      child_date_of_birth: "2017-03-03" });
+      child_date_of_birth: dob });
   }
   return kid;
 }
@@ -166,6 +171,62 @@ const card = (page, s) => page.locator(`[data-session="${s.id}"]`);
 
 test.beforeEach(async ({ request }) => cleanUp(service(request)));
 test.afterEach(async ({ request }) => cleanUp(service(request)));
+
+test.describe("a program's ages and colour (decision 0065)", () => {
+  // Tara, 2026-12-06: "Shae is 10 and can see the red dot as an option ...
+  // she shouldn't see red bc of her age"; "label the orange dot ... with an
+  // orange line/bar/background color behind the words ... hide description
+  // ... w 'ages' being but larger".
+  test("a child outside Red Dot's ages sees neither it nor its session; Orange Dot wears orange, details folded", async ({ page, request }) => {
+    const db = service(request);
+    const year = new Date().getUTCFullYear();
+    const kid = await child(db, DANA, "Specolder", { dob: `${year - 9}-03-03` });   // 8 or 9
+    const s = await session(db);
+    const orangeDot = await program(db, "Orange Dot");
+    await db.patch(`junior_programs?id=eq.${orangeDot.id}`, { description: "Spec orange description." });
+    try {
+      await signInPlay(page, DANA);
+      await openChild(page, kid);
+      await expect(page.locator(`[data-program]`).first()).toBeVisible();
+      await expect(card(page, s)).toHaveCount(0);
+      await expect(page.locator(".band", { hasText: /^Red Dot$/ })).toHaveCount(0);
+      const orange = page.locator(`[data-program="${orangeDot.id}"]`);
+      await expect(orange.locator(".band")).toHaveText("Orange Dot");
+      await expect(orange.locator(".band")).toHaveClass(/\borange\b/);
+      await expect(orange.locator(".ages")).toHaveText("Ages 6-10");
+      await expect(orange.getByText("Spec orange description.")).toBeHidden();
+      await orange.locator(".program-details summary").click();
+      await expect(orange.getByText("Spec orange description.")).toBeVisible();
+    } finally {
+      await db.patch(`junior_programs?id=eq.${orangeDot.id}`, { description: orangeDot.description });
+    }
+  });
+
+  test("before the server has the per-child list, the page falls back to every program", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specfallback");
+    const red = await program(db, "Red Dot");
+    // What PostgREST answers for a function that is not deployed yet.
+    await page.route("**/rest/v1/rpc/junior_programs_for_child", route => route.fulfill({
+      status: 404, contentType: "application/json",
+      body: JSON.stringify({ code: "PGRST202", message: "Could not find the function", details: null, hint: null }) }));
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    await expect(page.locator(`[data-program="${red.id}"] .band`)).toHaveText("Red Dot");
+    await expect(page.locator("#c-error")).toHaveText("");
+  });
+
+  test("the same session for a child inside the ages, with Red Dot in red", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specava");
+    const s = await session(db);
+    const red = await program(db, "Red Dot");
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    await expect(card(page, s)).toHaveCount(1);
+    await expect(page.locator(`[data-program="${red.id}"] .band`)).toHaveClass(/\bred\b/);
+  });
+});
 
 test.describe("a parent's sessions on the members' site", () => {
   test("a member's child sees the session at the member price, its days and days off, and never the cap", async ({ page, request }) => {
