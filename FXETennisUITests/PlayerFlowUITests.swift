@@ -249,11 +249,22 @@ final class PlayerFlowUITests: XCTestCase {
         // Decision 0044: the gender question is required too.
         XCTAssertFalse(go.isEnabled, "Continue was enabled before the gender question was answered")
         app.buttons["profile.gender.female"].tap()
+        XCTAssertFalse(go.isEnabled, "Continue was enabled with no rating and no 'not playing'")
+        // A parent who does not play answers this instead of a rating (Tara,
+        // 2026-12-07); it completes the form on its own.
+        let notPlaying = app.buttons["profile.notPlaying"]
+        XCTAssertTrue(notPlaying.waitForExistence(timeout: 5), "No 'I am not planning on playing myself' choice")
+        if !notPlaying.isHittable { app.swipeUp() }
+        notPlaying.tap()
+        XCTAssertTrue(notPlaying.isSelected, "'Not playing' did not show as chosen")
+        XCTAssertTrue(go.isEnabled, "Continue stayed disabled with 'not playing' chosen")
         // Pills carry the VoiceOver label "USTA 3.0" (NTRPRating.displayName).
+        // Picking one replaces "not playing": the two are one answer.
         let pill = app.buttons["USTA 3.0"].firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 5), "No rating pill to tap")
         if !pill.isHittable { app.swipeUp() }
         pill.tap()
+        XCTAssertFalse(notPlaying.isSelected, "'Not playing' stayed chosen beside a rating")
         XCTAssertTrue(go.isEnabled, "Continue stayed disabled after a complete form")
 
         // The software keyboard is still up from the name fields and covers the
@@ -431,6 +442,51 @@ final class PlayerFlowUITests: XCTestCase {
             RunLoop.current.run(until: Date().addingTimeInterval(0.5))
         }
         XCTAssertTrue(saved == "4" || saved == "4.0", "the database has \(saved), not 4.0")
+    }
+
+    /// Tara, 2026-12-07: a parent who does not play says so instead of a
+    /// rating. Maria (3.5) picks "I am not planning on playing myself" in
+    /// Edit details, saves, and the database has no rating; reopening shows
+    /// that choice. Put back afterwards.
+    func testPlayerSaysTheyAreNotPlaying() throws {
+        guard let key = ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"], !key.isEmpty else {
+            throw XCTSkip("Needs the local stack's service key (TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY)")
+        }
+        let stack = ServiceRest(base: ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321", key: key)
+        let maria = "a0000000-0000-0000-0000-000000000001"
+        addTeardownBlock { try? stack.patch("players?id=eq.\(maria)", ["adult_rating": "3.5"]) }
+
+        app.launch()
+        signIn(as: memberEmail)
+        dismissSavePasswordSheetIfPresent()
+        openProfileTab()
+        let edit = app.buttons["profile.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 20), "No Edit details button on Profile")
+        for _ in 0..<3 where edit.frame.maxY > app.frame.height - 120 { app.swipeUp() }
+        edit.tap()
+
+        let notPlaying = app.buttons["edit.notPlaying"]
+        XCTAssertTrue(notPlaying.waitForExistence(timeout: 10), "No 'not playing' choice in Edit details")
+        XCTAssertFalse(notPlaying.isSelected, "'Not playing' chosen for a player with a rating")
+        if !notPlaying.isHittable { app.swipeUp() }
+        notPlaying.tap()
+        XCTAssertFalse(app.buttons["USTA 3.5"].isSelected, "Her 3.5 stayed chosen beside 'not playing'")
+        app.buttons["edit.save"].tap()
+        XCTAssertTrue(app.buttons["profile.edit"].waitForExistence(timeout: 20), "Save did not return to Profile")
+
+        let deadline = Date().addingTimeInterval(10)
+        var saved = ""
+        while Date() < deadline {
+            saved = (try? rating(stack, maria)) ?? ""
+            if saved == "<null>" { break }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        XCTAssertEqual(saved, "<null>", "the database kept a rating (\(saved)) after 'not playing'")
+
+        for _ in 0..<3 where edit.frame.maxY > app.frame.height - 120 { app.swipeUp() }
+        edit.tap()
+        XCTAssertTrue(app.buttons["edit.notPlaying"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["edit.notPlaying"].isSelected, "Reopening did not show 'not playing'")
     }
 
     private func rating(_ stack: ServiceRest, _ player: String) throws -> String {

@@ -4,6 +4,8 @@
 
 **Superseded in part (forward note added 2026-10-12):** §2 and §6 (the courtesy) and the 4-hour figure by 0013; §4's one tap per clinic (`admin_charge_clinic`) by 0037: Tara charges each person on their own tap, and Charge clinic is gone from both screens.
 
+**Amended (forward note added 2026-12-08):** §7's required rating by 0067: a parent who does not play answers "I am not planning on playing myself" instead, which saves no rating.
+
 ## What Tara said
 
 Relayed by Alex on 2026-09-16. Her policy text, verbatim, is the player-facing

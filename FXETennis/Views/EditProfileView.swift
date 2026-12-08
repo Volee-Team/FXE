@@ -20,6 +20,8 @@ struct EditProfileView: View {
     @State private var lastName = ""
     @State private var phone = ""
     @State private var rating: NTRPRating?
+    /// The parent who does not play (Tara, 2026-12-07); saves no rating.
+    @State private var notPlaying = false
     @State private var showNTRP = false
     @State private var levelNote = ""
     @State private var saving = false
@@ -35,7 +37,7 @@ struct EditProfileView: View {
         !firstName.trimmingCharacters(in: .whitespaces).isEmpty
             && !lastName.trimmingCharacters(in: .whitespaces).isEmpty
             && !phone.trimmingCharacters(in: .whitespaces).isEmpty
-            && rating != nil
+            && (rating != nil || notPlaying)
             && !saving
     }
 
@@ -81,6 +83,7 @@ struct EditProfileView: View {
                                     ForEach(NTRPRating.displayOrdered) { level in
                                         Button {
                                             rating = (rating == level) ? nil : level
+                                            if rating != nil { notPlaying = false }
                                             typing = nil
                                         } label: {
                                             Text(level.label)
@@ -97,6 +100,11 @@ struct EditProfileView: View {
                                     }
                                 }
                                 .padding(.vertical, Brand.Spacing.xxs)
+                            }
+
+                            NotPlayingChoice(selected: $notPlaying, identifier: "edit.notPlaying") {
+                                if notPlaying { rating = nil }
+                                typing = nil
                             }
                         }
 
@@ -149,6 +157,9 @@ struct EditProfileView: View {
                 lastName = session.account?.lastName ?? ""
                 phone = session.account?.phone ?? ""
                 if let r = session.activePlayer?.adultRating { rating = NTRPRating(rating: r) }
+                // Someone with a profile and no rating chose "not playing"
+                // (or signed up before ratings were required).
+                notPlaying = session.activePlayer != nil && rating == nil
                 levelNote = session.activePlayer?.levelNote ?? ""
                 loaded = true
             }

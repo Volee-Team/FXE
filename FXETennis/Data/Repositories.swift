@@ -461,7 +461,21 @@ enum ProfileRepository {
     static func updateMyProfile(firstName: String, lastName: String, phone: String?, adultRating: Double?, levelNote: String? = nil, player: UUID) async throws {
         guard let uid = supabase.auth.currentUser?.id else { return }
         struct AccountPatch: Encodable { let first_name: String; let last_name: String; let phone: String? }
-        struct PlayerPatch: Encodable { let first_name: String; let last_name: String; let adult_rating: Double?; let level_note: String? }
+        struct PlayerPatch: Encodable {
+            let first_name: String; let last_name: String; let adult_rating: Double?; let level_note: String?
+            // adult_rating is always sent, null included: synthesized
+            // Encodable omits a nil, which would keep the old rating when a
+            // player switches to "I am not planning on playing myself".
+            // level_note keeps the old omit-when-nil behaviour.
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: K.self)
+                try c.encode(first_name, forKey: .first_name)
+                try c.encode(last_name, forKey: .last_name)
+                try c.encode(adult_rating, forKey: .adult_rating)
+                try c.encodeIfPresent(level_note, forKey: .level_note)
+            }
+            enum K: String, CodingKey { case first_name, last_name, adult_rating, level_note }
+        }
         _ = try await supabase.from("accounts")
             .update(AccountPatch(first_name: firstName, last_name: lastName, phone: phone))
             .eq("id", value: uid)
