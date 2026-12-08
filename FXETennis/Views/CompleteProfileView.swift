@@ -33,6 +33,10 @@ struct CompleteProfileView: View {
     @State private var isMember: Bool?          // nil until answered: no default
     @State private var gender: String?          // "female" / "male", nil until answered
     @State private var rating: NTRPRating?
+    /// A parent who does not play answers this instead of a rating (Tara,
+    /// 2026-12-07: "one option be to not select a rating and instead say,
+    /// 'I am not planning on playing myself'"). Saves no rating.
+    @State private var notPlaying = false
     /// Only Tara reads it (decision 0012, her ask 2026-09-16).
     @State private var levelNote = ""
     @State private var showNTRP = false
@@ -60,7 +64,7 @@ struct CompleteProfileView: View {
             && !phone.trimmingCharacters(in: .whitespaces).isEmpty
             && isMember != nil
             && gender != nil
-            && rating != nil
+            && (rating != nil || notPlaying)
             && !saving
     }
 
@@ -259,6 +263,7 @@ struct CompleteProfileView: View {
                     ForEach(NTRPRating.displayOrdered) { level in
                         Button {
                             rating = (rating == level) ? nil : level
+                            if rating != nil { notPlaying = false }
                             typing = nil
                         } label: {
                             Text(level.label)
@@ -277,6 +282,11 @@ struct CompleteProfileView: View {
                     }
                 }
                 .padding(.vertical, Brand.Spacing.xxs)
+            }
+
+            NotPlayingChoice(selected: $notPlaying, identifier: "profile.notPlaying") {
+                if notPlaying { rating = nil }
+                typing = nil
             }
         }
     }
@@ -319,5 +329,35 @@ struct CompleteProfileView: View {
                     .foregroundStyle(Brand.textSecondary)
             }
         }
+    }
+}
+
+/// The answer instead of a rating for a parent who does not play (Tara,
+/// 2026-12-07). Shared by sign-up and Edit details; styled as the rating
+/// pills, so picking it reads as one more answer to the same question.
+struct NotPlayingChoice: View {
+    @Binding var selected: Bool
+    let identifier: String
+    var onChange: () -> Void = {}
+
+    var body: some View {
+        Button {
+            selected.toggle()
+            onChange()
+        } label: {
+            Text("I am not planning on playing myself")
+                .brandFont(.chip)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, Brand.Spacing.sm)
+                .padding(.vertical, Brand.Spacing.xxs)
+                .frame(minHeight: Brand.Layout.minTapTarget)
+                .foregroundStyle(selected ? Brand.textOnNavy : Brand.textPrimary)
+                .background(Capsule().fill(selected ? Brand.navy : Brand.surfaceRaised))
+                .overlay(Capsule().stroke(Brand.border, lineWidth: Brand.Layout.hairlineWidth))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? [.isButton, .isSelected] : .isButton)
+        .accessibilityIdentifier(identifier)
     }
 }

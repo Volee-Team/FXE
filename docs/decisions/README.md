@@ -74,6 +74,7 @@ The history of what we believed is part of the record.
 | [0064](0064-waitlist-position.md) | A player sees their own place on a clinic's Waitlist ("You're #2 on the Waitlist"), in the order the Waitlist was joined, which is the order Tara moves people in; never its length or who is on it (`my_registrations.waitlist_position`) | 2026-12-03 | Active |
 | [0065](0065-junior-program-ages-and-colours.md) | A child sees only the juniors programs inside their age, read from Tara's own "Ages 3-6" text (both directions; "Level Based" hides nothing); only Tara puts a child outside the ages in, after "Add anyway"; program cards colour-coded with the ages large and the description behind Details; program requests on her phone | 2026-12-06 | Active |
 | [0066](0066-juniors-order-notes-ratings.md) | Juniors programs in Tara's order (Red, Orange, Rec, Junior Elite, Elite, by the name, then weekday), a parent's note with a request that only Tara reads, the description behind a "?", pros see each adult's rating, and the Programs page says where sign-up is | 2026-12-07 | Active |
+| [0067](0067-not-playing-instead-of-a-rating.md) | A parent who does not play picks "I am not planning on playing myself" in place of a rating, at sign-up and in Edit details, app and members' site; it saves no rating (amends 0012) | 2026-12-08 | Active |
 
 Tara's own numbered decisions (1–23, calls of 2026-08-02 and 2026-08-12) are
 tabled in CLAUDE.md; a bare "decision 17" in a record means that list. Not yet

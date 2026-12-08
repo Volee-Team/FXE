@@ -825,6 +825,9 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 **190. A child sees only the programs that fit their age. Which day counts: the day they sign up, or the first class of the session? (A child turning 3 on January 2 could not sign up in December for January's Red Dot if it is the sign-up day.)**
 *Default: the day they sign up, and you can always add any child yourself. Status: answered 2026-12-07 by John: "sign up counts". As built (decision 0065; `g1k_today_is_new_york` in `tests/sql/junior_ages.sql`).*
 
+**191. A parent who does not play: should they still sign the adult waiver before using the app?**
+*Default: no; they sign each child's waiver, and the adult one when they register for a clinic themselves (the app already refuses an unsigned adult's registration). Status: open, sent by John 2026-12-07.*
+
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
 **171. Christmas week: registration for the week of Sunday 12-27 would open Thursday 12-24 at 8:00 AM (members) and Friday 12-25 at noon (everyone else). Keep those, or move them?**
