@@ -457,6 +457,36 @@ test.describe("the rest of a member's day", () => {
     }
   });
 
+  // Tara, 2026-12-07: a parent who does not play says so instead of a
+  // rating. Choosing it clears the rating in the database, and the page
+  // shows it chosen when reopened; a rating replaces it again.
+  test("a parent who does not play says so instead of a rating", async ({ page, request }) => {
+    const db = service(request);
+    try {
+      await signIn(page, MARIA);
+      await page.goto("/play/#/edit");
+      const np = page.getByRole("button", { name: "I am not planning on playing myself" });
+      await expect(np).toHaveAttribute("aria-pressed", "false");
+      await np.click();
+      await expect(np).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("button", { name: "USTA 3.5" })).toHaveAttribute("aria-pressed", "false");
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.locator("h2.display")).toHaveText("Maria Alvarez");
+      let [row] = await db.get(`players?id=eq.${P.maria}&select=adult_rating`);
+      expect(row.adult_rating).toBeNull();
+      await page.getByRole("link", { name: "Edit details" }).click();
+      await expect(np).toHaveAttribute("aria-pressed", "true");
+      await page.getByRole("button", { name: "USTA 3.0" }).click();
+      await expect(np).toHaveAttribute("aria-pressed", "false");
+      await page.getByRole("button", { name: "Save" }).click();
+      await expect(page.locator("h2.display")).toHaveText("Maria Alvarez");
+      [row] = await db.get(`players?id=eq.${P.maria}&select=adult_rating`);
+      expect(row.adult_rating).toBe(3);
+    } finally {
+      await db.patch(`players?id=eq.${P.maria}`, { adult_rating: 3.5 });
+    }
+  });
+
   test("sign out from Profile returns to sign-in and stays there", async ({ page }) => {
     await signIn(page, MARIA);
     await page.getByRole("link", { name: "Profile" }).click();
@@ -480,10 +510,11 @@ test.describe("the rest of a member's day", () => {
     await page.getByLabel("Last Name").fill("Spec");
     await page.getByLabel("Phone").fill("704-555-0142");
     await page.getByRole("button", { name: "No", exact: true }).click();
-    await page.getByRole("button", { name: "USTA 3.5" }).click();
     // Decision 0044: the gender question is required too.
-    await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
     await page.getByRole("button", { name: "Male", exact: true }).click();
+    // A rating, or "not playing" in its place (Tara, 2026-12-07), is required.
+    await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
+    await page.getByRole("button", { name: "I am not planning on playing myself" }).click();
     await page.getByRole("button", { name: "Continue" }).click();
     // The waiver comes before anything else (decision 0013 §4).
     await expect(page.getByRole("button", { name: "Agree and sign" })).toBeDisabled();

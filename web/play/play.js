@@ -336,7 +336,9 @@ function renderAuth(mode = "signIn", message = "", isError = true) {
 // CompleteProfileView
 function renderCompleteProfile(error = "") {
   chrome({});
-  let member = null, rating = null, gender = null;
+  // notPlaying: a parent who does not play answers this instead of a rating
+  // (Tara, 2026-12-07); it saves no rating.
+  let member = null, rating = null, gender = null, notPlaying = false;
   view.innerHTML = `
     <h2 class="display">Almost there!</h2>
     <p class="muted" style="margin:0 0 20px">Members get 24-hour early access to all clinics</p>
@@ -353,6 +355,7 @@ function renderCompleteProfile(error = "") {
       <p class="emph" style="margin:12px 0 0">Your tennis rating</p>
       <div class="pills" id="ratings">${RATINGS.map((r) =>
         `<button type="button" class="pill" data-rating="${r}" aria-pressed="false" aria-label="USTA ${ratingLabel(r)}">${ratingLabel(r)}</button>`).join("")}</div>
+      <div class="pills"><button type="button" class="pill" id="not-playing" aria-pressed="false">I am not planning on playing myself</button></div>
       <p class="emph" style="margin:12px 0 0">Note for Tara (optional)</p>
       <textarea id="level-note" placeholder="Just coming back from a back injury - probably a low 3.5" maxlength="${NOTE_LIMIT}"></textarea>
       <p class="caption" style="margin:0">Only Tara sees this.</p>
@@ -363,7 +366,7 @@ function renderCompleteProfile(error = "") {
     ${exitFooter()}`;
   const v = (id) => document.getElementById(id).value.trim();
   const check = () => {
-    const ok = v("first") && v("last") && v("phone") && member !== null && gender !== null && rating !== null;
+    const ok = v("first") && v("last") && v("phone") && member !== null && gender !== null && (rating !== null || notPlaying);
     document.getElementById("cp-go").disabled = !ok;
     document.getElementById("cp-why").hidden = !!ok;
   };
@@ -377,6 +380,13 @@ function renderCompleteProfile(error = "") {
   for (const b of view.querySelectorAll("[data-rating]")) b.onclick = () => {
     rating = rating === Number(b.dataset.rating) ? null : Number(b.dataset.rating);
     for (const o of view.querySelectorAll("[data-rating]")) o.setAttribute("aria-pressed", String(Number(o.dataset.rating) === rating));
+    if (rating !== null) { notPlaying = false; document.getElementById("not-playing").setAttribute("aria-pressed", "false"); }
+    check();
+  };
+  document.getElementById("not-playing").onclick = (e) => {
+    notPlaying = !notPlaying;
+    e.currentTarget.setAttribute("aria-pressed", String(notPlaying));
+    if (notPlaying) { rating = null; for (const o of view.querySelectorAll("[data-rating]")) o.setAttribute("aria-pressed", "false"); }
     check();
   };
   document.getElementById("cp-go").onclick = async () => {
@@ -1020,6 +1030,7 @@ function renderEdit(error = "") {
       <p class="emph" style="margin:12px 0 0">Your tennis rating</p>
       <div class="pills">${RATINGS.map((r) =>
         `<button type="button" class="pill" data-rating="${r}" aria-pressed="${Number(rating) === r}" aria-label="USTA ${ratingLabel(r)}">${ratingLabel(r)}</button>`).join("")}</div>
+      <div class="pills"><button type="button" class="pill" id="e-not-playing" aria-pressed="${rating == null}">I am not planning on playing myself</button></div>
       <p class="emph" style="margin:12px 0 0">Note for Tara (optional)</p>
       <textarea id="e-note" maxlength="${NOTE_LIMIT}" placeholder="Just coming back from a back injury - probably a low 3.5">${esc(p.level_note || "")}</textarea>
       <p class="caption" style="margin:0">Only Tara sees this.</p>
@@ -1032,6 +1043,15 @@ function renderEdit(error = "") {
   for (const b of view.querySelectorAll("[data-rating]")) b.onclick = () => {
     rating = Number(b.dataset.rating);
     for (const o of view.querySelectorAll("[data-rating]")) o.setAttribute("aria-pressed", String(Number(o.dataset.rating) === rating));
+    document.getElementById("e-not-playing").setAttribute("aria-pressed", "false");
+  };
+  // Not playing clears the rating (Tara, 2026-12-07); a second tap undoes it.
+  const before = p.adult_rating;
+  document.getElementById("e-not-playing").onclick = (e) => {
+    const on = e.currentTarget.getAttribute("aria-pressed") !== "true";
+    rating = on ? null : before;
+    e.currentTarget.setAttribute("aria-pressed", String(on));
+    for (const o of view.querySelectorAll("[data-rating]")) o.setAttribute("aria-pressed", String(Number(o.dataset.rating) === Number(rating) && rating != null));
   };
   document.getElementById("e-save").onclick = async () => {
     const v = (id) => document.getElementById(id).value.trim();
@@ -1039,7 +1059,8 @@ function renderEdit(error = "") {
     const btn = document.getElementById("e-save"); btn.disabled = true; btn.textContent = "Saving…";
     const one = await sb.from("accounts").update({ first_name: v("e-first"), last_name: v("e-last"), phone: v("e-phone") || null }).eq("id", a.id);
     const fields = { first_name: v("e-first"), last_name: v("e-last"), level_note: v("e-note") || null };
-    if (rating != null) fields.adult_rating = rating;
+    // Always sent, null included, so "not playing" clears an old rating.
+    fields.adult_rating = rating ?? null;
     const two = one.error ? one : await sb.from("players").update(fields).eq("id", p.id);
     if (one.error || two.error) { renderEdit("That didn't save. Check your connection and try again."); return; }
     await loadProfile();

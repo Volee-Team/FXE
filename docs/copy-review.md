@@ -1419,3 +1419,9 @@ Decision 0066. Plain chrome, so John's standing default applies.
 | ☐ | {Lena Brooks} {3.5} (read aloud as "rated 3.5") | app, a pro's Manage tab | Each adult on today's and the week's rosters |
 | ☐ | the parent's note, as written | Tara's phone (Action Needed) and laptop (Juniors, Action Needed) | Under a program request |
 | ☑ | Click on your child's name to register your player. | app and members' site, My Children | **Tara's words** (2026-12-07: "click on your child's name to register your player"), capitalised and closed with a period; above the children |
+
+## A parent who does not play (2026-12-08), Tara's words
+
+| ☐ | Words | Where | When |
+|---|---|---|---|
+| ☑ | I am not planning on playing myself | app (sign-up profile and Edit details) and members' site (the same two), under the rating pills | **Tara's words** (2026-12-07: "one option be to not select a rating and instead say, 'I am not planning on playing myself or something like that'"), her sentence without "or something like that"; chosen in place of a rating, saves no rating |
