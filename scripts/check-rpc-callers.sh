@@ -21,14 +21,20 @@ LIST=scripts/rpc-without-caller.txt
 CHECKLIST=docs/launch-checklist.md
 bad=0
 
-granted=$(grep -ohE "grant execute on function public\.[a-z_0-9]+\([^)]*\) to [a-z_, ]*authenticated" supabase/migrations/*.sql \
-  | sed -E 's/grant execute on function public\.([a-z_0-9]+)\(.*/\1/' | sort -u)
+# Whole migrations, comments dropped, joined onto one line, so a grant
+# split over lines, aligned with extra spaces, in capitals, or with an
+# argument like numeric(2,1) is still found (review of #191).
+granted=$(sed 's/--.*//' supabase/migrations/*.sql | tr '\n' ' ' | tr -s '[:space:]' ' ' \
+  | grep -oiE "grant execute on function [^;]+ to [^;]*authenticated" \
+  | grep -oiE "public\.[a-z_0-9]+\(" | sed -E 's/^public\.//; s/\($//' | tr 'A-Z' 'a-z' | sort -u)
 [ -n "$granted" ] || { echo "FAIL: found no granted functions; the pattern no longer matches the migrations"; exit 1; }
 
+# A call, not a mention: the name passed to rpc( or call( in a tracked
+# client file. A comment, a column with the same name or a settings key
+# does not count (review of #191).
 has_caller() {
-  grep -rqE "[\"']$1[\"']" web --include='*.js' --include='*.html' --exclude-dir=node_modules --exclude-dir=tests \
-    || grep -rqE "\"$1\"" FXETennis \
-    || grep -rqE "[\"']$1[\"']" supabase/functions
+  git grep -qE "(rpc|call)\([[:space:]]*[\"']$1[\"']" -- 'web/*.js' 'web/*.html' 'web/**/*.js' 'web/**/*.html' \
+    ':!web/tests' ':!web/vendor' 'FXETennis/**/*.swift' 'supabase/functions/**/*.ts'
 }
 listed() { grep -E "^$1[[:space:]]" "$LIST" | sed -E "s/^$1[[:space:]]+//"; }
 
@@ -41,7 +47,7 @@ for f in $granted; do
   if [ -z "$why" ]; then
     echo "FAIL: $f is callable by a signed-in client and nothing calls it. Build its screen, or list it in $LIST with a launch-checklist row (or 'internal: why')."
     bad=1
-  elif [[ "$why" =~ ^[A-J][0-9]+$ ]]; then
+  elif [[ "$why" =~ ^[A-Z][0-9]+$ ]]; then
     row=$(grep -E "^\| $why \|" "$CHECKLIST")
     if [ -z "$row" ]; then echo "FAIL: $f points at row $why, which is not in $CHECKLIST"; bad=1
     elif echo "$row" | grep -q '| \*\*DONE'; then echo "FAIL: $f points at row $why, which is DONE, and still has no caller"; bad=1; fi
