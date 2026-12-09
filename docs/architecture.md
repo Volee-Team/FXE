@@ -816,7 +816,7 @@ a count or another child, because no read returns one (hard rule 1); a full
 session is the server's `session_full`, said in words. A refusal for the card
 opens the card step, whose Close returns to the child. Elite days
 (`junior_clinics_for_child`) have no screen here yet: Tara has no screen to
-make them either.
+make them either (launch checklist J8).
 
 Built: clinics from templates (with save-as-template), edit, publish, cancel,
 rosters with courts and paid, walk-up, message audiences, one-tap unpaid

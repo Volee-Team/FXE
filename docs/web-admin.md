@@ -54,7 +54,7 @@ Decline, Came or No-show once the class starts, Set price, Charge once it
 ends); and two Action Needed cards on This week, Drop-in requests (Approve,
 Decline) and Junior fees (held, declined, disputed or a refund held or failed,
 with Resolved or Went through / Did not go through and Open). Elite days
-(`admin_set_clinic_program`) have no laptop screen yet. **Message everyone** at the top of the Players tab
+(`admin_set_clinic_program`) have no laptop screen yet (launch checklist J8). **Message everyone** at the top of the Players tab
 (everyone, members or non-members, read back with how many before it goes;
 `admin_message_everyone`, 20261130000006). `docs/architecture.md` section 8 has the detail.
 **Date:** 2026-08-02
