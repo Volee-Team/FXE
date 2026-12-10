@@ -26,6 +26,11 @@
   main { max-width: 1080px; margin: 0 auto; padding: 20px; }
   h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase;
        color: var(--fxe-text-secondary); margin: 28px 0 10px; }
+  /* A heading that folds the card under it (Juniors tab, 2026-12-10). */
+  h2 button.fold { all: unset; cursor: pointer; }
+  h2 button.fold::before { content: "▾ "; }
+  h2 button.fold[aria-expanded="false"]::before { content: "▸ "; }
+  h2 button.fold:focus-visible { outline: 2px solid var(--fxe-navy); outline-offset: 2px; }
   .card {
     background: var(--fxe-surface-raised); border: 1px solid var(--fxe-hairline);
     border-radius: 14px; padding: 16px; margin-bottom: 12px;
@@ -238,7 +243,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
     <!-- Juniors phase 2 (decision 0063), drawn by junior-sessions.js: her
          school-year sessions, each class against its cap, the children
          signed up and the drop-ins. Counts are hers; parents see none. -->
-    <h2>Sessions</h2>
+    <h2 data-fold="sessions">Sessions</h2>
     <div class="card">
       <div class="row">
         <span class="grow"></span>
@@ -249,12 +254,12 @@ table.signups th { font-weight: 600; color: #6E6552; }
       <div id="js-msg"></div>
     </div>
     <div id="js-detail" class="card hide"></div>
-    <h2>Program approvals</h2>
+    <h2 data-fold="approvals">Program approvals</h2>
     <div class="card">
       <div id="jr-approvals"><p class="muted">Loading…</p></div>
       <div id="jr-msg"></div>
     </div>
-    <h2>Approve a child</h2>
+    <h2 data-fold="approve-child">Approve a child</h2>
     <div class="card">
       <div class="row">
         <input id="jr-query" class="grow" placeholder="Search children by name" aria-label="Search children by name">
@@ -263,7 +268,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
       <div id="jr-results" style="margin-top:10px"></div>
       <div id="jr-pre-msg"></div>
     </div>
-    <h2>Programs</h2>
+    <h2 data-fold="programs">Programs</h2>
     <div class="card">
       <div class="row">
         <span class="grow muted">Parents see each program's name, ages and description.</span>
@@ -1778,6 +1783,24 @@ const jrSessions = wireJuniorSessions(sb, { $, esc, friendly, note, money, toCen
   paymentsOn: () => paymentsOn, reloadWeek: () => loadClinics(),
   showJuniors: () => { showTab("juniors"); juniors.load(); } });
 const loadJuniorsTab = () => { juniors.load(); jrSessions.load(); };
+// Tara, 2026-12-10: "allow user to minimize the box. So if I don't want to
+// see the 20 kids I approved, I have the option to just minimize." Each
+// Juniors heading folds the card under it; this laptop remembers the fold.
+for (const h of document.querySelectorAll("#tab-juniors h2[data-fold]")) {
+  const card = h.nextElementSibling, key = "fxe.fold." + h.dataset.fold;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "fold"; b.textContent = h.textContent;
+  h.replaceChildren(b);
+  const show = (open) => { card.classList.toggle("hide", !open); b.setAttribute("aria-expanded", String(open)); };
+  let open = true;
+  try { open = localStorage.getItem(key) !== "closed"; } catch {}
+  show(open);
+  b.addEventListener("click", () => {
+    const now = b.getAttribute("aria-expanded") !== "true";
+    show(now);
+    try { localStorage.setItem(key, now ? "open" : "closed"); } catch {}
+  });
+}
 const TABS = ["week", "players", "juniors", "signups", "money"];
 const showTab = (name) => {
   for (const b of document.querySelectorAll(".tabs [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === name));
