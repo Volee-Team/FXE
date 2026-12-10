@@ -76,6 +76,7 @@ The history of what we believed is part of the record.
 | [0066](0066-juniors-order-notes-ratings.md) | Juniors programs in Tara's order (Red, Orange, Rec, Junior Elite, Elite, by the name, then weekday), a parent's note with a request that only Tara reads, the description behind a "?", pros see each adult's rating, and the Programs page says where sign-up is | 2026-12-07 | Active |
 | [0067](0067-not-playing-instead-of-a-rating.md) | A parent who does not play picks "I am not planning on playing myself" in place of a rating, at sign-up and in Edit details, app and members' site; it saves no rating (amends 0012) | 2026-12-08 | Active |
 | [0068](0068-pros-see-the-juniors.md) | Pros see each juniors session class in their week (age, Session or Drop-In, Can't Attend, the parent's phone) and mark Came / No-show on today's once started; requests and cancellations apart; no money (amends 0061 for sessions) | 2026-12-09 | Active |
+| [0069](0069-tara-answers-2026-12-09.md) | Tara's answers: her tap charges a session (174); a member family's children pay member prices, parent playing or not (181); a parent who does not play signs no adult waiver until they register for a clinic (191); her Elite price stays on a length change (192) | 2026-12-09 | Active |
 
 Tara's own numbered decisions (1–23, calls of 2026-08-02 and 2026-08-12) are
 tabled in CLAUDE.md; a bare "decision 17" in a record means that list. Not yet

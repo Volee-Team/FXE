@@ -514,9 +514,9 @@ test.describe("the rest of a member's day", () => {
     await page.getByRole("button", { name: "Male", exact: true }).click();
     // A rating, or "not playing" in its place (Tara, 2026-12-07), is required.
     await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
-    await page.getByRole("button", { name: "I am not planning on playing myself" }).click();
+    await page.getByRole("button", { name: "USTA 3.5" }).click();
     await page.getByRole("button", { name: "Continue" }).click();
-    // The waiver comes before anything else (decision 0013 §4).
+    // A player signs the waiver before anything else (decision 0013 §4).
     await expect(page.getByRole("button", { name: "Agree and sign" })).toBeDisabled();
     await page.locator("#w-agree").check();
     await page.getByLabel("Full legal name").fill("Sam Spec");
@@ -524,6 +524,43 @@ test.describe("the rest of a member's day", () => {
     await expect(page.locator("h2.display")).toContainText(", Sam!");
     // A non-member sees what is open to the public, nothing member-only.
     await expect(page.getByText("Saturday Members Only")).toHaveCount(0);
+  });
+
+  // Tara, 2026-12-09 (question 191): "They do not need to sign adult waiver
+  // unless they play". A parent who does not play lands on Home unsigned;
+  // registering for a clinic themselves asks for it then.
+  test("a parent who does not play skips the waiver until they register for a clinic", async ({ page, request }) => {
+    const db = service(request);
+    const email = `play-spec-np-${Date.now()}@fxe.test`;
+    let c;
+    try {
+      c = await makeClinic(db, "Play Spec Not Playing", { memberOpens: -2 * D, publicOpens: -1 * D });
+      await page.goto("/play/");
+      await page.getByRole("button", { name: "Create an account" }).click();
+      await page.getByLabel("Email").fill(email);
+      await page.getByLabel("Password").fill("secret123");
+      await page.getByRole("button", { name: "Create Account" }).click();
+      await page.getByLabel("First Name").fill("Pat");
+      await page.getByLabel("Last Name").fill("Parent");
+      await page.getByLabel("Phone").fill("704-555-0143");
+      await page.getByRole("button", { name: "No", exact: true }).click();
+      await page.getByRole("button", { name: "Female", exact: true }).click();
+      await page.getByRole("button", { name: "I am not planning on playing myself" }).click();
+      await page.getByRole("button", { name: "Continue" }).click();
+      await expect(page.locator("h2.display")).toContainText(", Pat!");
+      await expect(page.getByRole("button", { name: "Agree and sign" })).toHaveCount(0);
+      // A reload does not bring the waiver back.
+      await page.reload();
+      await expect(page.locator("h2.display")).toContainText(", Pat!");
+      // A saved card, so Register reaches the waiver check (the card is asked first).
+      const [acct] = await db.get(`accounts?email=eq.${email}&select=id`);
+      await db.patch(`accounts?id=eq.${acct.id}`, { stripe_customer_id: `cus_spec_np_${Date.now()}`, card_last4: "4242" });
+      await openClinic(page, c);
+      await page.getByRole("button", { name: "Register" }).click();
+      await expect(page.getByRole("button", { name: "Agree and sign" })).toBeVisible();
+      const rows = await db.get(`registrations?clinic_id=eq.${c.id}&select=id`);
+      expect(rows).toEqual([]);
+    } finally { await cleanUp(db, [c]); }
   });
 
   // Decision 0044. Theo is seeded as a man; this clears his answer to meet

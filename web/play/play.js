@@ -94,6 +94,12 @@ const isMember = () => S.player?.is_member === true;
 // SessionStore.genderNeeded (decision 0044): asked once, never of Tara or a pro.
 const genderNeeded = () => !!S.player && S.player.gender == null && !skipsPlayerSteps();
 const skipsPlayerSteps = () => S.account?.role === "admin" || S.account?.role === "pro";
+// The waiver before the app, except for a parent who does not play: Tara,
+// 2026-12-09 (question 191), "They do not need to sign adult waiver unless
+// they play". Not playing saves no rating (decision 0067). Registering for a
+// clinic themselves is refused (waiver_required), which opens the waiver.
+const waiverWallDue = () => S.waiver === false && !skipsPlayerSteps()
+  && (!S.player || S.player.adult_rating != null);
 
 // ------------------------------------------------------------- helpers ----
 
@@ -1660,7 +1666,7 @@ function familyBookings(rows) {
 async function route() {
   if (!S.user) return;
   renderGen++;
-  if (S.waiver === false && !skipsPlayerSteps()) { renderWaiver(); return; }
+  if (waiverWallDue()) { renderWaiver(); return; }
   if (genderNeeded()) { renderGenderQuestion(); return; }
   const [, page, arg] = (location.hash || "#/home").split("/");
   window.scrollTo(0, 0);
@@ -1687,7 +1693,7 @@ async function route() {
 window.addEventListener("hashchange", route);
 // Coming back to the tab shows what changed meanwhile (reloadOnForeground).
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && S.user && S.waiver !== false && !genderNeeded()) route();
+  if (document.visibilityState === "visible" && S.user && !waiverWallDue() && !genderNeeded()) route();
 });
 
 async function boot() {
