@@ -1430,7 +1430,7 @@ Decision 0066. Plain chrome, so John's standing default applies.
 
 | ☐ | Words | Where | When |
 |---|---|---|---|
-| ☐ | Juniors (Audience) / Program / Choose a program / Choose a program. | Tara's laptop, New clinic and Edit | Audience Juniors asks for the program; Save without one says so |
+| ☐ | Juniors (Audience) / Juniors program / Choose a program / Choose a program. | Tara's laptop, New clinic and Edit | Audience Juniors asks for the program; Save without one says so |
 | ☐ | For juniors, set the price with Change price after saving. | Tara's laptop, New clinic and Edit | Under the form while Audience is Juniors |
 | ☐ | {Elite} (chip) | Tara's laptop, a clinic card | A juniors clinic names its program |
 | ☐ | Clinics (section) / Register / Cancel Registration / Leave Waitlist / Accept / Decline / Ask Tara for approval first. / Registration opens {Thu, Dec 31, 8:00 AM} / Registration has closed for this clinic. | app and members' site, a child's page | Each of the child's Elite days, the adult clinic's words |
