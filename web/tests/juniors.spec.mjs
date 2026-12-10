@@ -365,6 +365,30 @@ test.describe("Tara's programs", () => {
       await db.del("junior_programs?name=eq.Spec%20Program");
     }
   });
+
+  // Tara, 2026-12-10: "allow user to minimize the box. So if I don't want to
+  // see the 20 kids I approved, I have the option to just minimize."
+  test("each Juniors box folds under its heading, stays folded after a reload, and opens again", async ({ page }) => {
+    await signInAdmin(page);
+    await page.getByRole("tab", { name: "Juniors" }).click();
+    const fold = page.getByRole("button", { name: "Program approvals" });
+    const box = page.locator("#jr-approvals");
+    await expect(fold).toHaveAttribute("aria-expanded", "true");
+    await expect(box).toBeVisible();
+    await fold.click();
+    await expect(fold).toHaveAttribute("aria-expanded", "false");
+    await expect(box).toBeHidden();
+    // Only that box: the next one is still open.
+    await expect(page.locator("#jr-query")).toBeVisible();
+    await page.reload();
+    await page.getByRole("tab", { name: "Juniors" }).click();
+    await expect(box).toBeHidden();
+    await page.getByRole("button", { name: "Program approvals" }).click();
+    await expect(box).toBeVisible();
+    await page.reload();
+    await page.getByRole("tab", { name: "Juniors" }).click();
+    await expect(box).toBeVisible();
+  });
 });
 
 test.describe("children on the Players tab", () => {
