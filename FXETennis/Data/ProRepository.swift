@@ -40,6 +40,47 @@ enum ProRepository {
         try await supabase.rpc("pro_junior_week").execute().value
     }
 
+    /// The children a pro can pick for a walk-in, two letters or more.
+    static func walkinChildren(_ query: String) async throws -> [ProWalkinChild] {
+        struct P: Encodable { let p_query: String }
+        return try await supabase.rpc("pro_walkin_children", params: P(p_query: query)).execute().value
+    }
+
+    /// A walk-in on today's class: a child in the app by id, or one typed in
+    /// (spec 05, 20261210000005). Every key is sent, nil as null: PostgREST
+    /// picks the function by argument names.
+    static func addWalkin(session: UUID, classDate: String, child: UUID?, first: String?, last: String?,
+                          parent: String?, phone: String?, note: String?) async throws {
+        struct P: Encodable {
+            let p_session: UUID, p_date: String
+            let p_child: UUID?, p_child_first: String?, p_child_last: String?
+            let p_parent_name: String?, p_parent_phone: String?, p_note: String?
+            enum CodingKeys: String, CodingKey {
+                case p_session, p_date, p_child, p_child_first, p_child_last, p_parent_name, p_parent_phone, p_note
+            }
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(p_session, forKey: .p_session)
+                try c.encode(p_date, forKey: .p_date)
+                try c.encode(p_child, forKey: .p_child)
+                try c.encode(p_child_first, forKey: .p_child_first)
+                try c.encode(p_child_last, forKey: .p_child_last)
+                try c.encode(p_parent_name, forKey: .p_parent_name)
+                try c.encode(p_parent_phone, forKey: .p_parent_phone)
+                try c.encode(p_note, forKey: .p_note)
+            }
+        }
+        let clean: (String?) -> String? = { v in
+            let t = v?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return t.isEmpty ? nil : t
+        }
+        try await supabase
+            .rpc("pro_add_walkin", params: P(p_session: session, p_date: classDate, p_child: child,
+                                             p_child_first: clean(first), p_child_last: clean(last),
+                                             p_parent_name: clean(parent), p_parent_phone: clean(phone), p_note: clean(note)))
+            .execute()
+    }
+
     /// Came / No-show on a juniors class: a session child by signup and date,
     /// or an approved drop-in by its id. Today's class once started only.
     static func setJuniorNoShow(_ child: ProJuniorChild, classDate: String, noShow: Bool) async throws {

@@ -45,7 +45,7 @@ declare
   ROB   constant uuid := '44444444-4444-4444-4444-444444444444';
   CASEY constant uuid := '77777777-7777-7777-7777-777777777777';
   orange uuid;
-  ava uuid; eli uuid; cal uuid; zoe uuid;
+  ava uuid; eli uuid; cal uuid; zoe uuid; dee uuid; old uuid; twin1 uuid; twin2 uuid;
   today date; dob date;
   s_now uuid; s_tom uuid;
   w_eli uuid; w_zoe uuid; w_max uuid; w_rem uuid; d uuid;
@@ -86,8 +86,20 @@ begin
   -- started class takes no request).
   perform pg_temp.as_user(ROB);
   perform public.junior_request_dropins(s_now, cal, array[today + 7]);
+  select id into dee from public.add_my_child('Dee', 'Walk', dob);
+  perform public.accept_child_waiver(dee, 'p3-walkin', 'Rob Probe');
+  perform public.junior_request_dropins(s_now, dee, array[today + 7]);
+  select id into old from public.add_my_child('Old', 'Walk', (today - interval '15 years 1 month')::date);
+  select id into twin2 from public.add_my_child('Sam', 'Twin', dob);
+  perform pg_temp.as_user(MARIA);
+  select id into twin1 from public.add_my_child('Sam', 'Twin', dob);
   perform pg_temp.as_user(null);
-  update public.junior_dropins set class_date = today where player_id = cal and session_id = s_now;
+  update public.junior_dropins set class_date = today where player_id in (cal, dee) and session_id = s_now;
+  -- Tara approves Dee's and declines Old's (data: a started class takes no
+  -- request, and Old is outside Orange Dot's ages for a parent).
+  update public.junior_dropins set status = 'approved', decided_at = now(), decided_by = TARA where player_id = dee;
+  insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents, decided_at, decided_by)
+  values (s_now, twin2, ROB, today, 'declined', false, 2500, now(), TARA);
 
   -- ------------------------------------------------------------ k1-k4
   perform pg_temp.as_user(CASEY);
@@ -150,15 +162,22 @@ begin
     pg_temp.try(format('select public.admin_link_walkin(%L, %L)', w_zoe, zoe)));
   select count(*) into n from public.junior_dropins x where x.player_id = zoe and x.session_id = s_now;
   insert into _probe_result values ('k11b_still_one_dropin', '1', n::text);
-  -- A walk-in typed by hand for a child who already has today's drop-in:
-  -- the link reuses it.
+  -- A walk-in typed by hand for a child who already has today's approved
+  -- drop-in (Dee, asked by her parent): the link reuses it.
   perform pg_temp.as_user(CASEY);
-  w_max := public.pro_add_walkin(s_now, today, null, 'Max', 'Typed', 'Maria Alvarez', '704-555-0101');
+  w_max := public.pro_add_walkin(s_now, today, null, 'Dee', 'Typed', 'Rob Delgado', '704-555-0103');
   perform pg_temp.as_user(TARA);
-  d := public.admin_link_walkin(w_max, eli);
-  select count(*) || '|' || bool_and(x.id = d) into v
-    from public.junior_dropins x where x.player_id = eli and x.session_id = s_now and x.class_date = today;
-  insert into _probe_result values ('k12_link_reuses_the_childs_dropin', '1|true', v);
+  d := public.admin_link_walkin(w_max, dee);
+  select count(*) || '|' || bool_and(x.id = d) || '|' || min(x.price_cents) into v
+    from public.junior_dropins x where x.player_id = dee and x.session_id = s_now and x.class_date = today;
+  insert into _probe_result values ('k12_link_reuses_the_childs_dropin', '1|true|2500', v);
+  -- A typed walk-in for a child already walked in today (Eli): one record a
+  -- child, so the link is refused and Tara removes the extra.
+  perform pg_temp.as_user(CASEY);
+  w_max := public.pro_add_walkin(s_now, today, null, 'Eli', 'Again', 'Maria Alvarez', '704-555-0101');
+  perform pg_temp.as_user(TARA);
+  insert into _probe_result values ('k12b_link_to_a_child_already_on_the_class', 'walkin_already_added',
+    pg_temp.try(format('select public.admin_link_walkin(%L, %L)', w_max, eli)));
   -- Removal: off her list, the row kept.
   perform pg_temp.as_user(CASEY);
   w_rem := public.pro_add_walkin(s_now, today, null, 'Rem', 'Mistake', 'Pat', '1');
@@ -169,6 +188,30 @@ begin
   insert into _probe_result values ('k13_removed_off_the_list_and_kept', '0|1', v);
   insert into _probe_result values ('k13b_a_linked_one_is_not_removed', 'walkin_not_found',
     pg_temp.try(format('select public.admin_remove_walkin(%L)', w_zoe)));
+
+  -- ------------------------------------------------------------ k19-k21
+  -- A pro does not overrule Tara: a child she declined for today (Sam on
+  -- Rob's account) is refused (question 195, default) and nothing is made.
+  perform pg_temp.as_user(CASEY);
+  insert into _probe_result values ('k19_declined_today_is_hers', 'dropin_declined',
+    pg_temp.try(format('select public.pro_add_walkin(%L, %L, %L)', s_now, today, twin2)));
+  select count(*) into n from public.junior_dropins x where x.player_id = twin2 and x.status = 'approved';
+  insert into _probe_result values ('k19b_nothing_made', '0', n::text);
+  -- A child outside the program's ages is Tara's alone to add (decision 0065).
+  insert into _probe_result values ('k20_outside_the_ages_is_hers', 'age_out_of_range',
+    pg_temp.try(format('select public.pro_add_walkin(%L, %L, %L)', s_now, today, old)));
+  perform pg_temp.as_user(TARA);
+  perform public.pro_add_walkin(s_now, today, old);
+  select count(*) into n from public.junior_dropins x where x.player_id = old and x.status = 'approved';
+  insert into _probe_result values ('k20b_tara_may', '1', n::text);
+  -- Two different children with one name each get their own walk-in.
+  perform pg_temp.as_user(CASEY);
+  perform public.pro_add_walkin(s_now, today, twin1);
+  perform pg_temp.as_user(TARA);
+  perform public.pro_add_walkin(s_now, today, twin2);
+  select count(*) into n from public.junior_walkins w
+   where w.session_id = s_now and w.player_id in (twin1, twin2) and w.removed_at is null;
+  insert into _probe_result values ('k21_same_name_two_children', '2', n::text);
 
   -- ------------------------------------------------------------ k14-
   perform pg_temp.as_user(CASEY);

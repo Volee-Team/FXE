@@ -20,7 +20,10 @@
 --    is (family_is_member, the session's drop-in prices); a drop-in the
 --    parent had already asked for that day is approved rather than doubled.
 --    Capacity never blocks staff (decision 4). Pros never set a price: the
---    session's own is used.
+--    session's own is used. A pro does not overrule Tara: a child she
+--    declined for that date is refused (question 195), and a child outside
+--    the program's ages is hers alone to add (decision 0065, the
+--    guard_junior_age trigger).
 -- 3. pro_walkin_children(): the children a pro may pick from, by name.
 -- 4. admin_junior_walkins() / admin_link_walkin() / admin_remove_walkin():
 --    Tara's Action Needed card, "Payment follow-up needed".
@@ -57,7 +60,12 @@ create table public.junior_walkins (
 -- new child twice to one class.
 create unique index junior_walkins_one_live_name
   on public.junior_walkins (session_id, class_date, lower(child_first_name), lower(child_last_name))
-  where removed_at is null;
+  where player_id is null and removed_at is null;
+-- A known child once per class, by the child, not the name: two children
+-- may share one (the sql-auditor, 2026-12-10).
+create unique index junior_walkins_one_live_child
+  on public.junior_walkins (session_id, class_date, player_id)
+  where player_id is not null and removed_at is null;
 create index junior_walkins_waiting on public.junior_walkins (added_at) where player_id is null and removed_at is null;
 alter table public.junior_walkins enable row level security;
 -- No client reads or writes it: the functions below are the only doors
@@ -89,24 +97,44 @@ begin
     return null;
   end if;
   select * into j from public.junior_sessions where id = p_session;
-  select x.id into v_id from public.junior_dropins x
-   where x.session_id = p_session and x.player_id = p_child and x.class_date = p_date
-     and x.status in ('approved', 'requested')
-   for update;
-  if found then
-    update public.junior_dropins x
-       set status = 'approved', decided_at = now(), decided_by = auth.uid()
-     where x.id = v_id and x.status = 'requested';
-    return v_id;
+  -- Tara said no to this child on this date: a pro does not overrule her
+  -- (the sql-auditor, 2026-12-10; question 195). Tara herself may.
+  if not public.is_admin() and exists (
+       select 1 from public.junior_dropins x
+        where x.session_id = p_session and x.player_id = p_child and x.class_date = p_date
+          and x.status = 'declined')
+     and not exists (
+       select 1 from public.junior_dropins x
+        where x.session_id = p_session and x.player_id = p_child and x.class_date = p_date
+          and x.status in ('approved', 'requested')) then
+    raise exception 'dropin_declined' using errcode = 'P0001';
   end if;
   m := public.family_is_member(c.account_id);
-  insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member,
-                                     price_cents, decided_at, decided_by)
-  values (p_session, p_child, c.account_id, p_date, 'approved', m,
-          case when m then j.dropin_member_price_cents else j.dropin_nonmember_price_cents end,
-          now(), auth.uid())
-  returning id into v_id;
-  return v_id;
+  -- Twice at most: a second pro (or a parent's request) can take the one
+  -- live row between the look and the insert; the second pass finds it.
+  for i in 1..2 loop
+    select x.id into v_id from public.junior_dropins x
+     where x.session_id = p_session and x.player_id = p_child and x.class_date = p_date
+       and x.status in ('approved', 'requested')
+     for update;
+    if found then
+      update public.junior_dropins x
+         set status = 'approved', decided_at = now(), decided_by = auth.uid()
+       where x.id = v_id and x.status = 'requested';
+      return v_id;
+    end if;
+    insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member,
+                                       price_cents, decided_at, decided_by)
+    values (p_session, p_child, c.account_id, p_date, 'approved', m,
+            case when m then j.dropin_member_price_cents else j.dropin_nonmember_price_cents end,
+            now(), auth.uid())
+    on conflict (session_id, player_id, class_date) where status in ('requested', 'approved') do nothing
+    returning id into v_id;
+    if v_id is not null then
+      return v_id;
+    end if;
+  end loop;
+  raise exception 'try_again' using errcode = 'P0001';
 end;
 $$;
 
@@ -153,13 +181,12 @@ begin
     insert into public.junior_walkins (session_id, class_date, player_id, dropin_id,
                                        child_first_name, child_last_name, note, added_by, linked_by, linked_at)
     values (p_session, p_date, p_child, v_dropin, c.first_name, c.last_name, v_note, auth.uid(), auth.uid(), now())
-    on conflict (session_id, class_date, lower(child_first_name), lower(child_last_name)) where removed_at is null
+    on conflict (session_id, class_date, player_id) where player_id is not null and removed_at is null
       do nothing
     returning id into v_id;
     if v_id is null then
       select w.id into v_id from public.junior_walkins w
-       where w.session_id = p_session and w.class_date = p_date and w.removed_at is null
-         and lower(w.child_first_name) = lower(c.first_name) and lower(w.child_last_name) = lower(c.last_name);
+       where w.session_id = p_session and w.class_date = p_date and w.player_id = p_child and w.removed_at is null;
     end if;
     return v_id;
   end if;
@@ -179,7 +206,8 @@ begin
   insert into public.junior_walkins (session_id, class_date, child_first_name, child_last_name,
                                      parent_name, parent_phone, note, added_by)
   values (p_session, p_date, v_first, v_last, v_parent, v_phone, v_note, auth.uid())
-  on conflict (session_id, class_date, lower(child_first_name), lower(child_last_name)) where removed_at is null
+  on conflict (session_id, class_date, lower(child_first_name), lower(child_last_name))
+    where player_id is null and removed_at is null
     do nothing
   returning id into v_id;
   if v_id is null then
@@ -260,6 +288,11 @@ begin
     raise exception 'walkin_already_linked' using errcode = 'P0001';
   end if;
   perform 1 from public.junior_sessions j where j.id = w.session_id for share;
+  if exists (select 1 from public.junior_walkins x
+              where x.session_id = w.session_id and x.class_date = w.class_date
+                and x.player_id = p_child and x.removed_at is null) then
+    raise exception 'walkin_already_added' using errcode = 'P0001';
+  end if;
   v_dropin := public.junior_walkin_dropin(w.session_id, w.class_date, p_child);
   update public.junior_walkins
      set player_id = p_child, dropin_id = v_dropin, linked_by = auth.uid(), linked_at = now()

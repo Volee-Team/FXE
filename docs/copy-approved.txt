@@ -9,6 +9,7 @@ Accept
 Action Needed
 Active
 Add
+Add Walk-In
 Add a Child
 Add a card
 Add a card on your Profile to register.
@@ -70,6 +71,8 @@ Check the dates, times and prices.
 Check this charge in Stripe.
 Check your email for a reset link. It can take a few minutes.
 Checking your reset link…
+Child's first name
+Child's last name
 Children's privacy
 Choose a new password
 Choose a player
@@ -206,6 +209,7 @@ Length must be more than 0 minutes.
 Let's Play.
 Level requests
 Link label
+Link to child
 Loading
 Manage
 Manage payments in Stripe
@@ -285,6 +289,7 @@ Not available yet.
 Not charged yet
 Not late yet.
 Not signed yet
+Note
 Note (optional)
 Note for Tara (optional)
 Notifications
@@ -303,6 +308,8 @@ Open FXE Tennis and sign in first.
 Open for Registration
 Order in the list
 Our hosting provider stores the Services' data on servers in the United States.
+Parent's name
+Parent's phone
 Parents see each program's name, ages and description.
 Participant Acknowledgment
 Password
@@ -515,6 +522,7 @@ Waiver needed
 Waiver not available yet
 Waiver not signed
 Waiver signed
+Walk-ins: payment follow-up needed
 We collect only the information necessary to provide and improve our Services. This includes your name, email address, phone number, your self-reported club membership status, your tennis rating, an optional note to your coach, and the record of the clinics you register for, attend, cancel, or miss. When you sign the waiver, we keep the name you type, your email address, when you signed and the app version you signed with. When you give permission for your card to be charged, we keep a record of that permission and when you gave it. If you leave a note for Tara when you register, it is kept with that registration and only Tara can read it. If you add a payment card, the card is collected and stored by our payment processor, Stripe; we store only the card's brand and last four digits. If you allow notifications, we store the device token that lets us send them. We do not collect your location. If you add a child to your account, we collect the child's first and last name and date of birth, which you give us as their parent or guardian, and the record of the programs you sign them up for. If you ask Tara to approve your child for a program, the note you write about your child's tennis background is kept with that request and only Tara can read it. When you sign the junior waiver for a child, we keep the child's name and date of birth, the name you type, your email address, when you signed and the app version you signed with.
 We have obtained your consent.
 We may share aggregated, non-identifiable information with others without further notice to you, such as the total number of people who registered for clinics in a specific month.

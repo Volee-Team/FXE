@@ -1,4 +1,4 @@
-# 2026-12-10: walk-ins, the server and Tara's laptop
+# 2026-12-10: walk-ins, the server, Tara's laptop and the pros' app
 
 Juniors phase 3, part 2. Tara's spec, section 05 ("Add Walk-In ... New
 walk-ins go to Tara's Action Needed list as Payment follow-up needed ... Link
@@ -19,4 +19,17 @@ child is a drop-in at the drop-in price; a new one waits for Tara's link.
   each: the price, a second link, the pro's week, a signed-up child's drop-in)
   and a browser test on Action Needed (red with the Link call taken out).
   `grants_are_explicit` names the new internal helper.
-- Not yet: the pros' Add Walk-In in the app, next.
+- The sql-auditor (no critical or high): two pros adding one child at once
+  now retry instead of raising; a pro cannot overrule Tara's decline for that
+  date (question 195, default) or add a child outside the program's ages
+  (decision 0065); a known child is deduplicated by the child, not the name.
+  Probe rows k12b and k19 to k21; the probe is now 35 checks, red on each.
+  Not race-tested by a script: the retry is ON CONFLICT DO NOTHING, which
+  waits for the other transaction.
+- The pros' app: Add Walk-In under today's juniors classes (`ProWalkInSheet`):
+  a child in the app by name, or typed with the parent and a phone; the walk-in
+  shows on the class as Walk-In with the parent's phone; Came / No-show stays
+  on Session and Drop-In. `ProJuniorsTests` (10 of 10, red on the walk-in
+  kind) and `ProFlowUITests.testProAddsAWalkIn`, run on the simulator against
+  the local stack; its three screenshots were read back, and the sheet's
+  title moved to the navy bar after the first run showed it white on white.
