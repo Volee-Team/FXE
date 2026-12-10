@@ -34,6 +34,38 @@ enum ProRepository {
         try await supabase.rpc("pro_week").execute().value
     }
 
+    /// The juniors classes today and the six days after (pro_junior_week,
+    /// decision 0068): each child with age, parent and phone.
+    static func juniorWeek() async throws -> [ProJuniorRow] {
+        try await supabase.rpc("pro_junior_week").execute().value
+    }
+
+    /// Came / No-show on a juniors class: a session child by signup and date,
+    /// or an approved drop-in by its id. Today's class once started only.
+    static func setJuniorNoShow(_ child: ProJuniorChild, classDate: String, noShow: Bool) async throws {
+        struct P: Encodable {
+            let p_signup: UUID?
+            let p_dropin: UUID?
+            let p_date: String
+            let p_no_show: Bool
+            enum CodingKeys: String, CodingKey { case p_signup, p_dropin, p_date, p_no_show }
+            // Explicit nulls: PostgREST picks the function by argument names.
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                if let v = p_signup { try c.encode(v, forKey: .p_signup) } else { try c.encodeNil(forKey: .p_signup) }
+                if let v = p_dropin { try c.encode(v, forKey: .p_dropin) } else { try c.encodeNil(forKey: .p_dropin) }
+                try c.encode(p_date, forKey: .p_date)
+                try c.encode(p_no_show, forKey: .p_no_show)
+            }
+        }
+        let session = child.kind == .session
+        try await supabase
+            .rpc("pro_set_junior_no_show",
+                 params: P(p_signup: session ? child.id : nil, p_dropin: session ? nil : child.id,
+                           p_date: classDate, p_no_show: noShow))
+            .execute()
+    }
+
     /// Court 1 to 5, or none, on a You're In! row of one of the week's
     /// clinics. Returns nothing, like the two marks below.
     static func assignCourt(registration: UUID, court: Int?) async throws {

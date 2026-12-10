@@ -60,10 +60,10 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 112 migrations on `main` (`ls supabase/migrations`), the newest `20261209000001_elite_copy_week.sql`; every one but the newest on hosted on 2026-12-09, the newest pushed with J8. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 113 migrations on `main` (`ls supabase/migrations`), the newest `20261210000001_pros_juniors_week.sql`; every one but the two newest on hosted on 2026-12-09, `20261209000001` pushed with J8 and `20261210000001` with decision 0068. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 80 SQL probes and 29 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
+| Probe suite: 81 SQL probes and 29 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -212,7 +212,9 @@ FXETennis/
 │   │                            number it is in words, and the sms:/tel: links (pure, unit-tested)
 │   ├── ProRepository.swift      a pro's calls (decision 0025): pro_week (the week, 20261107000002;
 │   │                            pro_today stays for 1.0.x), pro_assign_court, pro_set_no_show,
-│   │                            pro_mark_late_cancel; the writes return nothing
+│   │                            pro_mark_late_cancel; the writes return nothing; the juniors week
+│   │                            (pro_junior_week) and its Came / No-show (pro_set_junior_no_show,
+│   │                            decision 0068)
 │   └── RequestFailure.swift     what a request met, by URLError code, HTTP status or Postgres code:
 │                                unreachable / rate limited / cancelled / an answer; a PostgrestError
 │                                with no code is the gateway, so unreachable (unit-tested)
@@ -236,6 +238,9 @@ FXETennis/
 │   ├── PlayerHistory.swift      decision 0027: admin_player_history's row and its line, "12 played ·
 │   │                            1 no-show · 2 late cancels" or "New", for the Pool rows and the
 │   │                            player page (pure, unit-tested)
+│   ├── ProJuniors.swift         a pro's juniors rows, pro_junior_week()'s columns one for one; grouped
+│   │                            into classes, children coming apart from Requested and Canceled;
+│   │                            Came / No-show on today's class once started (pure, unit-tested)
 │   ├── ProToday.swift           a pro's rows, pro_today()'s columns one for one; grouped into
 │   │                            clinics in court order and New York days ("Today", "Tomorrow",
 │   │                            "Wednesday, Nov 11"); when Late cancel is offered; the server's
@@ -375,7 +380,9 @@ FXETennis/
     │                            "Already on this clinic" marked, the clinic-full question first
     └── ProTodayView.swift       a pro's Manage tab (decision 0025; named Today until 2026-11-07): the
                                  week's clinics by day (pro_week), who is You're In!, a court menu on
-                                 every row (pro_assign_court), Came / No-show and Late cancel on
+                                 every row (pro_assign_court), each juniors class with its children,
+                                 ages, Session or Drop-In and parents' phones (pro_junior_week,
+                                 decision 0068), Came / No-show and Late cancel on
                                  today's only (Tara's alert without "The fee applies."), and a
                                  Rounds on a 105, which the pro sets (admin_set_round_court and
                                  clinic_round_people, decision 0056; read-only under 0054); nothing else
@@ -540,6 +547,7 @@ future code path can demote Tara or promote anyone to admin
 | `junior_session_skips` | Decision 0063: Tara's days off in a session; a class date is a date in the range, on the weekday, not a day off (`junior_session_dates`). Taken back by `removed_at`, never deleted. |
 | `junior_session_signups` | Decision 0063: a child in a whole session (`in` / `canceled`), the account that booked and pays, the price and membership snapshot at sign-up (`price_set_by_admin` when Tara set it), `paid_at` from the ledger. One live sign-up per child and session (`junior_session_signups_one_live`). |
 | `junior_session_absences` | Decision 0063: Can't Attend, one row per sign-up and class date; informational, no refund. |
+| `junior_session_no_shows` | Decision 0068: a session child a pro marked No-show on one class date (no row means Came), who and when. No client grant; written only by `pro_set_junior_no_show`, read by `pro_junior_week`. |
 | `junior_dropins` | Decision 0063: one requested class date (`requested` / `approved` / `declined` / `canceled`), the price shown when the parent asked, `no_show`, `paid_at`. One live request per child, session and date (`junior_dropins_one_live`). Pending requests hold no place. |
 | `payments` | The money ledger (decision 0009): one row per clinic fee, late cancel, no show or refund, with Stripe ids and a status only the edge functions or admin RPCs change. On a decline, `failure_reason` is Stripe's sentence and `failure_code` its machine code (`decline_code`, else `code`: `insufficient_funds`, `expired_card`, ..., 20260926000010), both written only by the Stripe edge functions. `livemode` is Stripe's own flag for the row's PaymentIntent or Refund (20260927200001): false (test mode) is never money, so the board report skips it and it never moves the Paid flag; since 20260927300001 it also stops counting as a charge anywhere once the club has switched to live (`payment_is_real`), and the one-charge unique indexes skip it. `first_attempted_at` (20260927300003) is stamped by `stripe-charge` at a row's first claim and measures the retry window; no client role can read or write it, so players read their own rows through a column-level SELECT of every other column. Chargebacks (20260928200001): `stripe_dispute_id`, `dispute_status` (Stripe's word), `dispute_reason`, `dispute_amount_cents` (what the bank disputes), `dispute_withdrawn_cents` (what Stripe actually took from the balance for it, from the dispute's balance transactions: nothing for an inquiry, a won dispute, or a charge already refunded), `disputed_at`, `dispute_due_by` (Stripe's respond-by) and `dispute_event_at` (the event that last wrote them), written only by `stripe-webhook` through `stripe_record_dispute`; not in the column list, so no client reads them, not even the payer (who can see `updated_at` move); a check constraint refuses a status without its id, amounts and event time. One dispute per payment. `resolved_at` and `resolved_by` (20260928700001): Tara's Resolved on a declined charge, written only by `admin_resolve_decline`, not in the column list; an update that writes only these (or nothing at all) keeps `updated_at`, which is when the charge failed. Since 20261203000002 (decision 0063) a row has exactly one parent: `registration_id` (now nullable), `junior_signup_id` (kind `session_fee`) or `junior_dropin_id` (kind `dropin_fee`), with one live fee each (`payments_one_live_session_fee`, `payments_one_live_dropin_fee`); a refund takes its charge's parent by trigger, and a live success or full refund sets the junior row's `paid_at`. Junior fees are not in `payments_ledger`, `money_rows` or the board report, which read through `registrations`. |
 | `message_templates` | Tara's saved messages (decision 0030): her own text, trimmed at its two ends, 1 to 1000 characters, `archived_at` for Remove. One live copy of any text, by a unique index on `md5(body)` over live rows. RLS on, no policy, no client privilege; reached only through the three `admin_*message_template*` RPCs. Nothing seeds it and nothing writes to it but her. |
@@ -575,7 +583,9 @@ always `auth.uid()`; `devices` stays client-unreadable), `current_waiver` / `wai
 message board: every audience but Unpaid and one player, sent since the
 clinic was published, never a juniors clinic (decision 0061), newest first,
 as id, body, sent_at and photo_paths; one rule with the photo check,
-`pro_board_messages()`, internal), `pro_week` (pro_today's columns exactly, for today and the
+`pro_board_messages()`, internal), `pro_junior_week` and `pro_set_junior_no_show` (decision 0068:
+the juniors classes of the week with each child's age, kind, absence and parent's phone, and
+Came / No-show on today's started class; no money), `pro_week` (pro_today's columns exactly, for today and the
 six New York days after it) and `pro_assign_court` (court 1 and up or none,
 on a You're In! row of one of those clinics; returns nothing; every refusal
 reads `not_this_week`, so a pro learns nothing about other rows), `pro_today`
@@ -926,7 +936,7 @@ revealing the same summary text the page's Copy my answers produces.
 
 ## 9. Testing and CI
 
-**SQL probes** in `tests/sql/`, 80 SQL probes, each printing PASS/FAIL rows,
+**SQL probes** in `tests/sql/`, 81 SQL probes, each printing PASS/FAIL rows,
 plus 29 shell probes that race transactions or call the API. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 Every migration that adds a rule adds a probe that is **red first**.
@@ -985,6 +995,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `clinic_guests` | Decision 0052, from the rule: only Tara adds, lists, courts and removes a guest (a player and a pro are refused; nobody reads the table); both names needed, trimmed; never on a canceled clinic; a guest notifies nobody and is not a registration; a guest takes the spot (a member in the window waits, a late request is `clinic_full`), and once removed the row is kept and the spot is free again; `clinic_taken` is internal. |
 | `clinic_price_and_rain` | Decision 0053, from the rule: a new rate reprices the unpaid, uncharged registrations (In, Waitlist, a no-show, a late cancel) and never the Paid or charged ones; the same rate again moves nothing; rain half halves those In who came and shows on `clinics_admin`, while a no-show and a late cancel pay in full; marked a no-show while raining goes back to full and unmarked is half again; added while raining owes half; a new rate while raining stays half ($23 to $11.50); off puts the full rate back; a zero rate is refused and moves nothing; a player and a pro are refused; the reprice is internal. |
 | `tara_items_0054` | Decision 0054, from her words: a same-day decline is removed and not counted as her cancel, a decline days ahead still waits; invited while full accepts, invited with room is refused once a guest fills it and accepts once a spot opens, every path into Response Needed is stamped, Tara still adds past the cap; one player's price survives a rate change, the rain half and the rain trigger, is put back with null, and is refused on Paid, charged, a plain cancel, $0 and over $1,000, and to a player or a pro; rounds only on a 105, from You're In! and guests, one place per round, a pro reads the week's and (since decision 0056) writes them, a player reads nothing, someone who left is marked gone |
+| `pros_juniors_week` | Decision 0068 (20261210000001), from Tara's spec 05: a pro's `pro_junior_week` lists each session class today to six days out and never the seventh (an exact row count, since the harness passes any actual containing a lettered expected), every child with age, Session, Drop-In, Requested or Canceled, never a declined date, a Can't Attend as absent, and the parent's name and phone; a parent and Tara (no pro) are refused; `pro_set_junior_no_show` marks and unmarks a session child on today's started class with one row by the pro, refuses another day, a date that is no class, a class not started and both or neither ids, writing nothing; on a drop-in, approved only, and a charged one is `clinic_locked`; a parent cannot mark; no client role reads or writes the table. 24 checks; nine single-rule mutations each red |
 | `pro_rounds` | Decision 0056 (20261111000002), from Tara's words: a pro sets a court of a 105's round in the week and the rounds read it back to the pro and to Tara, a move is a move; a 105 eight days out, a draft and an id that is no clinic are each `not_this_week` with nothing written; a player is refused with nothing written; Tara still sets rounds, past the week too, and a non-105 is `not_105` for her and a pro; `clinic_round_people` lists You're In! and live guests by last name (not the Waitlist, not a removed guest) with the ids a court takes, to Tara and a pro in the week only, a player refused; names only; anon executes neither |
 | `membership_reprice` | 20261111000001: Tara changing a membership moves the player's registrations not yet charged to the new price (You're In!, Waitlist, a late cancel, the rain half), and leaves Paid, charged, a plain cancel and a canceled clinic alone; a typed price keeps its amount; both ways; a player is refused and the helper is internal |
 | `move_in_cancel_race` | Tara's Move In racing her own cancel of the clinic: the player does not end in You're In! and no "You're all set" is written. Red with the clinic's FOR SHARE removed |
@@ -1039,7 +1050,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `public_open_backfill.sh` | 20261101000001's backfill (decision 0046), run for real: three planted clinics, the migration file applied over them in one rolled-back transaction. A future week on the old Friday 08:00 moves to noon with its member open unchanged; a hand-set time and a week already open stay (each guard shown red by a copy of the migration without it, 2026-11-01) |
 | `beginner_backfill.sh` | 20261106000001's rewrite of existing clinics (decision 0049), run for real: two planted clinics carrying the old value, the migration file applied over them in one rolled-back transaction; the beginner row loses its minimum, the 3.0+ row keeps it, and neither row's published date or price moves |
 
-**Swift**: 412 unit tests (`FXETennisTests`: price formatting, per-viewer
+**Swift**: 420 unit tests (`FXETennisTests`: price formatting, per-viewer
 pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Player Pool's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day); since 2026-12-02 juniors sessions for parents (`JuniorSessionsTests`: both RPCs' rows with nulls and absent fields, the one action a session shows at hand-pinned moments, drop-in and Can't Attend dates, the family's bookings, the site's words on a phone outside New York, every refusal's line, Tara's juniors card sentence)) and 42
 XCUITests: 9 player flows
 (`PlayerFlowUITests`: sign in / browse / register, undo, sign-up end to end,

@@ -174,7 +174,9 @@ pro_assign_court	{"p_court":1,"p_registration":"00000000-0000-0000-0000-00000000
 pro_board_messages	{}
 pro_clinic_locked	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 pro_clinic_messages	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
+pro_junior_week	{}
 pro_mark_late_cancel	{"p_note":"x","p_registration":"00000000-0000-0000-0000-000000000000"}
+pro_set_junior_no_show	{"p_date":"2026-01-01","p_dropin":"00000000-0000-0000-0000-000000000000","p_no_show":false,"p_signup":"00000000-0000-0000-0000-000000000000"}
 pro_set_no_show	{"p_no_show":false,"p_registration":"00000000-0000-0000-0000-000000000000"}
 pro_today	{}
 pro_week	{}

@@ -1,0 +1,25 @@
+# 2026-12-09: Pros see the juniors (decision 0068)
+
+Juniors phase 3, part 1, for the first class the week of 2027-01-04.
+
+- **Server** (`20261210000001_pros_juniors_week.sql`): `pro_junior_week()`
+  lists each session class today to six days out, every child with age,
+  Session or Drop-In, Can't Attend, and the parent's name and phone, with
+  Requested and Canceled drop-ins apart and declined dates left out.
+  `pro_set_junior_no_show()` marks Came / No-show on today's class once it
+  has started: a session child in the new `junior_session_no_shows` (no
+  client grant), a drop-in in `junior_dropins.no_show`; a charged drop-in is
+  `clinic_locked`. Pros see no money.
+- **iPhone**: the pro's Manage tab shows each class under its day, with Text
+  and Call for the parent and the Came / No-show toggle on today's.
+  `ProJuniors.swift`, 8 unit tests.
+- **Probe** `pros_juniors_week`, 24 checks; nine single-rule mutations each
+  red. The first run of the week rule stayed green with an eighth day added:
+  the harness passes any actual that contains a lettered expected, so extra
+  rows after the expected text passed. An exact row count now pins it.
+  `pro_role` r4 caught the two new functions missing from its list of
+  functions allowed to ask `is_pro()`, as it is meant to.
+- **Verified** on the simulator as the seeded pro: the class, both
+  children, both marks, and the undo, each read back from the database.
+- **Split off**: Elite-day children for pros (J10), because five guards
+  hide them and must move together.
