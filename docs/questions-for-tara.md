@@ -837,6 +837,9 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 **194. Walk-ins: when a pro adds a child who is already in the app, it shows up for you as a drop-in at the drop-in price and you charge it like any drop-in. A child not in the app goes on your Action Needed until the parent signs up; you then link it to the child and it becomes a drop-in. OK?**
 *Default: yes. Status: answered 2026-12-10 by John: "yes", the default.*
 
+**195. If you decline a child's drop-in for a day and they show up anyway, should a pro be able to add them as a walk-in, or should that stay your call?**
+*Default: your call; a pro is told "Tara declined this child's drop-in today." and you can still add them yourself (20261210000005, the sql-auditor's finding). Status: open, added 2026-12-10.*
+
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
 **171. Christmas week: registration for the week of Sunday 12-27 would open Thursday 12-24 at 8:00 AM (members) and Friday 12-25 at noon (everyone else). Keep those, or move them?**
