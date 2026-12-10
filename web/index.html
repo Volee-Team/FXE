@@ -249,6 +249,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
       <div class="row">
         <span class="grow"></span>
         <label class="muted" style="white-space:nowrap;display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="js-show-canceled" style="width:auto;margin:0"> Include canceled</label>
+        <button class="small" id="new-elite-day">New Elite day</button>
         <button class="small primary" id="js-new">New session</button>
       </div>
       <div id="js-list" style="margin-top:10px"><p class="muted">Loading…</p></div>
@@ -2200,11 +2201,13 @@ async function showNoteEdited(playerId) {
   el.textContent = data ? `Edited ${fmtDate(data)}.` : "";
 }
 
-async function openEdit(id) {
+// `elite`: New Elite day on the Juniors tab (John, 2026-12-10), the same form
+// with Juniors and the Elite program already chosen.
+async function openEdit(id, { elite = false } = {}) {
   editingId = id || null;
   openedAsNew = !id;
   note($("edit-msg"), "");
-  $("edit-title").textContent = id ? "Edit clinic" : "New clinic";
+  $("edit-title").textContent = id ? "Edit clinic" : elite ? "New Elite day" : "New clinic";
   // Templates only make sense when CREATING: prefilling over an existing
   // clinic would silently overwrite fields Tara already set.
   $("template-row").classList.toggle("hide", !!id);
@@ -2222,6 +2225,10 @@ async function openEdit(id) {
     $("edit-form").reset(); $("f-duration").value = 60; $("f-capacity").value = 8;
   }
   await loadProgramChoices(id ? clinicProgram[id]?.id : null);
+  if (elite) {
+    $("f-audience").value = "juniors";
+    $("f-program").value = juniorPrograms.find(g => g.name === "Elite")?.id || "";
+  }
   showProgramRow();
   $("edit").showModal();
 }
@@ -2236,6 +2243,7 @@ $("f-template").onchange = () => {
 };
 
 $("new-clinic").onclick = () => openEdit(null);
+$("new-elite-day").onclick = () => openEdit(null, { elite: true });
 
 // The program menu lists Tara's active programs, plus the clinic's own if she
 // has since archived it, so an edit never silently unties it.
