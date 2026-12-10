@@ -114,6 +114,18 @@ final class InvitationActionTests: XCTestCase {
                        InvitationActionPlan(markRead: true, notice: raceLine, handToApp: false))
     }
 
+    /// John, 2026-12-10, "keep unread": Accept refused for the player's own
+    /// card or waiver moved nothing, so the invitation stays unread in the
+    /// app; a refusal because the invitation changed is still read.
+    func testARefusalAboutTheirOwnCardOrWaiverLeavesItUnread() {
+        for code in ["card_required", "card_declined", "waiver_required"] {
+            let refusal = PostgrestError(code: "P0001", message: code)
+            XCTAssertFalse(InvitationActions.plan(after: .failed(refusal)).markRead, code)
+        }
+        let changed = PostgrestError(code: "P0001", message: "invitation_no_longer_available")
+        XCTAssertTrue(InvitationActions.plan(after: .failed(changed)).markRead)
+    }
+
     func testNoSignalIsNotARaceAndLeavesTheInvitationUnread() {
         for error in [URLError(.notConnectedToInternet), URLError(.timedOut)] {
             XCTAssertEqual(InvitationActions.plan(after: .failed(error)),
