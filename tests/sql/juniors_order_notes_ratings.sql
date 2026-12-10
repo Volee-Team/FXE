@@ -164,6 +164,18 @@ begin
   select string_agg(distinct w.is_member::text, ',') into v from public.pro_week() w
     join public.registrations r on r.id = w.registration_id where r.player_id = m_player;
   insert into _probe_result values ('m4_pro_sees_taras_change', (not m_before)::text, coalesce(v, '-'));
+  -- The same on today's list (the sql-auditor): someone on today's.
+  select r.player_id, p.is_member into m_player, m_before from public.pro_today() w
+    join public.registrations r on r.id = w.registration_id
+    join public.players p on p.id = r.player_id
+   order by r.id limit 1;
+  insert into _probe_result values ('m5a_someone_is_on_today', 'true', (m_player is not null)::text);
+  perform pg_temp.as_user(null);
+  update public.players set is_member = not m_before where id = m_player;
+  perform pg_temp.as_user(CASEY);
+  select string_agg(distinct w.is_member::text, ',') into v from public.pro_today() w
+    join public.registrations r on r.id = w.registration_id where r.player_id = m_player;
+  insert into _probe_result values ('m5_today_follows_too', (not m_before)::text, coalesce(v, '-'));
   perform pg_temp.as_user(MARIA);
   insert into _probe_result values ('p5_player_cannot_read_pro_week', 'not_authorized',
     pg_temp.try('select * from public.pro_week()'));

@@ -14,3 +14,7 @@ only. John approved the wording on 2026-12-10 ("what you have sound good").
   which had pinned "a decline tells no one" and now pins the words. Red four
   times, one break each: the weekday twice, no deleted-account check, no
   decline notice, no trigger.
+- The sql-auditor (no critical, high or medium): "starting" now names the
+  first class still to come, so a parent joining in week three is not told a
+  past date (s5, red with the first date put back); and member status on
+  today's pro list is now flipped and checked too (m5, red with a constant).

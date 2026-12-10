@@ -11,6 +11,7 @@
 --   s2  A program named by its weekday does not say the weekday twice.
 --   s3  Tara adding the child tells the parent the same way, and not Tara.
 --   s4  A deleted account is told nothing.
+--   s5  A late join names the next class, not a first class already past.
 -- Expected dates are built from arrays, never to_char, so a formatting
 -- mistake in the migration cannot agree with its own test.
 
@@ -33,7 +34,7 @@ declare
   g_plain uuid; g_day uuid;
   quinn uuid; theo uuid; gone uuid;
   monday date; tuesday date; dob date;
-  s_plain uuid; s_day uuid; s_tara uuid;
+  s_plain uuid; s_day uuid; s_tara uuid; s_late uuid;
   v text; n int;
 begin
   dob := (current_date - interval '8 years 1 month')::date;
@@ -91,6 +92,21 @@ begin
     'Theo is in Notice Dot, Mondays at 4:00 PM, starting ' || pg_temp.mon_d(monday) || '.', coalesce(v, 'NONE'));
   select count(*) into n from public.notifications where account_id = TARA and type = 'session_signed_up';
   insert into _probe_result values ('s3b_not_tara', '0', n::text);
+
+  -- ------------------------------------------------------------ s5
+  -- Joining a session already under way: "starting" names the next class,
+  -- not the first one (the sql-auditor, 2026-12-10). A session that began
+  -- two weeks ago today runs weekly, so its next class is today.
+  perform pg_temp.as_user(TARA);
+  select id into s_late from public.admin_save_junior_session(null, g_plain, 'Late', current_date - 14, current_date + 14, '23:58', '23:59',
+      8, 16000, 18000, 2000, 2500, now() - interval '20 days', now() - interval '19 days', true);
+  perform public.admin_publish_junior_session(s_late);
+  perform public.admin_add_to_session(s_late, quinn);
+  select body into v from public.notifications
+   where account_id = MARIA and type = 'session_signed_up' and entity_id = quinn and body like '%11:58 PM%';
+  insert into _probe_result values ('s5_a_late_join_names_the_next_class',
+    'Quinn is in Notice Dot, ' || (array['Sundays','Mondays','Tuesdays','Wednesdays','Thursdays','Fridays','Saturdays'])[extract(dow from current_date)::int + 1]
+      || ' at 11:58 PM, starting ' || pg_temp.mon_d(current_date) || '.', coalesce(v, 'NONE'));
 
   -- ------------------------------------------------------------ s4
   -- A sign-up row for an account deleted since (data only: the app's paths

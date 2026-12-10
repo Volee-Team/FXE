@@ -10,6 +10,7 @@
 --
 -- Tara names most programs by weekday ("Red Dot Mondays"); there the weekday
 -- is not said twice: "Quinn is in Red Dot Mondays at 4:00 PM, starting Jan 4."
+-- "Starting" names the first class still to come, so a late join reads true.
 --
 -- 1. junior_signup_notice(): a trigger after a sign-up row is written as
 --    You're In ('in'), from the parent's own sign-up or Tara adding the child
@@ -40,7 +41,11 @@ begin
     || case when public.junior_program_day(v_program) = 8
             then ', ' || to_char(j.first_date, 'FMDay') || 's' else '' end
     || ' at ' || to_char(j.start_time, 'FMHH12:MI AM')
-    || ', starting ' || to_char(j.first_date, 'Mon FMDD') || '.');
+    -- The first class still to come: a parent joining in week three is not
+    -- told a start date already past (the sql-auditor, 2026-12-10).
+    || ', starting ' || to_char(coalesce(
+         (select min(d)::date from public.junior_session_dates(j.id) d
+           where d::date >= public.new_york_date(now())), j.first_date), 'Mon FMDD') || '.');
   return null;
 end;
 $$;
