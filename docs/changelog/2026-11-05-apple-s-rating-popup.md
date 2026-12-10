@@ -1,0 +1,3 @@
+# 2026-11-05 (later)
+
+**2026-11-05 (later)** — **Apple's rating popup.** John: *"should we get them to leave reviews?"* then *"yeah build the review popup"*. `ReviewPrompt` asks through SwiftUI's `requestReview` 1.5 seconds after a Register or Accept lands in You're In! for the second time or later, at most once per app version (Apple caps it at three a year anyway); never after the Waitlist, an error, or in UI tests (a development build shows it every time). Only Apple's own prompt: no incentive and no "do you like the app?" screen in front of it (App Review Guideline 5.6.1). Four unit tests; seen on the iPhone 17 simulator: nothing on Dana's first You're In!, "Enjoying FXE Tennis?" with five stars on her second.

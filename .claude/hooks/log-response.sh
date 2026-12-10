@@ -32,8 +32,8 @@
 # hook, that flag is true and we skip, otherwise a hook that causes further
 # output could log itself in a loop.
 #
-# PRIVACY: same rule as log-prompt.sh. This file is committed. Redact personal
-# data before committing. Tara's roster does not belong in git.
+# PRIVACY: same rule as log-prompt.sh. The log is gitignored since 2026-10-04
+# (public repo); redact() still runs so a pasted secret never sits in plain text.
 
 set -uo pipefail
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
@@ -125,6 +125,11 @@ t = re.sub(r"\b(?:\d[ -]?){13,19}\b", "[redacted long number]", t)
 # design and stay readable.
 t = re.sub(r"\b(sk|rk)_(test|live)_[A-Za-z0-9]{8,}", r"[redacted Stripe \2 key]", t)
 t = re.sub(r"\bwhsec_[A-Za-z0-9]{8,}", "[redacted webhook secret]", t)
+# 2026-12-06, from the recruiting chat (its version of this hook): Anthropic, GitHub and
+# Google tokens, the ones most likely to be pasted while setting up tools.
+t = re.sub(r"\bsk-ant-[A-Za-z0-9_-]{16,}", "[redacted Anthropic key]", t)
+t = re.sub(r"\b(ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}", "[redacted GitHub token]", t)
+t = re.sub(r"\bya29\.[A-Za-z0-9_-]{20,}", "[redacted Google token]", t)
 t = re.sub(r"\bsb_secre[t]_[A-Za-z0-9_-]{8,}", "[redacted Supabase secret]", t)
 t = re.sub(r"\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}", "[redacted token]", t)
 # A reset link is a one-hour sign-in as the member (decision 0017).
