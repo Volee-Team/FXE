@@ -2717,22 +2717,31 @@ $("edit-save").onclick = async () => {
       p_internal_capacity: Number($("f-capacity").value),
       p_description: $("f-desc").value,
     };
+    const creating = !editingId;
     const juniors = params.p_audience === "juniors";
     const program = $("f-program").value || null;
     if (juniors && !program) { note($("edit-msg"), "Choose a program."); return; }
     // Leaving Juniors: untie the program first, since only a juniors clinic
-    // may carry one (clinics_program_is_juniors).
-    if (editingId && !juniors && clinicProgram[editingId]) {
+    // may carry one (clinics_program_is_juniors). If the save is then refused,
+    // tie it back, so a published Elite day never drops off parents' lists.
+    const untied = editingId && !juniors && clinicProgram[editingId] ? clinicProgram[editingId].id : null;
+    if (untied) {
       const { error: pe } = await sb.rpc("admin_set_clinic_program", { p_clinic: editingId, p_program: null });
       if (pe) throw pe;
     }
     const { data: saved, error } = await sb.rpc("admin_upsert_clinic", params);
-    if (error) throw error;
+    if (error) {
+      if (untied) await sb.rpc("admin_set_clinic_program", { p_clinic: editingId, p_program: untied });
+      throw error;
+    }
+    // A new clinic is saved now: a second Save edits it rather than making
+    // another, even if tying the program below fails (J8 review).
+    if (!editingId) editingId = saved.id;
     if (juniors && program !== clinicProgram[editingId]?.id) {
       const { error: pe } = await sb.rpc("admin_set_clinic_program", { p_clinic: saved.id, p_program: program });
       if (pe) throw pe;
     }
-    if (!editingId && $("f-save-template").checked) {
+    if (creating && $("f-save-template").checked) {
       const { error: te } = await sb.rpc("admin_upsert_template", {
         p_name: params.p_name, p_audience: params.p_audience,
         p_duration_minutes: params.p_duration_minutes,

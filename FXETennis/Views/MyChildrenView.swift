@@ -26,6 +26,9 @@ final class JuniorsModel {
     var bookings: [JuniorBooking] = []
     /// Each child's sessions, loaded when their page opens; nil until then.
     var sessions: [UUID: [JuniorSession]] = [:]
+    /// Each child's juniors clinics, such as Elite days (J8), loaded with
+    /// the sessions; nil until then.
+    var clinics: [UUID: [JuniorClinic]] = [:]
     /// Each child's programs (decision 0065: outside the child's ages is not
     /// listed), loaded with the sessions; nil until then.
     var childPrograms: [UUID: [JuniorProgram]] = [:]
@@ -71,11 +74,13 @@ final class JuniorsModel {
         do {
             async let s = JuniorsRepository.sessions(child: child)
             async let b = JuniorsRepository.myBookings()
+            async let c = JuniorsRepository.clinics(child: child)
             // Leniently: a server without the per-child list (before
             // 20261207000001) answers 404: the last list, else the full one,
             // stands in. The server still refuses a sign-up outside the ages.
             async let g: [JuniorProgram]? = try? JuniorsRepository.programs(child: child)
-            let (rows, books) = try await (s, b)
+            let (rows, books, days) = try await (s, b, c)
+            clinics[child] = days
             childPrograms[child] = await g ?? childPrograms[child] ?? programs
             sessions[child] = rows
             bookings = books
@@ -85,6 +90,7 @@ final class JuniorsModel {
             if failure == .cancelled { return }
             if failure == .other, String(describing: error).contains("not_your_child") {
                 sessions[child] = []
+                clinics[child] = []
                 sessionsError[child] = nil
                 return
             }

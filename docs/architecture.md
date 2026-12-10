@@ -249,6 +249,9 @@ FXETennis/
 │   │                            no count), the one thing a session offers, drop-in dates offered, Can't Attend dates, the
 │   │                            family's bookings, the members' site's words on Charlotte's clock, each refusal's line and
 │   │                            where it sends the parent (pure, JuniorSessionsTests.swift)
+│   ├── JuniorClinics.swift      launch checklist J8, parents: a child's Elite days (JuniorClinic as junior_clinics_for_child
+│   │                            returns it), the one thing a card offers, the chip, the late cancel, each refusal's line
+│   │                            (pure, JuniorClinicsTests.swift)
 │   ├── ReplyToTara.swift        Reply to Tara under her messages (bell, clinic page): an email to her
 │   │                            address with her message quoted; Contact Tara's address (pure, unit-tested)
 │   ├── ClinicFull.swift         Tara's "Your clinic is full (25/25). Are you sure..." question
@@ -288,7 +291,7 @@ FXETennis/
     │                            Add a Child, Programs, then Bookings (sessions and drop-ins still to come, decision 0063);
     │                            JuniorsModel shares children, programs, approvals, bookings and each child's sessions
     ├── ChildDetailView.swift    one child: birthday and Edit, the waiver (Sign the waiver, or "not available yet"),
-    │                            Sessions (ChildSessionsSection), the programs inside the child's ages (decision 0065)
+    │                            Sessions (ChildSessionsSection), Clinics (ChildClinicsSection, J8), the programs inside the child's ages (decision 0065)
     │                            with Request Approval where she must approve, Remove child; ProgramSummary draws a program
     │                            card (its name on its colour, the ages large, the description behind Details)
     ├── ProgramColor.swift       decision 0065: a program's ball colour read from its name (red, orange, yellow, green;
@@ -297,6 +300,9 @@ FXETennis/
     │                            action (Register for Session behind a confirm, the opening, Drop-in only, approval first,
     │                            closed), Request Drop-In with each asked date's chip and Cancel, You're In! with Can't
     │                            Attend; a card refusal opens the card step with Tara's juniors sentence; DropinChip
+    ├── ChildClinicsSection.swift a child's Elite days (J8): program, day, times, the child's price, one action (Register,
+    │                            Accept/Decline, Leave Waitlist, Cancel with Tara's late sentence, approval first, the
+    │                            opening, closed), the adult clinic's calls with the child as the player
     ├── ChildFormView.swift      Add a Child / Edit Child: names and a birthday wheel; Save waits for a chosen birthday
     ├── ChildWaiverView.swift    the parent/guardian waiver signed for one child, the adult mechanism (decision 0013 §4)
     ├── JuniorProgramsView.swift Tara's programs, read only, before any child or card
@@ -963,6 +969,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `junior_tara_answers_1201` | 20261203000004 (decision 0063, Tara's answers): the approved drop-in's words, with "today" or the class's weekday and date and its start time (4pm, 4:30pm, 12am), not callable by any client; the board report counts a session fee once collected and owed once the session has begun, dated by its first class, drop-in fees and test mode left out, a canceled sign-up owing nothing, the attendance counts unchanged. 9 checks |
 | `junior_waiver_text` | 20261203000005 (decision 0061): Tara's junior waiver of 2026-12-02, a `waivers` row of kind junior with her title, organizer and text character for character (md5), the coverage period gone, her two curly apostrophes kept. The seed removes `junior_waiver_version` locally so the juniors probes start from no text; on hosted the migration makes it current. 6 checks |
 | `junior_elite_days` | 20261203000002 (decision 0063): an Elite day takes the adult windows (Thursday 08:00, Friday noon New York); only a juniors clinic carries a program; an unapproved child is refused by Register and a late request (a request is not approval), Tara places anyone; a member family's child is in during the members' window, a non-member's waits for Friday noon, then the Waitlist, and full is the Waitlist; the family's membership sets and follows the price, an inactive adult is no member family; the old apps' `clinics_public` and `my_registrations` show nothing new; the new read shows the child's own price, opening and status to the parent only; an adult registers as before. 30 checks |
+| `elite_copy_week` | 20261209000001 (launch checklist J8): Copy to next week keeps a juniors clinic tied to its program and keeps its two prices, rain off; an adult copy and a juniors clinic with no program are unchanged (no program, prices from the length); the parent sees the copied Elite day at the member price once Tara publishes it; a private Elite day is listed only to a child Tara put on it. 16 checks |
 | `junior_grants` | 20261203000002 and 20261203000003 (decision 0063): no client privilege on the five new tables, RLS on; anon and PUBLIC execute none of the 47 functions; authenticated executes exactly the client ones; every definer pins `search_path`; the new payments and clinics columns are not client-readable. Asserted with `has_*_privilege`, never by calling |
 | `junior_review` | 20261203000003 (decision 0063, Review): held, declined and disputed junior fees and held refunds listed for Tara with their ids, a fee refunded in full reads refunded, one row per booking and none once it no longer owes; an ended session and a played drop-in keep their price on a membership change; a sign-up (parent or Tara) cancels the child's drop-ins to come; a canceled session closes every open request; a child moved to another family takes its membership and is billed to it; an archived program is not bookable. 27 checks; 16 of the first 19 red on 20261203000002, 6 of the second pass's 8 red on the first version of the fix |
 | `junior_ages` | 20261207000001 (decision 0065): the reader of her ages text (8 literal cases) and the age on a given New York day, who sees which program, session and juniors clinic at the edges (the day before and on the 7th and 10th birthdays), a parent refused on all four paths with no row written, Tara's check then her Add, and a program the child holds staying listed. her approval standing over the ages, her place_player and invitation (and the parent's Accept), and what keeps a program listed (g7: a live session, a drop-in to come, a placed clinic, an open request; not an ended session, a declined request or a clinic she removed them from). Birthdays on New York's date, lists compared in brackets. 53 checks, red before the migration; twelve single breaks, four from the build and eight from the sql-auditor's findings, each red on its predicted rows |

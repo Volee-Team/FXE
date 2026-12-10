@@ -73,6 +73,7 @@ Checking your reset link…
 Children's privacy
 Choose a new password
 Choose a player
+Choose a program
 Click on your child's name to register your player.
 Clinic updates come through the app. Keep notifications on so you don't miss them.
 Clinics
@@ -156,6 +157,7 @@ First and last name
 First name
 First time? Create your account
 For \(child.fullName)
+For juniors, set the price with Change price after saving.
 For someone who called or grabbed you at the club. They go straight to You&rsquo;re In!
 For someone who isn't in the app. They get no messages and the app never charges them.
 For testing with Tara and Kat. Nothing here is part of running the clinics.
@@ -470,6 +472,7 @@ The waiver was updated. Read it again and sign.
 They get an invitation to accept or decline.
 Third parties
 This Privacy Policy describes the policies and procedures of FXE Tennis, LLC (&quot;FXE Tennis,&quot; &quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) on the collection, use and disclosure of your information when you use the FXE Tennis application (the &quot;Services&quot;) and tells you about your privacy rights and how the law protects you.
+This cancellation is within 3 hours of clinic and the full clinic fee will apply.
 This cancellation is within 3 hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.
 This child has a clinic coming up, so they can't be removed yet.
 This child has a spot coming up, so they can't be removed yet. Contact Tara.
@@ -530,6 +533,7 @@ When's my next clinic in \(.applicationName)
 Write a message first.
 Write it the way you'd say it
 Yes, cancel
+Yes, leave the waitlist
 You can add up to 10 children.
 You can still ask Tara to fit you in.
 You're not registered for any clinics this week

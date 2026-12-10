@@ -106,6 +106,15 @@ enum JuniorsRepository {
         return try await supabase.rpc("junior_sessions_for_child", params: P(p_child: child)).execute().value
     }
 
+    /// This child's juniors clinics, such as Elite days (launch checklist
+    /// J8): published ones within the child's ages or already theirs, with
+    /// the child's price, opening and own registration. Refuses
+    /// not_your_child.
+    static func clinics(child: UUID) async throws -> [JuniorClinic] {
+        struct P: Encodable { let p_child: UUID }
+        return try await supabase.rpc("junior_clinics_for_child", params: P(p_child: child)).execute().value
+    }
+
     /// Every sign-up and drop-in of the caller's own children.
     static func myBookings() async throws -> [JuniorBooking] {
         try await supabase.rpc("my_junior_bookings").execute().value

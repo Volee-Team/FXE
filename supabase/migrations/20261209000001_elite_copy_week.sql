@@ -11,6 +11,11 @@
 -- Now the copy carries the program and, for a clinic tied to a program, its two
 -- prices. An adult clinic is copied exactly as before (prices from the table).
 -- The body is 20261130000003's with only the lines marked J8 added.
+--
+-- Review of this change (sql-auditor, 2026-12-09): junior_clinics_for_child
+-- never asked is_private, so a private Elite day (decision 0062) was listed to
+-- every parent whose child fits its ages, and Copy now repeats it weekly. It
+-- gains clinics_public's rule; its body is 20261207000001's plus that line.
 
 create or replace function public.admin_copy_week(p_week_start date)
 returns table (created integer, skipped integer)
@@ -78,3 +83,50 @@ $$;
 
 revoke all on function public.admin_copy_week(date) from public, anon, authenticated;
 grant execute on function public.admin_copy_week(date) to authenticated;
+
+comment on function public.admin_copy_week(date) is
+  'Decision 0027 §2: copies one service week to the next as drafts, same New York wall clock, '
+  'windows recomputed for the new date. Adult clinics take prices from the length; a clinic tied '
+  'to a juniors program keeps its program and both prices (launch checklist J8, 20261209000001).';
+
+create or replace function public.junior_clinics_for_child(p_child uuid)
+returns table (clinic_id uuid, name text, program_id uuid, program_name text, description text,
+               starts_at timestamptz, ends_at timestamptz, duration_minutes integer, clinic_status text,
+               price_cents integer, opens_at timestamptz, closes_at timestamptz,
+               needs_approval boolean, approval_status text,
+               registration_id uuid, registration_status text)
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  c public.players;
+  m boolean;
+begin
+  c := public.junior_own_child(p_child);
+  m := c.is_member;
+  return query
+    select k.id, k.name, g.id, g.name, k.description, k.starts_at, k.ends_at, k.duration_minutes,
+           k.status::text,
+           case when m then k.member_price_cents else k.nonmember_price_cents end,
+           case when m then k.member_opens_at else k.public_opens_at end,
+           k.closes_at, g.needs_approval,
+           (select a.status from public.program_approvals a where a.player_id = p_child and a.program_id = g.id),
+           r.id, r.status::text
+      from public.clinics k
+      join public.junior_programs g on g.id = k.junior_program_id
+      left join lateral (select r2.id, r2.status from public.registrations r2
+                          where r2.clinic_id = k.id and r2.player_id = p_child
+                          order by r2.registered_at desc, r2.id limit 1) r on true
+     where k.audience = 'juniors' and k.ends_at > now() and g.active
+       and (k.status = 'published' or (k.status = 'canceled' and r.id is not null))
+       and (public.junior_age_fits(g.age_guidance, c.date_of_birth)                       -- 0065
+            or public.junior_program_approved(p_child, g.id)                               -- 0065
+            or (r.id is not null and r.status <> 'canceled'))                              -- 0065
+       -- J8 review: a private clinic (decision 0062) is listed only to a child
+       -- Tara put on it, exactly as clinics_public lists one to an adult.
+       and (not k.is_private or (r.id is not null and r.status in ('in', 'pool', 'response_needed')))
+     order by k.starts_at, k.id;
+end;
+$$;
+
+revoke all on function public.junior_clinics_for_child(uuid) from public, anon, authenticated;
+grant execute on function public.junior_clinics_for_child(uuid) to authenticated;
