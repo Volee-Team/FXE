@@ -294,6 +294,30 @@ final class PlayerFlowUITests: XCTestCase {
                        "Home was already there behind the waiver")
         XCTAssertFalse(app.tabBars.buttons["Clinics"].exists,
                        "The tab bar was already there behind the waiver")
+
+        // Not now (John, 2026-12-10): into the app unsigned. Signing out and
+        // in again asks again, and the rest of this test signs it.
+        let notNow = app.buttons["waiver.notNow"]
+        XCTAssertTrue(notNow.waitForExistence(timeout: 5), "No Not now on the waiver")
+        if !notNow.isHittable { app.swipeUp() }
+        notNow.tap()
+        XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20), "Not now did not open the app")
+        keepScreenshot("waiver-not-now-home")
+        signOut()
+        let again = app.textFields["auth.email"]
+        again.tap()
+        again.typeText(email)
+        let againPassword = app.secureTextFields["auth.password"]
+        againPassword.tap()
+        againPassword.typeText("testpassword123")
+        app.buttons["auth.submit"].tap()
+        dismissSavePasswordSheetIfPresent()
+        XCTAssertTrue(app.descendants(matching: .any)["waiver.screen"].waitForExistence(timeout: 20),
+                      "Signing in again did not ask for the waiver")
+        swipes = 0
+        while !agree.exists && swipes < 15 { app.swipeUp(); swipes += 1 }
+        XCTAssertTrue(agree.waitForExistence(timeout: 5), "The waiver's agree box was not at its end the second time")
+
         let sign = app.buttons["waiver.sign"]
         XCTAssertFalse(sign.isEnabled, "Sign was enabled before the box was ticked and a name typed")
         agree.tap()
