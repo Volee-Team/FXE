@@ -234,6 +234,7 @@ More
 My Children
 My Clinics
 My next \(.applicationName) clinic
+New Elite day
 New password
 Next Clinic
 Next clinic in \(.applicationName)
