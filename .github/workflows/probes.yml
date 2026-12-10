@@ -679,9 +679,10 @@ jobs:
       # RPC and edge function answers a signed-out caller with 401/403/404.
       - name: Signed-out smoke against the hosted project
         env:
-          # Empty on main: every 404 fails. On a PR its own new functions
-          # read PENDING (hosted-smoke.sh).
-          SMOKE_BASE_REF: ${{ github.base_ref && format('origin/{0}', github.base_ref) || '' }}
+          # Empty on a push to main: every 404 fails. On a PR (its base) and
+          # on a push to any other branch (origin/main), the branch's own new
+          # functions read PENDING (hosted-smoke.sh).
+          SMOKE_BASE_REF: ${{ github.base_ref && format('origin/{0}', github.base_ref) || (github.ref != 'refs/heads/main' && 'origin/main' || '') }}
         run: bash scripts/hosted-smoke.sh
       # The PENDING rule itself: a PR's new function passes, and the same
       # function with no base fails (about 30 seconds, read-only).

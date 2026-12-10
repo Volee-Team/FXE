@@ -42,10 +42,12 @@ BROWSER_EDGE="review-submit stripe-charge admin-reset-link stripe-payouts stripe
 # after the merge (CLAUDE.md, gate.sh), so until 2026-12-10 every PR adding a
 # function stayed red here until it was pushed before merge with
 # FXE_PUSH_BEFORE_MERGE (#192 on 12-09, #193 on 12-10). probes.yml sets
-# SMOKE_BASE_REF to the PR's base; a function created in a migration file the
-# PR adds then reads PENDING on a 404 and does not fail. Unset (main, the
-# hourly hosted-watch, by hand) every 404 fails as before, so a merged
-# migration nobody pushed is still caught.
+# SMOKE_BASE_REF to the PR's base, or to origin/main on a push to any other
+# branch; a function created in a migration file the branch adds then reads
+# PENDING on a 404 and does not fail. Unset (a push to main, the daily
+# hosted-watch, by hand) every 404 fails as before, so a merged migration
+# nobody pushed turns main red until it is pushed. Functions only: a new edge
+# function or table still needs its deploy before the merge.
 PENDING=" "
 if [ -n "${SMOKE_BASE_REF:-}" ]; then
   while IFS= read -r m; do
