@@ -166,6 +166,16 @@ begin
   exception when others then v := sqlerrm;
   end;
   insert into _probe_result values ('h1m_signed_child_asks_late', 'status:pending', v);
+  -- And accepts an invitation without it (20261210000002 asks an adult only).
+  perform set_config('request.jwt.claims', '', true);
+  update public.registrations set status = 'response_needed' where clinic_id = c_jr and player_id = kid;
+  perform set_config('request.jwt.claims', json_build_object('sub', MARIA)::text, true);
+  begin
+    select status::text into v from public.respond_to_invitation(
+      (select id from public.registrations where clinic_id = c_jr and player_id = kid), true);
+  exception when others then v := sqlerrm;
+  end;
+  insert into _probe_result values ('h1n_signed_child_accepts_without_the_parents_adult_waiver', 'in', v);
 
   -- Tara places an unsigned child herself: her call, as with adults.
   perform set_config('request.jwt.claims', json_build_object('sub', TARA)::text, true);

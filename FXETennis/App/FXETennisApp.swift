@@ -83,7 +83,7 @@ struct RootView: View {
                 // must have. Before the waiver: nothing else should run.
                 if session.updateRequired {
                     UpdateRequiredView()
-                } else if session.waiverAccepted == false && !session.skipsPlayerSteps {
+                } else if session.waiverWallDue {
                     // The waiver comes before the app, as its own screen, not a
                     // sheet over Home (Alex, 2026-09-29: "it should be there
                     // before you EVEN SEE the home screen"). Admins are exempt.

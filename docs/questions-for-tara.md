@@ -792,7 +792,7 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 *Default: until the last class starts, at the full price; you lower it for that child if you want (for example after the first two weeks). Status: answered 2026-12-01: "Yes they can. I will Prorate and “set price”". The default, as built (decision 0063, Tara's answers).*
 
 **181. A parent who does not play has no player profile of their own. Should their children get member prices if the family are FXE members?**
-*Default: no. Member prices go to children whose parent's own profile is marked member, so such a parent would need you to set them up as a member player. Status: open.*
+*Default: no. Member prices go to children whose parent's own profile is marked member, so such a parent would need you to set them up as a member player. Status: answered 2026-12-09: "Yes kids under members get member pricing" (decision 0069). Already so: every account has its own profile with the membership question, and a parent who does not play answers it too (decision 0067).*
 
 **182. Members mark themselves member when they sign up, and you correct it on their profile. That choice now also sets their children's prices. Fine?**
 *Default: yes, as today; your correction moves the children's unpaid sign-ups to the right price. Status: answered 2026-12-01: "Yes" (decision 0063, Tara's answers).*
@@ -826,10 +826,13 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 *Default: the day they sign up, and you can always add any child yourself. Status: answered 2026-12-07 by John: "sign up counts". As built (decision 0065; `g1k_today_is_new_york` in `tests/sql/junior_ages.sql`).*
 
 **191. A parent who does not play: should they still sign the adult waiver before using the app?**
-*Default: no; they sign each child's waiver, and the adult one when they register for a clinic themselves (the app already refuses an unsigned adult's registration). Status: open, sent by John 2026-12-07.*
+*Default: no; they sign each child's waiver, and the adult one when they register for a clinic themselves (the app already refuses an unsigned adult's registration). Status: answered 2026-12-09: "They do not need to sign adult waiver unless they play" (decision 0069). The waiver no longer comes before the app for a parent who does not play; registering for a clinic themselves asks for it.*
 
 **192. Elite days: if you change an Elite day's length, should its price stay what you set? (For adults the price follows the length: 60 minutes $18/$23, 90 minutes $22/$28.)**
-*Default: yes, it stays what you typed; you change it with Change price. Built that way 2026-12-09 (launch checklist J8, `20261209000001`) so a length change never quietly charges the adult price. Status: open.*
+*Default: yes, it stays what you typed; you change it with Change price. Built that way 2026-12-09 (launch checklist J8, `20261209000001`) so a length change never quietly charges the adult price. Status: answered 2026-12-09: "Allow me to set price for elite" (decision 0069). Built that way.*
+
+**193. A parent who doesn't play hasn't signed the adult waiver. If you put them in a clinic yourself (Move In, or approving their late request), should the app stop you until they sign, or let you and remind them?**
+*Default: let you, as with a full clinic: you are warned, never blocked, and they are asked to sign the next time they open the app. Status: open, added 2026-12-09 (decision 0069).*
 
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
@@ -847,7 +850,7 @@ Two places where the call differs from her 2026-11-07 document. Elite on the cal
 *Default: the five from your document until you send the new names. Status: open.*
 
 **174. A full session: is the card charged the moment a parent registers, or when you tap Charge, as with clinics today? On the call you said "I charge their card".**
-*Default: when the parent registers, as your document says ("charge the full session amount upon confirmed registration"). Status: open.*
+*Default: when the parent registers, as your document says ("charge the full session amount upon confirmed registration"). Status: answered 2026-12-09: "Let me charge it. So no not automatically" (decision 0069). As built since decision 0063: her tap charges.*
 
 ### How 52 to 57 are being sent
 

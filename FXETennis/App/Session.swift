@@ -112,8 +112,30 @@ final class SessionStore {
             if cardAskRequested, account?.hasCard == true { cardAskRequested = false }
         }
     }
-    /// nil until known; false shows the waiver over the app (decision 0013).
-    var waiverAccepted: Bool?
+    /// nil until known; false shows the waiver over the app (decision 0013),
+    /// unless the player does not play (`waiverWallDue`).
+    var waiverAccepted: Bool? {
+        didSet { if waiverAccepted == true { waiverAskRequested = false } }
+    }
+    /// Register, a late request or Accept was refused for no waiver
+    /// (register_for_clinic; the other two since 20261210000002): the waiver
+    /// opens even for someone who said they do not play. Forgotten at
+    /// sign-out, so the next person on the phone is not walled by it.
+    var waiverAskRequested = false
+    /// The waiver comes before the app, except for a parent who does not play.
+    /// Tara, 2026-12-09 (question 191): "They do not need to sign adult
+    /// waiver unless they play". Not playing is "I am not planning on playing
+    /// myself", which saves no rating (decision 0067). When such a parent
+    /// registers for a clinic themselves, the server refuses an unsigned
+    /// adult (`waiver_required`) and `reopen(.waiver)` asks then.
+    var waiverWallDue: Bool {
+        Self.waiverWallDue(accepted: waiverAccepted, exempt: skipsPlayerSteps,
+                           plays: activePlayer.map { $0.adultRating != nil } ?? true,
+                           asked: waiverAskRequested)
+    }
+    static func waiverWallDue(accepted: Bool?, exempt: Bool, plays: Bool, asked: Bool) -> Bool {
+        accepted == false && !exempt && (plays || asked)
+    }
     /// Consent on file for the current card-permission words (decision 0015).
     var cardConsent: Bool?
     /// Payments are on and a card is required (app_settings). Since decision
@@ -297,11 +319,13 @@ final class SessionStore {
         }
     }
 
-    private func forgetIdentity() {
+    /// Internal, not private, so a test can sign out without a network.
+    func forgetIdentity() {
         account = nil
         players = []
         activePlayer = nil
         waiverAccepted = nil
+        waiverAskRequested = false
         cardConsent = nil
         cardsRequired = false
         cardChangeRequested = false
@@ -388,8 +412,10 @@ final class SessionStore {
         switch gate {
         case .waiver:
             // The waiver sheet opens on false (admins are exempt there, and
-            // the server never asks them).
+            // the server never asks them), for a parent who does not play
+            // too, now that the server has asked (question 191).
             waiverAccepted = false
+            waiverAskRequested = true
         case .card:
             // Fresh card summary and payments switches; the card step opens if
             // they say a card is due.
