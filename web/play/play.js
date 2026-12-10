@@ -1206,11 +1206,14 @@ async function renderChild(id, error = "", flash = null) {
   const gen = renderGen;
   chrome({ title: "My Children", back: true, tab: "profile" });
   view.innerHTML = `<div class="placeholder"></div><div class="placeholder"></div>`;
-  let kids, programs, approvals, sessions, bookings;
+  let kids, programs, approvals, sessions, bookings, days;
   try {
-    const [k, g, a, s, b] = await Promise.all([
+    const [k, g, a, s, b, j] = await Promise.all([
       readChildren(), sb.rpc("junior_programs_for_child", { p_child: id }), sb.rpc("my_program_approvals"),
-      sb.rpc("junior_sessions_for_child", { p_child: id }), readBookings()]);
+      sb.rpc("junior_sessions_for_child", { p_child: id }), readBookings(),
+      sb.rpc("junior_clinics_for_child", { p_child: id })]);
+    if (j.error && !raw(j.error).includes("not_your_child")) throw j.error;
+    days = j.data || [];
     // Before 20261207000001 is live the function does not exist (PGRST202):
     // the full list stands in, so the deploy order cannot break this page.
     let g2 = g;
@@ -1263,6 +1266,7 @@ async function renderChild(id, error = "", flash = null) {
     <p class="section">Sessions</p>
     ${sessions.length ? sessions.map((s) => sessionCard(s, k, bookings, flash?.session === s.session_id ? flash.notice : "")).join("")
       : `<p class="muted">No sessions yet</p>`}
+    ${days.length ? `<p class="section">Clinics</p>${days.map((c) => juniorClinicCard(c, flash?.jclinic === c.clinic_id ? flash.notice : "")).join("")}` : ""}
     <p class="section">Programs</p>
     <div class="card">${programs.length ? programs.map((g) => `<div class="list-row" data-program="${esc(g.id)}">
         <div class="grow"><div class="band ${programColor(g.name)}">${esc(g.name)}</div>
@@ -1297,6 +1301,7 @@ async function renderChild(id, error = "", flash = null) {
     renderChild(id, e ? juniorLine(e, "Couldn't send the request.") : "");
   };
   wireSessionCards(id, k, sessions, bookings, gen);
+  wireJuniorClinics(id, k, days, gen);
   document.getElementById("c-remove").onclick = async () => {
     const ok = await confirmDialog(`Remove ${k.first_name} from your account?`, "Remove", "Keep");
     if (!ok) return;
@@ -1549,6 +1554,86 @@ function wireSessionCards(id, k, sessions, bookings, gen) {
     if (!(await confirmDialog(`${k.first_name} can't attend ${classDay(date)}?`, "Can't Attend", "Cancel"))) return;
     run(sid, () => sb.rpc("junior_cant_attend", { p_signup: signup, p_date: date }));
   };
+}
+
+// ------------------------------------------------- juniors clinics ----
+//
+// Elite days and any other juniors clinic tied to a program (decision 0063
+// §5, launch checklist J8): registered like an adult clinic, for one child.
+// Read: junior_clinics_for_child (this child's price, opening and own
+// registration; never a cap, a count or another child: hard rule 1).
+// Writes: register_for_clinic, respond_to_invitation, leave_pool and
+// cancel_registration, with the child as the player. The server decides.
+
+function juniorClinicCard(c, notice) {
+  const cid = esc(c.clinic_id);
+  const st = c.registration_status;
+  const live = st && st !== "canceled";
+  const canceled = c.clinic_status === "canceled";
+  const started = now() >= t(c.starts_at);
+  let action = "";
+  if (canceled || started) action = "";
+  else if (st === "in") action = `<button class="btn danger" data-jc-cancel="${cid}">Cancel Registration</button>`;
+  else if (st === "pool") action = `<button class="btn danger" data-jc-leave="${cid}">Leave Waitlist</button>`;
+  else if (st === "response_needed") action = `<div class="two">
+      <button class="btn primary" data-jc-accept="${cid}">Accept</button>
+      <button class="btn secondary" data-jc-decline="${cid}">Decline</button></div>`;
+  else if (c.needs_approval && c.approval_status !== "approved") action = `<p class="muted" style="margin:0">Ask Tara for approval first.</p>`;
+  else if (c.opens_at && now() < t(c.opens_at)) action = `<p class="muted" style="margin:0">Registration opens ${esc(opensAt(c.opens_at))}</p>`;
+  else if (c.closes_at && now() >= t(c.closes_at)) action = `<p class="muted" style="margin:0">Registration has closed for this clinic.</p>`;
+  else action = `<button class="btn primary" data-jc-register="${cid}">Register</button>`;
+  return `<div class="card" data-jclinic="${cid}">
+      <div class="band ${programColor(c.program_name)}">${esc(c.program_name)}</div>
+      <div class="title" style="margin-top:6px">${esc(c.name)}</div>
+      ${canceled ? chip("canceled") : live ? chip(st) : ""}
+      <div class="line">${icon("calendar")}<span>${esc(dayFull(c.starts_at))}</span></div>
+      <div class="line">${icon("clock")}<span>${esc(time(c.starts_at))} – ${esc(time(c.ends_at))}</span></div>
+      ${c.price_cents != null ? `<div class="line">${icon("ball")}<span>${esc(durationLine(c))}, ${esc(price(c.price_cents))}</span></div>` : ""}
+      ${c.description ? `<p class="muted" style="margin:8px 0 0;white-space:pre-wrap">${esc(c.description)}</p>` : ""}
+      ${notice ? `<p class="notice">${esc(notice)}</p>` : ""}
+      <div class="stack" style="gap:8px;margin-top:14px">${action}</div>
+    </div>`;
+}
+
+// A juniors refusal in the juniors words; anything else as an adult clinic's.
+function juniorClinicOutcome(e) {
+  const m = raw(e);
+  if (["card_", "junior_waiver", "program_approval_required", "age_out_of_range"].some((x) => m.includes(x))) return sessionOutcome(e);
+  return actionOutcome(e);
+}
+
+function wireJuniorClinics(id, k, days, gen) {
+  const byId = (cid) => days.find((c) => c.clinic_id === cid);
+  const run = async (cid, work) => {
+    for (const b of view.querySelectorAll("button")) b.disabled = true;
+    const { error } = await work();
+    if (gen !== renderGen) return;
+    if (!error) { await renderChild(id); return; }
+    const out = juniorClinicOutcome(error);
+    if (out.reopens === "card") { await refreshAccount(); renderCardStep(null, out.notice, `#/child/${id}`, true); return; }
+    if (out.reopens === "waiver") { go(`#/child-waiver/${id}`); return; }
+    await renderChild(id, "", { jclinic: cid, notice: out.notice || "" });
+  };
+  const each = (attr, fn) => { for (const b of view.querySelectorAll(`[${attr}]`)) b.onclick = () => fn(byId(b.getAttribute(attr))); };
+  each("data-jc-register", (c) => run(c.clinic_id, () =>
+    sb.rpc("register_for_clinic", { p_clinic: c.clinic_id, p_player: id, p_note: null }).single()));
+  each("data-jc-accept", (c) => run(c.clinic_id, () => sb.rpc("respond_to_invitation", { p_registration: c.registration_id, p_accept: true })));
+  each("data-jc-decline", (c) => run(c.clinic_id, () => sb.rpc("respond_to_invitation", { p_registration: c.registration_id, p_accept: false })));
+  each("data-jc-leave", async (c) => {
+    if (await confirmDialog("Leave Waitlist", "Yes, leave the waitlist", "Keep my spot"))
+      run(c.clinic_id, () => sb.rpc("leave_pool", { p_registration: c.registration_id }));
+  });
+  // The adult cancel's rule and Tara's sentence (decision 0013): inside the
+  // cutoff the full fee applies, and the parent is told before, never after.
+  each("data-jc-cancel", async (c) => {
+    const { data: hours } = await sb.rpc("cancel_cutoff_hours");
+    const cutoff = typeof hours === "number" ? hours : 3;
+    const inside = () => t(c.starts_at) - now() < cutoff * 3600 * 1000;
+    const ok = inside()
+      ? await confirmDialog("This cancellation is within 3 hours of clinic and the full clinic fee will apply.", "Cancel my spot", "Keep my spot")
+      : await confirmDialog("Cancel Registration", "Yes, cancel my spot", "Keep my spot");
+    if (ok) run(c.clinic_id, () => sb.rpc("cancel_registration", { p_registration: c.registration_id, p_note: null }));
+  });
 }
 
 // The family's bookings, on My Children: each child's sessions and each

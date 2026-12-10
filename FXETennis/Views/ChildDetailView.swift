@@ -43,6 +43,7 @@ struct ChildDetailView: View {
                         detailsCard(child)
                         waiverCard(child)
                         ChildSessionsSection(model: model, child: child, openWaiver: { signing = true })
+                        ChildClinicsSection(model: model, child: child, openWaiver: { signing = true })
                         programsSection(child)
                         removeButton(child)
                     } else if model.loaded {

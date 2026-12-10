@@ -1425,3 +1425,15 @@ Decision 0066. Plain chrome, so John's standing default applies.
 | ☐ | Words | Where | When |
 |---|---|---|---|
 | ☑ | I am not planning on playing myself | app (sign-up profile and Edit details) and members' site (the same two), under the rating pills | **Tara's words** (2026-12-07: "one option be to not select a rating and instead say, 'I am not planning on playing myself or something like that'"), her sentence without "or something like that"; chosen in place of a rating, saves no rating |
+
+## Elite days (2026-12-09), John's standing default
+
+| ☐ | Words | Where | When |
+|---|---|---|---|
+| ☐ | Juniors (Audience) / Juniors program / Choose a program / Choose a program. | Tara's laptop, New clinic and Edit | Audience Juniors asks for the program; Save without one says so |
+| ☐ | For juniors, set the price with Change price after saving. | Tara's laptop, New clinic and Edit | Under the form while Audience is Juniors |
+| ☐ | {Elite} (chip) | Tara's laptop, a clinic card | A juniors clinic names its program |
+| ☐ | Remove everyone from this clinic before changing it between juniors and adults. / Couldn't load programs. / Couldn't save. This clinic lost its program: choose Juniors and its program again. | Tara's laptop, New clinic and Edit | Refusals: an audience crossing juniors and adults with people on it; the program list failed; a refused save whose program could not be put back |
+| ☐ | Clinics (section) / Register / Cancel Registration / Leave Waitlist / Accept / Decline / Ask Tara for approval first. / Registration opens {Thu, Dec 31, 8:00 AM} / Registration has closed for this clinic. | app and members' site, a child's page | Each of the child's Elite days, the adult clinic's words |
+| ☑ | This cancellation is within 3 hours of clinic and the full clinic fee will apply. | app and members' site, a child's Elite day | **Tara's sentence** (the adult late cancel, decision 0013), without its note line; Cancel inside 3 hours |
+| ☐ | Yes, cancel my spot / Cancel my spot / Yes, leave the waitlist / Keep my spot | app and members' site, a child's Elite day | The confirmations, as an adult clinic's |

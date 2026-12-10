@@ -58,8 +58,9 @@ How this file works, so it can be trusted:
   (`curl "https://itunes.apple.com/lookup?bundleId=com.fxetennis.app"`,
   2026-12-06). 1.0.5 (build 20) shipped before it, on 2026-12-02. Build 21
   (`v1.0.6-21`) was uploaded and never submitted.
-- **Hosted:** 109 of 111 migrations paired, newest `20261204000002` (the
-  Waitlist place) (`scripts/live-status.sh`, 2026-12-06). Juniors phase 2 is
+- **Hosted:** 111 of 112 migrations paired, newest live `20261207000002`;
+  `20261209000001` (Elite days, J8) goes live when J8 merges
+  (`supabase migration list --linked`, 2026-12-09). Juniors phase 2 is
   on hosted. **Payments live** since 2026-10-14: 719 charges succeeded, 3
   refunds, 1 failed, none stuck at Processing; 432 member accounts, 318 with
   a saved card. Push: 1615 of 1717 delivered in 14 days (102 failed, no
@@ -68,8 +69,8 @@ How this file works, so it can be trusted:
   active children, the junior waiver `junior-2026-12` published
   (`scripts/hosted-read.sh`, 2026-12-06). The double-105 rule and the level
   check are both off (`app_settings`, J3).
-- **Tests:** 79 SQL probes plus 29 shell probes, 402 unit tests, 42
-  XCUITests, 124 browser tests, 111 migrations (`scripts/check-doc-claims.sh`,
+- **Tests:** 80 SQL probes plus 29 shell probes, 412 unit tests, 42
+  XCUITests, 126 browser tests, 112 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-06). The UI suite runs on GitHub against `fxe-ci` on every
   PR that touches the app (section F).
 - **Waiting on others:** Tara: the open questions in
@@ -187,11 +188,11 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-12-06 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 79 probes plus 29 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 80 probes plus 29 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 137 checks plus the Deno error-rule tests (main CI, 2026-12-05) | real Stripe is live since 2026-10-14 (A10): 719 charges succeeded, 1 failed, 3 refunds by 2026-12-06 |
 | Push pipeline against a mock APNs | every PR | 57 checks as of 2026-09-28 | real APNs delivering since 2026-11-05 (C3) |
-| Web admin browser tests (Playwright, real sign-in) | every PR | 124 | a cold-start flake after a local reset (backlog) |
-| Swift unit tests (pure logic) | every PR | 402 | fine |
+| Web admin browser tests (Playwright, real sign-in) | every PR | 126 | a cold-start flake after a local reset (backlog) |
+| Swift unit tests (pure logic) | every PR | 412 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 271 targets (hosted watch, 2026-12-06), including a browser preflight to each function the web admin calls | only the signed-out side |
 | XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 42 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 26 and 18 (`scripts/check-ui-test-record.sh`); iOS 17 dropped 2026-10-30 |
 | Copy gate, secret scan (now Stripe keys too), migration immutability, icon gate, doc checks | every PR | – | none |
@@ -273,7 +274,7 @@ each checked by an independent reviewer or the sql-auditor, then merged on
 | J5 | Juniors and summer camp (Tara's six-page flow of 2026-11-07) | [John] | **OPEN**: phases 1 and 2 (server, Tara's laptop, the junior waiver, the parents' site and the app; #151, #152, #169, #171 to #173, merged 2026-12-01 to 12-03) are on hosted (109 of 109 paired) and in 1.1 (build 22) on the App Store since 2026-12-05. On hosted: no junior session yet, 3 active children, junior waiver `junior-2026-12` published (`scripts/hosted-read.sh`, 2026-12-06). Sign-ups 2026-12-15 if John confirms by about 12-10, else 2027-02-01 (2026-11-30 call). Open: questions 166, 168 to 170, 173, 174, 177 to 179, 181, 184, 187 |
 | J6 | Court reservations and the pool | [Alex]+[Tara] | **DECIDE** (Alex and Tara): the money and ownership terms, since Tara may run it through her own LLC and the repo is public. John's server for courts, step 1, is draft PR #148 (last updated 2026-11-18, `gh pr view 148`). 2026-11-30 call: courts and juniors by about 2027-01-15, the pool in February or March; Tara keeps ReserveMyCourt about one more year |
 | J7 | Tara's note "Next update from 11/12" (her words in `docs/roadmap.md`) | [John] | **OPEN**: released in 1.0.5 (2026-12-02): items 3, 6 to 10 (#157 to #160 through #162), 2 (private clinics, decision 0062, #164), 11 (pros get every message, `20261127000004`, `20261130000007`), and the call's Message everyone to members, non-members or everyone (#164). Item 4 is J3; item 5 was overruled (2026-11-25). Left: item 1, photos on the message board: the server is live (#167, `20261202000001`, `clinic-photo-upload` active) but no screen uploads or shows a photo yet. Item 12 not reproduced (the player is not known) |
-| J8 | Elite days on screens: Tara makes one on the laptop (Audience Juniors, then the program), parents see their child's Elite days and register on the members' site, then the app (decision 0063 §5) | [me] | **OPEN**: the server has been live since 2026-12-02 (`admin_set_clinic_program`, `junior_clinics_for_child`); no screen calls either (`scripts/check-rpc-callers.sh`, 2026-12-09). Tara asked where to post Elite on 2026-12-09. First class the week of 2027-01-04, so members open Thursday 2026-12-31 |
+| J8 | Elite days on screens: Tara makes one on the laptop (Audience Juniors, then the program), parents see their child's Elite days and register on the members' site, then the app (decision 0063 §5) | [me] | **DONE** 2026-12-09 (#192): Tara makes an Elite day with New clinic, Audience Juniors, then the program; parents see and register their child on the members' site and in the app (`ChildClinicsSection.swift`, `web/play/play.js`); `scripts/check-rpc-callers.sh` found all three functions called; migration `20261209000001` goes to hosted the day it merges. First class the week of 2027-01-04, so members open Thursday 2026-12-31 |
 | J9 | Server functions with no screen yet: the pros' clinic board (`pro_clinic_messages`, 2026-12-01), Tara's count of app versions (`admin_app_versions`, 2026-11-30), and resetting a leaked calendar link (`reset_my_calendar_feed`, decision 0029) | [John] | **DECIDE** (John): build each screen, or mark it internal in `scripts/rpc-without-caller.txt` (`scripts/check-rpc-callers.sh`, 2026-12-09) |
 
 ## F. The CI Supabase project (Alex asked 2026-09-12; corrected 2026-09-13; decided 2026-09-18)

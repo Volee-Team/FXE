@@ -453,3 +453,48 @@ test.describe("a laptop in Los Angeles", () => {
     await context.close();
   });
 });
+
+// Launch checklist J8 (decision 0063 §5): a child's Elite day on the child's
+// page. Elite needs Tara's approval; with it the parent registers the child,
+// the card says You're In!, and Cancel gives the spot back.
+test.describe("Elite days", () => {
+  test("approval first, then Register puts the child in and Cancel gives it back", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specelite", { dob: `${new Date().getUTCFullYear() - 13}-03-03` });
+    await giveCard(db, DANA);
+    const elite = await program(db, "Elite");
+    const starts = Date.now() + 5 * 86_400_000;
+    const clinic = await db.insert("clinics", {
+      name: "Spec Elite Day", audience: "juniors", junior_program_id: elite.id, category: "Clinic",
+      starts_at: new Date(starts).toISOString(), ends_at: new Date(starts + 90 * 60_000).toISOString(),
+      duration_minutes: 90, internal_capacity: 12, status: "published", published_at: new Date().toISOString(),
+      member_opens_at: new Date(Date.now() - 86_400_000).toISOString(),
+      // Inside the members' window (Dana is a member): in while there is
+      // room. After the public open a member waits too (decision 0050).
+      public_opens_at: new Date(Date.now() + 86_400_000).toISOString(),
+      member_price_cents: 2500, nonmember_price_cents: 3000 });
+    const regs = () => db.get(`registrations?clinic_id=eq.${clinic.id}&player_id=eq.${kid.id}&select=status`);
+    try {
+      await signInPlay(page, DANA);
+      await openChild(page, kid);
+      const c = page.locator(`[data-jclinic="${clinic.id}"]`);
+      await expect(c).toContainText("Spec Elite Day");
+      await expect(c).toContainText("Ask Tara for approval first.");
+      await expect(c.getByRole("button", { name: "Register" })).toHaveCount(0);
+
+      await db.insert("program_approvals", { player_id: kid.id, program_id: elite.id, status: "approved",
+        source: "tara", decided_at: new Date().toISOString() });
+      await page.reload();
+      await c.getByRole("button", { name: "Register" }).click();
+      await expect(c).toContainText("You're In!", { timeout: 15_000 });
+      expect(await regs()).toEqual([{ status: "in" }]);
+
+      await c.getByRole("button", { name: "Cancel Registration" }).click();
+      await page.getByRole("button", { name: "Yes, cancel my spot" }).click();
+      await expect(c.getByRole("button", { name: "Register" })).toBeVisible({ timeout: 15_000 });
+      expect(await regs()).toEqual([{ status: "canceled" }]);
+    } finally {
+      await db.del(`clinics?id=eq.${clinic.id}`);
+    }
+  });
+});
