@@ -834,9 +834,9 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 **193. A parent who doesn't play hasn't signed the adult waiver. If you put them in a clinic yourself (Move In, or approving their late request), should the app stop you until they sign, or let you and remind them?**
 *Default: let you, as with a full clinic: you are warned, never blocked, and they are asked to sign the next time they open the app. Status: answered 2026-12-10 by John: "let you", the default (decision 0069).*
 
-
 **194. Walk-ins: when a pro adds a child who is already in the app, it shows up for you as a drop-in at the drop-in price and you charge it like any drop-in. A child not in the app goes on your Action Needed until the parent signs up; you then link it to the child and it becomes a drop-in. OK?**
 *Default: yes. Status: answered 2026-12-10 by John: "yes", the default.*
+
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
 **171. Christmas week: registration for the week of Sunday 12-27 would open Thursday 12-24 at 8:00 AM (members) and Friday 12-25 at noon (everyone else). Keep those, or move them?**
