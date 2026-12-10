@@ -98,6 +98,7 @@ async function cleanUp(db) {
     if (sg) await db.del(`payments?junior_signup_id=in.(${sg})`);
     if (dr) await db.del(`payments?junior_dropin_id=in.(${dr})`);
     if (sg) await db.del(`junior_session_absences?signup_id=in.(${sg})`);
+    await db.del(`junior_walkins?session_id=in.(${ids})`);
     await db.del(`junior_dropins?session_id=in.(${ids})`);
     await db.del(`junior_session_signups?session_id=in.(${ids})`);
     await db.del(`junior_session_skips?session_id=in.(${ids})`);
@@ -467,6 +468,44 @@ test.describe("Action Needed on This week", () => {
     await feeRow.getByRole("button", { name: "Resolved" }).click();
     await expect(fees).toBeHidden({ timeout: 15_000 });
     expect((await db.get(`payments?id=eq.${fee.id}&select=resolved_at`))[0].resolved_at).toEqual(expect.any(String));
+  });
+
+  // Spec 05 and question 194: a walk-in not in the app is "Payment follow-up
+  // needed" until Tara links it to the child, which makes it their drop-in.
+  test("a walk-in is linked to the child there and becomes their drop-in; another is removed on the second click", async ({ page, request }) => {
+    const db = service(request);
+    const s = await session(db);
+    const kid = await childOfDana(db, "Walkkid");
+    const walk = { session_id: s.id, class_date: s.first_date, parent_name: "Pat Parent", parent_phone: "704-555-0199" };
+    const w1 = await db.insert("junior_walkins", { ...walk, child_first_name: "Walkkid", child_last_name: DANA.last, note: "Came with a friend" });
+    const w2 = await db.insert("junior_walkins", { ...walk, child_first_name: "Wrong", child_last_name: "Entry" });
+    await signInAdmin(page);
+
+    const card = page.locator("#junior-walkins");
+    await expect(card).toContainText("Walk-ins: payment follow-up needed");
+    const row1 = card.locator(`[data-walkin="${w1.id}"]`);
+    await expect(row1).toContainText(`Walkkid ${DANA.last} walked in to Red Dot`);
+    await expect(row1).toContainText("Parent: Pat Parent 704-555-0199");
+    await expect(row1).toContainText("Came with a friend");
+
+    await row1.getByRole("button", { name: "Link to child" }).click();
+    await row1.getByLabel("Search children by name").fill("Walkkid");
+    await row1.getByRole("button", { name: "Link" , exact: true }).click();
+    await expect(card.locator(`[data-walkin="${w1.id}"]`)).toHaveCount(0, { timeout: 15_000 });
+    expect((await db.get(`junior_walkins?id=eq.${w1.id}&select=player_id`))[0].player_id).toBe(kid.id);
+    const drops = await db.get(`junior_dropins?player_id=eq.${kid.id}&select=status,class_date,price_cents,was_member`);
+    expect(drops).toHaveLength(1);
+    expect(drops[0]).toEqual(expect.objectContaining({ status: "approved", class_date: s.first_date }));
+    expect(drops[0].price_cents).toBe(drops[0].was_member ? 2500 : 3000);
+
+    const row2 = card.locator(`[data-walkin="${w2.id}"]`);
+    const remove = row2.getByRole("button", { name: "Remove" });
+    await remove.click();
+    await expect(row2.getByRole("button", { name: "Really remove?" })).toBeVisible();
+    expect((await db.get(`junior_walkins?id=eq.${w2.id}&select=removed_at`))[0].removed_at).toBeNull();
+    await row2.getByRole("button", { name: "Really remove?" }).click();
+    await expect(card).toBeHidden({ timeout: 15_000 });
+    expect((await db.get(`junior_walkins?id=eq.${w2.id}&select=removed_at`))[0].removed_at).toEqual(expect.any(String));
   });
 
   test("Open on a junior fee goes to the session on the Juniors tab", async ({ page, request }) => {

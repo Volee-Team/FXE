@@ -36,7 +36,9 @@ admin_junior_programs	{}
 admin_junior_session_days	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_session_roster	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_sessions	{}
+admin_junior_walkins	{}
 admin_level_approvals	{}
+admin_link_walkin	{"p_child":"00000000-0000-0000-0000-000000000000","p_walkin":"00000000-0000-0000-0000-000000000000"}
 admin_mark_late_cancel	{"p_note":"x","p_registration":"00000000-0000-0000-0000-000000000000"}
 admin_message_everyone	{"p_audience":"x","p_body":"x"}
 admin_message_player	{"p_body":"x","p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}
@@ -54,6 +56,7 @@ admin_publish_junior_session	{"p_session":"00000000-0000-0000-0000-000000000000"
 admin_refund_payment	{"p_payment":"00000000-0000-0000-0000-000000000000"}
 admin_remove_guest	{"p_guest":"00000000-0000-0000-0000-000000000000"}
 admin_remove_session_skip	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
+admin_remove_walkin	{"p_walkin":"00000000-0000-0000-0000-000000000000"}
 admin_resolve_decline	{"p_payment":"00000000-0000-0000-0000-000000000000"}
 admin_resolve_held_payment	{"p_outcome":"x","p_payment":"00000000-0000-0000-0000-000000000000"}
 admin_review_responses	{}
@@ -145,6 +148,7 @@ junior_sign_up	{"p_child":"00000000-0000-0000-0000-000000000000","p_session":"00
 junior_signup_covers_dropins	{"p_child":"00000000-0000-0000-0000-000000000000","p_session":"00000000-0000-0000-0000-000000000000"}
 junior_waiver_signed	{"p_child":"00000000-0000-0000-0000-000000000000"}
 junior_waiver_version	{}
+junior_walkin_dropin	{"p_child":"00000000-0000-0000-0000-000000000000","p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
 leave_pool	{"p_registration":"00000000-0000-0000-0000-000000000000"}
 level_approval_label	{"p_gender":"x","p_level":1}
 level_check_enabled	{}
@@ -170,6 +174,7 @@ payments_enabled_at	{}
 place_player	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000","p_status":"x"}
 player_age	{"p_dob":"2026-01-01"}
 player_has_live_fee	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}
+pro_add_walkin	{"p_child":"00000000-0000-0000-0000-000000000000","p_child_first":"x","p_child_last":"x","p_date":"2026-01-01","p_note":"x","p_parent_name":"x","p_parent_phone":"x","p_session":"00000000-0000-0000-0000-000000000000"}
 pro_assign_court	{"p_court":1,"p_registration":"00000000-0000-0000-0000-000000000000"}
 pro_board_messages	{}
 pro_clinic_locked	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
@@ -180,6 +185,7 @@ pro_mark_late_cancel	{"p_note":"x","p_registration":"00000000-0000-0000-0000-000
 pro_set_junior_no_show	{"p_date":"2026-01-01","p_dropin":"00000000-0000-0000-0000-000000000000","p_no_show":false,"p_signup":"00000000-0000-0000-0000-000000000000"}
 pro_set_no_show	{"p_no_show":false,"p_registration":"00000000-0000-0000-0000-000000000000"}
 pro_today	{}
+pro_walkin_children	{"p_query":"x"}
 pro_week	{}
 public_opens_at	{"p_starts_at":"2026-01-01T00:00:00Z"}
 publish_clinic	{"p_clinic":"00000000-0000-0000-0000-000000000000"}

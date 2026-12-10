@@ -59,6 +59,9 @@ struct ProJuniorRow: Decodable, Sendable, Equatable {
 /// waiting for Tara, or a drop-in canceled.
 enum ProJuniorKind: String, Sendable, Equatable {
     case session, dropin, requested, canceled
+    /// A child a pro added courtside who is not in the app yet (spec 05,
+    /// 20261210000005). A known child's walk-in is a Drop-In.
+    case walkin
 
     /// Tara's words: "Session" and "Drop-In" (spec 05, "School-year rosters
     /// also show Session or Drop-In"); the other two are the drop-in words
@@ -69,11 +72,14 @@ enum ProJuniorKind: String, Sendable, Equatable {
         case .dropin: return "Drop-In"
         case .requested: return JuniorDropinStatus.requested.label
         case .canceled: return JuniorDropinStatus.canceled.label
+        case .walkin: return "Walk-In"
         }
     }
 
-    /// Coming: the two the pro marks Came / No-show.
-    var isComing: Bool { self == .session || self == .dropin }
+    /// Coming: on the class. A walk-in came, so it is coming too.
+    var isComing: Bool { self == .session || self == .dropin || self == .walkin }
+    /// The two the pro marks Came / No-show (pro_set_junior_no_show).
+    var canMarkNoShow: Bool { self == .session || self == .dropin }
 }
 
 struct ProJuniorChild: Identifiable, Sendable, Equatable {
@@ -159,8 +165,50 @@ enum ProJuniors {
         isToday && now >= c.startsAt
     }
 
+    /// Add Walk-In is offered on today's classes (pro_add_walkin refuses
+    /// any other day).
+    static func canAddWalkin(isToday: Bool) -> Bool { isToday }
+
+    /// A child not in the app needs both names, the parent and a phone
+    /// (spec 05: "enter child name, parent name and parent phone").
+    static func walkinReady(first: String, last: String, parent: String, phone: String) -> Bool {
+        [first, last, parent, phone].allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
+    /// The server's walk-in refusals in words; nil leaves the screen's own.
+    static func walkinLine(_ text: String) -> String? {
+        if text.contains("walkin_already_added") { return "That child is already on this class." }
+        if text.contains("not_today") { return "Walk-ins are for today's class." }
+        if text.contains("child_not_found") { return "Couldn't find that child." }
+        if text.contains("dropin_declined") { return "Tara declined this child's drop-in today." }
+        if text.contains("age_out_of_range") { return "Only Tara can add a child outside this program's ages." }
+        return nil
+    }
+
     /// "Age 8", or nothing when the birthday is unknown.
     static func ageLine(_ age: Int?) -> String? {
         age.map { "Age \($0)" }
     }
+}
+
+/// A child a pro can pick for a walk-in (pro_walkin_children): name, age and
+/// parent only.
+struct ProWalkinChild: Decodable, Identifiable, Sendable, Equatable {
+    let id: UUID
+    let firstName: String
+    let lastName: String
+    let age: Int?
+    let parentFirstName: String?
+    let parentLastName: String?
+
+    enum CodingKeys: String, CodingKey {
+        case id = "child_id"
+        case firstName = "first_name"
+        case lastName = "last_name"
+        case age
+        case parentFirstName = "parent_first_name"
+        case parentLastName = "parent_last_name"
+    }
+
+    var name: String { "\(firstName) \(lastName)" }
 }
