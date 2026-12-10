@@ -14,21 +14,32 @@ phase 3) for the session classes; Elite days follow in their own change
    attendees." Each child shows age, Session or Drop-In, Can't Attend when
    the parent reported it, and the parent's phone with Text and Call.
    Requested and Canceled drop-ins are listed apart, under the children
-   coming. Declined dates are not shown.
+   coming. Declined dates are not shown, nor a request the parent took back
+   before Tara answered, nor a canceled drop-in once the child is on that
+   class again.
 2. **Came / No-show on today's class, once it has started**
    (`pro_set_junior_no_show`), as a pro marks today's clinic. A session
-   child's mark is a row in `junior_session_no_shows` (no row means Came); a
-   drop-in's is `junior_dropins.no_show`, the column Tara's own mark writes.
+   child's mark is a row in `junior_session_no_shows`, kept with its flag
+   when set back to Came, with the last pro to set it (hard rule 4; no row
+   means Came); a drop-in's is `junior_dropins.no_show`, the column Tara's
+   own mark writes. A refusal about a row the pro may not mark is one word,
+   `not_today`, as `pro_assign_court`'s are.
 3. **Pros never touch money** (spec 05, "Only Tara controls money"). No
    price, paid flag or fee state reaches a pro. A drop-in no-show is billed
-   the same as attending (spec 02), so the mark changes no amount; once Tara
-   has charged a drop-in, a pro's mark is refused (`clinic_locked`, "Only
-   Tara can change this."), as for a charged clinic.
+   the same as attending (spec 02), so the mark changes no amount. Once Tara
+   has charged any drop-in on a class, every pro mark on that class is
+   refused alike (`clinic_locked`, "Only Tara can change this."), as a
+   charged clinic is: a lock on the charged row alone would tell a pro which
+   family paid (the sql-auditor's finding, 2026-12-09).
+5. **Tara does not see a session child's no-show yet.** Her roster lists
+   Can't Attend, not the pros' marks (launch checklist J11).
 4. **Tara is not a pro.** `pro_junior_week` asks `is_pro()`, like
    `pro_week`; she has her own rosters.
 
 ## Rejected
 
+- **Locking only the charged drop-in.** It reveals who was charged.
+- **Deleting the row when a pro sets Came back.** Hard rule 4.
 - **One attendance table for sessions and drop-ins.** Drop-ins already carry
   `no_show`, read by Tara's laptop and her charge; a second copy would be
   two sources for one fact.

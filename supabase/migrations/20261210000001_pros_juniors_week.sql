@@ -10,20 +10,26 @@
 -- from pro_week, pro_today, the rounds and the courts, five guards that move
 -- together in their own change (launch checklist J10).
 --
--- 1. junior_session_no_shows: a session child marked No-show on one date.
---    A drop-in already has junior_dropins.no_show.
+-- 1. junior_session_no_shows: a session child's Came / No-show on one date,
+--    kept when a pro sets it back (hard rule 4). A drop-in already has
+--    junior_dropins.no_show.
 -- 2. pro_junior_week(): the session classes today and the six days after,
 --    each child with age, parent and phone, Session or Drop-In, absences,
 --    canceled drop-ins and pending requests apart.
 -- 3. pro_set_junior_no_show(): Came / No-show, on today's class once it
---    has started. A charged drop-in is locked, as a charged clinic is for
---    pro_set_no_show. Pros never touch money (spec 05, "Only Tara controls
---    money"): a drop-in no-show is billed the same as attending.
+--    has started. Once Tara has charged any drop-in on a class, every mark
+--    on that class is refused alike (pro_junior_class_locked), as a charged
+--    clinic is for pro_set_no_show: a per-row lock would tell a pro which
+--    families were charged. Every refusal about a row the pro may not mark
+--    is the one word not_today, as pro_assign_court's are. Pros never touch
+--    money (spec 05, "Only Tara controls money"): a drop-in no-show is
+--    billed the same as attending.
 
 -- ----------------------------------------------------------------- 1 ----
 create table public.junior_session_no_shows (
   signup_id  uuid not null references public.junior_session_signups(id) on delete restrict,
   class_date date not null,
+  no_show    boolean not null,
   marked_by  uuid references public.accounts(id) on delete set null,
   marked_at  timestamptz not null default now(),
   primary key (signup_id, class_date)
@@ -33,7 +39,7 @@ alter table public.junior_session_no_shows enable row level security;
 -- are the only doors (hard rule 11: revoke what the defaults granted).
 revoke all on table public.junior_session_no_shows from public, anon, authenticated;
 comment on table public.junior_session_no_shows is
-  'A session child marked No-show on one class date, by a pro (decision 0068). No row means Came.';
+  'A session child''s Came / No-show on one class date, the last pro to set it and when (decision 0068). No row means Came.';
 
 -- ----------------------------------------------------------------- 2 ----
 create function public.pro_junior_week()
@@ -64,19 +70,31 @@ begin
       select c.sid, c.cdate, 'session'::text as k, s.id as rid, s.player_id as pid, s.account_id as aid,
              exists (select 1 from public.junior_session_absences x
                       where x.signup_id = s.id and x.class_date = c.cdate) as abs,
-             exists (select 1 from public.junior_session_no_shows x
-                      where x.signup_id = s.id and x.class_date = c.cdate) as ns
+             coalesce((select x.no_show from public.junior_session_no_shows x
+                        where x.signup_id = s.id and x.class_date = c.cdate), false) as ns
         from classes c
         join public.junior_session_signups s on s.session_id = c.sid and s.status = 'in'
       union all
-      -- 'dropin' approved, 'requested' pending, 'canceled' by the parent
-      -- or Tara. Declined dates are not the pros' concern.
+      -- 'dropin' approved, 'requested' pending. Declined dates are not the
+      -- pros' concern.
       select c.sid, c.cdate,
              case x.status when 'approved' then 'dropin' else x.status end,
              x.id, x.player_id, x.account_id, false, x.no_show
         from classes c
         join public.junior_dropins x on x.session_id = c.sid and x.class_date = c.cdate
-                                    and x.status in ('approved', 'requested', 'canceled')
+                                    and x.status in ('approved', 'requested')
+      union all
+      -- 'canceled': an approved drop-in taken back, unless the child is
+      -- on that class again by a sign-up or another drop-in.
+      select c.sid, c.cdate, 'canceled', x.id, x.player_id, x.account_id, false, false
+        from classes c
+        join public.junior_dropins x on x.session_id = c.sid and x.class_date = c.cdate
+                                    and x.status = 'canceled' and x.decided_at is not null
+       where not exists (select 1 from public.junior_session_signups s
+                          where s.session_id = c.sid and s.player_id = x.player_id and s.status = 'in')
+         and not exists (select 1 from public.junior_dropins y
+                          where y.session_id = c.sid and y.class_date = c.cdate
+                            and y.player_id = x.player_id and y.status in ('approved', 'requested'))
     )
     select c.sid, c.pname, c.title, c.cdate, c.s_at, c.e_at,
            k.k, k.rid, p.id, p.first_name, p.last_name, public.player_age(p.date_of_birth),
@@ -95,6 +113,17 @@ comment on function public.pro_junior_week() is
   'A pro''s juniors classes today and the six days after, each child with age, parent, phone, Session or Drop-In (decision 0068).';
 
 -- ----------------------------------------------------------------- 3 ----
+-- Internal: has Tara charged any drop-in on this class? One answer for the
+-- whole class, so a pro's refusal never singles out a family.
+create function public.pro_junior_class_locked(p_session uuid, p_date date)
+returns boolean
+language sql stable security definer set search_path = public, pg_temp
+as $$
+  select exists (select 1 from public.junior_dropins x
+                  where x.session_id = p_session and x.class_date = p_date
+                    and public.junior_has_live_fee(null, x.id));
+$$;
+
 create function public.pro_set_junior_no_show(p_signup uuid, p_dropin uuid, p_date date, p_no_show boolean)
 returns void
 language plpgsql security definer set search_path = public, pg_temp
@@ -110,31 +139,33 @@ begin
     raise exception 'invalid_argument' using errcode = '22023';
   end if;
 
+  -- The session first, then the row, as Tara's charge takes them
+  -- (admin_charge_junior_dropin): the same order cannot deadlock.
+  if p_signup is not null then
+    select x.session_id into v_session from public.junior_session_signups x where x.id = p_signup;
+  else
+    select x.session_id into v_session from public.junior_dropins x where x.id = p_dropin;
+  end if;
+  perform 1 from public.junior_sessions j where j.id = v_session and j.status = 'published' for share;
+  if not found then
+    raise exception 'not_today' using errcode = 'P0001';
+  end if;
+
   if p_signup is not null then
     select * into s from public.junior_session_signups x where x.id = p_signup for update;
-    if not found or s.status <> 'in' then
-      raise exception 'signup_not_found' using errcode = 'P0002';
+    if not found or s.status <> 'in' or s.session_id <> v_session
+       or p_date is null or not public.junior_is_class_date(v_session, p_date) then
+      raise exception 'not_today' using errcode = 'P0001';
     end if;
-    v_session := s.session_id;
     v_date := p_date;
-    if v_date is null or not public.junior_is_class_date(v_session, v_date) then
-      raise exception 'not_a_class_date' using errcode = 'P0001';
-    end if;
   else
     select * into d from public.junior_dropins x where x.id = p_dropin for update;
-    if not found then
-      raise exception 'dropin_not_found' using errcode = 'P0002';
+    if not found or d.status <> 'approved' or d.session_id <> v_session then
+      raise exception 'not_today' using errcode = 'P0001';
     end if;
-    if d.status <> 'approved' then
-      raise exception 'dropin_not_approved' using errcode = 'P0001';
-    end if;
-    v_session := d.session_id;
     v_date := d.class_date;
   end if;
 
-  if not exists (select 1 from public.junior_sessions j where j.id = v_session and j.status = 'published') then
-    raise exception 'session_not_found' using errcode = 'P0002';
-  end if;
   -- Today's class only, as a pro's clinic marks are (require_pro_today),
   -- and only once it has started, as Tara's drop-in mark is.
   if v_date <> public.new_york_date(now()) then
@@ -143,29 +174,28 @@ begin
   if now() < public.junior_class_starts_at(v_session, v_date) then
     raise exception 'class_not_started' using errcode = 'P0001';
   end if;
+  if public.pro_junior_class_locked(v_session, v_date) then
+    raise exception 'clinic_locked' using errcode = 'P0001';
+  end if;
 
   if p_signup is not null then
-    if p_no_show then
-      insert into public.junior_session_no_shows (signup_id, class_date, marked_by)
-      values (p_signup, v_date, auth.uid())
-      on conflict (signup_id, class_date) do nothing;
-    else
-      delete from public.junior_session_no_shows x
-       where x.signup_id = p_signup and x.class_date = v_date;
-    end if;
+    -- Kept when set back to Came, with who set it last (hard rule 4).
+    insert into public.junior_session_no_shows (signup_id, class_date, no_show, marked_by, marked_at)
+    values (p_signup, v_date, p_no_show, auth.uid(), now())
+    on conflict (signup_id, class_date)
+      do update set no_show = excluded.no_show, marked_by = excluded.marked_by, marked_at = excluded.marked_at;
   else
-    -- A charged drop-in is Tara's record now (pro_set_no_show's clinic_locked).
-    if public.junior_has_live_fee(null, p_dropin) then
-      raise exception 'clinic_locked' using errcode = 'P0001';
-    end if;
     update public.junior_dropins x set no_show = p_no_show where x.id = p_dropin;
   end if;
 end;
 $$;
 comment on function public.pro_set_junior_no_show(uuid, uuid, date, boolean) is
   'A pro marks Came / No-show for a session child (signup and date) or an approved drop-in, on today''s class once started (decision 0068).';
+comment on function public.pro_junior_class_locked(uuid, date) is
+  'Internal: true once Tara has charged any drop-in on this class; locks every pro mark on it alike (decision 0068).';
 
 -- ------------------------------------------------------------- grants ----
+revoke all on function public.pro_junior_class_locked(uuid, date) from public, anon, authenticated;
 revoke all on function public.pro_junior_week() from public, anon, authenticated;
 revoke all on function public.pro_set_junior_no_show(uuid, uuid, date, boolean) from public, anon, authenticated;
 grant execute on function public.pro_junior_week() to authenticated;

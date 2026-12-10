@@ -12,8 +12,14 @@
 --       date. A Can't Attend shows as absent.
 --   w2  Only a pro: a parent and Tara (an admin, not a pro) are refused.
 --   w3  Came / No-show on a session child: today's class once started,
---       both ways, nobody else's date.
---   w4  On a drop-in: approved only; a charged one is locked.
+--       both ways, the row kept (hard rule 4), nobody else's date. Every
+--       refusal about a row the pro may not mark is one word, not_today.
+--   w4  On a drop-in: approved only. Once Tara charges any drop-in on a
+--       class, every mark on it is refused alike, so no family is singled
+--       out (the sql-auditor's finding, 2026-12-09).
+--   w6  The contract: the column list, drafts and canceled sessions,
+--       canceled sign-ups, days off, and a canceled drop-in hidden once the
+--       child is back on that class.
 --   w5  A parent cannot mark; nobody reads the no-show table directly.
 
 begin;
@@ -39,8 +45,8 @@ declare
   orange uuid;
   ava uuid; eli uuid; cal uuid;
   today date; dob date;
-  s_now uuid; s_late uuid; s_week uuid;
-  sg_ava uuid; sg_late uuid; d_eli uuid; d_req uuid; d_can uuid; d_dec uuid; d_cal uuid;
+  s_now uuid; s_late uuid; s_week uuid; s_tom uuid; sg_tom uuid;
+  sg_ava uuid; sg_late uuid; d_eli uuid; d_req uuid; d_can uuid; d_dec uuid; d_cal uuid; d_back uuid;
   n int; v text;
 begin
   today := (now() at time zone 'America/New_York')::date;
@@ -75,11 +81,15 @@ begin
   -- Six days from today: inside the week.
   select id into s_week from public.admin_save_junior_session(null, orange, 'Week', today + 6, today + 6, '16:00', '17:00',
       8, 16000, 18000, 2000, 2500, now() - interval '2 days', now() - interval '1 day', true);
-  perform public.admin_publish_junior_session(s) from unnest(array[s_now, s_late, s_week]) s;
+  -- From tomorrow, all day: today is no class date of it.
+  select id into s_tom from public.admin_save_junior_session(null, orange, 'Tomorrow', today + 1, today + 1, '00:00', '23:59',
+      8, 16000, 18000, 2000, 2500, now() - interval '2 days', now() - interval '1 day', true);
+  perform public.admin_publish_junior_session(s) from unnest(array[s_now, s_late, s_week, s_tom]) s;
 
   perform pg_temp.as_user(MARIA);
   select signup_id into sg_ava from public.junior_sign_up(s_now, ava);
   select signup_id into sg_late from public.junior_sign_up(s_late, ava);
+  select signup_id into sg_tom from public.junior_sign_up(s_tom, ava);
   perform public.junior_cant_attend(sg_ava, today + 7);
   -- A started class takes no request (class_started), so Eli asks for next
   -- week's and the approved row is moved to today below, data only.
@@ -132,10 +142,59 @@ begin
   select string_agg(w.kind || '/' || w.first_name || '/' || w.absent, ',' order by w.kind, w.first_name) into v
     from public.pro_junior_week() w where w.session_id = s_now and w.class_date = today + 6;
   insert into _probe_result values ('w1d_absent_and_canceled_shown', 'canceled/Cal/false,session/Ava/true', v);
+  -- Cal asks for that day again: the canceled row gives way to the live one.
+  perform pg_temp.as_user(ROB);
+  select x.dropin_id into d_back from public.junior_request_dropins(s_now, cal, array[today + 6]) x;
+  perform pg_temp.as_user(CASEY);
+  select string_agg(w.kind, ',') into v
+    from public.pro_junior_week() w where w.session_id = s_now and w.class_date = today + 6 and w.first_name = 'Cal';
+  insert into _probe_result values ('w6e_canceled_hidden_when_back', 'requested', v);
+  select count(*) into n
+    from public.pro_junior_week() w where w.session_id = s_now and w.class_date = today + 6 and w.first_name = 'Cal';
+  insert into _probe_result values ('w6f_cal_once', '1', n::text);
+  -- Rob takes it back before Tara answers: a request canceled unanswered
+  -- is no cancellation to show.
+  perform pg_temp.as_user(ROB);
+  perform public.junior_cancel_dropin(d_back);
+  perform pg_temp.as_user(CASEY);
+  select count(*) into n from public.pro_junior_week() w where w.row_id = d_back;
+  insert into _probe_result values ('w6h_unanswered_cancel_not_shown', '0', n::text);
   perform pg_temp.as_user(null);
   update public.junior_sessions set first_date = first_date + 1, last_date = last_date + 1 where id = s_now;
   update public.junior_session_absences set class_date = class_date + 1 where signup_id = sg_ava;
-  update public.junior_dropins set class_date = class_date + 1 where id in (d_eli, d_can);
+  update public.junior_dropins set class_date = class_date + 1 where id in (d_eli, d_can, d_back);
+
+  -- ------------------------------------------------------------ w6
+  perform pg_temp.as_user(CASEY);
+  insert into _probe_result values ('w6a_columns_are_the_contract',
+    'TABLE(session_id uuid, program_name text, session_title text, class_date date, starts_at timestamp with time zone, ends_at timestamp with time zone, kind text, row_id uuid, child_id uuid, first_name text, last_name text, age integer, parent_first_name text, parent_last_name text, parent_phone text, absent boolean, no_show boolean)',
+    pg_get_function_result('public.pro_junior_week()'::regprocedure));
+  perform pg_temp.as_user(null);
+  update public.junior_sessions set status = 'draft' where id = s_week;
+  perform pg_temp.as_user(CASEY);
+  select count(*) into n from public.pro_junior_week() w where w.session_id = s_week;
+  insert into _probe_result values ('w6b_draft_not_shown', '0', n::text);
+  perform pg_temp.as_user(null);
+  update public.junior_sessions set status = 'canceled' where id = s_week;
+  perform pg_temp.as_user(CASEY);
+  select count(*) into n from public.pro_junior_week() w where w.session_id = s_week;
+  insert into _probe_result values ('w6c_canceled_session_not_shown', '0', n::text);
+  perform pg_temp.as_user(null);
+  update public.junior_sessions set status = 'published' where id = s_week;
+  update public.junior_session_signups set status = 'canceled' where id = sg_late;
+  perform pg_temp.as_user(CASEY);
+  select string_agg(coalesce(w.kind, '-'), ',') into v from public.pro_junior_week() w where w.session_id = s_late;
+  insert into _probe_result values ('w6d_canceled_signup_leaves_the_class_alone', '-', v);
+  perform pg_temp.as_user(null);
+  update public.junior_session_signups set status = 'in' where id = sg_late;
+  -- Data only: Tara's admin_add_session_skip refuses a day with drop-ins on it.
+  perform pg_temp.as_user(null);
+  insert into public.junior_session_skips (session_id, skip_date) values (s_week, today + 6);
+  perform pg_temp.as_user(CASEY);
+  select count(*) into n from public.pro_junior_week() w where w.session_id = s_week;
+  insert into _probe_result values ('w6g_day_off_not_shown', '0', n::text);
+  perform pg_temp.as_user(null);
+  update public.junior_session_skips set removed_at = now() where session_id = s_week;
 
   -- ------------------------------------------------------------ w2
   perform pg_temp.as_user(MARIA);
@@ -158,22 +217,46 @@ begin
   select count(*) into n from public.junior_session_no_shows where signup_id = sg_ava;
   insert into _probe_result values ('w3d_twice_still_one', '1', n::text);
   perform public.pro_set_junior_no_show(sg_ava, null, today, false);
-  select count(*) into n from public.junior_session_no_shows where signup_id = sg_ava;
-  insert into _probe_result values ('w3e_came_again', '0', n::text);
+  select count(*) || ':' || bool_or(no_show) into v from public.junior_session_no_shows where signup_id = sg_ava;
+  insert into _probe_result values ('w3e_came_again_row_kept', '1:false', v);
   insert into _probe_result values ('w3f_next_week_not_today', 'not_today',
     pg_temp.try(format('select public.pro_set_junior_no_show(%L, null, %L, true)', sg_ava, today + 7)));
-  insert into _probe_result values ('w3g_not_a_class_date', 'not_a_class_date',
+  insert into _probe_result values ('w3g_not_a_class_date', 'not_today',
     pg_temp.try(format('select public.pro_set_junior_no_show(%L, null, %L, true)', sg_ava, today + 1)));
+  -- Today, started at 00:00 had it been a class: refused for the date alone.
+  insert into _probe_result values ('w3k_today_but_not_its_class_date', 'not_today',
+    pg_temp.try(format('select public.pro_set_junior_no_show(%L, null, %L, true)', sg_tom, today)));
   insert into _probe_result values ('w3h_not_started', 'class_not_started',
     pg_temp.try(format('select public.pro_set_junior_no_show(%L, null, %L, true)', sg_late, today)));
   insert into _probe_result values ('w3i_one_of_the_two', 'invalid_argument',
     pg_temp.try(format('select public.pro_set_junior_no_show(%L, %L, %L, true)', sg_ava, d_eli, today)));
-  select count(*) into n from public.junior_session_no_shows;
-  insert into _probe_result values ('w3j_refusals_wrote_nothing', '0', n::text);
+  select count(*) || ':' || bool_or(no_show) into v from public.junior_session_no_shows;
+  insert into _probe_result values ('w3j_refusals_wrote_nothing', '1:false', v);
 
   -- ------------------------------------------------------------ w4
-  insert into _probe_result values ('w4a_pending_refused', 'dropin_not_approved',
+  insert into _probe_result values ('w4a_pending_refused', 'not_today',
     pg_temp.try(format('select public.pro_set_junior_no_show(null, %L, null, true)', d_req)));
+  perform pg_temp.as_user(TARA);
+  perform public.admin_decide_dropin(d_req, true);
+  perform pg_temp.as_user(CASEY);
+  insert into _probe_result values ('w4f_approved_other_day_not_today', 'not_today',
+    pg_temp.try(format('select public.pro_set_junior_no_show(null, %L, null, true)', d_req)));
+  -- A second approved drop-in on today's class, Cal's, left uncharged.
+  perform pg_temp.as_user(ROB);
+  select x.dropin_id into d_cal from public.junior_request_dropins(s_now, cal, array[today + 7]) x;
+  -- Still a request, on today's started class: refused for that alone.
+  perform pg_temp.as_user(null);
+  update public.junior_dropins set class_date = today where id = d_cal;
+  perform pg_temp.as_user(CASEY);
+  insert into _probe_result values ('w4j_pending_today_refused', 'not_today',
+    pg_temp.try(format('select public.pro_set_junior_no_show(null, %L, null, true)', d_cal)));
+  perform pg_temp.as_user(null);
+  update public.junior_dropins set class_date = today + 7 where id = d_cal;
+  perform pg_temp.as_user(TARA);
+  perform public.admin_decide_dropin(d_cal, true);
+  perform pg_temp.as_user(null);
+  update public.junior_dropins set class_date = today where id = d_cal;
+  perform pg_temp.as_user(CASEY);
   insert into _probe_result values ('w4b_approved_marked', 'ok',
     pg_temp.try(format('select public.pro_set_junior_no_show(null, %L, null, true)', d_eli)));
   select no_show::text into v from public.junior_dropins where id = d_eli;
@@ -186,15 +269,29 @@ begin
     pg_temp.try(format('select public.pro_set_junior_no_show(null, %L, null, false)', d_eli)));
   select no_show::text into v from public.junior_dropins where id = d_eli;
   insert into _probe_result values ('w4e_still_no_show', 'true', v);
+  -- The uncharged drop-in and the session child answer the same: nothing
+  -- tells the pro which family was charged.
+  insert into _probe_result values ('w4g_uncharged_drop_in_same_answer', 'clinic_locked',
+    pg_temp.try(format('select public.pro_set_junior_no_show(null, %L, null, true)', d_cal)));
+  insert into _probe_result values ('w4h_session_child_same_answer', 'clinic_locked',
+    pg_temp.try(format('select public.pro_set_junior_no_show(%L, null, %L, true)', sg_ava, today)));
+  select (select no_show from public.junior_dropins where id = d_cal) || ':'
+      || (select no_show from public.junior_session_no_shows where signup_id = sg_ava and class_date = today) into v;
+  insert into _probe_result values ('w4i_nothing_moved', 'false:false', v);
 
   -- ------------------------------------------------------------ w5
   perform pg_temp.as_user(MARIA);
   insert into _probe_result values ('w5a_parent_cannot_mark', 'not_authorized',
     pg_temp.try(format('select public.pro_set_junior_no_show(%L, null, %L, true)', sg_ava, today)));
-  select (has_table_privilege('authenticated', 'public.junior_session_no_shows', 'select')
-       or has_table_privilege('authenticated', 'public.junior_session_no_shows', 'insert')
-       or has_table_privilege('anon', 'public.junior_session_no_shows', 'select'))::text into v;
-  insert into _probe_result values ('w5b_no_direct_table_access', 'false', v);
+  select coalesce(string_agg(r || ':' || pr, ','), '') into v
+    from unnest(array['anon', 'authenticated']) r,
+         unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) pr
+   where has_table_privilege(r, 'public.junior_session_no_shows', pr);
+  insert into _probe_result values ('w5b_no_direct_table_access', '', v);
+  select (has_function_privilege('authenticated', 'public.pro_junior_class_locked(uuid, date)', 'execute')
+       or has_function_privilege('anon', 'public.pro_junior_week()', 'execute')
+       or has_function_privilege('anon', 'public.pro_set_junior_no_show(uuid, uuid, date, boolean)', 'execute'))::text into v;
+  insert into _probe_result values ('w5c_function_grants', 'false', v);
 
 end $$;
 
