@@ -29,4 +29,46 @@ final class WaiverWallTests: XCTestCase {
         XCTAssertFalse(due(nil, plays: true))
         XCTAssertFalse(due(false, exempt: true, plays: true))
     }
+
+    // MARK: - On the session itself, not just the rule
+
+    private func player(rating: Double?) -> PlayerProfile {
+        PlayerProfile(id: UUID(), accountId: UUID(), kind: "adult", firstName: "Pat", lastName: "Parent",
+                      dateOfBirth: nil, adultRating: rating, isMember: false, isActive: true, levelNote: nil)
+    }
+
+    func testTheSessionReadsPlayingFromTheRating() {
+        let session = SessionStore()
+        session.waiverAccepted = false
+        session.activePlayer = player(rating: nil)
+        XCTAssertFalse(session.waiverWallDue, "not playing: no wall")
+        session.activePlayer = player(rating: 3.5)
+        XCTAssertTrue(session.waiverWallDue, "a rating: the wall")
+        // Unknown profile (a load that failed): the wall, as before.
+        session.activePlayer = nil
+        XCTAssertTrue(session.waiverWallDue)
+    }
+
+    func testARefusalOpensItAndSignOutForgetsIt() async {
+        let session = SessionStore()
+        session.waiverAccepted = false
+        session.activePlayer = player(rating: nil)
+        await session.reopen(.waiver)          // register_for_clinic said waiver_required
+        XCTAssertTrue(session.waiverWallDue)
+        // Signed out: the next person on this phone is not walled by it.
+        session.forgetIdentity()
+        session.waiverAccepted = false
+        session.activePlayer = player(rating: nil)
+        XCTAssertFalse(session.waiverWallDue)
+    }
+
+    func testSigningClearsTheAsk() async {
+        let session = SessionStore()
+        session.waiverAccepted = false
+        session.activePlayer = player(rating: nil)
+        await session.reopen(.waiver)
+        session.waiverAccepted = true
+        session.waiverAccepted = false          // a new waiver version later
+        XCTAssertFalse(session.waiverWallDue, "the earlier ask does not linger")
+    }
 }

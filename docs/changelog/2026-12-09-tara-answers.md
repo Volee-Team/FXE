@@ -16,6 +16,15 @@ Tara answered questions 174, 181, 191 and 192 by text to John.
   flag for "the server asked" that the app needs; its red run stayed green
   because the site opens the waiver directly on the refusal, so the flag
   was removed there.
+- **Review** (independent, read-only): the wall had been the only thing
+  asking for the adult waiver on a late request and on Accept. Both now ask
+  on the server (`20261210000002`), shown red with the old functions; the
+  members' site's Message Tara opens the waiver on that refusal like
+  Register (it only showed a notice); the iPhone forgets an earlier ask at
+  sign-out, so the next person on a shared phone is not walled; returning
+  to the browser tab no longer replaces an open waiver. Each fix has a test
+  that went red without it. Question 193 asks Tara whether her own Move In
+  should stop for a missing waiver.
 - **192**: already built in J8.
 - Still open with her: 166 (the last winter class and days off) and 186
   (her words for the juniors notifications).

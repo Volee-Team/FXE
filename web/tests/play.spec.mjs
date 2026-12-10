@@ -532,9 +532,11 @@ test.describe("the rest of a member's day", () => {
   test("a parent who does not play skips the waiver until they register for a clinic", async ({ page, request }) => {
     const db = service(request);
     const email = `play-spec-np-${Date.now()}@fxe.test`;
-    let c;
+    let c, late;
     try {
       c = await makeClinic(db, "Play Spec Not Playing", { memberOpens: -2 * D, publicOpens: -1 * D });
+      // Closed an hour ago, starts tomorrow: Message Tara only.
+      late = await makeClinic(db, "Play Spec Not Playing Late", { startsIn: 1 * D, closesAt: iso(-1 * H) });
       await page.goto("/play/");
       await page.getByRole("button", { name: "Create an account" }).click();
       await page.getByLabel("Email").fill(email);
@@ -560,7 +562,17 @@ test.describe("the rest of a member's day", () => {
       await expect(page.getByRole("button", { name: "Agree and sign" })).toBeVisible();
       const rows = await db.get(`registrations?clinic_id=eq.${c.id}&select=id`);
       expect(rows).toEqual([]);
-    } finally { await cleanUp(db, [c]); }
+      // A late request is a spot too (20261210000002): the waiver, and no request.
+      await openClinic(page, late);
+      await page.getByRole("button", { name: "Message Tara" }).click();
+      await expect(page.getByRole("button", { name: "Agree and sign" })).toBeVisible();
+      expect(await db.get(`late_requests?clinic_id=eq.${late.id}&select=id`)).toEqual([]);
+      // Coming back to the tab keeps the open waiver and what was typed.
+      await page.getByLabel("Full legal name").fill("Pat Parent");
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await page.waitForTimeout(500);
+      await expect(page.getByLabel("Full legal name")).toHaveValue("Pat Parent");
+    } finally { await cleanUp(db, [c, late]); }
   });
 
   // Decision 0044. Theo is seeded as a man; this clears his answer to meet

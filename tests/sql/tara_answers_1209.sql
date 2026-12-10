@@ -10,7 +10,9 @@
 --       member price for their child.
 --   t3  Question 191, "They do not need to sign adult waiver unless they
 --       play": a parent with no adult waiver signs a child up; registering
---       for a clinic themselves is still refused.
+--       for a clinic themselves is still refused, and so are a late
+--       request and accepting an invitation (20261210000002: the apps' wall
+--       had been the only thing asking on those two).
 
 begin;
 create temporary table _probe_result (check_name text, expected text, actual text) on commit drop;
@@ -30,7 +32,7 @@ do $$
 declare
   TARA  constant uuid := '11111111-1111-1111-1111-111111111111';
   MARIA constant uuid := '22222222-2222-2222-2222-222222222222';
-  orange uuid; s uuid; kid uuid; sg uuid; c uuid; today date; v text; n int;
+  orange uuid; s uuid; kid uuid; sg uuid; c uuid; c_late uuid; r_inv uuid; me uuid; today date; v text; n int;
 begin
   today := (now() at time zone 'America/New_York')::date;
   select id into orange from public.junior_programs where name = 'Orange Dot';
@@ -50,8 +52,15 @@ begin
   perform public.admin_publish_junior_session(s);
   select id into c from public.admin_upsert_clinic(null, 'Answers Probe Coed', 'coed', now() + interval '3 days', 60, 8,
       null, null, now() - interval '2 days', now() - interval '1 day', null);
+  -- Closed an hour ago, starts in a day: late requests only.
+  select id into c_late from public.admin_upsert_clinic(null, 'Answers Probe Late', 'coed', now() + interval '1 day', 60, 8,
+      null, null, now() - interval '3 days', now() - interval '2 days', now() - interval '1 hour');
   perform pg_temp.as_user(null);
-  update public.clinics set status = 'published' where id = c;
+  update public.clinics set status = 'published' where id in (c, c_late);
+  select id into me from public.players where account_id = MARIA and kind = 'adult';
+  -- An invitation waiting for Maria, data only.
+  insert into public.registrations (clinic_id, player_id, status, source)
+  values (c, me, 'response_needed', 'admin') returning id into r_inv;
 
   perform pg_temp.as_user(MARIA);
   select id into kid from public.add_my_child('Tess', 'Answers', (today - interval '8 years')::date);
@@ -73,8 +82,19 @@ begin
   -- t3b: the parent registering for a clinic themselves is refused, and no row.
   insert into _probe_result values ('t3b_parent_playing_needs_the_waiver', 'waiver_required',
     pg_temp.try(format('select public.register_for_clinic(%L, (select id from public.players where account_id = %L and kind = ''adult''))', c, MARIA)));
-  select count(*) into n from public.registrations where clinic_id = c;
+  select count(*) into n from public.registrations where clinic_id = c and status = 'in';
   insert into _probe_result values ('t3c_and_no_registration', '0', n::text);
+  insert into _probe_result values ('t3d_late_request_needs_the_waiver', 'waiver_required',
+    pg_temp.try(format('select public.request_late_spot(%L, %L, null)', c_late, me)));
+  select count(*) into n from public.late_requests where clinic_id = c_late;
+  insert into _probe_result values ('t3e_and_no_late_request', '0', n::text);
+  insert into _probe_result values ('t3f_accept_needs_the_waiver', 'waiver_required',
+    pg_temp.try(format('select public.respond_to_invitation(%L, true)', r_inv)));
+  select status::text into v from public.registrations where id = r_inv;
+  insert into _probe_result values ('t3g_still_response_needed', 'response_needed', v);
+  -- Declining needs no waiver.
+  insert into _probe_result values ('t3h_decline_needs_none', 'ok',
+    pg_temp.try(format('select public.respond_to_invitation(%L, false)', r_inv)));
 end $$;
 
 select check_name, expected, actual,

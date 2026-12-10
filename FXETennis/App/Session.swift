@@ -117,8 +117,10 @@ final class SessionStore {
     var waiverAccepted: Bool? {
         didSet { if waiverAccepted == true { waiverAskRequested = false } }
     }
-    /// Register, a late request or Accept was refused for no waiver: the
-    /// waiver opens even for someone who said they do not play.
+    /// Register, a late request or Accept was refused for no waiver
+    /// (register_for_clinic; the other two since 20261210000002): the waiver
+    /// opens even for someone who said they do not play. Forgotten at
+    /// sign-out, so the next person on the phone is not walled by it.
     var waiverAskRequested = false
     /// The waiver comes before the app, except for a parent who does not play.
     /// Tara, 2026-12-09 (question 191): "They do not need to sign adult
@@ -317,11 +319,13 @@ final class SessionStore {
         }
     }
 
-    private func forgetIdentity() {
+    /// Internal, not private, so a test can sign out without a network.
+    func forgetIdentity() {
         account = nil
         players = []
         activePlayer = nil
         waiverAccepted = nil
+        waiverAskRequested = false
         cardConsent = nil
         cardsRequired = false
         cardChangeRequested = false

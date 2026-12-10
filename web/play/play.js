@@ -501,6 +501,7 @@ function waiverParagraphs(body) {
 
 // WaiverView
 async function renderWaiver(error = "") {
+  S.onWaiver = true;
   const gen = renderGen;
   chrome({ title: "Waiver" });
   view.innerHTML = `<div class="placeholder"></div><div class="placeholder"></div>`;
@@ -762,7 +763,12 @@ async function renderClinic(id, notice = "") {
   on("a-late", async () => {
     const btn = document.getElementById("a-late"); btn.disabled = true;
     const { error } = await sb.rpc("request_late_spot", { p_clinic: c.id, p_player: S.player.id, p_message: null });
-    if (error && !/23505|duplicate key/.test(raw(error))) { renderClinic(id, actionOutcome(error).notice); return; }
+    if (error && !/23505|duplicate key/.test(raw(error))) {
+      const out = actionOutcome(error);
+      // An adult with no waiver (20261210000002) signs, as at Register.
+      if (out.reopens === "waiver") { S.waiver = false; await renderWaiver(); return; }
+      renderClinic(id, out.notice); return;
+    }
     document.getElementById("late").innerHTML = `<p class="emph" style="margin:0">Tara has your message.</p>
       <p class="muted" style="margin:0">She will let you know as soon as possible if there is room in this clinic</p>`;
   });
@@ -1665,6 +1671,7 @@ function familyBookings(rows) {
 
 async function route() {
   if (!S.user) return;
+  S.onWaiver = false;
   renderGen++;
   if (waiverWallDue()) { renderWaiver(); return; }
   if (genderNeeded()) { renderGenderQuestion(); return; }
@@ -1693,7 +1700,9 @@ async function route() {
 window.addEventListener("hashchange", route);
 // Coming back to the tab shows what changed meanwhile (reloadOnForeground).
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && S.user && !waiverWallDue() && !genderNeeded()) route();
+  // Not over an open waiver: a refusal can open it for a parent who does
+  // not play (decision 0069), and a re-route would drop the typed name.
+  if (document.visibilityState === "visible" && S.user && !S.onWaiver && !waiverWallDue() && !genderNeeded()) route();
 });
 
 async function boot() {
