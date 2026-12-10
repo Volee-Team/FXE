@@ -35,7 +35,7 @@ begin
   -- 20261118000002: an archived child asks for nothing (FOR KEY SHARE,
   -- against remove_my_child's FOR UPDATE), and a child only with a
   -- signature on the current junior waiver, as register_for_clinic. An
-  -- adult is unchanged.
+  -- adult signs the adult waiver (20261210000002, below).
   select kind into v_kind from public.players
    where id = p_player and (is_active or kind = 'adult')
    for key share;
@@ -218,7 +218,7 @@ begin
 
   -- 20261118000002: an Accept for an archived child takes nothing, and a
   -- child accepts only with a signature on the current junior waiver. An
-  -- adult is unchanged. Declining stays open to everyone: it takes nothing.
+  -- adult signs the adult waiver (20261210000002, below). Declining stays open to everyone: it takes nothing.
   if p_accept and not public.is_admin() then
     select kind into v_kind from public.players
      where id = v_row.player_id and (is_active or kind = 'adult')

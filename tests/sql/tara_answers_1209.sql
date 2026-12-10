@@ -32,7 +32,7 @@ do $$
 declare
   TARA  constant uuid := '11111111-1111-1111-1111-111111111111';
   MARIA constant uuid := '22222222-2222-2222-2222-222222222222';
-  orange uuid; s uuid; kid uuid; sg uuid; c uuid; c_late uuid; r_inv uuid; me uuid; today date; v text; n int;
+  orange uuid; s uuid; kid uuid; sg uuid; c uuid; c_late uuid; r_inv uuid; me uuid; tp uuid; r_tara uuid; today date; v text; n int;
 begin
   today := (now() at time zone 'America/New_York')::date;
   select id into orange from public.junior_programs where name = 'Orange Dot';
@@ -92,9 +92,27 @@ begin
     pg_temp.try(format('select public.respond_to_invitation(%L, true)', r_inv)));
   select status::text into v from public.registrations where id = r_inv;
   insert into _probe_result values ('t3g_still_response_needed', 'response_needed', v);
-  -- Declining needs no waiver.
+  -- Declining needs no waiver, and lands on the Waitlist.
   insert into _probe_result values ('t3h_decline_needs_none', 'ok',
     pg_temp.try(format('select public.respond_to_invitation(%L, false)', r_inv)));
+  select status::text into v from public.registrations where id = r_inv;
+  insert into _probe_result values ('t3k_declined_back_to_the_waitlist', 'pool', v);
+
+  -- Tara signs no waiver and is exempt, as at register_for_clinic: her own
+  -- adult player (none is seeded) asks late and accepts.
+  perform pg_temp.as_user(null);
+  insert into public.players (account_id, kind, first_name, last_name, is_member, is_active)
+  values (TARA, 'adult', 'Tara', 'Answers', true, true) returning id into tp;
+  insert into public.registrations (clinic_id, player_id, status, source)
+  values (c, tp, 'response_needed', 'admin') returning id into r_tara;
+  perform pg_temp.as_user(TARA);
+  insert into _probe_result values ('t3i_tara_asks_late_unsigned', 'ok',
+    pg_temp.try(format('select public.request_late_spot(%L, %L, null)', c_late, tp)));
+  insert into _probe_result values ('t3j_tara_accepts_unsigned', 'ok',
+    pg_temp.try(format('select public.respond_to_invitation(%L, true)', r_tara)));
+  select (select count(*) from public.late_requests where clinic_id = c_late and player_id = tp) || ':'
+      || (select status::text from public.registrations where id = r_tara) into v;
+  insert into _probe_result values ('t3l_and_both_landed', '1:in', v);
 end $$;
 
 select check_name, expected, actual,
