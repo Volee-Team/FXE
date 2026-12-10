@@ -452,7 +452,14 @@ table.signups th { font-weight: 600; color: #6E6552; }
           <option value="ladies">Ladies</option>
           <option value="men">Men</option>
           <option value="coed">Coed</option>
+          <option value="juniors">Juniors</option>
         </select>
+      </div>
+      <!-- Launch checklist J8 (decision 0063 §5): a juniors clinic, such as an
+           Elite day, is tied to its program, or no parent ever sees it. -->
+      <div id="program-row" class="hide">
+        <label for="f-program">Program</label>
+        <select id="f-program"></select>
       </div>
       <div>
         <label for="f-starts">Date &amp; time</label>
@@ -478,6 +485,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
       Friday noon, for the whole week this clinic falls in. Prices come from the
       clinic length.
     </p>
+    <p id="program-price" class="muted hide">For juniors, set the price with Change price after saving.</p>
     <div id="edit-msg"></div>
     <div class="row" style="margin-top:14px">
       <span class="grow"></span>
@@ -1002,6 +1010,9 @@ function friendly(e) {
 }
 
 let editingId = null;
+// Juniors clinics and their program (J8): clinic id -> { id, name }.
+let clinicProgram = {};
+let juniorPrograms = [];
 let messagingClinic = null;
 let walkupClinic = null;
 let invitingClinic = null;
@@ -1598,6 +1609,12 @@ async function loadClinics() {
   if (stale()) return;
   if (owedOld.error) return note($("msg"), friendly(owedOld.error));
   const clinics = [...cur.data, ...owedOld.data, ...past.data];
+  // Which clinics are an Elite day or another juniors program (J8). A failed
+  // read only hides the chip; the week still shows.
+  const progs = await sb.rpc("admin_junior_clinic_programs");
+  if (stale()) return;
+  clinicProgram = {};
+  for (const r of progs.data || []) clinicProgram[r.clinic_id] = { id: r.program_id, name: r.program_name };
   // The tab starts today (Tara, 2026-11-07); earlier days of this week wait
   // behind Show earlier with the rest.
   const { current, earlier } = splitThisWeek(clinics, { since: nyDayStart(), paymentsOn, owed: new Set(owed.data) });
@@ -1706,7 +1723,7 @@ async function loadClinics() {
       <div class="row">
         <span class="grow"><span class="name">${esc(c.name)}</span><br>
           <span class="muted">${fmtDate(c.starts_at)}<br>${c.duration_minutes} min,
-          <span data-price-line="${c.id}">${priceLine(c)}</span></span>${c.rain_half ? ` <span class="chip rain" data-rain-chip="${c.id}">Rain: half price</span>` : ""}${c.is_private ? ` <span class="chip guest" data-private-chip="${c.id}">Private</span>` : ""}${c.status !== "canceled" && new Date(c.ends_at) < new Date() ? ` <span class="chip done" data-completed="${c.id}">Completed</span>` : ""}</span>
+          <span data-price-line="${c.id}">${priceLine(c)}</span></span>${c.rain_half ? ` <span class="chip rain" data-rain-chip="${c.id}">Rain: half price</span>` : ""}${c.is_private ? ` <span class="chip guest" data-private-chip="${c.id}">Private</span>` : ""}${clinicProgram[c.id] ? ` <span class="chip" data-program-chip="${c.id}">${esc(clinicProgram[c.id].name)}</span>` : ""}${c.status !== "canceled" && new Date(c.ends_at) < new Date() ? ` <span class="chip done" data-completed="${c.id}">Completed</span>` : ""}</span>
         <span class="muted" data-taken="${c.id}">${group("in").length + guests.length}/${c.internal_capacity}</span>
         <button class="small" data-edit="${c.id}">Edit</button>
         <button class="small" data-message="${c.id}">Message</button>
@@ -2176,6 +2193,8 @@ async function openEdit(id) {
   } else {
     $("edit-form").reset(); $("f-duration").value = 60; $("f-capacity").value = 8;
   }
+  await loadProgramChoices(id ? clinicProgram[id]?.id : null);
+  showProgramRow();
   $("edit").showModal();
 }
 
@@ -2185,9 +2204,29 @@ $("f-template").onchange = () => {
   $("f-name").value = t.name; $("f-audience").value = t.audience;
   $("f-duration").value = t.duration_minutes; $("f-capacity").value = t.internal_capacity;
   $("f-desc").value = t.description || "";
+  showProgramRow();
 };
 
 $("new-clinic").onclick = () => openEdit(null);
+
+// The program menu lists Tara's active programs, plus the clinic's own if she
+// has since archived it, so an edit never silently unties it.
+async function loadProgramChoices(current) {
+  const { data } = await sb.rpc("admin_junior_programs");
+  juniorPrograms = (data || []).filter(g => g.active || g.id === current);
+  $("f-program").innerHTML = `<option value="">Choose a program</option>` +
+    juniorPrograms.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("");
+  $("f-program").value = current || "";
+}
+function showProgramRow() {
+  const juniors = $("f-audience").value === "juniors";
+  $("program-row").classList.toggle("hide", !juniors);
+  $("program-price").classList.toggle("hide", !juniors);
+  // A template keeps no program, so a juniors clinic is not offered as one.
+  $("save-template-row").classList.toggle("hide", !!editingId || juniors);
+  if (juniors) $("f-save-template").checked = false;
+}
+$("f-audience").addEventListener("change", showProgramRow);
 
 // Copy to next week (admin_copy_week, 20260928800002; decision 0027 §2). The
 // week is this service week, named by its New York Sunday, the same week the
@@ -2678,8 +2717,21 @@ $("edit-save").onclick = async () => {
       p_internal_capacity: Number($("f-capacity").value),
       p_description: $("f-desc").value,
     };
-    const { error } = await sb.rpc("admin_upsert_clinic", params);
+    const juniors = params.p_audience === "juniors";
+    const program = $("f-program").value || null;
+    if (juniors && !program) { note($("edit-msg"), "Choose a program."); return; }
+    // Leaving Juniors: untie the program first, since only a juniors clinic
+    // may carry one (clinics_program_is_juniors).
+    if (editingId && !juniors && clinicProgram[editingId]) {
+      const { error: pe } = await sb.rpc("admin_set_clinic_program", { p_clinic: editingId, p_program: null });
+      if (pe) throw pe;
+    }
+    const { data: saved, error } = await sb.rpc("admin_upsert_clinic", params);
     if (error) throw error;
+    if (juniors && program !== clinicProgram[editingId]?.id) {
+      const { error: pe } = await sb.rpc("admin_set_clinic_program", { p_clinic: saved.id, p_program: program });
+      if (pe) throw pe;
+    }
     if (!editingId && $("f-save-template").checked) {
       const { error: te } = await sb.rpc("admin_upsert_template", {
         p_name: params.p_name, p_audience: params.p_audience,

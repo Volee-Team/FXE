@@ -1686,3 +1686,54 @@ test.describe("private clinics", () => {
     }
   });
 });
+
+// Launch checklist J8 (decision 0063 §5): Tara posts an Elite day from the
+// New clinic form. Audience Juniors asks for the program; without one nothing
+// is saved; with one the clinic is a juniors clinic tied to it and its card
+// names the program.
+test.describe("Elite days", () => {
+  test("Juniors asks for a program, and the saved clinic is tied to it", async ({ page, request }) => {
+    const db = service(request);
+    const name = `Browser Elite Day ${Date.now()}`;
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" })
+      .format(new Date(Date.now() + 9 * 86_400_000));
+    const elite = (await db.get(`junior_programs?name=eq.Elite&select=id`))[0].id;
+    try {
+      await signIn(page, TARA);
+      await page.getByRole("button", { name: "New clinic" }).click();
+      await expect(page.locator("#program-row")).toBeHidden();
+      await page.locator("#f-name").fill(name);
+      await page.locator("#f-audience").selectOption("juniors");
+      await expect(page.locator("#f-program")).toBeVisible();
+      await expect(page.locator("#save-template-row")).toBeHidden();
+      await page.locator("#f-starts").fill(`${day}T16:00`);
+      await page.locator("#f-duration").fill("90");
+      await page.locator("#f-capacity").fill("12");
+
+      await page.locator("#edit-save").click();
+      await expect(page.locator("#edit-msg")).toHaveText("Choose a program.");
+      expect(await db.get(`clinics?name=eq.${encodeURIComponent(name)}&select=id`)).toEqual([]);
+
+      await page.locator("#f-program").selectOption({ label: "Elite" });
+      await page.locator("#edit-save").click();
+      await expect(page.locator("dialog#edit")).toBeHidden({ timeout: 15_000 });
+      const [row] = await db.get(`clinics?name=eq.${encodeURIComponent(name)}&select=id,audience,junior_program_id,internal_capacity`);
+      expect(row.audience).toBe("juniors");
+      expect(row.junior_program_id).toBe(elite);
+      expect(row.internal_capacity).toBe(12);
+      await expect(page.locator(`[data-program-chip="${row.id}"]`)).toHaveText("Elite", { timeout: 15_000 });
+
+      // Editing keeps the program chosen; switching to Coed unties it.
+      await page.locator(`[data-edit="${row.id}"]`).click();
+      await expect(page.locator("#f-program")).toHaveValue(elite);
+      await page.locator("#f-audience").selectOption("coed");
+      await page.locator("#edit-save").click();
+      await expect(page.locator("dialog#edit")).toBeHidden({ timeout: 15_000 });
+      const [after] = await db.get(`clinics?id=eq.${row.id}&select=audience,junior_program_id`);
+      expect(after).toEqual({ audience: "coed", junior_program_id: null });
+      await expect(page.locator(`[data-program-chip="${row.id}"]`)).toHaveCount(0, { timeout: 15_000 });
+    } finally {
+      await db.del(`clinics?name=eq.${encodeURIComponent(name)}`);
+    }
+  });
+});
