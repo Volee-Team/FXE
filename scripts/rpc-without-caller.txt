@@ -10,9 +10,6 @@
 # 2026-11-30 and no screen ever called it; the gap sat in two description
 # docs and never reached the checklist, so nobody saw it until Tara asked
 # where to post Elite.
-admin_junior_clinic_programs  J8
-admin_set_clinic_program      J8
-junior_clinics_for_child      J8
 pro_clinic_messages           J9
 admin_app_versions            J9
 reset_my_calendar_feed        J9
