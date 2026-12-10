@@ -33,6 +33,10 @@ struct ProTodayRow: Decodable, Sendable, Equatable {
     /// to see usta ratings on everyone"); nil when unrated, or from a server
     /// before 20261207000002.
     var adultRating: Double? = nil
+    /// Member or not, as Tara has it now (20261210000004; Tara 2026-12-10:
+    /// "Pros should see if players are members or nonmembers (along with
+    /// rating)"); nil from a server before it.
+    var isMember: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case clinicId = "clinic_id"
@@ -46,6 +50,7 @@ struct ProTodayRow: Decodable, Sendable, Equatable {
         case noShow = "no_show"
         case lateCancel = "late_cancel"
         case adultRating = "adult_rating"
+        case isMember = "is_member"
     }
 }
 
@@ -58,6 +63,7 @@ struct ProTodayPlayer: Identifiable, Sendable, Equatable {
     let court: Int?
     let noShow: Bool
     var rating: Double? = nil
+    var isMember: Bool? = nil
 
     var name: String { "\(firstName) \(lastName)" }
 }
@@ -100,7 +106,8 @@ enum ProToday {
                     lastName: row.lastName ?? "",
                     court: row.courtNumber,
                     noShow: row.noShow ?? false,
-                    rating: row.adultRating))
+                    rating: row.adultRating,
+                    isMember: row.isMember))
             }
             clinics[row.clinicId] = clinic
         }
@@ -159,6 +166,11 @@ enum ProToday {
     /// cutoff a cancellation is free, and it is the player's to make.
     static func canLateCancel(startsAt: Date, cutoffHours: Int, now: Date = Date()) -> Bool {
         CancelPolicy.isInsideCutoff(startsAt: startsAt, cutoffHours: cutoffHours, now: now)
+    }
+
+    /// Beside the rating on a player's row; nothing from an older server.
+    static func memberLine(_ isMember: Bool?) -> String? {
+        isMember.map { $0 ? "Member" : "Non-member" }
     }
 
     static let changedUnderYou = "That just changed. Here's the latest."

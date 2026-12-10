@@ -269,7 +269,8 @@ struct ProTodayView: View {
         .accessibilityIdentifier("pro.row")
     }
 
-    /// The name, and the player's rating after it (decision 0066). The court
+    /// The name, then the player's rating (decision 0066) and member status
+    /// (Tara, 2026-12-10). The court
     /// is on the menu beside it, or under it on today's clinics.
     private func identity(_ player: ProTodayPlayer) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Brand.Spacing.xs) {
@@ -283,6 +284,12 @@ struct ProTodayView: View {
                     .foregroundStyle(Brand.textSecondary)
                     .accessibilityLabel("rated \(LevelGate.number(rating))")
                     .accessibilityIdentifier("pro.rating")
+            }
+            if let member = ProToday.memberLine(player.isMember) {
+                Text(member)
+                    .brandFont(.subheadline)
+                    .foregroundStyle(Brand.textSecondary)
+                    .accessibilityIdentifier("pro.member")
             }
         }
     }
