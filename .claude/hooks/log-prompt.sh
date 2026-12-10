@@ -26,8 +26,10 @@
 #
 # The hook must never block Alex. Every failure path exits 0.
 #
-# PRIVACY: THIS FILE IS COMMITTED TO GIT
-# --------------------------------------
+# PRIVACY: LOCAL ONLY SINCE 2026-10-04
+# ------------------------------------
+# docs/prompt-log/ is gitignored (the repo is public). Until 2026-10-04 it
+# was committed, which is why the rules below were written for git:
 # Whatever gets pasted into a prompt lands in the repository permanently, and
 # git history is very hard to scrub. Tara forwards real club emails containing
 # hundreds of members' addresses. Those are real people who gave her an address
@@ -73,6 +75,10 @@ fi
 # post-compaction replay. They carry no decision; skip them.
 case "$PROMPT" in
   "<task-notification>"*|*"[SYSTEM NOTIFICATION - NOT USER INPUT]"*) exit 0 ;;
+  # 2026-12-06: messages from Alex's other Claude sessions arrive here too,
+  # and five sat in the December log as if he had typed them (the weekly
+  # retro reads this log as his words). Ported from the recruiting chat.
+  "<cross-session-message"*|"<system-reminder>"*) exit 0 ;;
 esac
 
 # Header, written once per file.
@@ -83,7 +89,7 @@ if [ ! -s "$LOG_FILE" ]; then
     printf 'Written automatically by `.claude/hooks/log-prompt.sh`. Do not hand-edit except to\n'
     printf 'redact personal data before committing (see the header comment in that script).\n\n'
     printf 'This is the raw record. The *decisions* that came out of it live in\n'
-    printf '`docs/decisions/`, and the running summary lives in the CLAUDE.md changelog.\n'
+    printf '`docs/decisions/`, and the running summary lives in docs/changelog/.\n'
   } >> "$LOG_FILE" 2>/dev/null
 fi
 
@@ -116,6 +122,11 @@ t = re.sub(r"\b(?:\d[ -]?){13,19}\b", "[redacted long number]", t)
 # design and stay readable.
 t = re.sub(r"\b(sk|rk)_(test|live)_[A-Za-z0-9]{8,}", r"[redacted Stripe \2 key]", t)
 t = re.sub(r"\bwhsec_[A-Za-z0-9]{8,}", "[redacted webhook secret]", t)
+# 2026-12-06, from the recruiting chat (its version of this hook): Anthropic, GitHub and
+# Google tokens, the ones most likely to be pasted while setting up tools.
+t = re.sub(r"\bsk-ant-[A-Za-z0-9_-]{16,}", "[redacted Anthropic key]", t)
+t = re.sub(r"\b(ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}", "[redacted GitHub token]", t)
+t = re.sub(r"\bya29\.[A-Za-z0-9_-]{20,}", "[redacted Google token]", t)
 t = re.sub(r"\bsb_secre[t]_[A-Za-z0-9_-]{8,}", "[redacted Supabase secret]", t)
 t = re.sub(r"\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}", "[redacted token]", t)
 # A reset link is a one-hour sign-in as the member (decision 0017).

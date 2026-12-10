@@ -1,0 +1,3 @@
+# 2026-11-06 (afternoon)
+
+**2026-11-06 (afternoon)** — **Members wait after Friday noon again.** Tara, 2:30 PM: *"members signing up after Friday noon should be on waitlist like rest of nonmembers. Automatically in between Thur 8am-Friday noon."* Decision 0050, `20261106000003`: `register_for_clinic`'s member branch stops at `public_opens_at` again (reverses 0045's timing; her newer text wins). Server only, pushed to hosted within the hour, hosted hash matched local. Five member sign-ups had already landed in You're In! after noon (Sunday's Coed 105s); left for Tara. `registration_windows.sql` `late_member_goes_to_pool`, `pricing_and_revenue.sql` summary $74.

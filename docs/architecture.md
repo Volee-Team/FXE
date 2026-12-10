@@ -1199,7 +1199,7 @@ per-person Charge, 0039 the note for Tara, 0040 Waive and her 2026-10-12
 answers), `docs/roadmap.md` (plan of record),
 `docs/launch-checklist.md` (what is left before launch, and on whom), `docs/backlog.md`,
 `docs/copy.md` (Tara's words), `docs/web-admin.md`, `docs/notifications.md`,
-and `CLAUDE.md` (the working rules and the changelog).
+and `CLAUDE.md` (the working rules; the diary is `docs/changelog/`).
 
 ---
 
