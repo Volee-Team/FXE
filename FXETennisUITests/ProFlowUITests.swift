@@ -58,6 +58,10 @@ final class ProFlowUITests: XCTestCase {
         // Lena 3.5, Theo 3.0).
         let ratings = app.staticTexts.matching(identifier: "pro.rating").allElementsBoundByIndex.map(\.label)
         XCTAssertTrue(ratings.contains("rated 3.5") && ratings.contains("rated 3.0"), "Ratings were \(ratings)")
+        // Tara, 2026-12-10: member or not beside the rating (the seed's Lena
+        // a member, Theo not).
+        let members = app.staticTexts.matching(identifier: "pro.member").allElementsBoundByIndex.map(\.label)
+        XCTAssertTrue(members.contains("Member") && members.contains("Non-member"), "Member status was \(members)")
         let lenaCourt = app.buttons.matching(identifier: "pro.court")
             .matching(NSPredicate(format: "label CONTAINS[c] 'Lena Brooks, court 1'")).firstMatch
         XCTAssertTrue(lenaCourt.exists, "Lena's court is not shown")
