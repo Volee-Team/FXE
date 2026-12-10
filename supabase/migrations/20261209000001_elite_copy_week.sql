@@ -16,6 +16,13 @@
 -- never asked is_private, so a private Elite day (decision 0062) was listed to
 -- every parent whose child fits its ages, and Copy now repeats it weekly. It
 -- gains clinics_public's rule; its body is 20261207000001's plus that line.
+--
+-- Second review: the new form lets Tara change an Elite day's length, and
+-- admin_upsert_clinic then reset both prices from the adult table by length.
+-- A clinic tied to a program now keeps the prices Tara typed; its body is
+-- 20261013000001's with only the two lines marked J8 added. Whether that is
+-- her rule is asked (questions-for-tara); keeping her own price is the safe
+-- default while she answers.
 
 create or replace function public.admin_copy_week(p_week_start date)
 returns table (created integer, skipped integer)
@@ -130,3 +137,108 @@ $$;
 
 revoke all on function public.junior_clinics_for_child(uuid) from public, anon, authenticated;
 grant execute on function public.junior_clinics_for_child(uuid) to authenticated;
+
+
+create or replace function public.admin_upsert_clinic(p_id uuid DEFAULT NULL::uuid, p_name text DEFAULT NULL::text, p_audience text DEFAULT NULL::text, p_starts_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_duration_minutes integer DEFAULT NULL::integer, p_internal_capacity integer DEFAULT NULL::integer, p_category text DEFAULT NULL::text, p_description text DEFAULT NULL::text, p_member_opens_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_public_opens_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_closes_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
+ RETURNS clinics
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v public.clinics;
+  v_ends timestamptz;
+begin
+  perform public.require_admin();
+
+  if p_id is null then
+    if p_name is null or btrim(p_name) = '' then
+      raise exception 'name_required' using errcode = '22023';
+    end if;
+    if p_audience is null or p_starts_at is null
+       or p_duration_minutes is null or p_internal_capacity is null then
+      raise exception 'missing_required_field' using errcode = '22023';
+    end if;
+    if p_duration_minutes <= 0 then
+      raise exception 'duration_must_be_positive' using errcode = '22023';
+    end if;
+    if p_internal_capacity <= 0 then
+      raise exception 'capacity_must_be_positive' using errcode = '22023';
+    end if;
+
+    v_ends := p_starts_at + make_interval(mins => p_duration_minutes);
+
+    insert into public.clinics (
+      name, audience, category, description,
+      starts_at, ends_at, duration_minutes,
+      member_opens_at, public_opens_at, closes_at,
+      internal_capacity, status)
+    values (
+      btrim(p_name), p_audience::public.clinic_audience,
+      nullif(btrim(coalesce(p_category, '')), ''),
+      nullif(btrim(coalesce(p_description, '')), ''),
+      p_starts_at, v_ends, p_duration_minutes,
+      coalesce(p_member_opens_at, public.member_opens_at(p_starts_at)),
+      coalesce(p_public_opens_at, public.public_opens_at(p_starts_at)),
+      coalesce(p_closes_at, public.default_closes_at(p_starts_at)),
+      p_internal_capacity, 'draft')
+    returning * into v;
+
+    return v;
+  end if;
+
+  select * into v from public.clinics where id = p_id;
+  if not found then
+    raise exception 'clinic_not_found' using errcode = 'P0002';
+  end if;
+
+  if p_duration_minutes is not null and p_duration_minutes <= 0 then
+    raise exception 'duration_must_be_positive' using errcode = '22023';
+  end if;
+  if p_internal_capacity is not null and p_internal_capacity <= 0 then
+    raise exception 'capacity_must_be_positive' using errcode = '22023';
+  end if;
+
+  update public.clinics set
+    name              = coalesce(nullif(btrim(coalesce(p_name, '')), ''), name),
+    audience          = coalesce(p_audience::public.clinic_audience, audience),
+    category          = case when p_category is null then category
+                             else nullif(btrim(p_category), '') end,
+    description       = case when p_description is null then description
+                             else nullif(btrim(p_description), '') end,
+    starts_at         = coalesce(p_starts_at, starts_at),
+    duration_minutes  = coalesce(p_duration_minutes, duration_minutes),
+    -- A new length takes the price for that length from her table, as the
+    -- template editor already does (audit 2026-10-12: a 60 edited to 90 kept
+    -- $18 and Charge took $18). People already in keep the price they signed
+    -- up at (registrations snapshot it) until Tara answers question 113.
+    -- J8: a clinic tied to a juniors program keeps the price Tara typed; the
+    -- table by length is the adults' (decision 0002), and an Elite day has none.
+    member_price_cents    = case when p_duration_minutes is not null and p_duration_minutes <> duration_minutes
+                                      and junior_program_id is null                                          -- J8
+                                 then public.default_price_cents(p_duration_minutes, true) else member_price_cents end,
+    nonmember_price_cents = case when p_duration_minutes is not null and p_duration_minutes <> duration_minutes
+                                      and junior_program_id is null                                          -- J8
+                                 then public.default_price_cents(p_duration_minutes, false) else nonmember_price_cents end,
+    ends_at           = coalesce(p_starts_at, starts_at)
+                        + make_interval(mins => coalesce(p_duration_minutes, duration_minutes)),
+    member_opens_at   = coalesce(p_member_opens_at,
+                                 case when p_starts_at is null then member_opens_at
+                                      else public.member_opens_at(p_starts_at) end),
+    public_opens_at   = coalesce(p_public_opens_at,
+                                 case when p_starts_at is null then public_opens_at
+                                      else public.public_opens_at(p_starts_at) end),
+    -- Rescheduling moves the close with the clinic, same as the open windows.
+    closes_at         = coalesce(p_closes_at,
+                                 case when p_starts_at is null then closes_at
+                                      else public.default_closes_at(p_starts_at) end),
+    internal_capacity = coalesce(p_internal_capacity, internal_capacity)
+  where id = p_id
+  returning * into v;
+
+  return v;
+end;
+$function$;
+
+revoke all on function public.admin_upsert_clinic(uuid, text, text, timestamptz, integer, integer, text, text, timestamptz, timestamptz, timestamptz) from public, anon;
+grant execute on function public.admin_upsert_clinic(uuid, text, text, timestamptz, integer, integer, text, text, timestamptz, timestamptz, timestamptz) to authenticated;

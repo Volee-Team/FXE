@@ -1013,6 +1013,9 @@ let editingId = null;
 // Juniors clinics and their program (J8): clinic id -> { id, name }.
 let clinicProgram = {};
 let juniorPrograms = [];
+// Whether the dialog opened as New clinic: Save as template follows it, not
+// whether a first Save has already created the clinic.
+let openedAsNew = false;
 let messagingClinic = null;
 let walkupClinic = null;
 let invitingClinic = null;
@@ -2175,6 +2178,7 @@ async function showNoteEdited(playerId) {
 
 async function openEdit(id) {
   editingId = id || null;
+  openedAsNew = !id;
   note($("edit-msg"), "");
   $("edit-title").textContent = id ? "Edit clinic" : "New clinic";
   // Templates only make sense when CREATING: prefilling over an existing
@@ -2212,7 +2216,8 @@ $("new-clinic").onclick = () => openEdit(null);
 // The program menu lists Tara's active programs, plus the clinic's own if she
 // has since archived it, so an edit never silently unties it.
 async function loadProgramChoices(current) {
-  const { data } = await sb.rpc("admin_junior_programs");
+  const { data, error } = await sb.rpc("admin_junior_programs");
+  if (error) note($("edit-msg"), "Couldn't load programs.");
   juniorPrograms = (data || []).filter(g => g.active || g.id === current);
   $("f-program").innerHTML = `<option value="">Choose a program</option>` +
     juniorPrograms.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("");
@@ -2717,10 +2722,18 @@ $("edit-save").onclick = async () => {
       p_internal_capacity: Number($("f-capacity").value),
       p_description: $("f-desc").value,
     };
-    const creating = !editingId;
+    const creating = openedAsNew;
     const juniors = params.p_audience === "juniors";
     const program = $("f-program").value || null;
     if (juniors && !program) { note($("edit-msg"), "Choose a program."); return; }
+    // Children and adults never share a clinic (guard_player_kind checks a
+    // registration only when it is made), so the audience does not cross
+    // between Juniors and adults while anyone is on the clinic.
+    const wasJuniors = !!(editingId && clinicIndex[editingId]?.audience === "juniors");
+    const live = (regsByClinic[editingId] || []).filter(r => r.status !== "canceled").length;
+    if (editingId && live && wasJuniors !== juniors) {
+      note($("edit-msg"), "Remove everyone from this clinic before changing it between juniors and adults."); return;
+    }
     // Leaving Juniors: untie the program first, since only a juniors clinic
     // may carry one (clinics_program_is_juniors). If the save is then refused,
     // tie it back, so a published Elite day never drops off parents' lists.
@@ -2731,7 +2744,10 @@ $("edit-save").onclick = async () => {
     }
     const { data: saved, error } = await sb.rpc("admin_upsert_clinic", params);
     if (error) {
-      if (untied) await sb.rpc("admin_set_clinic_program", { p_clinic: editingId, p_program: untied });
+      if (untied) {
+        const { error: back } = await sb.rpc("admin_set_clinic_program", { p_clinic: editingId, p_program: untied });
+        if (back) { note($("edit-msg"), "Couldn't save. This clinic lost its program: choose Juniors and its program again."); return; }
+      }
       throw error;
     }
     // A new clinic is saved now: a second Save edits it rather than making

@@ -14,6 +14,8 @@
 --   c4  A parent (Maria, a member) sees the copied Elite day for their child,
 --       at the member price, once Tara publishes it.
 --   c5  A private Elite day (0062) is listed only to a child Tara put on it.
+--   c6  Changing an Elite day's length keeps Tara's prices; an adult clinic's
+--       length change still takes the table's (60 to 90 minutes: $22 / $28).
 --
 -- Dates far ahead so the probe never ages out: source week Sunday 2099-02-08
 -- (EST, no daylight-saving change near it). Elite Tuesday 2099-02-10 16:00 New
@@ -92,6 +94,19 @@ begin
   perform pg_temp.as_user(MARIA);
   select count(*) into n from public.junior_clinics_for_child(ava) j where j.clinic_id = e_copy.id;
   insert into _probe_result values ('c5_private_elite_day_listed_to_child_tara_put_on', '1', n::text);
+
+  perform pg_temp.as_user(TARA);
+  perform public.admin_set_rain_half(e_src, false);   -- a length change waits for rain off (0053)
+  perform public.admin_upsert_clinic(e_src, null, null, null, 120, null, null, null, null, null, null);
+  perform public.admin_upsert_clinic(a_src, null, null, null, 90, null, null, null, null, null, null);
+  insert into _probe_result
+  select 'c6_elite_length_change_keeps_member_price', '2500', member_price_cents::text from public.clinics where id = e_src
+  union all
+  select 'c6_elite_length_change_keeps_nonmember_price', '3000', nonmember_price_cents::text from public.clinics where id = e_src
+  union all
+  select 'c6_adult_length_change_takes_table_member', '2200', member_price_cents::text from public.clinics where id = a_src
+  union all
+  select 'c6_adult_length_change_takes_table_nonmember', '2800', nonmember_price_cents::text from public.clinics where id = a_src;
 end $$;
 
 select check_name, expected, actual,

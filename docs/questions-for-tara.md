@@ -828,6 +828,9 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 **191. A parent who does not play: should they still sign the adult waiver before using the app?**
 *Default: no; they sign each child's waiver, and the adult one when they register for a clinic themselves (the app already refuses an unsigned adult's registration). Status: open, sent by John 2026-12-07.*
 
+**192. Elite days: if you change an Elite day's length, should its price stay what you set? (For adults the price follows the length: 60 minutes $18/$23, 90 minutes $22/$28.)**
+*Default: yes, it stays what you typed; you change it with Change price. Built that way 2026-12-09 (launch checklist J8, `20261209000001`) so a length change never quietly charges the adult price. Status: open.*
+
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
 **171. Christmas week: registration for the week of Sunday 12-27 would open Thursday 12-24 at 8:00 AM (members) and Friday 12-25 at noon (everyone else). Keep those, or move them?**
