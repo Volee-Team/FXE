@@ -145,6 +145,14 @@ final class JuniorsTests: XCTestCase {
         XCTAssertEqual(JuniorCopy.waiverLine(.notAvailable), "Waiver not available yet")
     }
 
+    /// Tara, 2026-12-10: the row in the list says where to register once
+    /// the waiver is signed; nothing else on the row changes.
+    func testRowWaiverLines() {
+        XCTAssertEqual(JuniorCopy.rowWaiverLine(.signed), "Waiver signed, register here")
+        XCTAssertEqual(JuniorCopy.rowWaiverLine(.needed), "Waiver needed")
+        XCTAssertEqual(JuniorCopy.rowWaiverLine(.notAvailable), "Waiver not available yet")
+    }
+
     func testApprovalLines() {
         XCTAssertNil(JuniorCopy.approvalLine(.notNeeded))
         XCTAssertNil(JuniorCopy.approvalLine(.canRequest))

@@ -176,6 +176,12 @@ test.describe("a parent on the members' site", () => {
     const sig = await db.get(`junior_waiver_acceptances?player_id=eq.${kid.id}&select=version,legal_name,account_id,app_version`);
     expect(sig).toEqual([{ version: WAIVER, legal_name: `${DANA.first} ${DANA.last}`, account_id: DANA.account, app_version: "web" }]);
 
+    // Tara, 2026-12-10: once signed, the child's row in the list says where
+    // to register.
+    await page.goto("/play/#/children");
+    await expect(page.locator(`[data-child="${kid.id}"] .caption`)).toHaveText(/^Age \d+, Waiver signed, register here$/);
+    await page.goto(`/play/#/child/${kid.id}`);
+
     // Signed: the parent can no longer rename the child (child_locked).
     await page.getByRole("link", { name: "Edit details" }).click();
     await page.getByLabel("First Name").fill("Otherchild");

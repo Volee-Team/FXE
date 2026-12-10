@@ -252,6 +252,15 @@ Recorded as said; prices were thrown out on the call and are not decisions.
 - **Selling it to other clubs:** tiers were discussed (sign-ups; plus Stripe; plus court reservations; plus a minimal pool check-in), with a one-time setup fee and a monthly price, not before February. Public prices, read 2026-11-30: ReserveMyCourt at most $360 or $450 a year (per reservable amenity, about 700 clubs); CourtReserve from $159 to $549 a month, its branded app only on the top tier with a $499 setup; PlayByPoint from $199 a month. Apple 4.2.6: see "Kat's ask" below.
 - **Volee inside it:** a button or tab that opens Volee.
 
+### Tara's "New update for app" (her text of 2026-12-10, relayed by John)
+
+After three parents tried juniors sign-up ("they said easy!"):
+
+1. **Pros see member or non-member** on each player, next to the rating.
+2. **Collapse a box on the laptop.** "If I don't want to see the 20 kids I approved, I have the option to just minimize. Otherwise I'm scrolling a ton w all the sign ups."
+3. **A canceled 105 says which day and time.** "If player cancels 105, indicate which 105 day and time."
+4. **"Register here" under the child's name.** Built: the child's row on My Children reads "Waiver signed, register here" once the waiver is signed (website and app).
+
 ## v2 and beyond
 
 ### The dream, in Tara's words (2026-09-12, relayed by Alex)
