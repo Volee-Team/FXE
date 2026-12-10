@@ -19,16 +19,16 @@ insert into _probe_result
 select 'g1a_no_client_privilege_on_new_tables', '',
        coalesce(string_agg(r.role || ':' || t || ':' || pr, ', ' order by 1), '')
   from unnest(array['junior_sessions', 'junior_session_skips', 'junior_session_signups',
-                    'junior_session_absences', 'junior_dropins']) t,
+                    'junior_session_absences', 'junior_dropins', 'junior_session_no_shows']) t,
        unnest(array['anon', 'authenticated']) r(role),
        unnest(array['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'TRUNCATE', 'REFERENCES', 'TRIGGER']) pr
  where has_table_privilege(r.role, 'public.' || t, pr);
 insert into _probe_result
-select 'g1b_rls_on_every_new_table', '5',
+select 'g1b_rls_on_every_new_table', '6',
        count(*)::text from pg_class c
  where c.relnamespace = 'public'::regnamespace and c.relrowsecurity
    and c.relname in ('junior_sessions', 'junior_session_skips', 'junior_session_signups',
-                     'junior_session_absences', 'junior_dropins');
+                     'junior_session_absences', 'junior_dropins', 'junior_session_no_shows');
 
 -- The client functions and the internal ones, by name.
 create temporary table _fn (name text, client boolean) on commit drop;
@@ -49,10 +49,12 @@ insert into _fn values
   ('junior_require_waiver', false), ('junior_require_card', false),
   ('payments_refund_inherits_parent', false), ('payments_sync_junior_paid', false),
   ('junior_membership_from_family', false), ('sync_family_membership', false),
-  ('guard_junior_program_approval', false), ('accounts_deleted_cancel_junior', false);
+  ('guard_junior_program_approval', false), ('accounts_deleted_cancel_junior', false),
+  -- The pros' juniors week (decision 0068, 20261210000001).
+  ('pro_junior_week', true), ('pro_set_junior_no_show', true), ('pro_junior_class_locked', false);
 
 insert into _probe_result
-select 'g0_every_listed_function_exists', '47',
+select 'g0_every_listed_function_exists', '50',
        count(*)::text from _fn f
  where exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = f.name);
 

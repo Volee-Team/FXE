@@ -490,6 +490,8 @@ begin
                              'guard_account_privilege_columns',
                              -- The week and its courts (decision 0051, 20261107000002).
                              'pro_week', 'pro_assign_court',
+                             -- The juniors classes and their marks (decision 0068).
+                             'pro_junior_week', 'pro_set_junior_no_show',
                              -- Reading a 105's rounds (decision 0054), and
                              -- setting them in the week (decision 0056).
                              'clinic_rounds', 'admin_set_round_court', 'clinic_round_people',
@@ -749,7 +751,8 @@ begin
                        'pro_set_no_show', 'pro_mark_late_cancel', 'admin_set_pro',
                        'registration_set_no_show', 'registration_mark_late_cancel', 'pro_clinic_locked',
                        'pro_week', 'pro_assign_court', 'clinic_rounds',
-                       'admin_set_round_court', 'clinic_round_people')
+                       'admin_set_round_court', 'clinic_round_people',
+                       'pro_junior_week', 'pro_set_junior_no_show')
      and has_function_privilege('anon', p.oid, 'EXECUTE');
   insert into _probe_result values ('r9_anon_executes_none_of_it', '', v);
   select coalesce(string_agg(p.proname, ', ' order by p.proname), '') into v
@@ -763,7 +766,8 @@ begin
    where ns.nspname = 'public'
      and p.proname in ('is_pro', 'pro_today', 'pro_set_no_show', 'pro_mark_late_cancel', 'admin_set_pro',
                        'pro_week', 'pro_assign_court', 'clinic_rounds',
-                       'admin_set_round_court', 'clinic_round_people')
+                       'admin_set_round_court', 'clinic_round_people',
+                       'pro_junior_week', 'pro_set_junior_no_show')
      and not has_function_privilege('authenticated', p.oid, 'EXECUTE');
   insert into _probe_result values ('r9_signed_in_clients_can_call_the_rpcs', '', v);
 end $$;
