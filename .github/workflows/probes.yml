@@ -621,6 +621,8 @@ jobs:
       # days, and no row is past its due date (2026-10-12).
       - name: Launch checklist is trustworthy
         run: bash scripts/check-launch-checklist.sh
+      - name: Every client function has a caller or a checklist row
+        run: bash scripts/check-rpc-callers.sh
       # Every navigation title sits on a solid edge (crispTopEdge), or iOS 26
       # shows scrolled text through it. 2026-09-28.
       - name: Every titled screen has a solid top edge

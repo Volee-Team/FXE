@@ -1,0 +1,42 @@
+# Functions a signed-in client may call (granted to authenticated) that no
+# screen calls: nothing in web/, FXETennis/ or supabase/functions names them.
+# scripts/check-rpc-callers.sh fails on any such function not listed here,
+# and on a listed one that now has a caller (so the list only shrinks).
+#
+# Each line: the function name, then either a launch-checklist row ID (a
+# feature built on the server whose screen is still to come) or
+# "internal: why" (used inside SQL, by a person reading data, or kept for
+# an old app). Earned 2026-12-09: the server for Elite days was built
+# 2026-11-30 and no screen ever called it; the gap sat in two description
+# docs and never reached the checklist, so nobody saw it until Tara asked
+# where to post Elite.
+admin_junior_clinic_programs  J8
+admin_set_clinic_program      J8
+junior_clinics_for_child      J8
+pro_clinic_messages           J9
+admin_app_versions            J9
+reset_my_calendar_feed        J9
+admin_charge_registration     internal: Tara's per-person Charge calls admin_charge_player since decision 0037; kept on the server
+admin_app_diagnostics         internal: no screen; crash reports are read from the table directly
+admin_delete_template         internal: never called by any client; a hard delete (hard rule 4 says archive), Tara only through require_admin; admin_set_template_archived replaced it
+create_clinic_from_template   internal: the laptop fills the form from a template and saves through admin_upsert_clinic
+publish_news                  internal: news is not v1 (roadmap); the server half stays
+audience_open_to              internal: used inside views and policies
+can_read_clinic_photo         internal: used by the storage policy on clinic photos
+clinic_level_from_name        internal: generates clinics.min_rating
+default_closes_at             internal: column default and trigger
+default_price_cents           internal: column default and trigger
+junior_waiver_version         internal: read inside the junior waiver functions
+level_approval_label          internal: used inside views
+level_check_enabled           internal: read inside the level trigger
+owns_player                   internal: used inside policies
+player_age                    internal: used inside views (hard rule 5)
+require_admin                 internal: called first by every admin function
+service_week_start            internal: used by the registration window functions
+card_consent_text             internal: read inside the card consent functions
+is_pro                        internal: used inside pro policies and functions
+member_opens_at               internal: column default and registration window functions
+new_york_date                 internal: used inside SQL date logic
+public_opens_at               internal: column default and registration window functions
+require_pro                   internal: called first by every pro function
+waiver_version                internal: read inside the waiver functions
