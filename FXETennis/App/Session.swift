@@ -122,6 +122,11 @@ final class SessionStore {
     /// opens even for someone who said they do not play. Forgotten at
     /// sign-out, so the next person on the phone is not walled by it.
     var waiverAskRequested = false
+    /// Not now on the waiver (John, 2026-12-10): the app opens without it
+    /// until the next launch or sign-out. A refusal that needs it (Register,
+    /// a late request, Accept) still asks, and the server still refuses an
+    /// unsigned adult whatever this says.
+    var waiverDeferred = false
     /// The waiver comes before the app, except for a parent who does not play.
     /// Tara, 2026-12-09 (question 191): "They do not need to sign adult
     /// waiver unless they play". Not playing is "I am not planning on playing
@@ -131,10 +136,15 @@ final class SessionStore {
     var waiverWallDue: Bool {
         Self.waiverWallDue(accepted: waiverAccepted, exempt: skipsPlayerSteps,
                            plays: activePlayer.map { $0.adultRating != nil } ?? true,
-                           asked: waiverAskRequested)
+                           asked: waiverAskRequested, deferred: waiverDeferred)
     }
-    static func waiverWallDue(accepted: Bool?, exempt: Bool, plays: Bool, asked: Bool) -> Bool {
-        accepted == false && !exempt && (plays || asked)
+    static func waiverWallDue(accepted: Bool?, exempt: Bool, plays: Bool, asked: Bool, deferred: Bool = false) -> Bool {
+        accepted == false && !exempt && (asked || (plays && !deferred))
+    }
+    /// Not now: back to the app; a refusal will ask again.
+    func deferWaiver() {
+        waiverDeferred = true
+        waiverAskRequested = false
     }
     /// Consent on file for the current card-permission words (decision 0015).
     var cardConsent: Bool?
@@ -326,6 +336,7 @@ final class SessionStore {
         activePlayer = nil
         waiverAccepted = nil
         waiverAskRequested = false
+        waiverDeferred = false
         cardConsent = nil
         cardsRequired = false
         cardChangeRequested = false

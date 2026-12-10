@@ -84,6 +84,14 @@ struct WaiverView: View {
                         ProgressView().frame(maxWidth: .infinity)
                     }
 
+                    // Not now (John, 2026-12-10): into the app unsigned, until
+                    // the next launch; signing up for a clinic asks again.
+                    Button("Not now") { session.deferWaiver() }
+                        .brandFont(.bodyEmphasis)
+                        .foregroundStyle(Brand.navy)
+                        .frame(maxWidth: .infinity, minHeight: Brand.Layout.minTapTarget)
+                        .accessibilityIdentifier("waiver.notNow")
+
                     // The way off this sheet that is not signing: whatever
                     // state the text is in, including a load that failed.
                     AccountExitFooter(signOutID: "waiver.signOut", deleteID: "waiver.delete")
