@@ -70,6 +70,8 @@ her yes before it reaches a real player.
 | `resolve_late_request` | `LATE_REQUEST_APPROVED` / `LATE_REQUEST_DECLINED` | The requesting player | `You're in for {clinic}.` / `Tara couldn't fit you into {clinic} this time.` | not in her list; see finding (e) |
 | `request_level_approval` | `level_request` | Every admin | `{player} ({rating}) asked to attend {level}+ clinics.` | not in her list |
 | `admin_set_level_approval` | `level_approved` | The player | `You're approved to attend {label} clinics.` (question 123) | not in her list |
+| `admin_decide_dropin` | `dropin_approved` / `dropin_declined` | The parent who asked, about the child | `We have space today at 4pm! See you then` (hers, question 186, 20261203000004) / `{child}'s drop-in on {Dy Mon D} wasn't approved.` (John approved 2026-12-10, 20261210000006) | 186 |
+| `junior_sign_up`, `admin_add_to_session` (trigger `junior_signup_notice`) | `session_signed_up` | The account that booked, about the child | `{child} is in {program}, {Weekday}s at {h:mm AM}, starting {Mon D}.`; no weekday after a program named by one (John approved 2026-12-10, 20261210000006) | 186 |
 
 `{day}` and `{time}` in #1 are built in SQL from the clinic's start in New
 York, `to_char(starts_at at time zone 'America/New_York', 'FMDay')` and

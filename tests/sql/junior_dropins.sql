@@ -187,14 +187,19 @@ begin
     from public.junior_dropins where id in (d1, d2);
   insert into _probe_result values ('d6c_each_date_decided', 'approved:true,declined:true', v);
   -- Approving tells the parent in Tara's words (question 186); declining
-  -- tells no one. d1 is s_full's 16:00 class on mon, a Monday.
+  -- tells them in the words John approved 2026-12-10 (20261210000006).
+  -- d1 is s_full's 16:00 class on mon, a Monday; d2 the Monday two weeks on.
   select string_agg(type || '|' || entity_type || '|' || (entity_id = ava) || '|' || body, ',') into v
     from public.notifications where account_id = MARIA and type = 'dropin_approved';
   insert into _probe_result values ('d6h_approval_tells_the_parent',
     'dropin_approved|player|true|We have space on Monday, ' || trim(to_char(mon, 'Month')) || ' '
       || extract(day from mon)::int || ' at 4pm! See you then', coalesce(v, 'NONE'));
-  select count(*) into n from public.notifications where account_id = MARIA and created_at >= now() and type <> 'dropin_approved';
-  insert into _probe_result values ('d6i_decline_tells_no_one', '0', n::text);
+  select string_agg(type || '|' || entity_type || '|' || (entity_id = ava) || '|' || body, ',') into v
+    from public.notifications where account_id = MARIA and type = 'dropin_declined';
+  insert into _probe_result values ('d6i_decline_tells_the_parent',
+    'dropin_declined|player|true|Ava''s drop-in on Mon '
+      || (array['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'])[extract(month from mon + 14)::int]
+      || ' ' || extract(day from mon + 14)::int || ' wasn''t approved.', coalesce(v, 'NONE'));
   insert into _probe_result values ('d6d_decided_once', 'dropin_not_open',
     pg_temp.try(format('select public.admin_decide_dropin(%L, true)', d2)));
   select status into v from public.junior_dropins where id = d2;
