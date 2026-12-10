@@ -38,9 +38,31 @@ EDGE_EXEMPT="review-submit stripe-webhook calendar-feed app-visit"
 # need CORS (_shared/cors.ts).
 BROWSER_EDGE="review-submit stripe-charge admin-reset-link stripe-payouts stripe-setup-intent delete-account clinic-photo-upload"
 
+# A pull request's own new functions cannot be on hosted yet: hosted is pushed
+# after the merge (CLAUDE.md, gate.sh), so until 2026-12-10 every PR adding a
+# function stayed red here until it was pushed before merge with
+# FXE_PUSH_BEFORE_MERGE (#192 on 12-09, #193 on 12-10). probes.yml sets
+# SMOKE_BASE_REF to the PR's base; a function created in a migration file the
+# PR adds then reads PENDING on a 404 and does not fail. Unset (main, the
+# hourly hosted-watch, by hand) every 404 fails as before, so a merged
+# migration nobody pushed is still caught.
+PENDING=" "
+if [ -n "${SMOKE_BASE_REF:-}" ]; then
+  while IFS= read -r m; do
+    [ -n "$m" ] || continue
+    for fn in $(grep -oiE 'create +(or +replace +)?function +public\.[a-z0-9_]+' "$m" | sed -E 's/.*public\.//' | tr 'A-Z' 'a-z'); do
+      PENDING="$PENDING$fn "
+    done
+  done <<< "$(git diff --name-only --diff-filter=A "$SMOKE_BASE_REF...HEAD" -- supabase/migrations)"
+  echo "pending (new in this PR): ${PENDING# }"
+fi
+
 bad=0; n=0
 check() {  # kind name code
   n=$((n+1))
+  if [ "$1" = "rpc" ] && [ "$3" = "404" ] && [ "${PENDING#* $2 }" != "$PENDING" ]; then
+    printf 'PENDING %-11s %-28s %s (new in this PR; pushed after merge)\n' "$1" "$2" "$3"; return
+  fi
   case "$3" in
     401|403) printf 'closed %-12s %-28s %s\n' "$1" "$2" "$3" ;;
     406) if [ "$1" = "net-schema" ]; then printf 'closed %-12s %-28s %s\n' "$1" "$2" "$3"
@@ -63,7 +85,7 @@ while IFS=$'\t' read -r f args; do
   [ -n "$f" ] || continue
   code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/rpc/$f" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d "$args")
   check rpc "$f" "$code"
-done < "$(dirname "$0")/hosted-smoke-functions.txt"
+done < "${SMOKE_FUNCTIONS:-$(dirname "$0")/hosted-smoke-functions.txt}"  # tests/smoke/pending.sh passes a short list
 # The call build 9 makes, with two arguments (decision 0039 added an optional
 # third). The generated list sends all three, so without this line a hosted
 # register_for_clinic that lost its default would pass: 404 here means every

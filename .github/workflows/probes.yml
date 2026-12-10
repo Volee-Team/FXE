@@ -669,14 +669,24 @@ jobs:
   hosted-smoke:
     name: Hosted is closed to a signed-out caller
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # to see which migration files a PR adds (SMOKE_BASE_REF)
       # Read-only, 48 requests with the publishable key that ships in the app.
       # Asks production the probe suite's grant question: every table, view,
       # RPC and edge function answers a signed-out caller with 401/403/404.
       - name: Signed-out smoke against the hosted project
+        env:
+          # Empty on main: every 404 fails. On a PR its own new functions
+          # read PENDING (hosted-smoke.sh).
+          SMOKE_BASE_REF: ${{ github.base_ref && format('origin/{0}', github.base_ref) || '' }}
         run: bash scripts/hosted-smoke.sh
+      # The PENDING rule itself: a PR's new function passes, and the same
+      # function with no base fails (about 30 seconds, read-only).
+      - name: A PR's own new function is PENDING, never on main
+        run: bash tests/smoke/pending.sh
 
   # The app's UI tests cannot run here (no CI database, launch checklist F),
   # so they run on a Mac through scripts/run-ui-tests.sh, which records each
