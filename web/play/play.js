@@ -1129,6 +1129,12 @@ function waiverStatusLine(status) {
   return "";
 }
 
+// The same on the child's row in the list. Tara, 2026-12-10: "mention under
+// their name, like Quinn Brown, it says waiver signed, register here."
+function rowWaiverLine(status) {
+  return status === "signed" ? "Waiver signed, register here" : waiverStatusLine(status);
+}
+
 async function readChildren() {
   const { data, error } = await sb.rpc("my_children");
   if (error) throw error;
@@ -1152,7 +1158,7 @@ async function renderChildren() {
     ${kids.length ? `<p class="emph" id="c-register-hint">Click on your child's name to register your player.</p>` : ""}
     ${kids.length ? `<div class="card">${kids.map((k) => `<a class="list-row" href="#/child/${esc(k.id)}" data-child="${esc(k.id)}">
         <div class="grow"><div class="emph">${esc(k.first_name)} ${esc(k.last_name)}</div>
-          <div class="caption">Age ${esc(k.age)}${waiverStatusLine(k.waiver_status) ? `, ${esc(waiverStatusLine(k.waiver_status))}` : ""}</div></div>
+          <div class="caption">Age ${esc(k.age)}${rowWaiverLine(k.waiver_status) ? `, ${esc(rowWaiverLine(k.waiver_status))}` : ""}</div></div>
         <span aria-hidden="true">›</span>
       </a>`).join("")}</div>`
       : `<p class="muted center">No children added yet</p>`}

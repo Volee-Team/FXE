@@ -264,7 +264,7 @@ private struct ChildRow: View {
     /// there is no age. A comma, not a dot (decision 0034); John approved
     /// the wording 2026-11-30.
     private var statusLine: Text {
-        let waiver = JuniorCopy.waiverLine(child.waiverStatus)
+        let waiver = JuniorCopy.rowWaiverLine(child.waiverStatus)
         guard let age = child.age else { return Text(waiver) }
         return Text("Age \(age), ") + Text(waiver.prefix(1).lowercased() + waiver.dropFirst())
     }

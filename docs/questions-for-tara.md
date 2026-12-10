@@ -754,7 +754,7 @@ Spec 04 shows the treat price when a parent gives permission.
 From her answers to 145 to 155.
 
 **166. Winter session: when is the last class, and which days are off (for example Martin Luther King Day or February break)?**
-*Default: none. We need the end date before December 15. You can now mark days off on each session yourself on the laptop (decision 0063); we still need the dates.*
+*Default: none. Status: answered 2026-12-10 by John: not needed. Tara sets each session's first and last class and its days off herself on the laptop (decision 0063), and the winter sessions are published (hosted, read 2026-12-10).*
 
 **167. Does each weekday have its own cap? For example, can Tuesdays be full while Thursdays still have room?**
 *Default: yes. Each weekday has its own cap, and a child on both days counts once on each. Status: answered 2026-11-30 by John: yes, for example Red Dot takes 20 on Mondays and 20 on Wednesdays; you type each day's number (decision 0063).*
@@ -832,7 +832,10 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 *Default: yes, it stays what you typed; you change it with Change price. Built that way 2026-12-09 (launch checklist J8, `20261209000001`) so a length change never quietly charges the adult price. Status: answered 2026-12-09: "Allow me to set price for elite" (decision 0069). Built that way.*
 
 **193. A parent who doesn't play hasn't signed the adult waiver. If you put them in a clinic yourself (Move In, or approving their late request), should the app stop you until they sign, or let you and remind them?**
-*Default: let you, as with a full clinic: you are warned, never blocked, and they are asked to sign the next time they open the app. Status: open, added 2026-12-09 (decision 0069).*
+*Default: let you, as with a full clinic: you are warned, never blocked, and they are asked to sign the next time they open the app. Status: answered 2026-12-10 by John: "let you", the default (decision 0069).*
+
+**194. Walk-ins: when a pro adds a child who is already in the app, it shows up for you as a drop-in at the drop-in price and you charge it like any drop-in. A child not in the app goes on your Action Needed until the parent signs up; you then link it to the child and it becomes a drop-in. OK?**
+*Default: yes. Status: answered 2026-12-10 by John: "yes", the default.*
 
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 

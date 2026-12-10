@@ -180,6 +180,11 @@ enum JuniorCopy {
 
     // Statuses on a child's row and page.
     static let waiverSignedLine = "Waiver signed"
+    /// The child's row on My Children once the waiver is signed. Tara,
+    /// 2026-12-10, after three parents tried it: "mention under their name,
+    /// like Quinn Brown, it says waiver signed, register here." The child's
+    /// own page keeps "Waiver signed": the programs are right there.
+    static let waiverSignedRegisterLine = "Waiver signed, register here"
     static let waiverNeededLine = "Waiver needed"
     static let waiverNotAvailableShortLine = "Waiver not available yet"
     static let approvalRequestedLine = "Approval requested"
@@ -224,6 +229,11 @@ enum JuniorCopy {
         case .needed: return waiverNeededLine
         case .notAvailable: return waiverNotAvailableShortLine
         }
+    }
+
+    /// The waiver on a child's row in the list (`waiverLine` on their page).
+    static func rowWaiverLine(_ status: ChildWaiverStatus) -> String {
+        status == .signed ? waiverSignedRegisterLine : waiverLine(status)
     }
 
     static func approvalLine(_ state: ProgramApprovalState) -> String? {
