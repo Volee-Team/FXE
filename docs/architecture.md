@@ -60,7 +60,7 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 114 migrations on `main` (`ls supabase/migrations`), the newest `20261210000002_adult_waiver_on_late_and_accept.sql`; every one but the three newest on hosted on 2026-12-09, `20261209000001` pushed with J8, `20261210000001` with decision 0068 and `20261210000002` with decision 0069. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 115 migrations on `main` (`ls supabase/migrations`), the newest `20261210000002_adult_waiver_on_late_and_accept.sql`; every one but the three newest on hosted on 2026-12-09, `20261209000001` pushed with J8, `20261210000001` with decision 0068 and `20261210000002` with decision 0069. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
 | Probe suite: 82 SQL probes and 29 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |

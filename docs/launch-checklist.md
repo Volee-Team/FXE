@@ -58,11 +58,12 @@ How this file works, so it can be trusted:
   (`curl "https://itunes.apple.com/lookup?bundleId=com.fxetennis.app"`,
   2026-12-06). 1.0.5 (build 20) shipped before it, on 2026-12-02. Build 21
   (`v1.0.6-21`) was uploaded and never submitted.
-- **Hosted:** 111 of 114 migrations paired, newest live `20261207000002`;
-  `20261209000001` (Elite days, J8), `20261210000001` (pros see the
-  juniors, decision 0068) and `20261210000002` (the adult waiver on a late
-  request and Accept, decision 0069) go live as each merges
-  (`supabase migration list --linked`, 2026-12-09). Juniors phase 2 is
+- **Hosted:** every migration on `main` paired, newest live
+  `20261210000002` (the adult waiver on a late request and Accept, decision
+  0069), after `20261209000001` (Elite days, J8) and `20261210000001` (pros
+  see the juniors, decision 0068) (`supabase migration list --linked`,
+  2026-12-10); `20261210000003` (the cancel notice's day and time) goes live
+  as it merges. Juniors phase 2 is
   on hosted. **Payments live** since 2026-10-14: 719 charges succeeded, 3
   refunds, 1 failed, none stuck at Processing; 432 member accounts, 318 with
   a saved card. Push: 1615 of 1717 delivered in 14 days (102 failed, no
@@ -72,7 +73,7 @@ How this file works, so it can be trusted:
   (`scripts/hosted-read.sh`, 2026-12-06). The double-105 rule and the level
   check are both off (`app_settings`, J3).
 - **Tests:** 82 SQL probes plus 29 shell probes, 427 unit tests, 42
-  XCUITests, 127 browser tests, 114 migrations (`scripts/check-doc-claims.sh`,
+  XCUITests, 127 browser tests, 115 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-06). The UI suite runs on GitHub against `fxe-ci` on every
   PR that touches the app (section F).
 - **Waiting on others:** Tara: the open questions in
