@@ -66,7 +66,7 @@ merged = set(os.environ.get("MERGED", "").split())
 
 files = []
 for root, dirs, names in os.walk("docs"):
-    dirs[:] = [d for d in dirs if os.path.join(root, d) not in ("docs/archive", "docs/prompt-log")]
+    dirs[:] = [d for d in dirs if os.path.join(root, d) not in ("docs/archive", "docs/prompt-log", "docs/changelog")]
     for n in names:
         p = os.path.join(root, n)
         if not n.endswith(".md"):
@@ -119,6 +119,19 @@ for f in sorted(set(files)):
             for tok in TICK.findall(line):
                 if tok in merged:
                     bad.append(f"{f}:{n}  branch '{tok}' is already merged into {main}; say so or point at its row")
+
+# The diary moved to docs/changelog/ on 2026-12-05 (it was 158 KB of the
+# 218 KB CLAUDE.md that every session loads). A dated entry under CLAUDE.md's
+# "## Changelog" means a branch written before the split, or a session that
+# followed an old habit: scripts/split-changelog.py moves it.
+claude = open("CLAUDE.md", encoding="utf-8").read().split("\n## Changelog\n", 1)
+if len(claude) == 2:
+    for n, line in enumerate(claude[1].splitlines(), 1):
+        if re.match(r"- \*\*\d{4}-\d{2}-\d{2}", line):
+            bad.append(f"CLAUDE.md: a dated diary entry under '## Changelog' ({line[:40]}...): run scripts/split-changelog.py, the diary lives in docs/changelog/")
+for n in sorted(os.listdir("docs/changelog")) if os.path.isdir("docs/changelog") else []:
+    if n != "README.md" and not re.match(r"\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$", n):
+        bad.append(f"docs/changelog/{n}: name it YYYY-MM-DD-slug.md so the folder sorts by date")
 
 for b in bad:
     print("  FAIL ", b)

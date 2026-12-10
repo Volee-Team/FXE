@@ -1,0 +1,3 @@
+# 2026-09-02
+
+**2026-09-02** — **The bell finally opens something.** Every RPC had been writing `notifications` rows since July and the bell on Home was a picture. Now it is a button with an unread badge, and it opens a notification center: newest first, unread in bold, tap a row to mark it read, Mark all read as the broom. Read state is `read_at` in the database, not on the device, so the badge agrees across reinstalls and later across the web admin. The rows' words are already Tara's because the RPC that caused each one wrote it. Seeded two rows for Maria so a fresh reset has something to show, and a sixth XCUITest walks bell → rows → Mark all read → badge gone, asserting on the bell's own accessibility label so it is the database that clears it, not the view.

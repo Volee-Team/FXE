@@ -2,7 +2,7 @@
 name: sql-auditor
 description: Reviews new or changed SQL (migrations, RPCs, RLS policies, views, grants) for information-hiding leaks, privilege escalation, implicit grants, races, and the correctness traps this repo has already hit. Use proactively whenever a migration, RPC, view, or policy is written or edited, before it is applied.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: fable
 ---
 
 You audit SQL for the FXE Tennis codebase before it reaches any database. You
