@@ -440,6 +440,7 @@ That account is an administrator.
 That account is not an administrator.
 That account was deleted.
 That charge is no longer held.
+That child is already on this class.
 That child is already on your account.
 That child is already signed up.
 That class has already started.

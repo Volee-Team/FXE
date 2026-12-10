@@ -13,3 +13,6 @@ just minimize. Otherwise I'm scrolling a ton w all the sign ups."
   fold not hiding (line 380) and the fold not remembered (line 385).
 - Looked at in a screenshot of the folded tab: the headings keep their font;
   only the arrow is new.
+- The batch review: a session's error line sat inside the Sessions card, so
+  folding Sessions hid errors from an open session below it. It now sits
+  outside the card, and the fold test checks it is never inside one.

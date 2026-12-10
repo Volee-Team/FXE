@@ -9,3 +9,6 @@ still posts. A refusal because the invitation changed is still read.
 
 Test: `InvitationActionTests.testARefusalAboutTheirOwnCardOrWaiverLeavesItUnread`,
 red on all three codes with the old behaviour put back.
+
+The batch review added `junior_waiver_required` to the refusals that leave the
+invitation unread (a parent's Accept for a child without the junior waiver).

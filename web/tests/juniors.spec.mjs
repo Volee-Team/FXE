@@ -378,6 +378,10 @@ test.describe("Tara's programs", () => {
     await fold.click();
     await expect(fold).toHaveAttribute("aria-expanded", "false");
     await expect(box).toBeHidden();
+    // A session's error line is never inside a box that folds (review,
+    // 2026-12-10): it sits outside the Sessions card.
+    await expect(page.locator("#tab-juniors .card #js-msg")).toHaveCount(0);
+    await expect(page.locator("#js-msg")).toHaveCount(1);
     // Only that box: the next one is still open.
     await expect(page.locator("#jr-query")).toBeVisible();
     await page.reload();

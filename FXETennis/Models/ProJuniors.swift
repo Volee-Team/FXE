@@ -175,9 +175,15 @@ enum ProJuniors {
         [first, last, parent, phone].allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
+    /// pro_add_walkin refuses a longer note (note_too_long).
+    static let walkinNoteLimit = 280
+
     /// The server's walk-in refusals in words; nil leaves the screen's own.
     static func walkinLine(_ text: String) -> String? {
         if text.contains("walkin_already_added") { return "That child is already on this class." }
+        if text.contains("note_too_long") { return "Keep the note under \(walkinNoteLimit) characters." }
+        if text.contains("name_too_long") { return "That name is too long." }
+        if text.contains("try_again") { return "That just changed. Try again." }
         if text.contains("not_today") { return "Walk-ins are for today's class." }
         if text.contains("child_not_found") { return "Couldn't find that child." }
         if text.contains("dropin_declined") { return "Tara declined this child's drop-in today." }

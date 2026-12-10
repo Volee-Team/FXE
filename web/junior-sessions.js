@@ -33,6 +33,7 @@ function sessionLine(e, friendly) {
   if (m.includes("not_a_class_date")) return "That date isn't a class in this session.";
   if (m.includes("child_not_found")) return "Couldn't find that child.";
   if (m.includes("walkin_already_linked")) return "Someone already handled that one.";
+  if (m.includes("walkin_already_added")) return "That child is already on this class.";
   if (m.includes("walkin_not_found")) return "That just changed. Here's the latest.";
   if (m.includes("already_signed_up")) return "That child is already signed up.";
   if (m.includes("invalid_price")) return "Enter a price of $0 or more.";

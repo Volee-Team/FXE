@@ -26,6 +26,9 @@ struct ProWalkInSheet: View {
     @State private var note = ""
     @State private var busy = false
     @State private var error: String?
+    /// The child picked from search, waiting for Add: one tap makes a
+    /// drop-in the family is charged for, so a mis-tap is caught here.
+    @State private var confirming: ProWalkinChild?
 
     var body: some View {
         NavigationStack {
@@ -37,7 +40,7 @@ struct ProWalkInSheet: View {
                         .accessibilityIdentifier("pro.walkin.search")
                         .onChange(of: query) { _, _ in search() }
                     ForEach(results) { child in
-                        Button { add(child: child.id) } label: {
+                        Button { confirming = child } label: {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(child.name)
                                     .brandFont(.bodyEmphasis)
@@ -70,6 +73,9 @@ struct ProWalkInSheet: View {
                         .keyboardType(.phonePad)
                         .accessibilityIdentifier("pro.walkin.phone")
                     TextField("Note", text: $note, axis: .vertical)
+                        .onChange(of: note) { _, v in
+                            if v.count > ProJuniors.walkinNoteLimit { note = String(v.prefix(ProJuniors.walkinNoteLimit)) }
+                        }
                         .accessibilityIdentifier("pro.walkin.note")
                     Button("Add") { add(child: nil) }
                         .disabled(busy || !ProJuniors.walkinReady(first: first, last: last, parent: parent, phone: phone))
@@ -81,6 +87,16 @@ struct ProWalkInSheet: View {
                         .foregroundStyle(Brand.Status.canceled.ink)
                         .accessibilityIdentifier("pro.walkin.error")
                 }
+            }
+            .confirmationDialog(confirming.map { "Add \($0.name)?" } ?? "",
+                                isPresented: Binding(get: { confirming != nil }, set: { if !$0 { confirming = nil } }),
+                                titleVisibility: .visible) {
+                Button("Add") {
+                    if let c = confirming { add(child: c.id) }
+                    confirming = nil
+                }
+                .accessibilityIdentifier("pro.walkin.confirm")
+                Button("Cancel", role: .cancel) { confirming = nil }
             }
             .crispTopEdge()
             .navyTitle("Add Walk-In")
@@ -103,7 +119,9 @@ struct ProWalkInSheet: View {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             do {
-                results = try await ProRepository.walkinChildren(q)
+                let found = try await ProRepository.walkinChildren(q)
+                guard !Task.isCancelled else { return }
+                results = found
                 error = nil
             } catch {
                 if !Task.isCancelled { self.error = "Couldn't load children." }
@@ -112,6 +130,7 @@ struct ProWalkInSheet: View {
     }
 
     private func add(child: UUID?) {
+        guard !busy else { return }
         busy = true
         Task {
             defer { busy = false }

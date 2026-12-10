@@ -122,8 +122,8 @@ enum InvitationActions {
 
     /// respond_to_invitation's refusals that move nothing and leave the
     /// invitation open: no card, a declined card, no waiver (decision 0040;
-    /// waiver_required since 20261210000002).
-    private static let stillOpen: Set<String> = ["card_required", "card_declined", "waiver_required"]
+    /// waiver_required and junior_waiver_required since 20261210000002).
+    private static let stillOpen: Set<String> = ["card_required", "card_declined", "waiver_required", "junior_waiver_required"]
 
     static func plan(after attempt: InvitationAttempt) -> InvitationActionPlan {
         switch attempt {

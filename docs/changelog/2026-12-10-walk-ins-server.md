@@ -33,3 +33,9 @@ child is a drop-in at the drop-in price; a new one waits for Tara's link.
   kind) and `ProFlowUITests.testProAddsAWalkIn`, run on the simulator against
   the local stack; its three screenshots were read back, and the sheet's
   title moved to the navy bar after the first run showed it white on white.
+- A fresh code review of the batch (2026-12-10): picking a child from search
+  now asks "Add {name}?" before it makes a drop-in the family is charged for;
+  the note is capped at 280 characters; a long note, a long name and a retry
+  have their own words; a double tap cannot add twice; a slow search cannot
+  bring back an old list; Tara's Link says "That child is already on this
+  class." when it is.

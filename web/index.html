@@ -253,8 +253,10 @@ table.signups th { font-weight: 600; color: #6E6552; }
         <button class="small primary" id="js-new">New session</button>
       </div>
       <div id="js-list" style="margin-top:10px"><p class="muted">Loading…</p></div>
-      <div id="js-msg"></div>
     </div>
+    <!-- Outside the card, so a folded Sessions never hides an error from an
+         open session below it (review, 2026-12-10). -->
+    <div id="js-msg"></div>
     <div id="js-detail" class="card hide"></div>
     <h2 data-fold="approvals">Program approvals</h2>
     <div class="card">

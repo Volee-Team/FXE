@@ -124,6 +124,9 @@ final class ProJuniorsTests: XCTestCase {
         XCTAssertEqual(ProJuniors.walkinLine("not_today"), "Walk-ins are for today's class.")
         XCTAssertEqual(ProJuniors.walkinLine("dropin_declined"), "Tara declined this child's drop-in today.")
         XCTAssertEqual(ProJuniors.walkinLine("age_out_of_range"), "Only Tara can add a child outside this program's ages.")
+        XCTAssertEqual(ProJuniors.walkinLine("note_too_long"), "Keep the note under 280 characters.")
+        XCTAssertEqual(ProJuniors.walkinLine("name_too_long"), "That name is too long.")
+        XCTAssertEqual(ProJuniors.walkinLine("try_again"), "That just changed. Try again.")
         XCTAssertNil(ProJuniors.walkinLine("something_else"))
     }
 
