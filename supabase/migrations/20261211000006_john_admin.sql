@@ -11,8 +11,10 @@
 --     off, decision 0058, without a member switch);
 --   - every admin_* function (require_admin / is_admin);
 --   - the admin notifications: 13 Player Accepted, 14 Player Declined,
---     15 Player Canceled, and LATE_REQUEST (docs/notifications.md, "Every
---     admin account"). Those arrive on his phone as they do on Tara's.
+--     15 Player Canceled, LATE_REQUEST, level-approval requests, and the
+--     juniors' program and drop-in requests (20261211000004)
+--     (docs/notifications.md, "Every admin account"). Those arrive on his
+--     phone as they do on Tara's.
 --
 -- guard_account_privilege_columns (20260928600001) refuses every role change
 -- that is not member <-> pro, and any role change by a non-admin; a

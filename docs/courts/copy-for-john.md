@@ -15,7 +15,7 @@ marked "not gated".
 
 | Where it shows | Text | Keep / Change |
 |---|---|---|
-| A member's lock screen and notification list, when Tara cancels their court booking before it starts (not gated) | `Your court booking on Thu, Nov 19 at 8:00 AM was canceled by FXE.` John approved it without the date (`on Thu at 8:00 AM`). The date was added because Tara can cancel more than a week out, where "Thu" alone could mean two different days. | |
+| A member's lock screen and notification list, when Tara cancels their court booking before it starts (not gated) | `Your court booking on Thu, Nov 19 at 8:00 AM was canceled by FXE.` John approved it without the date (`on Thu at 8:00 AM`). The date was added because Tara can cancel more than a week out, where "Thu" alone could mean two different days. Since 2026-12-10 clinic cancel notices spell the day out ("Thursday, Dec 11"); say if this should match. | |
 
 ## Tara's laptop: the Courts tab
 

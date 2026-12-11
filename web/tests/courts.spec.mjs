@@ -143,6 +143,8 @@ test.describe("courts tab", () => {
       const [after] = await db.get(`court_bookings?id=eq.${id}&select=status,canceled_by`);
       expect(after.status).toBe("canceled");
     } finally {
+      // Tara's cancel tells Ken; the notice goes with the booking.
+      await db.del(`notifications?type=eq.court_booking_canceled&account_id=eq.${KEN_A}`);
       await db.del(`court_bookings?account_id=eq.${KEN_A}`);
     }
   });
@@ -190,6 +192,7 @@ test.describe("courts tab", () => {
       expect((await db.get(`court_blocks?id=eq.${block.id}&select=removed_at`))[0].removed_at).not.toBeNull();
     } finally {
       await db.del(`court_blocks?reason=eq.Resurfacing`);
+      await db.del(`notifications?entity_id=eq.${booking.id}`);
       await db.del(`court_bookings?id=eq.${booking.id}`);
     }
   });
@@ -214,6 +217,7 @@ test.describe("courts tab", () => {
       if (process.env.COURTS_SHOT) await page.locator("#tab-courts").screenshot({ path: process.env.COURTS_SHOT });
     } finally {
       await db.del(`clinics?id=eq.${clinic.id}`);
+      await db.del(`notifications?entity_id=eq.${booking.id}`);
       await db.del(`court_bookings?id=eq.${booking.id}`);
     }
   });

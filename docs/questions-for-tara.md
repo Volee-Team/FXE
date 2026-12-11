@@ -892,6 +892,10 @@ John, 2026-11-16: *"lets get court reservatiosn up asap."* Supersedes her "Corre
 Clinics will hold their courts automatically so nobody can book over them.
 *Default: the courts you assign on the roster, or until you do, one court per 4 spots counted down from court 5.*
 
+**207. Junior sessions: how many courts does each one use, and which ones?** (added 2026-12-11, sql-auditor)
+Junior sessions don't hold courts yet, so someone could book a court during one.
+*Default: none held until you answer; members can't book courts until then anyway.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her

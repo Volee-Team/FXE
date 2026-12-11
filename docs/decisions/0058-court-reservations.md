@@ -1,7 +1,7 @@
 # 0058. Court reservations in the app, step 1: the server (2026-11-16)
 
 **Status:** the plan is John's, 2026-11-16 (*"lets get court reservatiosn up
-asap."*). The defaults are ours until Tara answers questions 197 to 206.
+asap."*). The defaults are ours until Tara answers questions 197 to 207.
 Built in `supabase/migrations/20261211000005_court_reservations.sql`. It
 changes her "Correct." to question 42 (courts stay on reservemycourt.com)
 once she picks a switch date (205). Plan: `docs/courts/plan.md`.
@@ -53,7 +53,7 @@ a TestFlight install, so the testers phase is the app only.
 `courts_live_locked`, alone or beside other rules, and changes nothing. Her
 Court rules show it as words ("Off for members. Court booking is in testing
 with the testers below."), not a control. **Only a later migration that John
-approves turns it on**, after Tara's answers to 197 to 206 (206 above all)
+approves turns it on**, after Tara's answers to 197 to 207 (206 and 207 above all)
 and John being sure from TestFlight.
 
 **The rules are settings, each checked when Tara changes it:**
@@ -155,6 +155,13 @@ taken to everyone, so its time shows (no name). Settled with 206.
 `court_reservations.sql` row v4 pins only that a hold, if shown, names no one
 and is not the caller's. Whether it is shown at all is left unpinned until
 206.
+
+**BLOCKING `courts_live`: junior sessions hold no courts.** `court_taken_ranges`
+reads bookings, blocks and clinics; `junior_sessions` (decision 0060 onward)
+is its own table, so a tester can book a court during a junior session and
+Tara's day shows it free (sql-auditor, 2026-12-11). How many courts a
+session holds is question 207; then a fourth arm in `court_taken_ranges` and
+a row in `court_reservations.sql`.
 
 **Not checked against bookings:**
 

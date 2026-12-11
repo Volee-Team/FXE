@@ -8,7 +8,7 @@ question 42, "Courts stay on reservemycourt.com for now", with "Correct." This
 plan replaces that answer once she agrees to a switch date (question 205).
 
 This file is a plan, not a status. Rows that get built move to
-`docs/architecture.md`. Open questions are 197 to 206 in
+`docs/architecture.md`. Open questions are 197 to 207 in
 `docs/questions-for-tara.md` (section AQ), each with the default we build
 until she answers.
 
@@ -43,7 +43,7 @@ until we are 100% sure tis good"*. Decision 0058 has the mechanism.
 | **1. Server** | Courts, hours, bookings and blocks; the booking and cancel functions; the testers list (`court_testers`, `courts_available_for_me`); probes written red first | No. Goes live as soon as it is green. Old apps see nothing new (new tables only) |
 | **2. Tara's laptop** | The day grid of all five courts; block a court or a time; book or cancel for anyone; set the hours and rules; choose the testers | No. Built 2026-11-16 |
 | **3. The app, testers only** | Book a Court on Home, My Courts on Profile, a reminder notification. Shown only on a TestFlight install that `courts_available_for_me()` allows | Yes: the first TestFlight build after 1.1.2. Courts stayed out of the juniors releases (John, 2026-11-17, *"yes leave courts out of 1.0.5"*) so juniors' winter sign-ups (2026-12-15) were not held up |
-| **4. Everyone** | A migration John approves turns `courts_live` on (Tara's laptop cannot: it is locked) after her answers to 197 to 206, 206 above all; then the members' site (`web/play/`) gets Book a Court and My Courts, and the App Store app shows it | The switch is the server's; the App Store build must carry the screen |
+| **4. Everyone** | A migration John approves turns `courts_live` on (Tara's laptop cannot: it is locked) after her answers to 197 to 207, 206 and 207 above all; then the members' site (`web/play/`) gets Book a Court and My Courts, and the App Store app shows it | The switch is the server's; the App Store build must carry the screen |
 
 The members' website does not book while courts are off: it is not a
 TestFlight install, so the testers phase is the app only. The server and

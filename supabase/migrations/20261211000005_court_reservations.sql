@@ -6,10 +6,10 @@
 -- step 1 of docs/courts/plan.md, the server. The members' site, Tara's laptop
 -- and the app read it later.
 --
--- THE RULE (every number below is a setting Tara changes later; questions 156
--- to 165 ask her for the real ones):
+-- THE RULE (every number below is a setting Tara changes later; questions 197
+-- to 206 ask her for the real ones):
 --   * Nobody but Tara (and the testers, below) books or reads a day until
---     courts_live is on (default false: question 164, the switch date).
+--     courts_live is on (default false: question 205, the switch date).
 --     Tara cannot switch it: admin_set_court_settings refuses the key
 --     (courts_live_locked). Only a later migration John approves turns it
 --     on (John, 2026-11-16, TestFlight testers only until he is sure).
@@ -31,7 +31,7 @@
 --   * A member sees taken or free, never who or why. A clinic, a block and a
 --     booking look the same, so no name (hidden fact 5) is shown. Which
 --     courts a clinic holds is still readable as "taken" on those courts;
---     whether members see that at all is question 165, and courts_live
+--     whether members see that at all is question 206, and courts_live
 --     stays off until she answers (decision 0058, Open).
 --   * Nothing on a member's side answers while courts_live is off, their
 --     own bookings and cancels included, EXCEPT for testers: John,
@@ -58,7 +58,7 @@
 -- fires 50 members at one slot through the API, and one member at five courts
 -- at once.
 --
--- THE APPS ALREADY ON PHONES (1.0.3, 1.0.4) see nothing: new tables, new
+-- THE APPS ALREADY ON PHONES (up to 1.1.2) see nothing: new tables, new
 -- functions and new app_settings keys only. No view or policy changes.
 --
 -- Pinned by tests/sql/court_reservations.sql (written red first).
@@ -202,7 +202,7 @@ set search_path = public, pg_temp as $$
    where k.removed_at is null and k.starts_at < p_to and k.ends_at > p_from
   union all
   -- A clinic: the union of its one-per-4-spots courts from court 5 down and
-  -- every court anyone is on (You're In! rows, 105 rounds). union (not
+  -- every court anyone is on (You're In! rows, 105 rounds, Tara's guests). union (not
   -- union all) so each court is held once.
   select h.court, cl.starts_at, cl.ends_at, 'clinic', cl.id, null, cl.name, null, null, null
     from public.clinics cl
@@ -218,6 +218,10 @@ set search_path = public, pg_temp as $$
       select s.court_number::smallint
         from public.clinic_round_spots s
        where s.clinic_id = cl.id
+      union
+      select g.court_number
+        from public.clinic_guests g
+       where g.clinic_id = cl.id and g.removed_at is null and g.court_number is not null
     ) h
    where cl.status = 'published' and cl.canceled_at is null
      and cl.starts_at < p_to and cl.ends_at > p_from;
@@ -576,7 +580,7 @@ end; $$;
 -- (docs/courts/copy-for-john.md). Only the booker hears, only for a booking
 -- that has not started (cancelling a past one is a record fix, not news),
 -- and never when she cancels her own. No court number in the body. The row
--- names entity 'court_booking': apps 1.0.3 and 1.0.4 show the body and open
+-- names entity 'court_booking': apps up to 1.1.2 show the body and open
 -- nothing on a tap (NotificationTarget returns nil for an unknown kind).
 -- The member's own cancel and a block send nothing: a block cancels nobody.
 create or replace function public.admin_cancel_court_booking(p_booking uuid)

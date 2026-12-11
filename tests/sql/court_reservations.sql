@@ -128,7 +128,7 @@ declare
   b_maria2 uuid; b_maria3 uuid; b_ken2 uuid; b_ken3 uuid; b_past uuid; b_npast uuid;
   c_hold uuid; c_assigned uuid; c_draft uuid; c_canceled uuid;
   k_rain uuid; k_all uuid;
-  b_rob uuid; c_union uuid; c_105 uuid; reg_105 uuid; st text; b_tester uuid;
+  b_rob uuid; c_union uuid; c_105 uuid; c_guest uuid; reg_105 uuid; st text; b_tester uuid;
   fns text[] := array[
     'court_day(date)', 'book_court(integer,timestamp with time zone,integer,text)',
     'cancel_court_booking(uuid)', 'my_court_bookings()',
@@ -470,6 +470,22 @@ begin
   got := pg_temp.q(format('select count(*)::text from public.court_bookings where account_id in (%L, %L) and starts_at::date between %L and %L',
     PRIYA, THEO, d0, d0 + 2));
   insert into _probe_result values ('h5_refusals_wrote_nothing', '0', got);
+  -- h6. A clinic of 4 (court 5) with a guest Tara put on court 2 and a
+  -- removed guest on court 3: the guest's court is held, the removed one's
+  -- is not (sql-auditor, 2026-12-11).
+  insert into public.clinics (name, audience, category, description, starts_at, ends_at,
+      member_opens_at, public_opens_at, internal_capacity, status)
+  values ('Probe Court Guest', 'coed', 'Clinic', 'probe',
+          ((d0 + 1) + time '18:00') at time zone NY, ((d0 + 1) + time '19:00') at time zone NY,
+          now() - interval '2 days', now() - interval '1 day', 4, 'published')
+  returning id into c_guest;
+  insert into public.clinic_guests (clinic_id, first_name, last_name, court_number)
+  values (c_guest, 'Probe', 'Guest', 2);
+  insert into public.clinic_guests (clinic_id, first_name, last_name, court_number, removed_at)
+  values (c_guest, 'Probe', 'Gone', 3, now());
+  got := pg_temp.q(format('select string_agg(court::text, '','' order by court) from public.court_taken_ranges(%L, %L) where ref_id = %L',
+    ((d0 + 1) + time '18:00') at time zone NY, ((d0 + 1) + time '19:00') at time zone NY, c_guest));
+  insert into _probe_result values ('h6_a_guests_court_is_held_a_removed_ones_is_not', '2,5', got);
 
   -- ------------------------------------------------------------ k, blocks
   got := pg_temp.as_user(TARA, format(
