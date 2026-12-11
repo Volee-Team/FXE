@@ -47,6 +47,8 @@ phase 3) for the session classes; Elite days follow in their own change
   clinic is hidden by five guards that move together (`pro_week`,
   `pro_today`, the rounds, the courts, the clinic no-show), each pinned by
   `pro_role` r10. Half of them moved would show a child the pro cannot mark.
+  Done on its own on 2026-12-11 (`20261211000001`, launch checklist J10):
+  all five moved at once.
 
 ## How we would know we were wrong
 

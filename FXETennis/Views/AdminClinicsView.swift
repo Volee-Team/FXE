@@ -41,6 +41,10 @@ final class AdminClinicsModel {
     var levelRequests: [AdminLevelApproval] = []
     /// Parents asking for a juniors program that needs her (decision 0065).
     var programRequests: [AdminProgramApproval] = []
+    /// Parents asking to drop a child in to one session class (decision 0063).
+    var dropinRequests: [AdminDropinRequest] = []
+    /// Drop-ins with an answer on its way, so a second tap cannot send another.
+    var answeringDropins: Set<UUID> = []
 
     /// Clinics that ended with someone who still owes a fee.
     /// Only while payments are on: the tap is the resolving action.
@@ -74,6 +78,8 @@ final class AdminClinicsModel {
             held = (try? await AdminRepository.heldCharges()) ?? []
             levelRequests = ((try? await AdminRepository.levelApprovals()) ?? []).filter(\.isRequest)
             programRequests = ((try? await AdminRepository.programApprovals()) ?? []).filter(\.isRequest)
+            let now = Date()
+            dropinRequests = ((try? await AdminRepository.dropinRequests()) ?? []).filter { $0.isOpen(now: now) }
             error = nil
             await loadCounts()
         } catch {
@@ -121,6 +127,24 @@ final class AdminClinicsModel {
             try await AdminRepository.decideProgramApproval(child: request.playerId, program: request.programId, approve: approve)
         } catch {
             line = String(describing: error).contains("approval_already_decided")
+                ? AdminClinicModel.changedUnderYou
+                : (RequestFailure(error).line ?? "That didn't go through. Check your connection and try again.")
+        }
+        await load()
+        if let line { self.error = line }
+    }
+
+    /// Approve or Decline on a drop-in request, one tap as on her laptop.
+    /// Answered or canceled meanwhile: the list reloads and says so.
+    func answer(_ request: AdminDropinRequest, approve: Bool) async {
+        guard !answeringDropins.contains(request.dropinId) else { return }
+        answeringDropins.insert(request.dropinId)
+        defer { answeringDropins.remove(request.dropinId) }
+        var line: String?
+        do {
+            try await AdminRepository.decideDropin(request.dropinId, approve: approve)
+        } catch {
+            line = String(describing: error).contains("dropin_not_open")
                 ? AdminClinicModel.changedUnderYou
                 : (RequestFailure(error).line ?? "That didn't go through. Check your connection and try again.")
         }
@@ -310,7 +334,7 @@ struct AdminClinicsView: View {
         let asks = perClinic(openOnly: true) { id in model.lateRequests.filter { $0.clinicId == id }.count }.reduce(0) { $0 + $1.count }
         let news = model.notices.count
         let money = !model.uncharged.isEmpty || !model.declines.isEmpty || !model.disputes.isEmpty || !model.held.isEmpty
-        let levels = model.levelRequests.count + model.programRequests.count
+        let levels = model.levelRequests.count + model.programRequests.count + model.dropinRequests.count
 
         return Group {
             if waiting > 0 || unpaid > 0 || pool > 0 || asks > 0 || news > 0 || money || levels > 0 {
@@ -417,6 +441,21 @@ struct AdminClinicsView: View {
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("admin.actionNeeded.program")
                         }
+                        // Decision 0063: a parent asks to drop a child in to
+                        // one session class; she answers here or on her laptop.
+                        ForEach(model.dropinRequests) { r in
+                            VStack(alignment: .leading, spacing: 2) {
+                                needRow(Brand.Status.responseNeeded, r.line,
+                                        detail: r.parentName.map { "Parent: \($0)" })
+                                HStack(spacing: Brand.Spacing.sm) {
+                                    dropinAnswer(r, label: "Approve", approve: true)
+                                    dropinAnswer(r, label: "Decline", approve: false)
+                                }
+                                .padding(.leading, 17)
+                            }
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("admin.actionNeeded.dropin")
+                        }
                         // Every row opens what it counts (Tara, 2026-10-30:
                         // she tapped "2 in the Player Pool" and nothing
                         // happened). The cancellations and replies open the
@@ -491,6 +530,20 @@ struct AdminClinicsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("admin.program.\(approve ? "approve" : "decline")")
+    }
+
+    private func dropinAnswer(_ r: AdminDropinRequest, label: String, approve: Bool) -> some View {
+        Button {
+            Task { await model.answer(r, approve: approve) }
+        } label: {
+            Text(label)
+                .brandFont(.chip)
+                .foregroundStyle(Brand.navy)
+                .frame(minHeight: Brand.Layout.minTapTarget)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.answeringDropins.contains(r.dropinId))
+        .accessibilityIdentifier("admin.dropin.\(approve ? "approve" : "decline")")
     }
 
     private func heldAnswer(_ h: HeldCharge, label: String, outcome: String) -> some View {

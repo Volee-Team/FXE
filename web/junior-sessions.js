@@ -157,7 +157,7 @@ export function wireJuniorSessions(sb, d) {
       return `<div class="row" data-signup="${esc(r.signup_id)}">
         <span class="grow">${childName(r)}${isIn ? "" : ` <span class="chip canc">Canceled</span>`}<br>
           <span class="muted">${parentLine(r)}</span><br>
-          <span class="muted">${money(r.price_cents)}, ${priceWhy}. ${feeWords(r)}.${(r.cant_attend || []).length ? ` Can't attend: ${esc(r.cant_attend.map(x => dateWords(x, false)).join(", "))}.` : ""}</span></span>
+          <span class="muted">${money(r.price_cents)}, ${priceWhy}. ${feeWords(r)}.${(r.cant_attend || []).length ? ` Can't attend: ${esc(r.cant_attend.map(x => dateWords(x, false)).join(", "))}.` : ""}${(r.no_shows || []).length ? ` No-show: ${esc(r.no_shows.map(x => dateWords(x, false)).join(", "))}.` : ""}</span></span>
         ${isIn && CHARGEABLE.has(r.fee_state)
           ? `<button class="small" data-jsprice="${esc(r.signup_id)}" data-kind="signup" data-cents="${r.price_cents}" data-who="${esc(r.child_first_name + " " + r.child_last_name)}">Set price</button>` : ""}
         ${owes ? `<button class="small charge" data-jscharge="${esc(r.signup_id)}">Charge ${money(r.price_cents)}</button>` : ""}
