@@ -80,16 +80,28 @@ function acceptDialogs(page) {
 }
 
 test.describe("courts tab", () => {
-  test("shows the day: five courts, the switch off, and a seed clinic holding its courts", async ({ page, request }) => {
+  // Its own clinic at 10:00 AM: a seed clinic's time is wherever the clock
+  // stood at the reset, which at night falls outside the court hours.
+  test("shows the day: five courts, the switch off, and a clinic holding its courts", async ({ page, request }) => {
     const db = service(request);
-    const [clinic] = await db.get(`clinics?status=eq.published&canceled_at=is.null&starts_at=gt.${encodeURIComponent(new Date().toISOString())}&order=starts_at&limit=1&select=id,name,starts_at`);
-    await openCourts(page, nyDate(new Date(clinic.starts_at).getTime()));
-    await expect(page.locator("#ct-live")).toContainText("Off for members. Court booking is in testing");
-    for (const n of [1, 2, 3, 4, 5]) await expect(page.locator("#ct-grid .ct-head", { hasText: `Court ${n}` })).toBeVisible();
-    const row = page.locator(`[data-ct-row="clinic:${clinic.id}"]`);
-    await expect(row).toContainText(clinic.name);
-    await expect(row).toContainText("Clinic");
-    await expect(page.locator(`#ct-grid [data-ct-item="clinic:${clinic.id}"]`).first()).toBeVisible();
+    const at = new Date(nyAt(10)).getTime();
+    const clinic = await db.insert("clinics", {
+      name: "Browser Day Clinic", audience: "coed", category: "Clinic", description: "browser test",
+      starts_at: nyAt(10), ends_at: nyAt(11),
+      member_opens_at: new Date(at - 9 * DAY).toISOString(), public_opens_at: new Date(at - 8 * DAY).toISOString(),
+      internal_capacity: 8, status: "published", duration_minutes: 60,
+    });
+    try {
+      await openCourts(page);
+      await expect(page.locator("#ct-live")).toContainText("Off for members. Court booking is in testing");
+      for (const n of [1, 2, 3, 4, 5]) await expect(page.locator("#ct-grid .ct-head", { hasText: `Court ${n}` })).toBeVisible();
+      const row = page.locator(`[data-ct-row="clinic:${clinic.id}"]`);
+      await expect(row).toContainText(clinic.name);
+      await expect(row).toContainText("Clinic");
+      await expect(page.locator(`#ct-grid [data-ct-item="clinic:${clinic.id}"]`).first()).toBeVisible();
+    } finally {
+      await db.del(`clinics?id=eq.${clinic.id}`);
+    }
   });
 
   test("books a court for a member with a private note, then cancels it", async ({ page, request }) => {
