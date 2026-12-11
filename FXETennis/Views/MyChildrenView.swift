@@ -34,6 +34,8 @@ final class JuniorsModel {
     var childPrograms: [UUID: [JuniorProgram]] = [:]
     /// The last sessions load for a child failed; what is on screen may be old.
     var sessionsError: [UUID: String] = [:]
+    /// Tara's texting number, nil until she sets one: no Text Tara button then.
+    var taraTextPhone: String?
     var loading = false
     var loaded = false
     /// The last load failed; what is on screen may be old.
@@ -49,7 +51,11 @@ final class JuniorsModel {
             // Leniently, as the members' site: the Bookings list is extra,
             // and a failure keeps the children on screen.
             async let books: [JuniorBooking]? = try? JuniorsRepository.myBookings()
+            // Leniently too: without it there is just no Text Tara button.
+            async let phone: Result<String?, Error> = Result { try await JuniorsRepository.taraTextPhone() }
             let (k, p, a) = try await (kids, progs, asks)
+            // A failed read keeps the number shown; only a real answer changes it.
+            if case .success(let number) = await phone { taraTextPhone = number }
             children = k
             programs = p
             approvals = a
@@ -79,7 +85,9 @@ final class JuniorsModel {
             // 20261207000001) answers 404: the last list, else the full one,
             // stands in. The server still refuses a sign-up outside the ages.
             async let g: [JuniorProgram]? = try? JuniorsRepository.programs(child: child)
+            async let phone: Result<String?, Error> = Result { try await JuniorsRepository.taraTextPhone() }
             let (rows, books, days) = try await (s, b, c)
+            if case .success(let number) = await phone { taraTextPhone = number }
             clinics[child] = days
             childPrograms[child] = await g ?? childPrograms[child] ?? programs
             sessions[child] = rows

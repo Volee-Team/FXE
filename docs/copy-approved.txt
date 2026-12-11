@@ -233,6 +233,7 @@ Message \(player.firstName)
 Message everyone
 Message player
 Message players
+Message the group
 Message to players (optional)
 More
 My Children
@@ -295,6 +296,7 @@ Note
 Note (optional)
 Note for Tara (optional)
 Notifications
+Number parents text
 On your laptop, with your real account. Whatever you set up here is real: it is your schedule.
 One player
 Only Tara can change this child's name or birthday now.
@@ -435,6 +437,7 @@ Tara, only what's new
 Tell Tara about \(childFirstName)'s tennis background
 Tell Tara about \(childFirstName)'s tennis background.
 Text
+Text Tara for Faster Approval
 Text this to them. It works once, within an hour.
 That account is an administrator.
 That account is not an administrator.

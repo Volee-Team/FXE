@@ -153,6 +153,7 @@ async function cleanUp(db) {
       { account_type: "adult", stripe_customer_id: null, card_last4: null, card_brand: null });
   }
   await db.del("app_settings?key=eq.junior_waiver_version");
+  await db.del("app_settings?key=eq.tara_text_phone");
   await db.del(`waivers?version=eq.${WAIVER}`);
 }
 
@@ -376,6 +377,72 @@ test.describe("drop-ins", () => {
     await expect(page.locator(`[data-booking-dropin="${asked[0].id}"]`)).toContainText(dayWords(d1));
     const text = await page.locator("main").innerText();
     expect(text).not.toContain(String(CAP));
+  });
+});
+
+test.describe("Text Tara for Faster Approval (spec 02, John's B1 of 2026-12-11)", () => {
+  test("no number, no button; with her number it texts her the dates still asking, and goes once none are", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specava");
+    await giveCard(db, DANA);
+    const s = await session(db);
+    const d1 = s.first_date, d3 = addDays(s.first_date, 14);
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    const c = card(page, s);
+    await c.locator(`[data-dropin-date="${d1}"]`).click();
+    await c.locator(`[data-dropin-date="${d3}"]`).click();
+    await c.getByRole("button", { name: "Request Drop-In" }).click();
+    await expect(c.locator(`[data-dropin-row="${d3}"]`)).toContainText("Requested");
+    // Tara has not set her number: nothing to text.
+    await expect(c.getByRole("link", { name: "Text Tara for Faster Approval" })).toHaveCount(0);
+
+    await db.insert("app_settings", { key: "tara_text_phone", value: "7045550199" });
+    await page.reload();
+    // "Mon, Jan 11" without its comma, and the class's 4:00 PM.
+    const short = (iso) => dayWords(iso).replace(",", "");
+    const link = c.getByRole("link", { name: "Text Tara for Faster Approval" });
+    await expect(link).toHaveAttribute("href", "sms:+17045550199&body=" + encodeURIComponent(
+      `Hi Tara, I asked for Specava to drop in to Red Dot on ${short(d1)} and ${short(d3)} at 4:00 PM.`));
+
+    // Tara approves the first: the text names only the date still asking.
+    const asked = await db.get(`junior_dropins?session_id=eq.${s.id}&select=id,class_date&order=class_date`);
+    await asTara(request, "admin_decide_dropin", { p_dropin: asked[0].id, p_approve: true });
+    await page.reload();
+    await expect(link).toHaveAttribute("href", "sms:+17045550199&body=" + encodeURIComponent(
+      `Hi Tara, I asked for Specava to drop in to Red Dot on ${short(d3)} at 4:00 PM.`));
+    // And the second: nothing is asking, so no button.
+    await asTara(request, "admin_decide_dropin", { p_dropin: asked[1].id, p_approve: true });
+    await page.reload();
+    await expect(c.locator(`[data-dropin-row="${d3}"]`)).toContainText("Approved");
+    await expect(link).toHaveCount(0);
+  });
+});
+
+test.describe("Text Tara, a date already played", () => {
+  test("a date whose class has started is left out of the text, and alone it shows no button", async ({ page, request }) => {
+    // Spec 02: a request is open until the class starts. A session that
+    // began two weeks ago: its first class is past, the one in two weeks is not.
+    const db = service(request);
+    const kid = await child(db, DANA, "Specava");
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/New_York" });
+    const s = await session(db, { first_date: addDays(today, -14) }, { dayOff: false });
+    const past = s.first_date, ahead = addDays(s.first_date, 28 - 7);
+    await db.insert("junior_dropins", { session_id: s.id, player_id: kid.id, account_id: DANA.account,
+      class_date: past, status: "requested", was_member: true, price_cents: 2500 });
+    await db.insert("app_settings", { key: "tara_text_phone", value: "7045550199" });
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    const c = card(page, s);
+    await expect(c.locator(`[data-dropin-row="${past}"]`)).toContainText("Requested");
+    await expect(c.getByRole("link", { name: "Text Tara for Faster Approval" })).toHaveCount(0);
+
+    await db.insert("junior_dropins", { session_id: s.id, player_id: kid.id, account_id: DANA.account,
+      class_date: ahead, status: "requested", was_member: true, price_cents: 2500 });
+    await page.reload();
+    const short = (iso) => dayWords(iso).replace(",", "");
+    await expect(c.getByRole("link", { name: "Text Tara for Faster Approval" })).toHaveAttribute("href",
+      "sms:+17045550199&body=" + encodeURIComponent(`Hi Tara, I asked for Specava to drop in to Red Dot on ${short(ahead)} at 4:00 PM.`));
   });
 });
 

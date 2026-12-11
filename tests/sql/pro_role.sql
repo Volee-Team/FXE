@@ -511,7 +511,11 @@ begin
                              -- Walk-ins at a junior class (20261210000005):
                              -- the pro adds one to their own class today;
                              -- junior_walkins.sql checks both ways.
-                             'pro_add_walkin', 'pro_walkin_children')
+                             'pro_add_walkin', 'pro_walkin_children',
+                             -- Every pro is TOLD of Tara's session group
+                             -- message (20261211000003); a notice, no power,
+                             -- and no client calls it.
+                             'junior_session_recipients')
     union all
     select 'policy ' || pol.tablename || '.' || pol.policyname
       from pg_policies pol

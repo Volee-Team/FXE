@@ -34,6 +34,7 @@ admin_junior_dropins	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_fees_to_follow_up	{}
 admin_junior_programs	{}
 admin_junior_session_days	{"p_session":"00000000-0000-0000-0000-000000000000"}
+admin_junior_session_message_count	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_session_roster	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_sessions	{}
 admin_junior_walkins	{}
@@ -41,6 +42,7 @@ admin_level_approvals	{}
 admin_link_walkin	{"p_child":"00000000-0000-0000-0000-000000000000","p_walkin":"00000000-0000-0000-0000-000000000000"}
 admin_mark_late_cancel	{"p_note":"x","p_registration":"00000000-0000-0000-0000-000000000000"}
 admin_message_everyone	{"p_audience":"x","p_body":"x"}
+admin_message_junior_session	{"p_body":"x","p_session":"00000000-0000-0000-0000-000000000000"}
 admin_message_player	{"p_body":"x","p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}
 admin_message_templates	{}
 admin_money_clinics	{}
@@ -82,6 +84,7 @@ admin_set_rain_half	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_on":fa
 admin_set_registration_price	{"p_cents":1,"p_registration":"00000000-0000-0000-0000-000000000000"}
 admin_set_round_court	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_court":1,"p_people":[],"p_round":1}
 admin_set_signup_price	{"p_price_cents":1,"p_signup":"00000000-0000-0000-0000-000000000000"}
+admin_set_tara_text_phone	{"p_phone":"x"}
 admin_set_template_archived	{"p_archived":false,"p_id":"00000000-0000-0000-0000-000000000000"}
 admin_upsert_clinic	{"p_audience":"x","p_category":"x","p_closes_at":"2026-01-01T00:00:00Z","p_description":"x","p_duration_minutes":1,"p_id":"00000000-0000-0000-0000-000000000000","p_internal_capacity":1,"p_member_opens_at":"2026-01-01T00:00:00Z","p_name":"x","p_public_opens_at":"2026-01-01T00:00:00Z","p_starts_at":"2026-01-01T00:00:00Z"}
 admin_upsert_template	{"p_audience":"x","p_category":"x","p_description":"x","p_duration_minutes":1,"p_id":"00000000-0000-0000-0000-000000000000","p_internal_capacity":1,"p_name":"x"}
@@ -143,6 +146,7 @@ junior_request_dropins	{"p_child":"00000000-0000-0000-0000-000000000000","p_date
 junior_require_card	{"p_account":"00000000-0000-0000-0000-000000000000"}
 junior_require_waiver	{"p_child":"00000000-0000-0000-0000-000000000000"}
 junior_session_dates	{"p_session":"00000000-0000-0000-0000-000000000000"}
+junior_session_recipients	{"p_session":"00000000-0000-0000-0000-000000000000"}
 junior_sessions_for_child	{"p_child":"00000000-0000-0000-0000-000000000000"}
 junior_sign_up	{"p_child":"00000000-0000-0000-0000-000000000000","p_session":"00000000-0000-0000-0000-000000000000"}
 junior_signup_covers_dropins	{"p_child":"00000000-0000-0000-0000-000000000000","p_session":"00000000-0000-0000-0000-000000000000"}
@@ -222,6 +226,7 @@ set_paid	{"p_paid":false,"p_registration":"00000000-0000-0000-0000-000000000000"
 set_player_active	{"p_active":false,"p_player":"00000000-0000-0000-0000-000000000000"}
 stripe_cutover_to_live	{}
 stripe_record_dispute	{"p_amount_cents":1,"p_dispute_id":"x","p_disputed_at":"2026-01-01T00:00:00Z","p_due_by":"2026-01-01T00:00:00Z","p_event_at":"2026-01-01T00:00:00Z","p_payment_id":"00000000-0000-0000-0000-000000000000","p_payment_intent":"x","p_reason":"x","p_status":"x","p_withdrawn_cents":1}
+tara_text_phone	{}
 unregister_device	{"p_token":"x"}
 update_my_child	{"p_child":"00000000-0000-0000-0000-000000000000","p_date_of_birth":"2026-01-01","p_first_name":"x","p_last_name":"x"}
 waiver_accepted	{"p_account":"00000000-0000-0000-0000-000000000000"}
