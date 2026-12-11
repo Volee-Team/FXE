@@ -98,6 +98,38 @@ final class ProJuniorsTests: XCTestCase {
         XCTAssertEqual(ProToday.message(forDescription: "clinic_locked"), ProToday.onlyTara)
     }
 
+    /// Spec 05 (20261210000005): a child not yet in the app shows on the
+    /// class as a Walk-In, with the coming children; Came / No-show stays
+    /// on Session and Drop-In only, which the server marks.
+    func testWalkInIsComingButNotMarked() {
+        let classes = ProJuniors.classes([
+            row(session, kind: "walkin", first: "Zoe", last: "Newkid", age: nil),
+            row(session, kind: "session", first: "Al", last: "Diaz"),
+        ])
+        XCTAssertEqual(classes[0].coming.map(\.name), ["Al Diaz", "Zoe Newkid"])
+        XCTAssertEqual(classes[0].coming.map(\.kind.label), ["Session", "Walk-In"])
+        XCTAssertEqual(classes[0].coming.map(\.kind.canMarkNoShow), [true, false])
+        XCTAssertTrue(classes[0].others.isEmpty)
+    }
+
+    /// Add Walk-In: today only; a child not in the app needs both names, a
+    /// parent and a phone; refusals in words.
+    func testWalkInRules() {
+        XCTAssertTrue(ProJuniors.canAddWalkin(isToday: true))
+        XCTAssertFalse(ProJuniors.canAddWalkin(isToday: false))
+        XCTAssertTrue(ProJuniors.walkinReady(first: "Zoe", last: "Newkid", parent: "Pat", phone: "704-555-0199"))
+        XCTAssertFalse(ProJuniors.walkinReady(first: "Zoe", last: "Newkid", parent: "Pat", phone: "  "))
+        XCTAssertFalse(ProJuniors.walkinReady(first: "", last: "Newkid", parent: "Pat", phone: "1"))
+        XCTAssertEqual(ProJuniors.walkinLine("P0001: walkin_already_added"), "That child is already on this class.")
+        XCTAssertEqual(ProJuniors.walkinLine("not_today"), "Walk-ins are for today's class.")
+        XCTAssertEqual(ProJuniors.walkinLine("dropin_declined"), "Tara declined this child's drop-in today.")
+        XCTAssertEqual(ProJuniors.walkinLine("age_out_of_range"), "Only Tara can add a child outside this program's ages.")
+        XCTAssertEqual(ProJuniors.walkinLine("note_too_long"), "Keep the note under 280 characters.")
+        XCTAssertEqual(ProJuniors.walkinLine("name_too_long"), "That name is too long.")
+        XCTAssertEqual(ProJuniors.walkinLine("try_again"), "That just changed. Try again.")
+        XCTAssertNil(ProJuniors.walkinLine("something_else"))
+    }
+
     func testAgeLine() {
         XCTAssertEqual(ProJuniors.ageLine(8), "Age 8")
         XCTAssertNil(ProJuniors.ageLine(nil))

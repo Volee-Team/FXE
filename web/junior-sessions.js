@@ -32,6 +32,9 @@ function sessionLine(e, friendly) {
   if (m.includes("date_has_dropins")) return "A drop-in is booked on that date.";
   if (m.includes("not_a_class_date")) return "That date isn't a class in this session.";
   if (m.includes("child_not_found")) return "Couldn't find that child.";
+  if (m.includes("walkin_already_linked")) return "Someone already handled that one.";
+  if (m.includes("walkin_already_added")) return "That child is already on this class.";
+  if (m.includes("walkin_not_found")) return "That just changed. Here's the latest.";
   if (m.includes("already_signed_up")) return "That child is already signed up.";
   if (m.includes("invalid_price")) return "Enter a price of $0 or more.";
   if (m.includes("dropin_not_open")) return "Someone already handled that one.";
@@ -305,7 +308,7 @@ export function wireJuniorSessions(sb, d) {
 
   // --------------------------------------------------------- every button
   const MINE = ["jsopen", "jsclose", "jsedit", "jspublish", "jscancel", "jsskip", "jsunskip", "jsadd", "jsremove",
-                "jsprice", "jscharge", "dropapprove", "dropdecline", "dropnoshow", "dropcharge"];
+                "jsprice", "jscharge", "dropapprove", "dropdecline", "dropnoshow", "dropcharge", "walkinopen", "walkinlink", "walkinremove"];
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
     const ds = b.dataset;
@@ -318,6 +321,12 @@ export function wireJuniorSessions(sb, d) {
       return;
     }
     if (ds.jsclose) { openId = null; return load(); }
+    if (ds.walkinopen) {
+      const box = document.querySelector(`[data-walkin-link="${ds.walkinopen}"]`);
+      box.classList.toggle("hide");
+      if (!box.classList.contains("hide")) box.querySelector("input").focus();
+      return;
+    }
     if (ds.jsedit) return openDialog(sessions.find(s => s.id === ds.jsedit));
     if (ds.jsprice) {
       pricing = { kind: ds.kind, id: ds.jsprice };
@@ -329,7 +338,7 @@ export function wireJuniorSessions(sb, d) {
     }
     // Remove and Cancel session take a second click, as Remove and Cancel
     // clinic do on This week.
-    if ((ds.jsremove || ds.jscancel) && ds.armed !== "1") {
+    if ((ds.jsremove || ds.jscancel || ds.walkinremove) && ds.armed !== "1") {
       const label = b.textContent;
       ds.armed = "1"; b.textContent = ds.jscancel ? "Really cancel?" : "Really remove?"; b.classList.add("danger");
       setTimeout(() => { if (b.isConnected) { ds.armed = ""; b.textContent = label; b.classList.remove("danger"); } }, 5000);
@@ -365,6 +374,8 @@ export function wireJuniorSessions(sb, d) {
       else if (ds.jsremove) r = await sb.rpc("admin_cancel_signup", { p_signup: ds.jsremove });
       else if (ds.dropapprove || ds.dropdecline)
         r = await sb.rpc("admin_decide_dropin", { p_dropin: ds.dropapprove || ds.dropdecline, p_approve: !!ds.dropapprove });
+      else if (ds.walkinlink) r = await sb.rpc("admin_link_walkin", { p_walkin: ds.walkinlink, p_child: ds.child });
+      else if (ds.walkinremove) r = await sb.rpc("admin_remove_walkin", { p_walkin: ds.walkinremove });
       else if (ds.dropnoshow) r = await sb.rpc("admin_set_dropin_no_show", { p_dropin: ds.dropnoshow, p_no_show: ds.now !== "true" });
       // Her Charge: a pending row, then stripe-charge sends it, exactly as
       // the adult Charge on This week (decision 0063 §4). If Stripe cannot be
@@ -388,10 +399,12 @@ export function wireJuniorSessions(sb, d) {
   // declined, disputed, a refund held or failed). Read leniently, like the
   // other Action Needed cards: an error shows nothing rather than a blank week.
   async function readAction() {
-    const [drops, fees] = await Promise.all([sb.rpc("admin_junior_dropins"), sb.rpc("admin_junior_fees_to_follow_up")]);
+    const [drops, fees, walkins] = await Promise.all([sb.rpc("admin_junior_dropins"), sb.rpc("admin_junior_fees_to_follow_up"),
+      sb.rpc("admin_junior_walkins")]);
     return {
       asks: (drops.data || []).filter(r => r.status === "requested"),
       fees: fees.data || [],
+      walkins: walkins.data || [],
     };
   }
 
@@ -434,15 +447,58 @@ export function wireJuniorSessions(sb, d) {
     </div>`;
   }
 
-  // Draws the two cards; says whether either has anything in it.
-  function drawAction({ asks, fees }) {
-    const a = $("dropin-asks"), f = $("junior-fees");
+  // A child a pro added courtside who is not in the app yet (spec 05:
+  // "Payment follow-up needed"). Link to child, once the parent has signed
+  // up and added them, makes it that child's drop-in (question 194).
+  function walkinRow(w) {
+    const dial = dialable(w.parent_phone);
+    const phone = dial ? ` <a href="tel:${esc(dial)}" style="white-space:nowrap">${esc(w.parent_phone)}</a>` : ` ${esc(w.parent_phone)}`;
+    return `<div data-walkin="${esc(w.walkin_id)}"><div class="row">
+      <span class="grow"><span class="name">${esc(w.child_first_name + " " + w.child_last_name)}</span>
+        <span class="muted"> walked in to </span><span class="name">${esc(w.program_name)}</span>
+        <span class="muted"> on ${esc(nyWhen(w.starts_at))}</span><br>
+        <span class="muted">Parent: ${esc(w.parent_name)}${phone}${w.added_by_name ? `. Added by ${esc(w.added_by_name)}` : ""}</span>
+        ${w.note ? `<br><span style="white-space:pre-wrap">${esc(w.note)}</span>` : ""}</span>
+      <button class="small primary" data-walkinopen="${esc(w.walkin_id)}">Link to child</button>
+      <button class="small" data-walkinremove="${esc(w.walkin_id)}">Remove</button>
+    </div><div class="hide" data-walkin-link="${esc(w.walkin_id)}">
+      <input data-walkin-query="${esc(w.walkin_id)}" placeholder="Search children by name" aria-label="Search children by name">
+      <div data-walkin-results="${esc(w.walkin_id)}"></div>
+    </div></div>`;
+  }
+
+  // Draws the three cards; says whether any has anything in it.
+  function drawAction({ asks, fees, walkins = [] }) {
+    const a = $("dropin-asks"), f = $("junior-fees"), w = $("junior-walkins");
     a.innerHTML = asks.length ? `<div class="name">Drop-in requests</div>` + asks.map(askRow).join("") : "";
     f.innerHTML = fees.length ? `<div class="name">Junior fees</div>` + fees.map(feeRow).join("") : "";
+    w.innerHTML = walkins.length ? `<div class="name">Walk-ins: payment follow-up needed</div>` + walkins.map(walkinRow).join("") : "";
     a.classList.toggle("hide", !asks.length);
     f.classList.toggle("hide", !fees.length);
-    return asks.length + fees.length > 0;
+    w.classList.toggle("hide", !walkins.length);
+    return asks.length + fees.length + walkins.length > 0;
   }
+
+  // Link to child: her search over children, in the walk-in's own row.
+  let walkinSeq = 0, walkinTimer;
+  async function searchWalkinChildren(input) {
+    const id = input.dataset.walkinQuery, box = document.querySelector(`[data-walkin-results="${id}"]`);
+    const q = input.value.trim(), gen = ++walkinSeq;
+    if (q.length < 2) { box.innerHTML = ""; return; }
+    const { data, error } = await sb.rpc("search_players", { p_query: q, p_include_inactive: false });
+    if (gen !== walkinSeq) return;
+    if (error) { box.innerHTML = `<div class="err">${esc(friendly(error))}</div>`; return; }
+    const kids = (data || []).filter(p => p.kind === "junior");
+    box.innerHTML = kids.length ? kids.map(k => `<div class="row">
+        <span class="grow"><span class="name">${esc(k.first_name + " " + k.last_name)}</span> <span class="muted">(age ${esc(k.age)})</span></span>
+        <button class="small primary" data-walkinlink="${esc(id)}" data-child="${esc(k.id)}">Link</button>
+      </div>`).join("") : `<p class="muted">No child by that name.</p>`;
+  }
+  document.addEventListener("input", (e) => {
+    const input = e.target.closest?.("[data-walkin-query]");
+    if (!input) return;
+    clearTimeout(walkinTimer); walkinTimer = setTimeout(() => searchWalkinChildren(input), 250);
+  });
 
   return { load, readAction, drawAction };
 }

@@ -43,7 +43,9 @@ approvals and Tara's rating and gender, Invite player and Message one player
 (0051), guests (0052), Change price and Charge half (0053), Set price and the
 105 rounds (0054); the **Juniors** tab, Program requests in Action
 Needed and children under their parent on Players (`juniors.js`, decision
-0061); and since 2026-12-02 the tab's **Sessions** (`junior-sessions.js`,
+0061; since 2026-12-10 each of its headings folds the box under it and the
+laptop remembers the fold, Tara: "if I don't want to see the 20 kids I
+approved, I have the option to just minimize"); and since 2026-12-02 the tab's **Sessions** (`junior-sessions.js`,
 decision 0063): her school-year sessions grouped by program, made and edited
 in a dialog (times and openings on Charlotte's clock whatever the laptop's
 zone), published, canceled on a second click, with days off; an open session

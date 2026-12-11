@@ -1736,4 +1736,35 @@ test.describe("Elite days", () => {
       await db.del(`clinics?name=eq.${encodeURIComponent(name)}`);
     }
   });
+
+  // John, 2026-12-10: a New Elite day button on the Juniors tab, the same
+  // form with Juniors and Elite already chosen.
+  test("New Elite day on the Juniors tab opens the form with Juniors and Elite chosen, and saves an Elite day", async ({ page, request }) => {
+    const db = service(request);
+    const name = `Browser Elite Button ${Date.now()}`;
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" })
+      .format(new Date(Date.now() + 9 * 86_400_000));
+    const elite = (await db.get(`junior_programs?name=eq.Elite&select=id`))[0].id;
+    try {
+      await signIn(page, TARA);
+      await page.getByRole("tab", { name: "Juniors" }).click();
+      await page.getByRole("button", { name: "New Elite day" }).click();
+      await expect(page.locator("#edit-title")).toHaveText("New Elite day");
+      await expect(page.locator("#f-audience")).toHaveValue("juniors");
+      await expect(page.locator("#f-program")).toHaveValue(elite);
+      await page.locator("#f-name").fill(name);
+      await page.locator("#f-starts").fill(`${day}T16:00`);
+      await page.locator("#edit-save").click();
+      await expect(page.locator("dialog#edit")).toBeHidden({ timeout: 15_000 });
+      const [row] = await db.get(`clinics?name=eq.${encodeURIComponent(name)}&select=audience,junior_program_id`);
+      expect(row).toEqual({ audience: "juniors", junior_program_id: elite });
+      // New clinic on This week is still a plain new clinic.
+      await page.getByRole("tab", { name: "This week" }).click();
+      await page.getByRole("button", { name: "New clinic" }).click();
+      await expect(page.locator("#edit-title")).toHaveText("New clinic");
+      await expect(page.locator("#f-program")).toHaveValue("");
+    } finally {
+      await db.del(`clinics?name=eq.${encodeURIComponent(name)}`);
+    }
+  });
 });

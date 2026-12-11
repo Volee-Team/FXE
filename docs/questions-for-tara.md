@@ -807,7 +807,7 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 *Default: no, juniors stay out of that report until you say. Status: answered 2026-12-01: "Junior shows. Is it easy to NOT show drop ins tho on the report?" Session fees count, dated by the session's first class; drop-in fees stay off (decision 0063, Tara's answers; 20261203000004).*
 
 **186. Notifications for juniors: what should a parent get when a sign-up goes through, and when you approve or decline a drop-in? Your words, as for the adult ones.**
-*Default: no notification until you send the wording; the parent sees the status in the app. Status: answered 2026-12-01 for an approved drop-in: "We have space today at 4pm! See you then", with the class's own day and time filled in (the filled-in forms approved by John 2026-12-01). Nothing on a decline or a sign-up: she gave no words (decision 0063, Tara's answers; 20261203000004).*
+*Default: no notification until you send the wording; the parent sees the status in the app. Status: answered 2026-12-01 for an approved drop-in: "We have space today at 4pm! See you then", with the class's own day and time filled in (the filled-in forms approved by John 2026-12-01). Nothing on a decline or a sign-up: she gave no words (decision 0063, Tara's answers; 20261203000004). The other two in the words John approved 2026-12-10 ("what you have sound good"): a sign-up, "Quinn is in Red Dot, Mondays at 4:00 PM, starting Jan 4."; a decline, "Quinn's drop-in on Mon Jan 11 wasn't approved." (20261210000006).*
 
 **187. A drop-in's price: if you change a session's drop-in price after a parent has asked but before you approve, which price?**
 *Default: the price the parent saw when they asked. You can still change one child's price yourself. Status: open.*
@@ -836,6 +836,9 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 
 **194. Walk-ins: when a pro adds a child who is already in the app, it shows up for you as a drop-in at the drop-in price and you charge it like any drop-in. A child not in the app goes on your Action Needed until the parent signs up; you then link it to the child and it becomes a drop-in. OK?**
 *Default: yes. Status: answered 2026-12-10 by John: "yes", the default.*
+
+**195. If you decline a child's drop-in for a day and they show up anyway, should a pro be able to add them as a walk-in, or should that stay your call?**
+*Default: your call; a pro is told "Tara declined this child's drop-in today." and you can still add them yourself (20261210000005, the sql-auditor's finding). Status: open, added 2026-12-10.*
 
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
