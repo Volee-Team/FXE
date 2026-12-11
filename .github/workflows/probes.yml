@@ -20,6 +20,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # No database: proves the runner reports FAIL and ERROR rows in a probe
+      # bigger than a pipe buffer (pro_role read "ok" on 2026-12-11).
+      - name: Probe runner reports failures in large output
+        run: bash tests/run-probes-selftest.sh
+
       # Pinned to the SAME version as the laptop (2.115.0), which is the
       # whole point. This job was red for days while local was green, because
       # local was pinned to 2.90.0 and CI installed `latest`. The skew was not
