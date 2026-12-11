@@ -564,7 +564,7 @@ future code path can demote Tara or promote anyone to admin
 | `review_links` | One row per link to Tara's review page (`web/review.html?t=<token>`, 20260921000010). The token is the credential: 24 random bytes, URL-safe, minted by `admin_create_review_link`; `revoked_at` retires a link without deleting what it collected. No client role holds anything on it. |
 | `reset_links_issued` | One row per password-reset link Tara makes for a member (decision 0017): whose account, who made it, when. Written by the `admin-reset-link` edge function as `service_role` before the link exists; no client privilege. Audit only: a reset link signs whoever opens it in as the member |
 | `review_responses` | Her answers, one jsonb blob per (link, page version), replaced on every save; `updated_at` stamped by trigger with `clock_timestamp()`. Written only by the `review-submit` edge function as `service_role`, read back by `admin_review_responses`. |
-| `courts`, `court_hours` | Decision 0058 (20261211000005): courts 1 to 5 (the numbers `registrations.court_number` uses) and the bookable hours per New York weekday, 7:00 AM to 9:00 PM until Tara sets her own (questions 196 to 205). No client grant; read through `court_day` and `admin_court_day`. |
+| `courts`, `court_hours` | Decision 0058 (20261211000005): courts 1 to 5 (the numbers `registrations.court_number` uses) and the bookable hours per New York weekday, 7:00 AM to 9:00 PM until Tara sets her own (questions 197 to 207). No client grant; read through `court_day` and `admin_court_day`. |
 | `court_testers` | Decision 0058 (20261211000005): who may use the member side of court booking while `courts_live` is off (John, 2026-11-16: TestFlight testers only until he is sure). Tara's choice, never in code; a removed tester keeps the row with `removed_at`, and deleting an account takes it off. No client grant; through `admin_set_court_tester`, `admin_court_testers` and `courts_available_for_me`. |
 | `court_bookings` | A member's (or Tara's, `made_by_admin`) booking of one court: account, start and end, `booked` or `canceled` with who and when, an optional "Playing with". **No double booking:** an exclusion constraint on (court, time range) while booked. No client grant; deleting an account cancels its upcoming bookings by trigger. |
 | `court_blocks` | Tara's holds on one court or every court (null), with a reason; removed, never deleted (`removed_at`). No client grant. |
@@ -1110,7 +1110,7 @@ Supabase project was decided against on 2026-09-18 (`docs/launch-checklist.md`
 §F). They run on a Mac through `scripts/run-ui-tests.sh` on iOS 18 and 26 (17 too until 2026-10-30, when it stopped being downloadable),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 143 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 144 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the

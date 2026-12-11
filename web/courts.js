@@ -1,4 +1,4 @@
-// Tara's Courts tab (court reservations step 3, docs/courts/plan.md; decision
+// Tara's Courts tab (court reservations step 2, docs/courts/plan.md; decision
 // 0058). A day of all five courts: members' bookings, clinics holding their
 // courts, and her blocks, from admin_court_day. She books for anyone, cancels,
 // blocks a court or every court, and sets the rules.
@@ -254,12 +254,12 @@ export function wireCourts(sb, { $, esc, friendly, note }) {
     + (current?.courts || []).filter(c => c.is_active).map(c => `<option value="${c.number}">${esc(c.name)}</option>`).join("");
   // Start times from the day's opening, every court_start_step minutes, up to
   // the shortest length before closing.
-  function startOptions() {
-    if (!current?.opens_at) return "";
+  function startOptions(hours = current) {
+    if (!hours?.opens_at) return "";
     const step = Number(settings.court_start_step || 30) * MIN;
     const shortest = Math.min(...String(settings.court_lengths || "60").split(",").map(Number)) * MIN;
     const out = [];
-    for (let t = new Date(current.opens_at).getTime(); t + shortest <= new Date(current.closes_at).getTime(); t += step)
+    for (let t = new Date(hours.opens_at).getTime(); t + shortest <= new Date(hours.closes_at).getTime(); t += step)
       out.push(`<option value="${hhmm(new Date(t).toISOString())}">${fmtTime(new Date(t).toISOString())}</option>`);
     return out.join("");
   }
@@ -329,7 +329,8 @@ export function wireCourts(sb, { $, esc, friendly, note }) {
   $("cb-day").addEventListener("change", async () => {
     // Another day can have other hours: read them before offering times.
     const { data } = await sb.rpc("admin_court_day", { p_day: $("cb-day").value });
-    if (data) { current = { ...current, opens_at: data.opens_at, closes_at: data.closes_at }; $("cb-start").innerHTML = startOptions(); }
+    // The dialog's own hours: the day on the grid keeps its own (review, 2026-12-11).
+    if (data) $("cb-start").innerHTML = startOptions(data);
   });
 
   // ------------------------------------------------------------- block

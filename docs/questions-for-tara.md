@@ -890,7 +890,7 @@ John, 2026-11-16: *"lets get court reservatiosn up asap."* Supersedes her "Corre
 
 **206. Clinics: how many courts does each clinic use, and which ones?**
 Clinics will hold their courts automatically so nobody can book over them.
-*Default: the courts you assign on the roster, or until you do, one court per 4 spots counted down from court 5.*
+*Default: one court per 4 spots counted down from court 5, plus any court you put someone on in the roster.*
 
 **207. Junior sessions: how many courts does each one use, and which ones?** (added 2026-12-11, sql-auditor)
 Junior sessions don't hold courts yet, so someone could book a court during one.

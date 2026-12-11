@@ -1,4 +1,4 @@
-// Tara's Courts tab (decision 0058, docs/courts/plan.md step 3), walked the
+// Tara's Courts tab (decision 0058, docs/courts/plan.md step 2), walked the
 // way she walks it against a freshly reset local stack: the day, booking for
 // someone and canceling it, a block over a booking (listed, never canceled),
 // a clinic published over a booking (warned), and the court rules with the
@@ -101,6 +101,32 @@ test.describe("courts tab", () => {
       await expect(page.locator(`#ct-grid [data-ct-item="clinic:${clinic.id}"]`).first()).toBeVisible();
     } finally {
       await db.del(`clinics?id=eq.${clinic.id}`);
+    }
+  });
+
+  // Looking at another day's hours inside Book a court must not change the
+  // grid day's: Block courts and the next Book a court offer the grid day's
+  // hours (deep review, 2026-12-11).
+  test("another day's hours in Book a court stay in the dialog", async ({ page, request }) => {
+    const db = service(request);
+    const [y, m, d] = DAY_UNDER_TEST.split("-").map(Number);
+    const next = new Date(Date.UTC(y, m - 1, d + 1));
+    const nextDay = next.toISOString().slice(0, 10), weekday = next.getUTCDay();
+    const [was] = await db.get(`court_hours?weekday=eq.${weekday}&select=opens,closes`);
+    await db.patch(`court_hours?weekday=eq.${weekday}`, { opens: "09:00", closes: "12:00" });
+    try {
+      await openCourts(page);
+      await page.getByRole("button", { name: "Book a court" }).click();
+      await expect(page.locator("#cb-start option").first()).toHaveText("7:00 AM");
+      await page.locator("#cb-day").fill(nextDay);
+      await page.locator("#cb-day").dispatchEvent("change");
+      await expect(page.locator("#cb-start option").first()).toHaveText("9:00 AM");
+      await page.locator("#cb-cancel").click();
+      await page.getByRole("button", { name: "Block courts" }).click();
+      await expect(page.locator("#bk-from")).toHaveValue("07:00");
+      await expect(page.locator("#bk-to")).toHaveValue("21:00");
+    } finally {
+      await db.patch(`court_hours?weekday=eq.${weekday}`, was);
     }
   });
 

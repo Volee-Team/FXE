@@ -65,7 +65,7 @@ system working").
 | Who is playing | The booker only; an optional "Playing with" note | 202 |
 | Cancel | Any time before the start, from the app or the site | 203 |
 | What others see | Taken or free, never who booked it | 204 |
-| Clinics | A published clinic holds courts from its start to its end. How many and which courts: question 206. Until then, the courts she assigns, else ceil(capacity / 4) courts counted from court 5 down | 206 |
+| Clinics | A published clinic holds courts from its start to its end. How many and which courts: question 206. Until then, ceil(capacity / 4) courts counted from court 5 down, plus every court she assigns anyone to | 206 |
 | Switch date | Not live for members until she picks a date; TestFlight testers only until then (John, 2026-11-16) | 205 |
 
 ## Data model

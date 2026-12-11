@@ -74,7 +74,7 @@ How this file works, so it can be trusted:
   (`scripts/hosted-read.sh`, 2026-12-06). The double-105 rule and the level
   check are both off (`app_settings`, J3).
 - **Tests:** 86 SQL probes plus 31 shell probes, 438 unit tests, 45
-  XCUITests, 143 browser tests, 123 migrations (`scripts/check-doc-claims.sh`,
+  XCUITests, 144 browser tests, 123 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-06). The UI suite runs on GitHub against `fxe-ci` on every
   PR that touches the app (section F).
 - **Waiting on others:** Tara: the open questions in
@@ -195,7 +195,7 @@ observer.
 | SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 86 probes plus 31 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 137 checks plus the Deno error-rule tests (main CI, 2026-12-05) | real Stripe is live since 2026-10-14 (A10): 719 charges succeeded, 1 failed, 3 refunds by 2026-12-06 |
 | Push pipeline against a mock APNs | every PR | 57 checks as of 2026-09-28 | real APNs delivering since 2026-11-05 (C3) |
-| Web admin browser tests (Playwright, real sign-in) | every PR | 143 | a cold-start flake after a local reset (backlog) |
+| Web admin browser tests (Playwright, real sign-in) | every PR | 144 | a cold-start flake after a local reset (backlog) |
 | Swift unit tests (pure logic) | every PR | 438 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 271 targets (hosted watch, 2026-12-06), including a browser preflight to each function the web admin calls | only the signed-out side |
 | XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 45 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 26 and 18 (`scripts/check-ui-test-record.sh`); iOS 17 dropped 2026-10-30 |
@@ -282,6 +282,7 @@ each checked by an independent reviewer or the sql-auditor, then merged on
 | J9 | Server functions with no screen yet: the pros' clinic board (`pro_clinic_messages`, 2026-12-01), Tara's count of app versions (`admin_app_versions`, 2026-11-30), and resetting a leaked calendar link (`reset_my_calendar_feed`, decision 0029) | [John] | **DECIDE** (John): build each screen, or mark it internal in `scripts/rpc-without-caller.txt` (`scripts/check-rpc-callers.sh`, 2026-12-09) |
 | J10 | Pros on Elite days: a child on a juniors clinic shown in `pro_week` and `pro_today`, with the court, rounds and Came / No-show a pro has for adults (decision 0068 left them hidden: five guards, pinned by `pro_role` r10) | [me] | **OPEN**: built 2026-12-11 on branch elite-pros, not yet merged: `20261211000001` moves all five guards at once; `pro_role` r10 now pins that a pro sees, seats, courts and marks the child (8 rows red before the migration). Goes to hosted the day it merges; Elite starts the week of 2027-01-04 |
 | J11 | Tara sees the pros' session no-shows: her session roster (`admin_junior_session_roster`, laptop and phone) lists Can't Attend but not a pro's Came / No-show on a session child (decision 0068 §5) | [me] | **OPEN**: built 2026-12-11 on branch elite-pros, not yet merged: `20261211000002` adds `no_shows` to her roster and the laptop shows "No-show: Jan 11." (`pros_juniors_week` w7, the web test red without the line). Her phone has no session roster yet |
+| J12 | Courts for members on screens: the app's Book a Court and My Courts for TestFlight testers (`courts_available_for_me`, `court_day`, `book_court`, `cancel_court_booking`, `my_court_bookings`; decision 0058, `docs/courts/plan.md` step 3), then the members' site once `courts_live` is on | [me] | **OPEN**: server and Tara's laptop in PR #148 (`20261211000005`); the app screens are the next TestFlight build after 1.1.2 (John, 2026-12-11) |
 
 ## F. The CI Supabase project (Alex asked 2026-09-12; corrected 2026-09-13; decided 2026-09-18)
 

@@ -37,3 +37,8 @@ new_york_date                 internal: used inside SQL date logic
 public_opens_at               internal: column default and registration window functions
 require_pro                   internal: called first by every pro function
 waiver_version                internal: read inside the waiver functions
+courts_available_for_me       J12
+court_day                     J12
+book_court                    J12
+cancel_court_booking          J12
+my_court_bookings             J12

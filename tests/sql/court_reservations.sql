@@ -416,10 +416,13 @@ begin
   got := pg_temp.as_user(LENA, format(
     'select public.book_court(5, %L, 60)', ((d0 + 5) + time '09:00') at time zone NY));
   insert into _probe_result values ('h2_assigning_keeps_the_fallback', 'err:court_taken', got);
+  -- Court 2, not 3: the seed's Thursday Morning Cardio (now() + 5 days, 10
+  -- spots) holds 5, 4 and 3, and a reset in the morning lands it here.
   got := pg_temp.as_user(LENA, format(
-    'select public.book_court(3, %L, 60)', ((d0 + 5) + time '09:00') at time zone NY));
+    'select public.book_court(2, %L, 60)', ((d0 + 5) + time '09:00') at time zone NY));
   insert into _probe_result values ('h2_and_holds_no_more', 'ok:', left(got, 3));
   -- Day 6: a draft at 9:00 and a canceled clinic at 11:00, 20 spots each.
+  -- Court 1: the seed's Saturday Members Only (now() + 6 days) holds 5 and 4.
   insert into public.clinics (name, audience, category, description, starts_at, ends_at,
       member_opens_at, public_opens_at, internal_capacity, status)
   values ('Probe Court Draft', 'coed', 'Clinic', 'probe',
@@ -433,10 +436,10 @@ begin
           now() - interval '2 days', now() - interval '1 day', 20, 'canceled', now())
   returning id into c_canceled;
   got := pg_temp.as_user(GINA, format(
-    'select public.book_court(5, %L, 60)', ((d0 + 6) + time '09:00') at time zone NY));
+    'select public.book_court(1, %L, 60)', ((d0 + 6) + time '09:00') at time zone NY));
   insert into _probe_result values ('h3_draft_holds_nothing', 'ok:', left(got, 3));
   got := pg_temp.as_user(LENA, format(
-    'select public.book_court(5, %L, 60)', ((d0 + 6) + time '11:00') at time zone NY));
+    'select public.book_court(1, %L, 60)', ((d0 + 6) + time '11:00') at time zone NY));
   insert into _probe_result values ('h3_canceled_holds_nothing', 'ok:', left(got, 3));
   -- h4. Day 1, 2:00 to 3:30 PM, 16 spots (courts 5 to 2); Tara has put one
   -- player on court 1 so far. Court 4 is still the clinic's.
@@ -559,7 +562,7 @@ begin
      where (t ->> 'starts_at')::timestamptz = %L
        and ((t ->> 'mine') <> 'false' or t ->> 'booking_id' is not null)$q$,
      v, ((d0 + 2) + time '14:00') at time zone NY));
-  insert into _probe_result values ('v4_pending_165_a_clinic_hold_if_shown_is_anonymous', '0', got);
+  insert into _probe_result values ('v4_pending_206_a_clinic_hold_if_shown_is_anonymous', '0', got);
   got := pg_temp.as_user(MARIA, format('select public.court_day(%L)::text', d0 + 2));
   got := pg_temp.q(format($q$
     select (t ->> 'mine') || ' ' || (t ->> 'booking_id')
