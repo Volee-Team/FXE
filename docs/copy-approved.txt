@@ -1,17 +1,29 @@
 A clinic needs a name.
+A drop-in is booked on that date.
+A program already has that name.
+A program needs a name.
+A session with children in it can't move to another program.
 ACTION NEEDED
 About this clinic
 Accept
 Action Needed
+Active
 Add
+Add Walk-In
+Add a Child
 Add a card
 Add a card on your Profile to register.
+Add a first and last name.
 Add a player
 Add guest
+Add the child's first and last name.
 Add to Calendar
 Add your first and last name.
 Add your name, phone number, and tennis rating. Please answer the membership and gender questions to continue
 Admin sign-in.
+Age \(age)
+Age \(age),
+Ages 6-10
 Agree and sign
 Alex sees your answers as they save. Copy them here if you want to text them as well.
 Almost there!
@@ -19,25 +31,34 @@ Already charged: refund it first.
 Already marked paid.
 America/New_York
 Amount
+An account can have up to 10 children.
 Ann finds Anna, Annette, Joann…
 Any personal information that we collect is stored on secure hosted servers. We are always striving to ensure a safe and convenient experience with the Services. This goes beyond our technologies to include physical, contractual, and managerial safeguards to protect your personal information.
 Apple Inc. delivers notifications to your device.
+Approval requested
 Approve
+Approve a child
 Approve for
+Approved
 Are you currently a Foxcroft East Racquet & Swim Club member?
 Are you currently a Foxcroft East Racquet &amp; Swim Club member?
 Ask Tara for approval first.
 At least 6 characters.
 Back
+Birthday
 Board report
+Bookings
 Call
+Can't Attend
 Cancel
 Cancel Invite
 Cancel Registration
 Cancel clinic
 Cancel invite
 Cancel my spot
+Cancel session
 Cancel the invitation to \(entry.displayName)
+Canceled \(at.formatted(Self.canceledFormat))
 Canceled inside ${cutoffHours} hours
 Card payments
 Cards aren't set up yet.
@@ -46,12 +67,17 @@ Charge \(due.amountCents.centsAsPrice)
 Charge \(entry.displayName) \(due.amountCents.centsAsPrice)
 Charged
 Check the box to continue
+Check the dates, times and prices.
 Check this charge in Stripe.
 Check your email for a reset link. It can take a few minutes.
 Checking your reset link…
+Child's first name
+Child's last name
 Children's privacy
 Choose a new password
 Choose a player
+Choose a program
+Click on your child's name to register your player.
 Clinic updates come through the app. Keep notifications on so you don't miss them.
 Clinics
 Close
@@ -64,13 +90,19 @@ Copy my answers
 Copy to next week
 Couldn't delete your account.
 Couldn't find that account.
+Couldn't find that child.
+Couldn't find that program.
+Couldn't find that session.
+Couldn't find this child on your account.
 Couldn't find your account. Sign out and sign in again.
 Couldn't load card payments.
 Couldn't load saved answers, still on this phone
 Couldn't load the numbers.
 Couldn't load the phone number.
+Couldn't load the programs.
 Couldn't load this clinic.
 Couldn't load your calendar link.
+Couldn't load your children.
 Couldn't reach Stripe. Try again.
 Couldn't reach the server. Check your connection.
 Couldn't save your note.
@@ -78,25 +110,37 @@ Couldn't save, still on this phone
 Court
 Court ${court}, side ${i < 3 ? 1 : 2}, spot ${(i % 3) + 1}
 Court \(court)
+Court \(court), side \(side), spot \(slot + 1)
 Court \(court): \(line)
 Court \(n)
 Data retention
+Date
 Date &amp; time
 Decline
 Declined
 Delete my account
 Delete your account? Your name, phone, email and card are removed and you are signed out. This can't be undone.
 Description (players see this under the “?”)
+Details
 Did not go through
 Disclosure of your information
 Done
 Download CSV
 Download for email
 Draft
+Drop-in only
+Drop-in requests
+Drop-ins are only when there is space.
+Edit
+Edit Child
 Edit details
 Email
+Enter a birthday that isn't in the future.
 Enter a price above $0.
+Enter a price of $0 or more.
+Everyone else opens
 Everyone not yet charged pays the new price.
+Everyone registered, waiting or asking to get in is told.
 FROM TARA
 FXE Tennis
 FXE Tennis Admin
@@ -111,9 +155,12 @@ FXE Tennis, Tara's Review
 FXE-Tennis-QR.png
 Fee waived
 Fees at clinic prices
+Fill in every field.
 First and last name
 First name
 First time? Create your account
+For \(child.fullName)
+For juniors, set the price with Change price after saving.
 For someone who called or grabbed you at the club. They go straight to You&rsquo;re In!
 For someone who isn't in the app. They get no messages and the app never charges them.
 For testing with Tara and Kat. Nothing here is part of running the clinics.
@@ -128,6 +175,8 @@ Guest
 Has a note
 Home
 How we use your information
+I am not planning on playing myself
+I confirm that I am this child’s parent or legal guardian, that I have read and agree to this form, and that I intend my typed name and selection of Sign agreement to serve as my electronic signature.
 I give permission for my card to be charged
 I have read and agree to the Adult Tennis Participation Waiver and Release.
 IMPORTANT NOTICE
@@ -140,14 +189,17 @@ Invite ${esc(name)}
 Invite a Player
 Invite a player
 Invite player
+Juniors program
 Just coming back from a back injury - probably a low 3.5
 Keep
+Keep editing
+Keep it
 Keep my account
 Keep my spot
 Keep the clinic
 Label
 Last name
-Last updated: October 13, 2026
+Last updated: December 7, 2026
 Late cancel
 Late cancel \(player.name)
 Late cancellation
@@ -157,14 +209,20 @@ Length must be more than 0 minutes.
 Let's Play.
 Level requests
 Link label
+Link to child
 Loading
 Manage
 Manage payments in Stripe
 Mark all read
+Max children
 Max players must be at least 1.
+Member
+Member drop-in price
 Member price
+Member session price
 Members attended
 Members get 24-hour early access to all clinics
+Members open
 Members, 60 min
 Members, 90 min
 Message
@@ -172,11 +230,16 @@ Message Player
 Message Players
 Message Tara
 Message \(player.firstName)
+Message everyone
 Message player
 Message players
+Message the group
+Message to players (optional)
 More
+My Children
 My Clinics
 My next \(.applicationName) clinic
+New Elite day
 New password
 Next Clinic
 Next clinic in \(.applicationName)
@@ -185,38 +248,59 @@ No card
 No card on file
 No card on file for that player.
 No card payments yet.
+No child by that name.
+No children added yet
+No children added yet.
+No classes in this session.
 No clinics currently open for registration
 No clinics scheduled yet.
 No clinics this week or later. Use “New clinic” to add one.
 No clinics this week.
 No court
 No deposits yet.
+No description yet
 No description yet.
+No drop-ins yet.
 No earlier clinics.
 No notifications yet
 No phone number
 No players yet.
+No programs yet
+No programs yet.
+No requests waiting.
 No responses yet.
 No room
 No rounds yet.
 No saved messages yet.
+No sessions yet
+No sessions yet.
 No templates yet.
 No upcoming clinics.
 Nobody by that name yet. They may need to sign up in the app first.
 Nobody is in yet.
+Nobody is signed up yet.
+Non-member drop-in price
 Non-member price
+Non-member session price
 Non-members attended
 Non-members can take one 105 a day until 48 hours before.
 Non-members, 60 min
 Non-members, 90 min
+Not approved
 Not available yet.
 Not charged yet
 Not late yet.
+Not now
+Not signed yet
+Note
 Note (optional)
 Note for Tara (optional)
 Notifications
+Number parents text
 On your laptop, with your real account. Whatever you set up here is real: it is your schedule.
 One player
+Only Tara can change this child's name or birthday now.
+Only Tara can change this child's name or birthday now. Contact Tara.
 Only Tara sees this
 Only Tara sees this.
 Only a You're In! player can be a no-show.
@@ -226,20 +310,32 @@ Only you can see this.
 Open
 Open FXE Tennis and sign in first.
 Open for Registration
+Order in the list
 Our hosting provider stores the Services' data on servers in the United States.
+Parent's name
+Parent's phone
+Parents see each program's name, ages and description.
 Participant Acknowledgment
 Password
 Payment method
 Payments are switched off.
+Pick a birthday in the past.
 Pick something you'll remember. At least 8 characters.
 Player
 Players
+Please update FXE Tennis to keep using it.
 Policy changes
 Price set: \(cents.centsAsPrice)
 Privacy Policy
+Private
 Private note
+Private: only people you invite or add see it
 Processing
 Profile
+Program
+Program approvals
+Program requests
+Programs
 Publish the clinic first.
 Put in clinic
 Put them in
@@ -258,7 +354,9 @@ Recent deposits
 Refresh
 Refunded
 Register
+Register for Session
 Registration has closed for this clinic.
+Registration has closed for this session.
 Registration isn't open yet.
 Registration open
 Registration opens \(openMoment.formatted(.dateTime.month(.abbreviated).day()))
@@ -267,15 +365,21 @@ Remind me
 Remind unpaid (\(model.unpaidCount))
 Reminder set
 Remove
+Remove \(child.firstName) from your account?
 Remove \(entry.displayName)
 Remove \(entry.displayName) from the Waitlist
+Remove child
 Remove from clinic
 Remove guest
 Reply to Tara
+Request Approval
+Request Approval for \(program.name)
+Request Drop-In
 Request sent. Tara will let you know.
 Resolved
 Response Needed
 Review links
+Round
 Round \($0)
 Round \(round)
 Rounds
@@ -289,20 +393,31 @@ Saved. You can sign in with it now, on your phone or here.
 Saving\u2026
 Search by name
 Search by name, email or phone
+Search children by name
+Search children to add
 Search players by name
 Search sign-ups
 Sections
 Security of data
 Selected. Press and hold to copy.
+Send
 Send reminder
+Send this message?
+Session program
+Sessions
 Set \(entry.displayName)'s price
 Set price
 She will let you know as soon as possible if there is room in this clinic
+Show canceled
+Show inactive players
 Side \(side)
 Sign Out
+Sign agreement
 Sign in on the admin page first.
 Sign out
+Sign the waiver
 Sign the waiver first.
+Sign up from your child's page in My Children.
 Signs you out, you can finish later if needed
 Someone already handled that one.
 Something went wrong. Please try again.
@@ -312,19 +427,32 @@ Stripe
 Stripe isn't connected yet.
 Stripe, Inc. processes card payments. Your card details go to Stripe directly and are governed by Stripe's privacy policy.
 Subscribe in Calendar
+Tara approval required
+Tara declined one of those dates.
+Tara declined this request.
+Tara didn't approve this request. Contact Tara.
 Tara has your message.
+Tara will confirm each date.
 Tara, only what's new
+Tell Tara about \(childFirstName)'s tennis background
+Tell Tara about \(childFirstName)'s tennis background.
 Text
+Text Tara for Faster Approval
 Text this to them. It works once, within an hour.
 That account is an administrator.
 That account is not an administrator.
 That account was deleted.
 That charge is no longer held.
+That child is already on this class.
+That child is already on your account.
+That child is already signed up.
+That class has already started.
 That clinic ended before card payments were on.
 That clinic is already canceled.
 That clinic is canceled.
 That clinic is full now.
 That clinic is over.
+That date isn't a class in this session.
 That didn't save. Check your connection and try again.
 That didn't work. Check your connection and try again.
 That didn’t save. Try again.
@@ -336,26 +464,47 @@ That one is already charged.
 That one is already refunded.
 That player has no card on file.
 That player's account was deleted.
-The Services are for adults. We do not knowingly collect personal information from anyone under the age of 18. In the event of any inadvertent collection of personal information related to a minor, we will delete such personal information upon notice.
+That program doesn't need approval.
+That program isn't offered now.
+That session is already published.
+That session is canceled.
+That session is full now.
+That's outside this program's ages.
 The Services are intended to be used by U.S. residents. Personal information you provide to us will be maintained and processed on servers located in the United States.
+The Services are used by adults. A parent or guardian may add their child to their own account so the child can take part in FXE junior programs. Children do not have their own accounts and do not use the Services themselves. For a child, we collect only the name and date of birth the parent or guardian gives us, the record of the programs the child is signed up for, and any note the parent or guardian writes for Tara about the child's tennis background. A parent or guardian can edit or remove a child at any time. We do not otherwise knowingly collect personal information from anyone under the age of 18; if we learn that we have, we will delete it upon notice.
 The Services may contain links to websites operated and maintained by third parties, over which we have no control. Privacy policies on such linked websites may be different from our privacy policy. You access such linked websites at your own risk. You should always read the privacy policy of a linked website before disclosing any of your information on such website.
 The app does not use cookies or tracking technologies. The web page your coach uses to manage clinics keeps you signed in with a browser session.
+The class hasn't ended yet.
+The class hasn't started yet.
 The clinic hasn't ended yet.
 The fee applies.
 The information collected is used solely for providing the Services: clinic registration, communication from your coach about clinics, charging for clinics you attend under the club's cancellation policy, and keeping your clinic history. We do not share or sell your personal information with external parties for marketing purposes.
 The player's note at level entry; only you see it
+The waiver for children isn't available yet.
+The waiver isn't available yet.
 The waiver was updated. Read it again and sign.
 They get an invitation to accept or decline.
 Third parties
 This Privacy Policy describes the policies and procedures of FXE Tennis, LLC (&quot;FXE Tennis,&quot; &quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) on the collection, use and disclosure of your information when you use the FXE Tennis application (the &quot;Services&quot;) and tells you about your privacy rights and how the law protects you.
+This cancellation is within 3 hours of clinic and the full clinic fee will apply.
 This cancellation is within 3 hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.
+This child has a clinic coming up, so they can't be removed yet.
+This child has a spot coming up, so they can't be removed yet. Contact Tara.
+This child is already on your account.
 This clinic has been canceled.
 This link has expired or was already used. Go back and request a new one.
 This link has no code, answers stay on this phone.
 This link isn't active, answers stay on this phone.
+This program doesn't need approval.
+This program isn't available anymore.
+This session has been canceled.
+This session is drop-in only.
 Those don’t match.
+Times are Charlotte time.
 To
 To \(name)
+To \(name):\n\n\(body_.trimmingCharacters(in: .whitespacesAndNewlines))
+To \(recipients):\n\n\(body_.trimmingCharacters(in: .whitespacesAndNewlines))
 To contact you: by notification in the app, email, telephone, or other equivalent forms of electronic communication, about clinics and the Services.
 To manage your requests: to attend to and manage your requests to us. Messages sent through the Services are stored on our servers.
 To provide and maintain our Services, including to monitor the usage of our Services.
@@ -369,19 +518,26 @@ Type your first and last name.
 USTA ${ratingLabel(r)}
 USTA \(level.label)
 Undo
+Update
 Use the clinic's price
 View Open Clinics
 Waive
 Waive \(entry.displayName)'s fee
 Waiver
-We collect only the information necessary to provide and improve our Services. This includes your name, email address, phone number, your self-reported club membership status, your tennis rating, an optional note to your coach, and the record of the clinics you register for, attend, cancel, or miss. When you sign the waiver, we keep the name you type, your email address, when you signed and the app version you signed with. When you give permission for your card to be charged, we keep a record of that permission and when you gave it. If you leave a note for Tara when you register, it is kept with that registration and only Tara can read it. If you add a payment card, the card is collected and stored by our payment processor, Stripe; we store only the card's brand and last four digits. If you allow notifications, we store the device token that lets us send them. We do not collect your location.
+Waiver needed
+Waiver not available yet
+Waiver not signed
+Waiver signed
+Waiver signed, register here
+Walk-ins: payment follow-up needed
+We collect only the information necessary to provide and improve our Services. This includes your name, email address, phone number, your self-reported club membership status, your tennis rating, an optional note to your coach, and the record of the clinics you register for, attend, cancel, or miss. When you sign the waiver, we keep the name you type, your email address, when you signed and the app version you signed with. When you give permission for your card to be charged, we keep a record of that permission and when you gave it. If you leave a note for Tara when you register, it is kept with that registration and only Tara can read it. If you add a payment card, the card is collected and stored by our payment processor, Stripe; we store only the card's brand and last four digits. If you allow notifications, we store the device token that lets us send them. We do not collect your location. If you add a child to your account, we collect the child's first and last name and date of birth, which you give us as their parent or guardian, and the record of the programs you sign them up for. If you ask Tara to approve your child for a program, the note you write about your child's tennis background is kept with that request and only Tara can read it. When you sign the junior waiver for a child, we keep the child's name and date of birth, the name you type, your email address, when you signed and the app version you signed with.
 We have obtained your consent.
 We may share aggregated, non-identifiable information with others without further notice to you, such as the total number of people who registered for clinics in a specific month.
 We may update this Policy from time to time. Your continued use of our Services implies your acceptance of the updated Policy.
 We may use personal information for the following purposes:
 We need to enforce our terms.
 We respond to subpoenas, court orders, or legal processes, or to establish or exercise our legal rights, or the legal rights of others, or defend against legal claims.
-We retain your personal information only as long as necessary to fulfill the purposes outlined in this Policy unless a longer retention period is required or permitted by law. You can delete your account from inside the app. When you do, your name, email address, phone number, note to your coach and card summary are removed; the record of clinics you attended and payments you made is kept, without your name, so that the club's records stay accurate. The notes you left for Tara are removed too. A waiver you signed is kept as a record that you signed it. The record of your card permission is kept for 90 days, then removed. We will also retain and use personal information as necessary to comply with legal obligations, resolve disputes, and enforce our agreements.
+We retain your personal information only as long as necessary to fulfill the purposes outlined in this Policy unless a longer retention period is required or permitted by law. You can delete your account from inside the app. When you do, your name, email address, phone number, note to your coach and card summary are removed; the record of clinics you attended and payments you made is kept, without your name, so that the club's records stay accurate. The notes you left for Tara, including any about a child's tennis background, are removed too. A waiver you signed is kept as a record that you signed it. A junior waiver you signed for a child is kept, with the child's name and date of birth, as a record that you signed it, even after you remove the child or delete your account. The record of your card permission is kept for 90 days, then removed. A photo on a clinic's message is deleted 90 days after that clinic; the message's text is kept. We will also retain and use personal information as necessary to comply with legal obligations, resolve disputes, and enforce our agreements.
 We transfer personal information about you if FXE Tennis or its assets are acquired by or merged with another company.
 We use your personal information to provide and improve the Services. By using the Services, you agree to the collection and use of information in accordance with this Privacy Policy. FXE Tennis is committed to safeguarding the privacy of our users. We do not sell your personal information. This Privacy Policy outlines how we collect, use, and protect the information you provide to us.
 Went through
@@ -392,13 +548,20 @@ When we believe it is necessary to disclose personal information to investigate,
 When's my next clinic in \(.applicationName)
 Write a message first.
 Write it the way you'd say it
+Yes, cancel
+Yes, leave the waitlist
+You can add up to 10 children.
 You can still ask Tara to fit you in.
 You're not registered for any clinics this week
 Your answer
 Your answers as text
 Your answers of October 12 are in the app. This is only the words still waiting on you, and a few things to try on your laptop. Tap Keep, or Change and write it your way. Your answers save as you go.
+Your card will be charged on the first day of your scheduled clinic(s) you have registered for
 Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged.
+Your coach may add photos to a clinic's messages, which can show you or other players. Before a photo is stored, the app removes the information phones attach to it, such as where and when it was taken. A photo can be seen only by people on that clinic who can see the message it is attached to, and by FXE's coaches.
+Your full legal name
 Your next FXE Tennis clinic and your status in it.
 Your tennis rating
 asking to get in
 please put me on court with my friend Jane
+rated \(LevelGate.number(rating))

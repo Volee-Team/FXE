@@ -19,6 +19,7 @@ struct PlayersDirectoryView: View {
     @State private var results: [PlayerSearchResult] = []
     @State private var error: String?
     @State private var searchTask: Task<Void, Never>?
+    @State private var messagingEveryone = false
 
     var body: some View {
         ZStack {
@@ -26,6 +27,23 @@ struct PlayersDirectoryView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: Brand.Spacing.md) {
+                    // John, 2026-11-30: Tara messages everyone on the app at
+                    // once (admin_message_everyone), or members or
+                    // non-members only.
+                    Button { messagingEveryone = true } label: {
+                        Label("Message everyone", systemImage: "megaphone")
+                            .brandFont(.chip)
+                            .foregroundStyle(Brand.textOnNavy)
+                            .padding(.horizontal, Brand.Spacing.sm)
+                            .frame(minHeight: Brand.Layout.minTapTarget)
+                            .background(Capsule().fill(Brand.navy))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("admin.players.messageEveryone")
+                    .sheet(isPresented: $messagingEveryone) {
+                        MessageEveryoneSheet()
+                    }
+
                     // Our own field, not `.searchable`: on iOS 17 the system's
                     // sat in the navy bar as a dark box with a dark grey
                     // prompt, hard to read (iPhone 15, 2026-10-01). White, like
@@ -157,7 +175,8 @@ struct PlayersDirectoryView: View {
 /// One player, from Tara's side. Membership and active status are single
 /// switches; the note is free text saved on demand, never on every keystroke,
 /// because a half-typed note is not a note.
-private struct PlayerAdminDetailView: View {
+/// Not private: a level request's notification opens it (NotificationRouter).
+struct PlayerAdminDetailView: View {
     let player: PlayerSearchResult
     let onChange: () -> Void
 

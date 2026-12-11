@@ -103,6 +103,15 @@ final class AdminFlowUITests: XCTestCase {
         app.launch()
         signIn(as: nonMember)
         ensureRegistered(forClinicContaining: "Tuesday Ladies")
+        // Decision 0064: on the Waitlist he sees his own place; the seed puts
+        // nobody else on this one, so he is first.
+        openClinicsTab()
+        app.buttons.matching(identifier: "clinic.card")
+            .matching(NSPredicate(format: "label CONTAINS[c] 'Tuesday Ladies'")).firstMatch.tap()
+        let place = app.staticTexts["clinic.waitlistPosition"]
+        XCTAssertTrue(place.waitForExistence(timeout: 20), "No Waitlist place on the clinic page")
+        XCTAssertEqual(place.label, "You're #1 on the Waitlist")
+        app.navigationBars.buttons.element(boundBy: 0).tap()
         signOut()
 
         signIn(as: admin)
@@ -137,8 +146,14 @@ final class AdminFlowUITests: XCTestCase {
     func testAdminC_DirectoryNoteRoundTrips() {
         app.launch()
         signIn(as: admin)
-        app.buttons["Manage"].tap()
+        // The iOS 26 tab bar drops a first tap now and then (openProfileTab,
+        // openAdminClinic): on 2026-11-30 CI's snapshot still showed Home
+        // selected, twice. Tap again if Manage did not open.
         let players = app.buttons["admin.players"]
+        app.buttons["Manage"].tap()
+        if !players.waitForExistence(timeout: 5) {
+            app.buttons["Manage"].tap()
+        }
         XCTAssertTrue(players.waitForExistence(timeout: 20), "No Players entry on Manage")
         players.tap()
 
@@ -178,8 +193,12 @@ final class AdminFlowUITests: XCTestCase {
     func testAdminD_CancelsAClinicWithConfirmation() {
         app.launch()
         signIn(as: admin)
-        app.buttons["Manage"].tap()
         let cards = app.descendants(matching: .any).matching(identifier: "admin.clinic.card")
+        // The same retry as openAdminClinic: the iOS 26 tab bar drops a first
+        // tap now and then (this test failed exactly so on 2026-11-20).
+        let manage = app.tabBars.buttons["Manage"].exists ? app.tabBars.buttons["Manage"] : app.buttons["Manage"].firstMatch
+        manage.tap()
+        if !cards.firstMatch.waitForExistence(timeout: 5) { manage.tap() }
         XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 20), "No clinics on Manage")
         let last = cards.element(boundBy: cards.count - 1)
         XCTAssertTrue(scrollUntilHittable(last), "Could not reach the last clinic card")
@@ -192,15 +211,34 @@ final class AdminFlowUITests: XCTestCase {
         XCTAssertTrue(cancelItem.waitForExistence(timeout: 10))
         cancelItem.tap()
 
-        // The confirmation reuses the same words; it is the second "Cancel
-        // clinic" on screen and it sits inside the dialog.
+        // The confirmation takes an optional message (Tara, 2026-11-23), then
+        // reuses the same words for its button.
+        // An alert's text field does not carry its identifier through, so it
+        // is found as the alert's field (CI, 2026-11-27).
+        let message = app.alerts.firstMatch.textFields.firstMatch
+        XCTAssertTrue(message.waitForExistence(timeout: 10), "No message field on the cancel alert")
+        message.tap()
+        message.typeText("Courts are wet")
         let confirm = app.buttons["Cancel clinic"].firstMatch
         XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation dialog")
         confirm.tap()
 
-        // Back on the list, which reloaded, with a Canceled chip somewhere.
-        XCTAssertTrue(app.staticTexts["Canceled"].firstMatch.waitForExistence(timeout: 20),
-                      "List did not show a Canceled chip after cancel")
+        // Back on the list, which reloaded. Since 2026-11-20 a canceled
+        // clinic waits behind Show canceled, as on the laptop (Tara: "I can't
+        // see the canceled coed 105 from my desktop, but I can see it on my
+        // phone"). The switch is remembered on the device, so put it off
+        // first whatever an earlier run left.
+        let toggle = app.switches["admin.showCanceled"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 20), "No Show canceled switch after cancel")
+        XCTAssertTrue(scrollUntilHittable(toggle), "Could not reach Show canceled")
+        func flip() { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        if (toggle.value as? String) == "1" { flip() }
+        XCTAssertFalse(app.staticTexts["Canceled"].firstMatch.waitForExistence(timeout: 3),
+                       "A canceled clinic showed with Show canceled off")
+        flip()
+        XCTAssertTrue(app.staticTexts["Canceled"].firstMatch.waitForExistence(timeout: 10),
+                      "Show canceled did not bring back the Canceled chip")
+        flip()  // leave it off, the default
     }
 
     // MARK: - C2. guests, the 105 rounds and the clinic's price, on the phone
@@ -295,6 +333,45 @@ final class AdminFlowUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Nobody is in yet."].waitForExistence(timeout: 20),
                       "Roster still shows someone in You're In! after Remove")
         XCTAssertFalse(court.exists, "The removed player's row is still on the roster")
+    }
+
+    /// Tara, 2026-11-23: tap a name on the roster to message that player, and
+    /// see the message back before it goes. Maria on Saturday Members, as in
+    /// E (this one runs first: "E2" sorts before "E_").
+    func testAdminE2_MessagesAPlayerFromTheirNameAfterARecap() {
+        app.launch()
+        signIn(as: member)
+        ensureRegistered(forClinicContaining: "Saturday Members")
+        signOut()
+
+        signIn(as: admin)
+        openAdminClinic(containing: "Saturday Members")
+        let name = app.buttons.matching(identifier: "admin.roster.name").firstMatch
+        XCTAssertTrue(name.waitForExistence(timeout: 20), "Maria's name is not a button on the roster")
+        name.tap()
+
+        // The sheet opens on her, not on Everyone.
+        let player = app.buttons["admin.messagePlayer"]
+        XCTAssertTrue(player.waitForExistence(timeout: 10), "Message Players did not open on One player")
+        XCTAssertTrue(player.label.contains("Maria Alvarez") || (player.value as? String ?? "").contains("Maria Alvarez"),
+                      "The sheet chose '\(player.label)', not Maria")
+
+        let body = app.textViews["admin.messageBody"]
+        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        body.tap()
+        body.typeText("See you Saturday")
+        app.buttons["admin.sendMessage"].tap()
+
+        // Nothing goes until she has read it back.
+        let recap = app.alerts["Send this message?"]
+        XCTAssertTrue(recap.waitForExistence(timeout: 10), "Send went without asking")
+        XCTAssertTrue(recap.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "To Maria Alvarez")).firstMatch.exists,
+                      "The recap does not name who gets it")
+        XCTAssertTrue(recap.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "See you Saturday")).firstMatch.exists,
+                      "The recap does not show the message")
+        // The alert's Send, not the toolbar's (both are "Send" on iOS 26).
+        recap.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(body.waitForNonExistence(timeout: 20), "The sheet stayed open after sending")
     }
 
     /// Out of the Player Pool (2026-09-28): the button, the same
@@ -515,6 +592,10 @@ final class AdminFlowUITests: XCTestCase {
         let flag = app.descendants(matching: .any).matching(identifier: "admin.lateFlag").firstMatch
         XCTAssertTrue(flag.waitForExistence(timeout: 20), "No Late cancellation flag on Rob's row")
         XCTAssertTrue(flag.label.contains("Late cancellation"), "The flag says \(flag.label)")
+        // And when (Tara, 2026-11-27: "can I see when or what time someone canceled").
+        let when = app.staticTexts.matching(identifier: "admin.canceledAt").firstMatch
+        XCTAssertTrue(when.waitForExistence(timeout: 10), "No cancel time on Rob's row")
+        XCTAssertTrue(when.label.hasPrefix("Canceled "), "The cancel time reads '\(when.label)'")
         let charge = app.buttons["Charge Rob Delgado $23"]
         XCTAssertTrue(charge.waitForExistence(timeout: 10), "No Charge on Rob's late cancel")
 
@@ -574,8 +655,14 @@ final class AdminFlowUITests: XCTestCase {
         signOut()
 
         signIn(as: admin)
-        app.buttons["Manage"].tap()
+        // The iOS 26 tab bar drops a first tap now and then (as in
+        // openAdminClinic): CI, 2026-12-01, Manage tapped and no Approve in
+        // 20 s, on iOS 26 only. Tap again if Manage did not open.
         let approve = app.buttons["admin.level.approve"].firstMatch
+        app.buttons["Manage"].tap()
+        if !approve.waitForExistence(timeout: 5) {
+            app.buttons["Manage"].tap()
+        }
         XCTAssertTrue(approve.waitForExistence(timeout: 20), "Gina's request is not in Action Needed")
         XCTAssertTrue(scrollUntilHittable(approve), "Could not reach Approve")
         approve.tap()
@@ -594,6 +681,157 @@ final class AdminFlowUITests: XCTestCase {
                       "The profile does not say Approved to attend: Ladies 3.0+")
     }
 
+    // MARK: - K2. a drop-in request on her phone (decision 0063)
+
+    /// A parent asked for a child to drop in to one session class; Tara sees
+    /// it in Action Needed on her phone, as on her laptop, and approves it
+    /// there. Dana's child and the session are made as service_role and
+    /// removed after.
+    func testAdminK2_ApprovesADropInFromThePhone() throws {
+        guard let key = ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"], !key.isEmpty else {
+            throw XCTSkip("Needs the local stack's service key (TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY)")
+        }
+        let stack = ServiceRest(base: ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321", key: key)
+        let dana = "66666666-6666-6666-6666-666666666666"
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let f = DateFormatter()
+        f.calendar = cal; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        let classDate = f.string(from: cal.date(byAdding: .day, value: 14, to: Date())!)
+        let born = "\(cal.component(.year, from: Date()) - 5)-03-03"
+        let clean: () -> Void = {
+            for s in (try? stack.ids("junior_sessions?title=eq.UI%20drop-in%20session")) ?? [] {
+                try? stack.delete("junior_dropins?session_id=eq.\(s)")
+            }
+            try? stack.delete("junior_sessions?title=eq.UI%20drop-in%20session")
+            for k in (try? stack.ids("players?account_id=eq.\(dana)&first_name=eq.Uidrop")) ?? [] {
+                try? stack.delete("notifications?entity_id=eq.\(k)")
+                try? stack.delete("players?id=eq.\(k)")
+            }
+            try? stack.patch("accounts?id=eq.\(dana)", ["account_type": "adult"])
+        }
+        clean()
+        addTeardownBlock(clean)
+        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Red%20Dot").first, "No Red Dot program")
+        let session = try stack.insert("junior_sessions", [
+            "program_id": program, "title": "UI drop-in session", "first_date": classDate, "last_date": classDate,
+            "start_time": "16:00", "end_time": "17:00", "capacity": 8,
+            "member_price_cents": 16000, "nonmember_price_cents": 18000,
+            "dropin_member_price_cents": 2000, "dropin_nonmember_price_cents": 2500,
+            "member_opens_at": "2026-01-01T13:00:00Z", "public_opens_at": "2026-01-02T17:00:00Z",
+            "status": "published", "published_at": "2026-01-01T13:00:00Z"])
+        try stack.patch("accounts?id=eq.\(dana)", ["account_type": "both"])
+        let kid = try stack.insert("players", ["account_id": dana, "kind": "junior", "first_name": "Uidrop",
+                                               "last_name": "Okonkwo", "date_of_birth": born])
+        _ = try stack.insert("junior_dropins", ["session_id": session, "player_id": kid, "account_id": dana,
+                                                "class_date": classDate, "status": "requested", "was_member": true,
+                                                "price_cents": 2000])
+
+        app.launch()
+        signIn(as: admin)
+        let approve = app.buttons["admin.dropin.approve"].firstMatch
+        app.buttons["Manage"].tap()
+        if !approve.waitForExistence(timeout: 5) {
+            app.buttons["Manage"].tap()
+        }
+        XCTAssertTrue(approve.waitForExistence(timeout: 20), "Dana's drop-in request is not in Action Needed")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@",
+                      "Uidrop Okonkwo (5) asked to drop in to Red Dot on ")).firstMatch.exists,
+                      "The row does not name the child, the age and the program")
+        XCTAssertTrue(app.staticTexts["Parent: Dana Okonkwo"].exists, "The row does not name the parent")
+        keepScreenshot("1 Action Needed, a drop-in request")
+        XCTAssertTrue(scrollUntilHittable(approve), "Could not reach Approve")
+        approve.tap()
+        XCTAssertTrue(approve.waitForNonExistence(timeout: 15), "The request stayed after Approve")
+        keepScreenshot("2 after Approve")
+        XCTAssertEqual(try stack.count("junior_dropins?player_id=eq.\(kid)&status=eq.approved"), 1,
+                       "the database agrees: Tara's Approve from her phone")
+    }
+
+    // MARK: - L. private clinics (decision 0062)
+
+    /// Tara, 2026-11-23: "private events/clinics and allow me to privately
+    /// invite people to that clinic". She switches Tuesday's clinic to
+    /// Private on its page: the page and her Manage card say Private. She
+    /// switches it back, so nothing after depends on it.
+    func testAdminL_PrivateSwitchAndChip() {
+        app.launch()
+        signIn(as: admin)
+        openAdminClinic(containing: "Tuesday Ladies")
+
+        let toggle = app.switches["admin.private"]
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "No Private switch on the clinic page")
+        XCTAssertEqual(toggle.value as? String, "0", "A seeded clinic started private")
+        func flip() { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
+        flip()
+        // The chip is drawn from the clinic as the server returns it after the switch.
+        XCTAssertTrue(app.descendants(matching: .any)["admin.clinic.private"].waitForExistence(timeout: 15),
+                      "No Private chip on the page after switching it on")
+        XCTAssertEqual(toggle.value as? String, "1")
+
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let card = app.descendants(matching: .any).matching(identifier: "admin.clinic.card")
+            .matching(NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "Tuesday Ladies", "Private")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 15), "The Manage card does not say Private")
+
+        // Back off, and the chip goes.
+        card.tap()
+        XCTAssertTrue(toggle.waitForExistence(timeout: 15))
+        flip()
+        let gone = NSPredicate(format: "exists == false")
+        expectation(for: gone, evaluatedWith: app.descendants(matching: .any)["admin.clinic.private"])
+        waitForExpectations(timeout: 15)
+        XCTAssertEqual(toggle.value as? String, "0")
+    }
+
+    // MARK: - M. message everyone (John, 2026-11-30)
+
+    /// Players, Message everyone, the To menu on Non-members, a message, and
+    /// Send reads it back with who and how many before anything goes. The
+    /// number comes from admin_everyone_count; the server's rule is pinned
+    /// by tests/sql/message_everyone.sql, so only its shape is asserted here.
+    func testAdminM_MessagesEveryoneAfterARecap() {
+        app.launch()
+        signIn(as: admin)
+        // The iOS 26 tab bar drops a first tap now and then: tap again.
+        let manage = app.tabBars.buttons["Manage"].exists ? app.tabBars.buttons["Manage"] : app.buttons["Manage"].firstMatch
+        manage.tap()
+        let players = app.buttons["admin.players"]
+        if !players.waitForExistence(timeout: 5) { manage.tap() }
+        XCTAssertTrue(players.waitForExistence(timeout: 20), "No Players entry on Manage")
+        XCTAssertTrue(scrollUntilHittable(players), "Could not reach Players")
+        players.tap()
+
+        let everyone = app.buttons["admin.players.messageEveryone"]
+        XCTAssertTrue(everyone.waitForExistence(timeout: 15), "No Message everyone on Players")
+        everyone.tap()
+
+        let to = app.buttons["admin.everyone.audience"]
+        XCTAssertTrue(to.waitForExistence(timeout: 10), "No To menu on Message everyone")
+        XCTAssertTrue(to.label.contains("Everyone"), "The To menu starts on '\(to.label)', not Everyone")
+        to.tap()
+        let nonMembers = app.buttons["Non-members"].firstMatch
+        XCTAssertTrue(nonMembers.waitForExistence(timeout: 5), "No Non-members in the To menu")
+        nonMembers.tap()
+
+        let body = app.textViews["admin.messageBody"]
+        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        body.tap()
+        body.typeText("Courts open late Sunday")
+        app.buttons["admin.sendMessage"].tap()
+
+        // Nothing goes until she has read it back, with who and how many.
+        let recap = app.alerts["Send this message?"]
+        XCTAssertTrue(recap.waitForExistence(timeout: 10), "Send went without asking")
+        let who = recap.staticTexts.containing(NSPredicate(format: "label MATCHES %@", "(?s)To non-members \\(\\d+ people\\):.*")).firstMatch
+        XCTAssertTrue(who.exists, "The recap does not say 'To non-members (N people):': \(recap.staticTexts.allElementsBoundByIndex.map(\.label))")
+        XCTAssertTrue(recap.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Courts open late Sunday")).firstMatch.exists,
+                      "The recap does not show the message")
+        // The alert lists Send twice on iOS 26 (button and its label): the first.
+        recap.buttons["Send"].firstMatch.tap()
+        XCTAssertTrue(body.waitForNonExistence(timeout: 20), "The sheet stayed open after sending")
+    }
+
     private func openTuesdayLadies() {
         openClinicsTab()
         let card = app.buttons.matching(identifier: "clinic.card")
@@ -607,6 +845,15 @@ final class AdminFlowUITests: XCTestCase {
     }
 
     // MARK: - helpers (mirrors PlayerFlowUITests; kept local so each file reads alone)
+
+    /// A screenshot kept in the result bundle even when the test passes, as
+    /// ProFlowUITests keeps them, so each step can be looked at afterwards.
+    private func keepScreenshot(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 
     private func signIn(as email: String) {
         let emailField = app.textFields["auth.email"]
@@ -657,6 +904,9 @@ final class AdminFlowUITests: XCTestCase {
         openProfileTab()
         let out = app.buttons["profile.signOut"]
         XCTAssertTrue(out.waitForExistence(timeout: 10), "No sign-out control on Profile")
+        // Profile is taller than the screen since My Children (decision 0061):
+        // bring Sign Out up from under the floating tab bar before tapping it.
+        for _ in 0..<3 where out.frame.maxY > app.frame.height - 120 { app.swipeUp() }
         out.tap()
         XCTAssertTrue(app.textFields["auth.email"].waitForExistence(timeout: 15))
     }

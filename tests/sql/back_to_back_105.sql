@@ -11,6 +11,11 @@
 -- New York, whichever of the two she took first. Nothing below was read off
 -- the function.
 --
+-- Switched off on hosted since 2026-11-25 (Tara, 2026-11-24: "let's allow them
+-- to register for both 105's. I'll control whether or not they do both or
+-- not."). app_settings.double_105_rule_enabled: everything above is the rule
+-- while it is on; the last section is the rule while it is off.
+--
 -- Expected: every row reads PASS.
 
 begin;
@@ -29,10 +34,13 @@ declare
   x1 uuid; x2 uuid; nx uuid; y1 uuid; y2 uuid; other_day uuid;
   r public.registrations; v text; rx1 uuid;
   z1 uuid; z2 uuid; w1 uuid; w2 uuid; s1 uuid; s2 uuid; t_mark timestamptz;
+  s1_at timestamptz; s2_at timestamptz; day_start timestamptz; day_end timestamptz;
   PRIYA   constant uuid := '55555555-5555-5555-5555-555555555555';
   PRIYA_P constant uuid := 'a0000000-0000-0000-0000-000000000005';
   function_exists boolean;
 begin
+  -- The rule ON, whatever the seed left; a missing row is on as well.
+  update public.app_settings set value = 'true' where key = 'double_105_rule_enabled';
   -- ------------------------------------------ her example, as literals
   insert into _probe_result values ('taras_example_opens_friday_430',
     '2026-09-25 16:30',
@@ -126,22 +134,27 @@ begin
           (far_day + 3 + time '18:00') at time zone 'America/New_York', (far_day + 3 + time '19:00') at time zone 'America/New_York',
           now() - interval '2 days', now() - interval '1 day', (far_day + 3 + time '15:00') at time zone 'America/New_York',
           8, 'published', 60) returning id into w2;
-  -- Straddling the mark: one minute before and one minute after the moment
-  -- that is exactly two days from now on the New York clock, same day.
+  -- Straddling the mark: s1 starts at or before the moment exactly two days
+  -- from now on the New York clock (its 48-hour mark has passed), s2 just
+  -- after it (its mark is still ahead), both on one New York day. Within a
+  -- minute of New York midnight one minute either side would cross into the
+  -- next day, so each is held inside the mark's day instead. (The old guard
+  -- moved the mark 10 minutes later, which put both marks ahead and turned
+  -- the two "earlier start decides" checks red at 00:01, 2026-12-04.)
   t_mark := ((now() at time zone 'America/New_York') + interval '2 days') at time zone 'America/New_York';
-  if ((t_mark - interval '1 minute') at time zone 'America/New_York')::date
-     <> ((t_mark + interval '1 minute') at time zone 'America/New_York')::date then
-    t_mark := t_mark + interval '10 minutes';   -- keep both on one New York day
-  end if;
+  day_start := ((t_mark at time zone 'America/New_York')::date)::timestamp at time zone 'America/New_York';
+  day_end := ((t_mark at time zone 'America/New_York')::date + 1)::timestamp at time zone 'America/New_York';
+  s1_at := greatest(t_mark - interval '1 minute', day_start);
+  s2_at := least(t_mark + interval '1 minute', t_mark + (day_end - t_mark) / 2);
   insert into public.clinics (name, audience, category, description, starts_at, ends_at,
       member_opens_at, public_opens_at, closes_at, internal_capacity, status, duration_minutes)
-  values ('Probe 105 just inside', 'coed', '105', 'probe', t_mark - interval '1 minute', t_mark + interval '59 minutes',
-          now() - interval '2 days', now() - interval '1 day', t_mark - interval '3 hours 1 minute', 8, 'published', 60)
+  values ('Probe 105 just inside', 'coed', '105', 'probe', s1_at, s1_at + interval '1 hour',
+          now() - interval '2 days', now() - interval '1 day', s1_at - interval '3 hours', 8, 'published', 60)
   returning id into s1;
   insert into public.clinics (name, audience, category, description, starts_at, ends_at,
       member_opens_at, public_opens_at, closes_at, internal_capacity, status, duration_minutes)
-  values ('Probe 105 just outside', 'coed', '105', 'probe', t_mark + interval '1 minute', t_mark + interval '61 minutes',
-          now() - interval '2 days', now() - interval '1 day', t_mark - interval '2 hours 59 minutes', 8, 'published', 60)
+  values ('Probe 105 just outside', 'coed', '105', 'probe', s2_at, s2_at + interval '1 hour',
+          now() - interval '2 days', now() - interval '1 day', s2_at - interval '3 hours', 8, 'published', 60)
   returning id into s2;
 
   -- ---------------------------------------------------- as Rob, non-member
@@ -236,6 +249,41 @@ begin
 
   perform set_config('role', 'postgres', true);
 
+  -- ---------------------------------------- the rule OFF (2026-11-25)
+  -- Tara, 2026-11-24. Priya is a non-member. On z's day (far_day + 2) she
+  -- takes the first 105 and waits on it, as the player in Tara's screenshot
+  -- did; the second the same New York day, well outside 48 hours, is refused
+  -- while the rule is on and taken once it is off.
+  perform set_config('request.jwt.claims', json_build_object('sub', PRIYA)::text, true);
+  perform set_config('role', 'authenticated', true);
+  r := public.register_for_clinic(z1, PRIYA_P);
+  insert into _probe_result values ('off_setup_first_105_is_a_waitlist_spot', 'pool', r.status::text);
+  begin
+    perform public.register_for_clinic(z2, PRIYA_P); v := 'registered';
+  exception when others then v := sqlerrm; end;
+  insert into _probe_result values ('on_waitlist_spot_blocks_the_second', 'back_to_back_105', v);
+
+  perform set_config('role', 'postgres', true);
+  update public.app_settings set value = 'false' where key = 'double_105_rule_enabled';
+  perform set_config('role', 'authenticated', true);
+  begin
+    r := public.register_for_clinic(z2, PRIYA_P); v := r.status::text;
+  exception when others then v := sqlerrm; end;
+  insert into _probe_result values ('off_second_105_same_day_is_a_waitlist_spot', 'pool', v);
+
+  -- A missing row is the rule on, so losing the row never drops it silently.
+  -- Rob holds z1 from step 7.
+  perform set_config('role', 'postgres', true);
+  delete from public.app_settings where key = 'double_105_rule_enabled';
+  perform set_config('request.jwt.claims', json_build_object('sub', ROB)::text, true);
+  perform set_config('role', 'authenticated', true);
+  begin
+    perform public.register_for_clinic(z2, ROB_P); v := 'registered';
+  exception when others then v := sqlerrm; end;
+  insert into _probe_result values ('missing_setting_means_on', 'back_to_back_105', v);
+
+  perform set_config('role', 'postgres', true);
+
   -- 10. Grants: the helpers are internal (only register_for_clinic calls them).
   insert into _probe_result values ('is_105_is_internal', 'false false',
     has_function_privilege('anon', 'public.is_105(text, text)', 'EXECUTE')::text || ' ' ||
@@ -243,6 +291,9 @@ begin
   insert into _probe_result values ('b2b_helper_is_internal', 'false false',
     has_function_privilege('anon', 'public.back_to_back_105_opens_at(timestamptz, timestamptz)', 'EXECUTE')::text || ' ' ||
     has_function_privilege('authenticated', 'public.back_to_back_105_opens_at(timestamptz, timestamptz)', 'EXECUTE')::text);
+  insert into _probe_result values ('switch_helper_is_internal', 'false false',
+    has_function_privilege('anon', 'public.double_105_rule_enabled()', 'EXECUTE')::text || ' ' ||
+    has_function_privilege('authenticated', 'public.double_105_rule_enabled()', 'EXECUTE')::text);
 end $$;
 
 select check_name, expected, actual,

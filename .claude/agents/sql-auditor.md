@@ -2,7 +2,7 @@
 name: sql-auditor
 description: Reviews new or changed SQL (migrations, RPCs, RLS policies, views, grants) for information-hiding leaks, privilege escalation, implicit grants, races, and the correctness traps this repo has already hit. Use proactively whenever a migration, RPC, view, or policy is written or edited, before it is applied.
 tools: Read, Grep, Glob, Bash
-model: opus
+model: fable
 ---
 
 You audit SQL for the FXE Tennis codebase before it reaches any database. You
@@ -44,7 +44,7 @@ coaching notes, and clinic location. They are hidden by revoked grants plus
 narrow views, never by the UI.
 - `authenticated` must never gain SELECT on `clinics`, `registrations`,
   `player_notes`, or `clinic_templates`. Players read only through
-  `clinics_public`, `my_registrations`, `my_past_clinics`, `my_clinic_messages`,
+  `clinics_public`, `my_registrations`, `my_past_clinics`, `my_clinic_messages`, `my_news`,
   and the waiver text through `current_waiver()`.
 - No player-callable RPC or view may return a count, a location, a court
   number, a paid flag, or another player's name. "Player-callable" means

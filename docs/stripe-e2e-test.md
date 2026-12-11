@@ -5,14 +5,12 @@ flow from clinic registration, to payment, confirming the payment in Tara's
 account and need to test a refund."* This is that test. It runs against
 **Stripe's real test mode** (the sandbox), so no real money moves.
 
-Since 2026-10-12 this run is the rehearsal before the live switch (checklist
-A13, which closes A2). The model runs it on a local copy of the app (the
-local database, the simulator and the local admin site) with a **restricted
-sandbox key** carrying exactly the live key's permissions. Payments are
-switched on in that local database only: never on hosted while the keys are
-sandbox, because a real card is declined in test mode (checklist A9). After
-the live switch, one real charge and refund on Alex's own card on hosted
-closes it (checklist A10).
+This run was meant as the rehearsal before the live switch (A13). Alex
+skipped it on 2026-10-14; one real charge and refund on his own card closed
+A10 instead. It stays here for the next change to the Stripe code. The model
+runs it on a local copy of the app (the local database, the simulator and the
+local admin site) with a **restricted sandbox key** carrying exactly the live
+key's permissions, and payments switched on in that local database only.
 
 What is already proven without Stripe: `tests/stripe/run.sh`, against
 Stripe's own mock server on every PR. What only this run proves: Stripe's
@@ -46,7 +44,7 @@ it as pending).
 | 8 | Player, phone | Replace the card with `4000 0000 0000 0341` (Stripe's "attaches fine, every charge declines" card) and repeat 3 and 4 | Money tab: Failed, "Declined:" with the reason, the player's name in bold. The roster row shows Declined beside a Charge button again |
 | 9 | Player, phone | Replace the card with `4000 0025 0000 3155` (Stripe's 3-D Secure card) and repeat 3 and 4 | Saving the card opens the bank's 3-D Secure page and returns to the app; Profile shows `•••• 3155`. Stripe documents that a card set up this way is charged later without asking again, so row 4's outcome repeats |
 
-Record the outcome of each row in the CLAUDE.md changelog entry for the day,
+Record the outcome of each row in the day's file in `docs/changelog/`,
 with the Stripe payment id of row 5 (an id, not a card number).
 
 On hosted, the switch to live money (`stripe_cutover_to_live()`, procedure
@@ -61,8 +59,8 @@ account pays out automatically every business day, each payment arriving
 about **two business days** after the charge. The **first** payout on a new
 account takes longer, typically 7 to 14 days, while Stripe reviews it. The
 exact schedule for her account is on stripe.com → Settings → Payouts, where
-checklist A14 sets it to Daily; the model has not seen her account, so that
-page is the answer of record.
+checklist A14 set it to Daily (verified in the dashboard 2026-10-16,
+`docs/live-facts.md`).
 
 What Stripe keeps: 2.9% + 30¢ per successful card charge (US cards). On an
 $18 clinic that is 82¢, so $17.18 reaches her. Refunds do not return Stripe's

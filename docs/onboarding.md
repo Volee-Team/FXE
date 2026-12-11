@@ -9,11 +9,13 @@ the four status files, below), so it does not go stale.
 
 | Thing | How it reaches you |
 |---|---|
-| `CLAUDE.md`: the rules, the hard-won lessons, who is who, the changelog | Loaded into every Claude Code session in this folder |
+| `CLAUDE.md`: the rules, the hard-won lessons, who is who (the diary is `docs/changelog/`, one file per session) | Loaded into every Claude Code session in this folder |
 | Team memory: how to work with Alex and Tara, one lesson per file | `.claude/team-memory/`, its index printed by the session-start hook |
 | Working state at session start: branch, uncommitted files, recent commits, overdue audits, unread Tara answers | `.claude/hooks/session-start.sh` |
 | Guardrails: no merge with a red check, no push that fails the doc checks, no database reset during a UI run | `.claude/hooks/gate.sh`, plus GitHub's 15 required checks on `main` |
 | Every doc, decision, question and probe | `git pull` before starting, every time |
+| The teammate's open PRs and the files they touch, at session start; a warning the moment an edit lands on one of those files | `.claude/hooks/session-start.sh`, `.claude/hooks/overlap-check.sh` |
+| Reviewers on Fable: `deep-reviewer` (adversarial, read-only), `deep-researcher` (multi-source), `sql-auditor` (every migration) | `.claude/agents/`; when to use which is `.claude/team-memory/feedback-model-routing.md` |
 
 ## 2. Read first, in this order
 
@@ -57,17 +59,19 @@ gh auth login
 supabase login
 ```
 
-- **Simulators for the UI tests:** iOS 26.2 (iPhone 17 Pro), 18.6 (iPhone SE
-  3rd generation) and 17.5 (iPhone 15). `scripts/run-ui-tests.sh` makes its
-  own "FXE UI" copies and records green runs in `docs/ui-test-runs.log`;
-  CI refuses a PR whose app code has no green record on all three.
+- **Simulators for the UI tests:** iOS 26.2 (iPhone 17 Pro) and 18.6 (iPhone
+  SE 3rd generation). `scripts/run-ui-tests.sh` makes its own "FXE UI" copies
+  and records green runs in `docs/ui-test-runs.log`; CI refuses a PR whose app
+  code has no green record on both (iOS 17 was required until 2026-10-30;
+  `REQUIRED_IOS="26 18 17"` restores it).
 - **Hosted access:** `scripts/live-status.sh` reads hosted through the
   Supabase CLI's login, so it works only if Alex has invited you to the FXE
   organization on supabase.com. Pushing migrations also needs the database
   password in `.env.local` (repo root, gitignored), shared by Alex through
   LastPass, never in chat.
-- **The website** deploys with `scripts/deploy-web.sh` through Vercel on
-  Alex's account; without access to that project, ask Alex to deploy.
+- **The website** deploys itself from GitHub on every merge to `main` that
+  touches `web/` (`.github/workflows/deploy-web.yml`, checked byte for byte).
+  `scripts/deploy-web.sh` is the manual fallback and needs Alex's Vercel login.
 
 ## 4. How work is done here
 
@@ -78,7 +82,7 @@ supabase login
   write production (CLAUDE.md, "Hosted is written by supabase db push").
   No test data in hosted, ever.
 - **Tests:** `bash tests/run-probes.sh` for SQL; `bash
-  scripts/run-ui-tests.sh` three times (the three iOS versions) for app
+  scripts/run-ui-tests.sh` twice (iOS 26 and 18) for app
   changes; `cd web && npx playwright test` for the website. A new rule gets a
   test written from Tara's words, shown failing first, one break at a time.
 - **Words a player sees** are Tara's or approved by Alex
@@ -99,6 +103,16 @@ supabase login
   (`scripts/check-migration-versions.sh` enforces it).
 - **Team memory edits go through a PR** like any other file, so both
   Claudes see the same lesson.
+- **`supabase db push` waits for the merge.** `gate.sh` refuses it while
+  any migration file is missing from `origin/main`
+  (`FXE_PUSH_BEFORE_MERGE=1` only in a real emergency, merged the same day).
+- **A merge conflict in CLAUDE.md**: take `main`'s copy, run
+  `python3 scripts/split-changelog.py`, then re-apply your branch's other
+  CLAUDE.md edits. The diary is `docs/changelog/`, one file per session,
+  so two sessions no longer edit the same lines.
+- **Review before merge on Fable.** Run `deep-reviewer` on any PR that
+  touches money, privileges, production data or the other person's work,
+  and `sql-auditor` on every migration.
 
 ## 6. What the repo cannot tell you
 
@@ -106,9 +120,9 @@ supabase login
 |---|---|
 | The chat history with Alex | His laptop only (`docs/prompt-log/`, gitignored: it holds private details). Anything that mattered was written into a doc, a decision or the changelog; if it is not there, ask Alex |
 | Tara's texts | Alex's phone. An answer that has not been pasted into a session is not known; ask Alex |
-| Secrets: the database password, Stripe keys, the APNs `.p8`, the App Review login | Supabase secrets, LastPass, John's Apple account. Never in the repo or in chat, and never typed by a Claude |
+| Secrets: the database password, Stripe keys, the APNs `.p8`, the App Review login | Supabase secrets, LastPass, Volee LLC's Apple account. Never in the repo or in chat, and never typed by a Claude |
 | Stripe's dashboard (Tara's account) | Alex has access; facts read from it go into `docs/live-facts.md` with a date |
-| Apple: Developer account, App Store Connect, APNs keys | John's account (decision 0042) until the transfer to the LLC |
+| Apple: Developer account, App Store Connect, APNs keys | Volee LLC's account (team FBJXDTHTN4) since the App Transfer of 2026-11-11 (C12); John uploads |
 | Supabase and Vercel dashboards | Alex's accounts |
 | What is true on hosted right now | `bash scripts/live-status.sh`; never a doc's memory of it |
 | Work on another laptop that is not pushed | Ask before starting anything that may overlap |
@@ -119,6 +133,6 @@ supabase login
 |---|---|
 | Tara | Every decision about how her program runs, and every word a player reads |
 | Alex | Engineering calls, relaying Tara, Stripe and Supabase access |
-| John | The Apple account, uploads to App Store Connect, the APNs key |
+| John | Uploads to App Store Connect on Volee LLC's account, the APNs key |
 | Kat | Product questions and the style guide (`docs/style-guide.md`) |
 | Claude | Building, testing, and keeping the docs true |

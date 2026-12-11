@@ -69,7 +69,7 @@ jobs:
 
     steps:
       # Only for .github/backup-recipient.txt; the dump itself needs no source.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # The hosted database is Postgres 17. Ubuntu's default client is older,
       # and pg_dump refuses to dump a server newer than itself, so install the
@@ -150,7 +150,7 @@ jobs:
       # move this off GitHub: a backup living in the same account as the code
       # shares a failure mode with it.
       - name: Upload
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: fxe-db-backup-${{ github.run_id }}
           path: backups/*.sql.gz.age
@@ -195,7 +195,7 @@ jobs:
   # tests/sql/app_diagnostics.sql (a minute either side of 24 hours, a day
   # either side of 90 days).
   retention:
-    name: Retention purges (card consents, crash reports)
+    name: Retention purges (card consents, crash reports, clinic photos)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -231,3 +231,50 @@ jobs:
           fi
           r=$(psql "$DB_URL" -AtF ' ' -c "select unlinked, deleted from public.purge_app_diagnostics();")
           echo "Crash reports unlinked (older than 24 hours) and deleted (older than 90 days): $r"
+      # Clinic photos go 90 days after their clinic ends (20261202000001; John,
+      # 2026-12-01). Through the Storage API, never a SQL delete, so the file
+      # goes with its row: the clinic-photo-purge function does it. Its
+      # credential is PHOTO_PURGE_TOKEN, one random value kept in two places:
+      # the function's secret (supabase secrets set PHOTO_PURGE_TOKEN=...) and
+      # this repository's Actions secret of the same name. Not the service
+      # role key, which never leaves the platform. The message and its
+      # photo_paths stay. Pinned by tests/photos/run.sh (f).
+      #
+      # It must not quietly never run: a call with no token comes first. 404
+      # means the function is not deployed yet (nothing to do); 401 means it
+      # is, and then a missing secret fails the job.
+      - name: Remove clinic photos 90 days after their clinic
+        # Runs even if an earlier retention step failed: a missed night of
+        # this one is a broken promise to members (90 days, John 2026-12-01).
+        if: always()
+        env:
+          PURGE_TOKEN: ${{ secrets.PHOTO_PURGE_TOKEN }}
+        run: |
+          BASE=https://amnaxvznkadkgzdxzegw.supabase.co/functions/v1
+          URL=$BASE/clinic-photo-purge
+          probe=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' -X POST "$URL") \
+            || { echo "clinic-photo-purge did not answer."; exit 1; }
+          if [ "$probe" = "404" ]; then
+            # Not deployed is fine only while uploads are not deployed either.
+            up=$(curl -s --max-time 30 -o /dev/null -w '%{http_code}' -X POST "$BASE/clinic-photo-upload") \
+              || { echo "clinic-photo-upload did not answer."; exit 1; }
+            if [ "$up" != "404" ]; then
+              echo "clinic-photo-upload is deployed but clinic-photo-purge is not: photos are not being removed."
+              exit 1
+            fi
+            echo "Clinic photos are not deployed yet; nothing to do."
+            exit 0
+          fi
+          if [ "$probe" != "401" ]; then
+            echo "clinic-photo-purge answered $probe to a call with no token; it must be 401."
+            exit 1
+          fi
+          if [ -z "$PURGE_TOKEN" ]; then
+            echo "clinic-photo-purge is deployed but the PHOTO_PURGE_TOKEN secret is not set: photos are not being removed."
+            exit 1
+          fi
+          out=$(curl -s --max-time 120 -w ' %{http_code}' -X POST "$URL" -H "Authorization: Bearer $PURGE_TOKEN") \
+            || { echo "clinic-photo-purge did not answer."; exit 1; }
+          code=${out##* }
+          echo "Clinic photos purge: ${out% *} (HTTP $code)"
+          [ "$code" = "200" ]

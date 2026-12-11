@@ -349,9 +349,9 @@ test.describe("payments switch", () => {
 test.describe("review links", () => {
   test("Tara makes a review link and gets a URL carrying a long token", async ({ page }) => {
     await signIn(page, TARA);
-    // Testing is not a tab (Alex, 2026-09-27): four tabs since Sign-ups
-    // (2026-11-08), and a small link at the foot.
-    await expect(page.getByRole("tab")).toHaveText(["This week", "Players", "Sign-ups", "Money"]);
+    // Testing is not a tab (Alex, 2026-09-27): five tabs since Juniors
+    // (2026-11-18, decision 0061), and a small link at the foot.
+    await expect(page.getByRole("tab")).toHaveText(["This week", "Players", "Juniors", "Sign-ups", "Money"]);
     await page.getByRole("button", { name: "Testing" }).click();
     await page.getByLabel("Link label").fill(`Playwright ${Date.now()}`);
     await page.getByRole("button", { name: "Make link" }).click();
@@ -393,6 +393,8 @@ test.describe("cancel clinic", () => {
     const btn = card.getByRole("button", { name: "Cancel clinic" });
     await btn.click();
     await expect(card.getByRole("button", { name: /Really cancel/ })).toBeVisible();
+    // Her own message goes with the notice (Tara, 2026-11-23).
+    await card.getByLabel("Message to players (optional)").fill("Courts are wet");
     await card.getByRole("button", { name: /Really cancel/ }).click();
     // Hidden by default once canceled; the toggle brings it back with its chip.
     await expect(page.getByText(/1 canceled clinic hidden/)).toBeVisible();
@@ -988,8 +990,16 @@ test.describe("Tara's next update (2026-11-06)", () => {
       await signIn(page, TARA);
       const card = page.locator("#clinics .card", { hasText: "Browser One Player Clinic" });
       await expect(card).toContainText("Rob Delgado", { timeout: 15_000 });
-      await card.getByRole("button", { name: "Message" }).click();
+      // Dana's canceled row says when (Tara, 2026-11-27).
+      await expect(card.locator("[data-canceled-at]")).toContainText(/^Canceled \w{3}, \w{3} \d{1,2}/);
       const dialog = page.locator("dialog#message");
+      // Her name on the roster opens Message on her (Tara, 2026-11-23).
+      await card.getByRole("button", { name: "Maria Alvarez", exact: true }).click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByLabel("To", { exact: true })).toHaveValue("player");
+      await expect(dialog.getByLabel("Player", { exact: true })).toHaveValue(MARIA_P);
+      await dialog.getByRole("button", { name: "Cancel" }).click();
+      await card.getByRole("button", { name: "Message", exact: true }).click();
       await expect(dialog).toBeVisible();
       await dialog.getByLabel("To", { exact: true }).selectOption({ label: "One player" });
       // You're In!, then Waitlist, then Response Needed; nobody canceled.
@@ -998,6 +1008,10 @@ test.describe("Tara's next update (2026-11-06)", () => {
       await pick.selectOption({ label: "Maria Alvarez" });
       await dialog.getByLabel("Message", { exact: true }).fill(stamp);
       await dialog.getByRole("button", { name: "Send" }).click();
+      // Nothing goes until she has read it back (Tara, 2026-11-23).
+      await expect(dialog.locator("#message-recap")).toContainText(`To Maria Alvarez:\n\n${stamp}`);
+      expect(await db.get(`notifications?body=eq.${encodeURIComponent(stamp)}&select=id`)).toEqual([]);
+      await dialog.getByRole("button", { name: "Yes, send" }).click();
       await expect(dialog).toBeHidden({ timeout: 15_000 });
 
       const enc = encodeURIComponent(stamp);
@@ -1029,6 +1043,12 @@ test.describe("Tara's next update (2026-11-06)", () => {
       await expect(dialog.getByRole("group", { name: "Saved" })).toBeVisible();
       await dialog.getByLabel("Message", { exact: true }).fill(stamp);
       await dialog.getByRole("button", { name: "Send" }).click();
+      await expect(dialog.locator("#messageplayer-recap")).toContainText(`To Gina Moreau:\n\n${stamp}`);
+      // Editing takes it back to Send; the second Send shows it again.
+      await dialog.getByLabel("Message", { exact: true }).fill(stamp);
+      await expect(dialog.getByRole("button", { name: "Yes, send" })).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Send" }).click();
+      await dialog.getByRole("button", { name: "Yes, send" }).click();
       await expect(dialog).toBeHidden({ timeout: 15_000 });
       expect(await db.get(`notifications?body=eq.${encodeURIComponent(stamp)}&select=account_id,type,entity_type,entity_id`))
         .toEqual([{ account_id: GINA_ACCT, type: "clinic_message", entity_type: "player", entity_id: GINA_P }]);
@@ -1036,6 +1056,54 @@ test.describe("Tara's next update (2026-11-06)", () => {
       expect(await db.get(`clinic_messages?body=eq.${encodeURIComponent(stamp)}&select=id`)).toEqual([]);
     } finally {
       await db.del(`notifications?body=eq.${encodeURIComponent(stamp)}`);
+    }
+  });
+
+  // John, 2026-11-30: everyone on the app, or members or non-members only.
+  // The server's rule is pinned by tests/sql/message_everyone.sql; this is
+  // the button, the recap with its number, and the rows a send writes.
+  test("Message everyone reads back who and how many, then tells each member once", async ({ page, request }) => {
+    const db = service(request);
+    const stamp = `Playwright everyone ${Date.now()}`;
+    const enc = encodeURIComponent(stamp);
+    try {
+      await signIn(page, TARA);
+      await page.getByRole("tab", { name: "Players" }).click();
+      await page.getByRole("button", { name: "Message everyone" }).click();
+      const dialog = page.locator("dialog#messageeveryone");
+      await expect(dialog).toBeVisible();
+      const to = dialog.getByLabel("To", { exact: true });
+      await expect(to).toHaveValue("everyone");
+      await expect(to.locator("option")).toHaveText(["Everyone", "Members", "Non-members"]);
+      await dialog.getByLabel("Message", { exact: true }).fill(stamp);
+      await dialog.getByRole("button", { name: "Send" }).click();
+      const recap = dialog.locator("#messageeveryone-recap");
+      await expect(recap).toContainText(new RegExp(`To everyone \\(\\d+ people\\):\\n\\n${stamp}`));
+      // Another choice takes it back to Send, and the recap follows it.
+      await to.selectOption({ label: "Members" });
+      await expect(dialog.getByRole("button", { name: "Yes, send" })).toHaveCount(0);
+      await expect(recap).toBeHidden();
+      await dialog.getByRole("button", { name: "Send" }).click();
+      await expect(recap).toContainText(new RegExp(`To members \\(\\d+ people\\):\\n\\n${stamp}`));
+      const shown = Number((await recap.textContent()).match(/\((\d+) people\)/)[1]);
+      // Nothing goes until she has read it back.
+      expect(await db.get(`notifications?body=eq.${enc}&select=id`)).toEqual([]);
+      await dialog.getByRole("button", { name: "Yes, send" }).click();
+      await expect(dialog).toBeHidden({ timeout: 15_000 });
+
+      const rows = await db.get(`notifications?body=eq.${enc}&select=account_id,type,entity_type,entity_id`);
+      expect(rows.length).toBe(shown);
+      expect(new Set(rows.map(r => r.account_id)).size).toBe(shown);
+      // Maria, a seeded member, once, naming her own player; Rob, a
+      // non-member, and Tara, the sender, not at all.
+      expect(rows.filter(r => r.account_id === MARIA_ACCT))
+        .toEqual([{ account_id: MARIA_ACCT, type: "clinic_message", entity_type: "player", entity_id: MARIA_P }]);
+      expect(rows.filter(r => r.account_id === ROB_ACCT)).toEqual([]);
+      expect(rows.filter(r => r.account_id === "11111111-1111-1111-1111-111111111111")).toEqual([]);
+      // A notification only: nothing is kept on any clinic.
+      expect(await db.get(`clinic_messages?body=eq.${enc}&select=id`)).toEqual([]);
+    } finally {
+      await db.del(`notifications?body=eq.${enc}`);
     }
   });
 
@@ -1205,7 +1273,9 @@ test.describe("guests", () => {
 
       await guest.getByLabel("Court").selectOption("3");
       await expect(card.locator("[data-guest-row]", { hasText: "Pat Visitor" }).getByLabel("Court")).toHaveValue("3", { timeout: 15_000 });
-      expect((await db.get(`clinic_guests?id=eq.${row.id}&select=court_number`))[0].court_number).toBe(3);
+      // The select shows 3 the moment it is picked; the save lands after it, so wait for it.
+      await expect.poll(async () => (await db.get(`clinic_guests?id=eq.${row.id}&select=court_number`))[0].court_number,
+        { timeout: 15_000 }).toBe(3);
 
       // The court sheet: by court, marked as a guest; Ken has no court yet.
       await page.goto(`/sheet.html?clinic=${clinic.id}`);
@@ -1563,6 +1633,138 @@ test.describe("one player's price and the 105 rounds", () => {
     } finally {
       await cleanup(db, c105);
       await cleanup(db, plain);
+    }
+  });
+});
+
+// Decision 0062. Tara, 2026-11-23: "private events/clinics and allow me to
+// privately invite people to that clinic for payment". The switch on the
+// card, the chip beside the name, and what a member who is not on it sees
+// (the database decides that; tests/sql/private_clinics.sql pins the rest).
+test.describe("private clinics", () => {
+  test("the Private switch hides the clinic from members not on it, and the card says so", async ({ page, request }) => {
+    const db = service(request);
+    const env = stackEnv();
+    const clinic = await db.insert("clinics", {
+      name: "Browser Private Event", audience: "coed", category: "Clinic", description: "browser test",
+      starts_at: daysAgo(-2), ends_at: daysAgo(-2, 1),
+      member_opens_at: daysAgo(3), public_opens_at: daysAgo(2),
+      internal_capacity: 8, status: "published", duration_minutes: 60,
+    });
+    // What Ken, a member who is not on it, is listed.
+    const ken = await (await request.post(`${env.API_URL}/auth/v1/token?grant_type=password`,
+      { headers: { apikey: env.ANON_KEY }, data: { email: "ken@fxe.test", password: "password" } })).json();
+    const kenSees = async () => (await (await request.get(`${env.API_URL}/rest/v1/clinics_public?id=eq.${clinic.id}&select=id`,
+      { headers: { apikey: env.ANON_KEY, Authorization: `Bearer ${ken.access_token}` } })).json()).length;
+    try {
+      await signIn(page, TARA);
+      const card = page.locator("#clinics .card", { hasText: "Browser Private Event" });
+      const chip = card.locator(`[data-private-chip="${clinic.id}"]`);
+      const box = card.getByLabel("Private: only people you invite or add see it");
+      await expect(box).not.toBeChecked({ timeout: 15_000 });
+      await expect(chip).toHaveCount(0);
+      expect(await kenSees()).toBe(1);
+
+      await box.check();
+      await expect(chip).toHaveText("Private", { timeout: 15_000 });
+      await expect(box).toBeChecked();
+      expect((await db.get(`clinics?id=eq.${clinic.id}&select=is_private`))[0].is_private).toBe(true);
+      expect(await kenSees()).toBe(0);
+      // Switching tells nobody.
+      expect(await db.get(`notifications?entity_id=eq.${clinic.id}&select=id`)).toEqual([]);
+
+      // Still there after a reload: the page reads it from the server.
+      await page.reload();
+      await expect(chip).toHaveText("Private", { timeout: 15_000 });
+
+      await box.uncheck();
+      await expect(chip).toHaveCount(0, { timeout: 15_000 });
+      expect((await db.get(`clinics?id=eq.${clinic.id}&select=is_private`))[0].is_private).toBe(false);
+      expect(await kenSees()).toBe(1);
+    } finally {
+      await db.del(`clinics?id=eq.${clinic.id}`);
+    }
+  });
+});
+
+// Launch checklist J8 (decision 0063 §5): Tara posts an Elite day from the
+// New clinic form. Audience Juniors asks for the program; without one nothing
+// is saved; with one the clinic is a juniors clinic tied to it and its card
+// names the program.
+test.describe("Elite days", () => {
+  test("Juniors asks for a program, and the saved clinic is tied to it", async ({ page, request }) => {
+    const db = service(request);
+    const name = `Browser Elite Day ${Date.now()}`;
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" })
+      .format(new Date(Date.now() + 9 * 86_400_000));
+    const elite = (await db.get(`junior_programs?name=eq.Elite&select=id`))[0].id;
+    try {
+      await signIn(page, TARA);
+      await page.getByRole("button", { name: "New clinic" }).click();
+      await expect(page.locator("#program-row")).toBeHidden();
+      await page.locator("#f-name").fill(name);
+      await page.locator("#f-audience").selectOption("juniors");
+      await expect(page.locator("#f-program")).toBeVisible();
+      await expect(page.locator("#save-template-row")).toBeHidden();
+      await page.locator("#f-starts").fill(`${day}T16:00`);
+      await page.locator("#f-duration").fill("90");
+      await page.locator("#f-capacity").fill("12");
+
+      await page.locator("#edit-save").click();
+      await expect(page.locator("#edit-msg")).toHaveText("Choose a program.");
+      expect(await db.get(`clinics?name=eq.${encodeURIComponent(name)}&select=id`)).toEqual([]);
+
+      await page.locator("#f-program").selectOption({ label: "Elite" });
+      await page.locator("#edit-save").click();
+      await expect(page.locator("dialog#edit")).toBeHidden({ timeout: 15_000 });
+      const [row] = await db.get(`clinics?name=eq.${encodeURIComponent(name)}&select=id,audience,junior_program_id,internal_capacity`);
+      expect(row.audience).toBe("juniors");
+      expect(row.junior_program_id).toBe(elite);
+      expect(row.internal_capacity).toBe(12);
+      await expect(page.locator(`[data-program-chip="${row.id}"]`)).toHaveText("Elite", { timeout: 15_000 });
+
+      // Editing keeps the program chosen; switching to Coed unties it.
+      await page.locator(`[data-edit="${row.id}"]`).click();
+      await expect(page.locator("#f-program")).toHaveValue(elite);
+      await page.locator("#f-audience").selectOption("coed");
+      await page.locator("#edit-save").click();
+      await expect(page.locator("dialog#edit")).toBeHidden({ timeout: 15_000 });
+      const [after] = await db.get(`clinics?id=eq.${row.id}&select=audience,junior_program_id`);
+      expect(after).toEqual({ audience: "coed", junior_program_id: null });
+      await expect(page.locator(`[data-program-chip="${row.id}"]`)).toHaveCount(0, { timeout: 15_000 });
+    } finally {
+      await db.del(`clinics?name=eq.${encodeURIComponent(name)}`);
+    }
+  });
+
+  // John, 2026-12-10: a New Elite day button on the Juniors tab, the same
+  // form with Juniors and Elite already chosen.
+  test("New Elite day on the Juniors tab opens the form with Juniors and Elite chosen, and saves an Elite day", async ({ page, request }) => {
+    const db = service(request);
+    const name = `Browser Elite Button ${Date.now()}`;
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" })
+      .format(new Date(Date.now() + 9 * 86_400_000));
+    const elite = (await db.get(`junior_programs?name=eq.Elite&select=id`))[0].id;
+    try {
+      await signIn(page, TARA);
+      await page.getByRole("tab", { name: "Juniors" }).click();
+      await page.getByRole("button", { name: "New Elite day" }).click();
+      await expect(page.locator("#edit-title")).toHaveText("New Elite day");
+      await expect(page.locator("#f-audience")).toHaveValue("juniors");
+      await expect(page.locator("#f-program")).toHaveValue(elite);
+      await page.locator("#f-name").fill(name);
+      await page.locator("#f-starts").fill(`${day}T16:00`);
+      await page.locator("#edit-save").click();
+      await expect(page.locator("dialog#edit")).toBeHidden({ timeout: 15_000 });
+      const [row] = await db.get(`clinics?name=eq.${encodeURIComponent(name)}&select=audience,junior_program_id`);
+      expect(row).toEqual({ audience: "juniors", junior_program_id: elite });
+      // New clinic on This week is still a plain new clinic.
+      await page.getByRole("tab", { name: "This week" }).click();
+      await page.getByRole("button", { name: "New clinic" }).click();
+      await expect(page.locator("#edit-title")).toHaveText("New clinic");
+      await expect(page.locator("#f-program")).toHaveValue("");
+    } finally {
+      await db.del(`clinics?name=eq.${encodeURIComponent(name)}`);
     }
   });
 });

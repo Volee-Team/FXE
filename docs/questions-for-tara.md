@@ -17,6 +17,7 @@ Why it matters: if it is always the same, we compute it automatically from the c
 For a Saturday clinic, is registration the Thursday two days before? What about a Monday clinic: the previous Thursday, or the Thursday four days earlier?
 *Default: the most recent Thursday before the clinic date.*
 *ANSWERED 2026-08-02 (decision 0001), confirmed 2026-08-27 (0007 §2): per service week, Thursday 08:00 members and Friday 08:00 everyone, derived from the week's Sunday. The default above was wrong on Fridays and Saturdays.*
+*Superseded in part 2026-11-01 (decision 0046): everyone else opens Friday at 12:00 noon; members stay Thursday 08:00.*
 
 **3. What does "registration close" actually stop?**
 Does it stop new Player Pool entries too, or only new You're In! registrations? Can someone join the Player Pool an hour before the clinic starts?
@@ -385,6 +386,7 @@ new and changed words and these questions, nothing else.
 **72. Guests who don't have the app. You wrote the member who brings them gets charged. Proposed: you (or a pro) add the guest to the clinic from the laptop, pick which member brought them, and after the clinic that member's card is charged the guest's fee. Which price does the guest pay, member or non-member? Do they take a spot like anyone else?**
 *HALF ANSWERED 2026-09-28 (decision 0024): the guest always pays the non-member price, billed to the member who brings them, through an "Invite a friend" button that shares the app or asks her to add the friend by name. Flow in `docs/archive/guests.md`; the sentence telling the member they will be charged is question 93.*
 *ANSWERED 2026-10-12 (decision 0040, questions 93 and 95): guests are parked, "Until this becomes an issue, none of the above"; a guest gets the app like anyone. Her sentence for the member (93) is kept in `docs/copy.md` for when guests come back (roadmap, Parked).*
+*SUPERSEDED 2026-11-07 (question 144, decision 0052): a guest is a first and last name Tara adds to one clinic; the app never charges anyone for them and she collects payment herself.*
 
 **73. The board's 10% (was 58, 67, 68). The report shows 10% of what players actually paid by card that month, late-cancel and no-show fees included, before Stripe's fee, and a refund comes off the month of the clinic. Right?**
 *Default: as stated, which is what is built. Status: answered 2026-10-12: "Correct" (decision 0040).*
@@ -489,10 +491,10 @@ Tara, 2026-09-29: *"Sorry I pay Foxcroft 10% of revenue. But asking I pay them 8
 
 ## T. Half a clinic (added 2026-10-03)
 
-Tara, 2026-10-03: *"sometimes maybe three times a year we do a clinic and we only get in half of the clinic. I want to still be able to charge half. Is there a way to implement this it's not incredibly necessary but sort of."* Written down, not built (Alex, 2026-10-02: player-facing work first).
+Tara, 2026-10-03: *"sometimes maybe three times a year we do a clinic and we only get in half of the clinic. I want to still be able to charge half. Is there a way to implement this it's not incredibly necessary but sort of."* Written down, not built (Alex, 2026-10-02: player-facing work first). Built 2026-11-07 (decision 0053).
 
 **102. When a clinic is cut short, is it half for everyone in it, or do you pick a price per person?**
-*ANSWERED 2026-10-04 (Tara, via Alex: "yes"): one "Half clinic" switch on the clinic after it ends; every Charge button on it then reads half ($9 instead of $18). Not built yet (roadmap).*
+*ANSWERED 2026-10-04 (Tara, via Alex: "yes"): one "Half clinic" switch on the clinic after it ends; every Charge button on it then reads half ($9 instead of $18). Built 2026-11-07 as "Charge half (rain)" (decision 0053; a no-show and a late cancel still pay full, per 103).*
 
 **103. On a half clinic, does a no-show or a late cancel still pay the full fee, or half too?**
 *ANSWERED 2026-10-04, in the same "yes": a no-show and a late cancel still pay the full fee.*
@@ -547,7 +549,7 @@ answer we would pick, so "yes" is enough.
 *Default: yes, the same as any late cancel. Status: open, asked 2026-10-12.*
 
 **115. You change someone between member and non-member after they signed up for a clinic. Do they keep the price they signed up at?**
-*Default: yes, the price they signed up at. Status: open, asked 2026-10-12.*
+*Default: yes, the price they signed up at. Status: ANSWERED 2026-11-11 by her report ("is a member and getting charged nonmember prices"): a membership change moves every registration on a clinic not yet over and not charged to the new price, both ways; an ended clinic keeps its price (decision 0055).*
 
 **116. Stripe shows Foxcroft's club address as FXE's support address on card statements and receipts. Is that all right?**
 *Default: yes. Status: open, asked 2026-10-12.*
@@ -561,13 +563,13 @@ Her email of 2026-10-15 settles most of it; these are the gaps, each with
 what is built until she answers.
 
 **118. For clinics that are not a 105, when you pick someone from the Waitlist, do they also get the 1-hour offer to accept, or are they just in?**
-*Default: the same 1-hour offer as a 105. Status: open, asked 2026-10-16.*
+*Default: the same 1-hour offer as a 105. Status: ANSWERED 2026-11-04 (decision 0047): before clinic day, every clinic, the player is moved straight in; on clinic day it is an invitation they accept. Whether that invitation runs out is question 141.*
 
 **119. If you offer a spot less than an hour before the clinic starts, should the offer end at the clinic's start time?**
-*Default: yes, it ends at the start. Status: open, asked 2026-10-16.*
+*Default: yes, it ends at the start. Status: folded into question 141 (2026-11-05): no invitation expires today (hard rule 2).*
 
 **120. Does the 3.0+ approval apply to anyone rated under 3.0 (2.0 as well as 2.5)?**
-*Default: yes, anyone under 3.0. Status: open, asked 2026-10-16.*
+*Default: yes, anyone under 3.0. Status: open, asked 2026-10-16. Built as the default (decision 0048: any player rated below a clinic's level asks; 0049 removes the minimum on beginner clinics).*
 
 **121. Which clinics need approval: every clinic with "3.0+" in its name (Ladies 3.0+, Men's 3.0+, and a Coed 3.0+ if you ever make one)?**
 *Default: yes, any clinic named "3.0+", approved per category (Ladies, Men's, Coed separately). Status: open, asked 2026-10-16. Built 2026-11-05 (decision 0048) per LEVEL instead, any clinic with a level in its name (4.0 too, her text of 2026-11-04); question 135.*
@@ -582,7 +584,7 @@ what is built until she answers.
 *Default: yes, every place it shows. Status: answered 2026-10-30 by text: "making sure it says waitlist not pool - for me and others ... Players are still seeing player pool", built on the phone, the members' site, the laptop and the two notification sentences the server writes (decision 0041). Notifications already sent keep their old words.*
 
 **125. When an offer expires or is declined, does that person go back on the Waitlist (keeping their original sign-up time) or off it?**
-*Default: back on the Waitlist with their original time, so you can offer again. Status: open, asked 2026-10-16.*
+*Default: back on the Waitlist with their original time, so you can offer again. Status: ANSWERED in part 2026-11-09 (decision 0054 item 7): a same-day decline is removed, not put back on the Waitlist; an invitation to someone who never asked ends on decline (decision 0051). Expiry: nothing expires today (question 141).*
 
 ## Z. Clinics by gender (added 2026-10-30, decision 0044)
 
@@ -616,7 +618,7 @@ waitlist"*. Both cannot hold once a 105 is past its first 24 hours.
 *Default: what the app does today and your email said, the Waitlist after the first 24 hours. If your text meant every member at any time, say so and members go straight in while there is room. Status: ANSWERED 2026-10-31 (relayed by John): "members are never on the waitlist they're in automatically". In while there is room, at any time, every clinic (decision 0045). RE-ANSWERED 2026-11-06 by text: "members signing up after Friday noon should be on waitlist like rest of nonmembers. Automatically in between Thur 8am-Friday noon." Decision 0050.*
 
 **132. A member signs up when the clinic is already full (30 of 30). Waitlist, or in anyway over the cap?**
-*Default: Waitlist; the cap holds for everyone and only you can put someone over it. Status: open, asked 2026-10-30; still open after decision 0045, which built the default.*
+*Default: Waitlist; the cap holds for everyone and only you can put someone over it. Status: open, asked 2026-10-30; since decision 0050 it applies only inside the member window. Her 2026-11-09 item 11 (decision 0054), "prevent … accepting people if we've reached our cap", supports the default; confirm with her or close as answered.*
 
 ## AB. The "?" page on a 105 (added 2026-10-30)
 
@@ -635,7 +637,7 @@ Her ask, relayed by John on 2026-11-01: *"she wants to switch it to friday
 noon"*. Built: everyone else now opens Friday at 12:00 PM instead of 8:00 AM.
 
 **134. Members still open Thursday at 8:00 AM, so they now get 28 hours to themselves instead of 24. Right?**
-*Default: yes; you only asked about non-members. Status: open, asked 2026-11-01.*
+*Default: yes; you only asked about non-members. Status: ANSWERED 2026-11-06 by text: "Automatically in between Thur 8am-Friday noon" (decision 0050). Members open Thursday 8:00 AM.*
 
 ## AD. Asking to play above your level (added 2026-11-05, decision 0048)
 
@@ -655,7 +657,7 @@ the parts left open.
 **138. Players can no longer change their own rating once it is set (otherwise a 2.5 could type 3.0 and skip your approval). You change it from the Players tab on the laptop. OK?**
 *Default: yes. Status: open, asked 2026-11-05.*
 
-## AC. Level approval on beginner clinics (added 2026-11-05)
+## AE. Level approval on beginner clinics (added 2026-11-05)
 
 Decision 0048 takes the number in a clinic's name as its minimum. Her ask of
 2026-11-04 named only 2.5 for 3.0+ and 3.5 for 4.0.
@@ -666,14 +668,14 @@ Decision 0048 takes the number in a clinic's name as its minimum. Her ask of
 **140. "Ladies 2.5+": does a player rated 2.0 need your OK?**
 *Default: yes, the same as a 2.5 for a 3.0+. Status: ANSWERED 2026-11-05: "Yes, that is correct" (a 2.0 asks, decision 0049).*
 
-## AE. Beginner clinics and stronger players (added 2026-11-05)
+## AF. Beginner clinics and stronger players (added 2026-11-05)
 
 Her text of 2026-11-05 (decision 0049): *"Beginner clinics can be open to anyone up to a 3.0, I guess"*. The app no longer keeps anyone lower out; nothing keeps anyone higher out either.
 
 **142. A player rated 3.5 or higher signs up for a beginner clinic. Should the app refuse them, or let them in and leave it to Tara to remove them?**
 *Default: let them in; Tara can remove anyone from the roster. Status: open, asked 2026-11-05.*
 
-## AD. Offers now that people move straight in (added 2026-11-05)
+## AG. Offers now that people move straight in (added 2026-11-05)
 
 Her text of 2026-11-04 (decision 0047): a Waitlist player moves straight to
 You're In! unless it is the same day, when they must accept. Her 10-15 email
@@ -683,7 +685,7 @@ for that hour to apply to.
 **141. Someone you invite on the day of the clinic has to accept. Should that invitation still run out after 1 hour, or stay open until you cancel it or the clinic starts?**
 *Default: stays open, as the app does today; you can cancel it and pick someone else. Status: open, asked 2026-11-05.*
 
-## AF. Her "Next update" list, the two that wait (added 2026-11-07)
+## AH. Her "Next update" list, the two that wait (added 2026-11-07)
 
 Her notes of 2026-11-06 (decision 0051). Items 1, 2, 5 and 6 are built; these
 two need her rules first.
@@ -695,6 +697,166 @@ Item 3: "Capabilities of charging 1/2 for a clinic in case it rains halfway thro
 **144. Adding someone who is not in the app: what do you need on the roster?**
 Item 4: "Allow me capabilities of adding someone that is not in the app. I'll take care of collecting payment from them."
 *Default: a first and last name only, shown on the roster and the court sheet as a guest; they get no messages and are never charged by the app. Status: ANSWERED 2026-11-07: "I just want the capability of inputting their name first and last. And then I would just take care of the payment" (decision 0052).*
+
+## AI. Juniors and summer camp (added 2026-11-14)
+
+From her document of 2026-11-07 (`docs/juniors/spec-2026-11-07.md`): 146 to 151
+are the decisions on its last page, and 145 and 152 to 155 are ours. The plan
+that depends on them is `docs/juniors/plan.md`. Phase 1 (children, programs,
+Elite approvals) needs only 145 and starts without the rest.
+
+**145. The waiver a parent signs for each child: what is the exact text?**
+Spec 01: "Require a parent-signed waiver for each child". The adult waiver came from the club's form (question 45); in September she sent the tennis camp (parent/guardian) form.
+*Default: that parent/guardian form, word for word, signed once per child per year like the adult one. Status: answered 2026-11-17: "Yes" (decision 0060).*
+
+**146. School year: are weekdays bought separately (Monday and Wednesday as two purchases), or together as one package?**
+Her first open decision. It sets what "Register for Session" buys and what the cap counts.
+*Default: none. This blocks school-year sessions (phase 2). Status: answered 2026-11-17: "They can sign up for Monday and or Wednesday". Each weekday is its own purchase at its own price, for example Orange Dot $160 for Tuesdays, $140 for Thursdays, $300 for both (decision 0060).*
+
+**147. School year: is there a sibling discount, and how much?**
+Her second open decision. Summer is $5 off each extra sibling per day.
+*Default: no school-year sibling discount until she says otherwise. Status: answered 2026-11-17: "None" (decision 0060).*
+
+**148. Summer rainouts: what is charged for a canceled day, and for a morning that ends early?**
+Her third open decision.
+*Default: a canceled day is not charged; a day that ends early is charged in full unless she lowers it on her day screen (she can always charge less). Status: answered 2026-11-17: "We don't cancel for rain". She sets the price herself when a child is picked up early (decision 0060).*
+
+**149. A full camp day, then a spot opens: how does a waiting request become a booking?**
+Her fourth open decision: "avoid silently confirming a last-minute billable place".
+*Default: she offers the spot, the parent gets a notification and must tap Accept before it counts or can be charged, as invitations work for adults today. Status: answered 2026-11-17: "Yes" (decision 0060).*
+
+**150. Siblings: which child is "first" when programs cost different amounts, and how does a price she typed combine with the $5?**
+Her fifth open decision.
+*Default: the most expensive child pays full and each other child gets $5 off; a price she typed is final and gets no automatic discount. Status: answered 2026-11-17: only for regular campers; the most expensive child pays full, the second gets $5 off. Elite: question 168 (decision 0060).*
+
+**151. Two parents on one child: who can book, change and cancel, and whose card pays?**
+Her sixth open decision.
+*Default: either parent can book and cancel; each booking is paid by the card of the parent who made it, shown on the booking. Status: answered 2026-11-17: "Yes either" (decision 0060).*
+
+**152. When does the spring school-year session start, and when should registration open?**
+Sets the real deadline for phases 1 to 3 (John's January 1 is the target).
+*Default: none. We need the dates. Status: answered 2026-11-17: the winter session comes first. It starts 2027-01-04, sign-ups open 2026-12-15, end date not set: question 166 (decision 0060).*
+
+**153. The five programs: names, descriptions, age guidance, days, times, prices (member and non-member, session and drop-in), and caps for spring.**
+Her seventh open decision, the data itself. She enters it on the laptop once phase 1 is built; we need the first season's numbers to test with.
+*Default: she types them in herself when the screen is ready. Status: she sends them on 2026-11-18 (2026-11-17 text).*
+
+**154. When does summer camp registration open?**
+Sets the target for phase 4.
+*Default: none. We need the date. Status: answered 2026-11-17: "Let's say march 1 for summer for now" (decision 0060).*
+
+**155. Treats: the price of one treat, and is it the same for every program?**
+Spec 04 shows the treat price when a parent gives permission.
+*Default: one price for every program, set by her on the laptop. Status: answered 2026-11-17: "$3/treat" (decision 0060).*
+
+## AJ. Winter juniors (added 2026-11-17, decision 0060)
+
+From her answers to 145 to 155.
+
+**166. Winter session: when is the last class, and which days are off (for example Martin Luther King Day or February break)?**
+*Default: none. Status: answered 2026-12-10 by John: not needed. Tara sets each session's first and last class and its days off herself on the laptop (decision 0063), and the winter sessions are published (hosted, read 2026-12-10).*
+
+**167. Does each weekday have its own cap? For example, can Tuesdays be full while Thursdays still have room?**
+*Default: yes. Each weekday has its own cap, and a child on both days counts once on each. Status: answered 2026-11-30 by John: yes, for example Red Dot takes 20 on Mondays and 20 on Wednesdays; you type each day's number (decision 0063).*
+
+**168. Siblings in summer: if one child is a regular camper and the other is in Elite on the same day, does anyone get $5 off?**
+*Default: no. The $5 applies only between two or more regular campers on the same day; Elite days are full price.*
+
+**169. Junior Elite and Elite: if you decline a child, may the parent ask again later?**
+*Default: no. The parent sees it was declined and cannot ask again; you can still approve the child yourself at any time (decision 0061).*
+
+**170. Should you get a notification when a parent asks for Junior Elite or Elite approval, and the parent one when you answer?**
+*Default: no notification for now; requests show in your Action Needed list on the laptop. The wording would come to John to sign off (decision 0061).*
+
+## AL. Winter sign-ups and drop-ins (added 2026-11-30, decision 0063)
+
+What we chose while building winter sign-ups and drop-ins, so you can say
+"yes" or change it. John decided the big parts on 2026-11-30: you charge
+each sign-up yourself, a full day means drop-ins you approve, and Elite runs
+day by day like the adult clinics. Elite, the six group names and when a
+session is charged are questions 173 to 175 (from the 2026-11-30 call).
+
+**176. Drop-ins: when can parents start asking for them? Members and non-members get the same access.**
+*Default: from the non-member opening time you set for that day's session, for everyone. Status: answered 2026-12-01: "Drop ins anytime (we need to make it clear that drop ins are only when there is space. Like adults, I don't want juniors or their parents to see how many we are taking / capping at." Any time once the session is published (decision 0063, Tara's answers; 20261203000004).*
+
+**177. If you decline a drop-in date, may the parent ask for that same date again?**
+*Default: no. They can ask for other dates. Status: open.*
+
+**178. A child has drop-ins booked on, say, Mondays, then the parent signs them up for all the Mondays. What happens to the drop-ins?**
+*Default: the drop-ins still to come are canceled, since the sign-up covers them; a drop-in already played is still charged. Status: open.*
+
+**179. "Can't Attend": until when can a parent tell you, and can they take it back?**
+*Default: until the class starts, and it cannot be taken back. It never changes the price. Status: open.*
+
+**180. Joining late: until when can a parent sign up for a session, and what do they pay?**
+*Default: until the last class starts, at the full price; you lower it for that child if you want (for example after the first two weeks). Status: answered 2026-12-01: "Yes they can. I will Prorate and “set price”". The default, as built (decision 0063, Tara's answers).*
+
+**181. A parent who does not play has no player profile of their own. Should their children get member prices if the family are FXE members?**
+*Default: no. Member prices go to children whose parent's own profile is marked member, so such a parent would need you to set them up as a member player. Status: answered 2026-12-09: "Yes kids under members get member pricing" (decision 0069). Already so: every account has its own profile with the membership question, and a parent who does not play answers it too (decision 0067).*
+
+**182. Members mark themselves member when they sign up, and you correct it on their profile. That choice now also sets their children's prices. Fine?**
+*Default: yes, as today; your correction moves the children's unpaid sign-ups to the right price. Status: answered 2026-12-01: "Yes" (decision 0063, Tara's answers).*
+
+**183. Must a parent have a card saved to sign up for a whole session, as for a drop-in?**
+*Default: yes, since you charge that card. Status: answered 2026-12-01: "Correct" (decision 0063, Tara's answers).*
+
+**184. Elite days work like the adult clinics. That means after Friday noon every child goes on the Waitlist, members' children too, and a non-member's child is never in automatically, only when you move them in. Is that what you want for Elite?**
+*Default: yes, exactly as the adults. Status: open.*
+
+**185. Juniors money and Foxcroft's share: should the board report include winter sessions and drop-ins?**
+*Default: no, juniors stay out of that report until you say. Status: answered 2026-12-01: "Junior shows. Is it easy to NOT show drop ins tho on the report?" Session fees count, dated by the session's first class; drop-in fees stay off (decision 0063, Tara's answers; 20261203000004).*
+
+**186. Notifications for juniors: what should a parent get when a sign-up goes through, and when you approve or decline a drop-in? Your words, as for the adult ones.**
+*Default: no notification until you send the wording; the parent sees the status in the app. Status: answered 2026-12-01 for an approved drop-in: "We have space today at 4pm! See you then", with the class's own day and time filled in (the filled-in forms approved by John 2026-12-01). Nothing on a decline or a sign-up: she gave no words (decision 0063, Tara's answers; 20261203000004). The other two in the words John approved 2026-12-10 ("what you have sound good"): a sign-up, "Quinn is in Red Dot, Mondays at 4:00 PM, starting Jan 4."; a decline, "Quinn's drop-in on Mon Jan 11 wasn't approved." (20261210000006).*
+
+**187. A drop-in's price: if you change a session's drop-in price after a parent has asked but before you approve, which price?**
+*Default: the price the parent saw when they asked. You can still change one child's price yourself. Status: open.*
+
+## AM. A player's place on the Waitlist (added 2026-12-03, decision 0064)
+
+**188. When someone joins a Waitlist they'll see "You're #7 on the Waitlist", so they know 6 people are ahead of them. That also tells them how long the Waitlist is, and someone could join and leave just to look. Is that OK?**
+*Default: yes, show the exact place. Status: answered 2026-12-03 (relayed by John): "yes thats okay". As built (decision 0064; `newest_joiners_place_is_the_length` in `tests/sql/waitlist_position.sql`).*
+
+**189. If you put someone back on the Waitlist (say they declined), they keep the spot they first joined in, so everyone who joined after them moves back one. Is that right?**
+*Default: yes, the order they first joined. Status: answered 2026-12-03 (relayed by John): "old spot". As built (decision 0064; `put_back_keeps_old_place` in `tests/sql/waitlist_position.sql`).*
+
+## AO. Juniors programs by age (added 2026-12-07, decision 0065)
+
+**190. A child sees only the programs that fit their age. Which day counts: the day they sign up, or the first class of the session? (A child turning 3 on January 2 could not sign up in December for January's Red Dot if it is the sign-up day.)**
+*Default: the day they sign up, and you can always add any child yourself. Status: answered 2026-12-07 by John: "sign up counts". As built (decision 0065; `g1k_today_is_new_york` in `tests/sql/junior_ages.sql`).*
+
+**191. A parent who does not play: should they still sign the adult waiver before using the app?**
+*Default: no; they sign each child's waiver, and the adult one when they register for a clinic themselves (the app already refuses an unsigned adult's registration). Status: answered 2026-12-09: "They do not need to sign adult waiver unless they play" (decision 0069). The waiver no longer comes before the app for a parent who does not play; registering for a clinic themselves asks for it.*
+
+**192. Elite days: if you change an Elite day's length, should its price stay what you set? (For adults the price follows the length: 60 minutes $18/$23, 90 minutes $22/$28.)**
+*Default: yes, it stays what you typed; you change it with Change price. Built that way 2026-12-09 (launch checklist J8, `20261209000001`) so a length change never quietly charges the adult price. Status: answered 2026-12-09: "Allow me to set price for elite" (decision 0069). Built that way.*
+
+**193. A parent who doesn't play hasn't signed the adult waiver. If you put them in a clinic yourself (Move In, or approving their late request), should the app stop you until they sign, or let you and remind them?**
+*Default: let you, as with a full clinic: you are warned, never blocked, and they are asked to sign the next time they open the app. Status: answered 2026-12-10 by John: "let you", the default (decision 0069).*
+
+**194. Walk-ins: when a pro adds a child who is already in the app, it shows up for you as a drop-in at the drop-in price and you charge it like any drop-in. A child not in the app goes on your Action Needed until the parent signs up; you then link it to the child and it becomes a drop-in. OK?**
+*Default: yes. Status: answered 2026-12-10 by John: "yes", the default.*
+
+**195. If you decline a child's drop-in for a day and they show up anyway, should a pro be able to add them as a walk-in, or should that stay your call?**
+*Default: your call; a pro is told "Tara declined this child's drop-in today." and you can still add them yourself (20261210000005, the sql-auditor's finding). Status: open, added 2026-12-10.*
+
+## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
+
+**171. Christmas week: registration for the week of Sunday 12-27 would open Thursday 12-24 at 8:00 AM (members) and Friday 12-25 at noon (everyone else). Keep those, or move them?**
+*Default: keep them; you can change any clinic's open times on the clinic form. Status: open.*
+
+**172. Your pros on a clinic's roster show as owing a fee after it. Do pros ever pay for a clinic?**
+*Default: no, pros never pay; we would then take them off the list of fees to charge (today the app still lists a pro on a roster as owing, backlog). Status: open, first asked 2026-10-21.*
+
+## AN. Juniors, from the 2026-11-30 call
+
+Two places where the call differs from her 2026-11-07 document. Elite on the call (weekly, cap 12, like the adults) is question 184.
+
+**173. Programs: the call named six (Red Dot, Orange Dot, Green Dot, Junior Elite, Elite, Yellow Ball Recreational) and said you will rename them. Your document has five, without Green Dot. Which names should parents see?**
+*Default: the five from your document until you send the new names. Status: open.*
+
+**174. A full session: is the card charged the moment a parent registers, or when you tap Charge, as with clinics today? On the call you said "I charge their card".**
+*Default: when the parent registers, as your document says ("charge the full session amount upon confirmed registration"). Status: answered 2026-12-09: "Let me charge it. So no not automatically" (decision 0069). As built since decision 0063: her tap charges.*
 
 ### How 52 to 57 are being sent
 

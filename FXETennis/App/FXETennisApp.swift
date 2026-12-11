@@ -78,13 +78,18 @@ struct RootView: View {
                 // a server error). Not the sign-up form: that is for "no row".
                 LoadFailedView().lightStatusBar()
             case .signedIn:
-                // The waiver comes before the app, as its own screen, not a
-                // sheet over Home (Alex, 2026-09-29: "it should be there
-                // before you EVEN SEE the home screen"). Admins are exempt.
-                // Unknown (nil, a check that failed) still opens the app:
-                // register_for_clinic refuses an unsigned player anyway, and
-                // its refusal brings this screen back (SessionStore.reopen).
-                if session.waiverAccepted == false && !session.skipsPlayerSteps {
+                // An app below app_settings.min_app_version is replaced
+                // whole (20261130000005); raised only for a release players
+                // must have. Before the waiver: nothing else should run.
+                if session.updateRequired {
+                    UpdateRequiredView()
+                } else if session.waiverWallDue {
+                    // The waiver comes before the app, as its own screen, not a
+                    // sheet over Home (Alex, 2026-09-29: "it should be there
+                    // before you EVEN SEE the home screen"). Admins are exempt.
+                    // Unknown (nil, a check that failed) still opens the app:
+                    // register_for_clinic refuses an unsigned player anyway, and
+                    // its refusal brings this screen back (SessionStore.reopen).
                     WaiverView()
                 } else if session.genderNeeded {
                     // Decision 0044: asked once of anyone who has not

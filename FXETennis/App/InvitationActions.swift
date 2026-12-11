@@ -120,6 +120,11 @@ enum InvitationActions {
     /// or no token (PostgREST's JWT errors).
     private static let refusedLogin: Set<String> = ["PGRST301", "PGRST302", "PGRST303"]
 
+    /// respond_to_invitation's refusals that move nothing and leave the
+    /// invitation open: no card, a declined card, no waiver (decision 0040;
+    /// waiver_required and junior_waiver_required since 20261210000002).
+    private static let stillOpen: Set<String> = ["card_required", "card_declined", "waiver_required", "junior_waiver_required"]
+
     static func plan(after attempt: InvitationAttempt) -> InvitationActionPlan {
         switch attempt {
         case .answered:
@@ -146,8 +151,12 @@ enum InvitationActions {
                 // row stays unread and the line says to try again.
                 return InvitationActionPlan(markRead: false, notice: outcome.notice)
             case .other:
-                // The server answered and refused: the invitation changed.
-                return InvitationActionPlan(markRead: true, notice: outcome.notice)
+                // The server answered and refused. The invitation changed, so
+                // the row is read; but a refusal about the player's own card
+                // or waiver leaves it open for them to come back to (John,
+                // 2026-12-10, "keep unread"), as a lost signal does.
+                let mine = (error as? PostgrestError).map { stillOpen.contains($0.message) } ?? false
+                return InvitationActionPlan(markRead: !mine, notice: outcome.notice)
             }
         }
     }
@@ -195,11 +204,14 @@ enum InvitationActions {
         content.sound = .default
         var info: [String: String] = [:]
         if let id = tap.notificationId { info["notification_id"] = id.uuidString.lowercased() }
+        if let type = tap.type { info["type"] = type }
         switch tap.target {
         case .registration(let id)?:
             info["entity_type"] = "registration"; info["entity_id"] = id.uuidString.lowercased()
         case .clinic(let id)?:
             info["entity_type"] = "clinic"; info["entity_id"] = id.uuidString.lowercased()
+        case .player(let id)?:
+            info["entity_type"] = "player"; info["entity_id"] = id.uuidString.lowercased()
         case nil:
             break
         }

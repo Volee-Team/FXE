@@ -18,8 +18,9 @@
 --                           spot already taken stays
 --   Tara places by hand     never gated (decision 4)
 --   who reads what          the player their own rows, Tara everyone's
---   the rating              the player cannot change it once set (that would
---                           walk round the gate); Tara can
+--   the rating              the player changes their own (Tara, 2026-12-03,
+--                           20261204000001: "players can change their
+--                           rating"); Tara can too
 --
 -- Priya is 3.0 in the seed; this probe makes her 2.5 inside the transaction.
 -- Expected values are written from the rule, by hand.
@@ -236,17 +237,23 @@ begin
   perform set_config('role', 'postgres', true);
   insert into _probe_result values ('tara_places_anyone', 'placed', err);
 
-  -- ------------------------------ 7. the rating is Tara's once it is set
+  -- ------------------------------ 7. the player sets their own rating
+  -- Tara, 2026-12-03: "players can change their rating" (20261204000001).
+  -- From 20261105000002 to then, a change was put back by a trigger.
   perform set_config('request.jwt.claims', json_build_object('sub', PRIYA)::text, true);
   perform set_config('role', 'authenticated', true);
-  -- Since 20261106000004 the change is quietly dropped, not refused: the 1.0.1
-  -- app lets a player edit the rating, and a refusal lost the whole save
-  -- behind "Check your connection" (13 refusals on hosted, 11-06).
   begin
     update public.players set adult_rating = 3.0, last_name = 'Probe Kept' where id = PRIYA_P; err := 'saved';
   exception when others then err := sqlerrm; end;
-  insert into _probe_result values ('player_cannot_raise_her_own_rating', 'saved 2.5',
+  insert into _probe_result values ('player_changes_her_own_rating', 'saved 3.0',
     err || ' ' || (select adult_rating::text from public.players where id = PRIYA_P));
+  -- Only her own: Maria's row is not hers to rate.
+  update public.players set adult_rating = 4.5 where id = 'a0000000-0000-0000-0000-000000000001';
+  perform set_config('role', 'postgres', true);
+  insert into _probe_result values ('not_someone_elses_rating', '3.5',
+    (select adult_rating::text from public.players where id = 'a0000000-0000-0000-0000-000000000001'));
+  perform set_config('role', 'authenticated', true);
+  update public.players set adult_rating = 2.5 where id = PRIYA_P;
   insert into _probe_result values ('the_rest_of_that_save_lands', 'Probe Kept',
     (select last_name from public.players where id = PRIYA_P));
   -- The 1.0.x app sends the rating unchanged with every Edit details save.

@@ -117,9 +117,20 @@ struct MyRegistration: Codable, Identifiable, Sendable {
     /// Her private note to Tara (decision 0039). Only she and Tara read it;
     /// a var with a default so a row from before the column still decodes.
     var playerNote: String? = nil
+    /// Her own place on the Waitlist, in the order it was joined (decision
+    /// 0064, 20261204000002); nil off the Waitlist or from an older server.
+    var waitlistPosition: Int? = nil
+
+    /// "You're #2 on the Waitlist", the members' site's words (decision
+    /// 0064); nothing unless she is on the Waitlist with a place.
+    var waitlistLine: String? {
+        guard status == .pool, let place = waitlistPosition else { return nil }
+        return "You're #\(place) on the Waitlist"
+    }
 
     enum CodingKeys: String, CodingKey {
         case id, status, paid
+        case waitlistPosition = "waitlist_position"
         case clinicId = "clinic_id"
         case playerId = "player_id"
         case lateCancel = "late_cancel"

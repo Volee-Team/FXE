@@ -120,6 +120,7 @@ declare
   r_maria_tomorrow uuid; r_ken_yesterday uuid; r_dana_draft uuid; r_rob_canceled uuid;
   r_theo_pool uuid; r_dana_soon uuid;
   f record; v text; n int; n_fns int := 0; n_views int := 0;
+  v_kid uuid; c_jr105 uuid; r_kid uuid;
 begin
   -- ------------------------------------------------------------ r0, the seed
   -- What the seed committed, read as the owner: this row can fail without
@@ -247,11 +248,16 @@ begin
     from unnest((select p.proargnames from pg_proc p where p.oid = 'public.pro_today()'::regprocedure))
          with ordinality as a(n, i);
   insert into _probe_result values ('r2_pro_today_columns_exactly',
-    'clinic_id,clinic_name,starts_at,ends_at,registration_id,first_name,last_name,court_number,no_show,late_cancel', v);
+    'clinic_id,clinic_name,starts_at,ends_at,registration_id,first_name,last_name,court_number,no_show,late_cancel,adult_rating,is_member', v);
   -- The same list read the other way: nothing named like a hidden fact.
+  -- The rating is allowed by name since decision 0066 (Tara, 2026-12-07: "allow
+  -- pros to see usta ratings on everyone"), and member status since 2026-12-10
+  -- (her "Pros should see if players are members or nonmembers"); the exact
+  -- list above still pins each to its one column.
   select coalesce(string_agg(a.n, ','), '') into v
     from unnest((select p.proargnames from pg_proc p where p.oid = 'public.pro_today()'::regprocedure)) a(n)
-   where a.n ~ '(price|paid|charge|cent|card|stripe|note|phone|email|member|pool|capacity|rating|level|location|address|source|courtesy)';
+   where a.n not in ('adult_rating', 'is_member')
+     and a.n ~ '(price|paid|charge|cent|card|stripe|note|phone|email|member|pool|capacity|rating|level|location|address|source|courtesy)';
   insert into _probe_result values ('r2_pro_today_names_no_hidden_fact', '', v);
 
   perform pg_temp.act_as(CASEY);
@@ -392,9 +398,9 @@ begin
   -- is a hole or a guard in the wrong place, and both are worth a red row.
   -- Keyed on is_admin() as well as require_admin(), so an admin function
   -- rewritten as "if not (is_admin() or is_pro())" stays in the list and
-  -- goes red, instead of quietly leaving it. The exceptions are the five a
+  -- goes red, instead of quietly leaving it. The exceptions are the functions a
   -- member may call that merely have an admin branch; each has its own
-  -- outcome check below, and a sixth added later turns this red until it is
+  -- outcome check below, and one added later turns this red until it is
   -- named here (the same forcing function as grants_are_explicit's list).
   for f in
     select p.oid, p.proname,
@@ -412,7 +418,19 @@ begin
                              -- A pro writes the 105 rounds in their week, and
                              -- reads who can be picked (decision 0056);
                              -- pro_rounds.sql checks both ways.
-                             'admin_set_round_court', 'clinic_round_people')
+                             'admin_set_round_court', 'clinic_round_people',
+                             -- A parent reads their own child's waiver status,
+                             -- Tara any child's (decision 0061);
+                             -- juniors_family.sql checks the pro, a member and Tara.
+                             'child_waiver_status',
+                             -- Who reads a clinic photo: Tara, or whoever sees
+                             -- the message on their board (20261202000001);
+                             -- clinic_photos.sql checks the pro sees none.
+                             'can_read_clinic_photo',
+                             -- A pro or Tara adds a walk-in and searches the
+                             -- children (20261210000005); junior_walkins.sql
+                             -- checks a parent is refused both.
+                             'pro_add_walkin', 'pro_walkin_children')
        and has_function_privilege('authenticated', p.oid, 'EXECUTE')
      order by p.proname
   loop
@@ -478,9 +496,27 @@ begin
                              'guard_account_privilege_columns',
                              -- The week and its courts (decision 0051, 20261107000002).
                              'pro_week', 'pro_assign_court',
+                             -- The juniors classes and their marks (decision 0068).
+                             'pro_junior_week', 'pro_set_junior_no_show',
                              -- Reading a 105's rounds (decision 0054), and
                              -- setting them in the week (decision 0056).
-                             'clinic_rounds', 'admin_set_round_court', 'clinic_round_people')
+                             'clinic_rounds', 'admin_set_round_court', 'clinic_round_people',
+                             -- Every pro is TOLD of Tara's clinic messages
+                             -- (20261130000004) and her cancels (20261130000007);
+                             -- a notice, no power.
+                             'send_clinic_message', 'cancel_clinic',
+                             -- The pros' board and its photos (20261202000001):
+                             -- read only, what a pro is already told of;
+                             -- clinic_photos.sql checks both ways.
+                             'pro_board_messages', 'pro_clinic_messages', 'can_read_clinic_photo',
+                             -- Walk-ins at a junior class (20261210000005):
+                             -- the pro adds one to their own class today;
+                             -- junior_walkins.sql checks both ways.
+                             'pro_add_walkin', 'pro_walkin_children',
+                             -- Every pro is TOLD of Tara's session group
+                             -- message (20261211000003); a notice, no power,
+                             -- and no client calls it.
+                             'junior_session_recipients')
     union all
     select 'policy ' || pol.tablename || '.' || pol.policyname
       from pg_policies pol
@@ -658,6 +694,71 @@ begin
   insert into _probe_result values ('r8_tara_changes_landed',
     'true|canceled:true:11111111-1111-1111-1111-111111111111', v);
 
+  -- ------------------------------- r10, a child on an Elite day
+  -- Launch checklist J10 (20261211000001): a pro sees a child rostered on a
+  -- juniors clinic as they see an adult, and can seat, court and mark them,
+  -- all five guards at once (decision 0068 kept them hidden until then).
+  -- Placed with no one signed in; the clinic is a juniors 105 today, so
+  -- rounds apply too.
+  perform pg_temp.as_owner();
+  perform set_config('request.jwt.claims', '', true);
+  insert into public.players (account_id, kind, first_name, last_name, date_of_birth)
+  values (MARIA, 'junior', 'Probekid', 'Unseenbypros', date '2016-01-01')
+  returning id into v_kid;
+  insert into public.clinics (name, audience, category, description, starts_at, ends_at,
+      member_opens_at, public_opens_at, internal_capacity, status, duration_minutes)
+  values ('Probe Juniors 105', 'juniors', 'Clinic', 'probe', now(), now() + interval '1 hour',
+          now() - interval '3 days', now() - interval '2 days', 8, 'published', 60)
+  returning id into c_jr105;
+  insert into public.registrations (clinic_id, player_id, status, source) values (c_jr105, v_kid, 'in', 'admin')
+  returning id into r_kid;
+  -- Tara seats the child on court 1 of round 1.
+  perform pg_temp.act_as(TARA);
+  perform public.admin_set_round_court(c_jr105, 1::smallint, 1::smallint, array[r_kid, null, null, null, null, null]::uuid[]);
+  perform pg_temp.act_as(CASEY);
+  select count(*) filter (where clinic_id = c_jr105)::text || '|'
+         || count(*) filter (where last_name = 'Unseenbypros')::text into v from public.pro_today();
+  insert into _probe_result values ('r10_pro_today_shows_the_child', '1|1', v);
+  select count(*) filter (where clinic_id = c_jr105)::text || '|'
+         || count(*) filter (where last_name = 'Unseenbypros')::text into v from public.pro_week();
+  insert into _probe_result values ('r10_pro_week_shows_the_child', '1|1', v);
+  select count(*) filter (where last_name = 'Unseenbypros')::text into v from public.clinic_round_people(c_jr105);
+  insert into _probe_result values ('r10_round_people_has_the_child_for_a_pro', '1', v);
+  select count(*) filter (where last_name = 'Unseenbypros' and person_id = r_kid)::text into v from public.clinic_rounds(c_jr105);
+  insert into _probe_result values ('r10_rounds_show_a_pro_the_seated_child', '1', v);
+  insert into _probe_result values ('r10_a_pro_seats_the_child', 'ok',
+    pg_temp.try(format('select public.admin_set_round_court(%L, 2::smallint, 1::smallint, array[%L::uuid, null, null, null, null, null])', c_jr105, r_kid)));
+  insert into _probe_result values ('r10_a_pro_courts_the_child', 'ok',
+    pg_temp.try(format('select public.pro_assign_court(%L, 2::smallint)', r_kid)));
+  insert into _probe_result values ('r10_a_pro_marks_the_child', 'ok',
+    pg_temp.try(format('select public.pro_set_no_show(%L, true)', r_kid)));
+  -- A late cancel stays Tara's: it takes the child off and bills the family.
+  insert into _probe_result values ('r10_a_pro_cannot_late_cancel_the_child', 'not_today',
+    pg_temp.try(format('select public.pro_mark_late_cancel(%L, null)', r_kid)));
+  -- What a pro reads of the child is what is stored, as for an adult: a
+  -- rating Tara set, and the family's member status (kept on the child by
+  -- trigger since 20261203000002).
+  perform pg_temp.as_owner();
+  update public.players set adult_rating = 3.5 where id = v_kid;
+  perform pg_temp.act_as(CASEY);
+  select string_agg(coalesce(w.adult_rating::text, 'none') || ':' || w.is_member::text, ',') into v
+    from public.pro_today() w where w.registration_id = r_kid;
+  perform pg_temp.as_owner();
+  insert into _probe_result values ('r10_child_rating_and_membership_as_stored', '3.5:' || public.family_is_member(MARIA)::text, v);
+  perform pg_temp.act_as(CASEY);
+  perform pg_temp.as_owner();
+  select (select count(*) from public.clinic_round_spots where clinic_id = c_jr105 and round_number = 2)::text
+      || '|' || (select count(*) from public.clinic_round_spots where clinic_id = c_jr105 and round_number = 1 and registration_id = r_kid)::text
+      || '|' || (select coalesce(court_number::text, 'none') || ':' || no_show from public.registrations where id = r_kid)
+    into v;
+  insert into _probe_result values ('r10_and_the_child_is_where_the_pro_put_them', '1|1|2:true', v);
+  perform pg_temp.act_as(TARA);
+  select count(*) filter (where last_name = 'Unseenbypros')::text into v from public.clinic_round_people(c_jr105);
+  insert into _probe_result values ('r10_tara_still_sees_the_child', '1', v);
+  select count(*) filter (where person_id = r_kid)::text into v from public.clinic_rounds(c_jr105);
+  insert into _probe_result values ('r10_tara_sees_both_of_the_childs_seats', '2', v);
+  perform pg_temp.as_owner();
+
   -- ------------------------------------------------ r6, a deleted pro, last
   update public.accounts set deleted_at = now() where id = CASEY;
   perform pg_temp.act_as(CASEY);
@@ -678,7 +779,8 @@ begin
                        'pro_set_no_show', 'pro_mark_late_cancel', 'admin_set_pro',
                        'registration_set_no_show', 'registration_mark_late_cancel', 'pro_clinic_locked',
                        'pro_week', 'pro_assign_court', 'clinic_rounds',
-                       'admin_set_round_court', 'clinic_round_people')
+                       'admin_set_round_court', 'clinic_round_people',
+                       'pro_junior_week', 'pro_set_junior_no_show')
      and has_function_privilege('anon', p.oid, 'EXECUTE');
   insert into _probe_result values ('r9_anon_executes_none_of_it', '', v);
   select coalesce(string_agg(p.proname, ', ' order by p.proname), '') into v
@@ -692,7 +794,8 @@ begin
    where ns.nspname = 'public'
      and p.proname in ('is_pro', 'pro_today', 'pro_set_no_show', 'pro_mark_late_cancel', 'admin_set_pro',
                        'pro_week', 'pro_assign_court', 'clinic_rounds',
-                       'admin_set_round_court', 'clinic_round_people')
+                       'admin_set_round_court', 'clinic_round_people',
+                       'pro_junior_week', 'pro_set_junior_no_show')
      and not has_function_privilege('authenticated', p.oid, 'EXECUTE');
   insert into _probe_result values ('r9_signed_in_clients_can_call_the_rpcs', '', v);
 end $$;

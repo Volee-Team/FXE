@@ -90,7 +90,7 @@ a.card { display: block; text-decoration: none; color: inherit; }
 .link.danger { color: var(--fxe-status-canceled-ink); }
 
 label.field { display: grid; gap: 4px; color: var(--fxe-text-secondary); font-size: var(--fxe-text-subheadline); }
-input[type=text], input[type=email], input[type=password], input[type=tel], textarea {
+input[type=text], input[type=email], input[type=password], input[type=tel], input[type=date], select, textarea {
   width: 100%; min-height: 52px; padding: 12px 14px; border-radius: var(--fxe-radius-md);
   border: 1px solid var(--fxe-border); background: var(--fxe-surface-raised); color: var(--fxe-text-primary); font-size: 16px;
 }
@@ -128,3 +128,18 @@ dialog .quiet { background: var(--fxe-surface-raised); color: var(--fxe-navy); b
 @keyframes spin { to { transform: rotate(360deg); } }
 .placeholder { height: 64px; border-radius: var(--fxe-radius-md); background: var(--fxe-hairline); opacity: .6; margin-bottom: 10px; }
 #stripe-element { padding: 12px 0; }
+
+/* Juniors programs (decision 0065): the name on its ball colour, the ages
+   large, the description behind Details. White or navy text at 5:1 or better
+   (red 6.5, orange 5.2, yellow with navy 10.5, green 6.3), as ProgramColor. */
+.band { display: block; border-radius: 8px; padding: 6px 12px; font-weight: 600; font-size: var(--fxe-text-headline); color: #FFFFFF; background: #0A1B3D; }
+.band.red { background: #B3261E; }
+.band.orange { background: #C2410C; }
+.band.yellow { background: #F5C542; color: #0A1B3D; }
+.band.green { background: #446A30; }
+.ages { font-family: var(--fxe-font-display, serif); font-size: var(--fxe-text-title); font-weight: 600; color: #0A1B3D; margin-top: 6px; }
+.program-details summary { cursor: pointer; list-style: none; font-weight: 700; color: #0A1B3D;
+  width: 44px; height: 44px; box-sizing: border-box; border: 2px solid #0A1B3D; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center; margin-top: 6px; }
+.program-details summary::-webkit-details-marker { display: none; }
+.program-details[open] summary { background: #0A1B3D; color: #FFFFFF; }

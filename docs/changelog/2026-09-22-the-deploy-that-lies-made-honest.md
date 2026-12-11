@@ -1,0 +1,3 @@
+# 2026-09-22 (late)
+
+**2026-09-22 (late)** — **The deploy that lies, made honest.** For the third time `vercel --prod` printed nothing and changed nothing on the first run and took on the second (2026-09-12, 09-21, today). Per the standing instruction, a mechanism: `scripts/deploy-web.sh` deploys, fetches the live `tokens.css` navy value and the tab count from the live `index.html`, and deploys once more if they do not match the working tree; it exits red if the live site still differs. The style-guide and TestFlight-feedback changes are live on the admin (fonts, tokens, the Testing tab, the Stripe link), verified by the script.
