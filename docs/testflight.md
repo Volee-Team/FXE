@@ -2,7 +2,7 @@
 
 How a build of this repo gets onto a phone. Written 2026-09-21 for John. Since 2026-11-11 the app is on Volee LLC's
 developer account (team FBJXDTHTN4, C12) and ships to the App Store; the
-latest upload is 1.1.1 build 24 (tag `v1.1.1-24`, uploaded 2026-12-08, the "I am not planning on playing myself" choice, decision 0067), meant to replace build 23 (tag `v1.1.1-23`, submitted 2026-12-07) in review; 1.1 build 22 is on the App Store since 2026-12-05. Builds 23 and 24 were archived and uploaded from the command line (`xcodebuild archive`, then `xcodebuild -exportArchive` with an ExportOptions.plist of method `app-store-connect`, destination `upload`, team FBJXDTHTN4), not in the Organizer. TestFlight for testers is
+next upload is 1.1.2 build 25 (tag `v1.1.2-25`, ready 2026-12-11: walk-ins, member status and Elite days for pros, the junior notices, Not now on the waiver, drop-in approvals on Tara's phone, Text Tara for Faster Approval; not uploaded yet). The latest upload is 1.1.1 build 24 (tag `v1.1.1-24`, uploaded 2026-12-08, the "I am not planning on playing myself" choice, decision 0067), meant to replace build 23 (tag `v1.1.1-23`, submitted 2026-12-07) in review; 1.1 build 22 is on the App Store since 2026-12-05. Builds 23 and 24 were archived and uploaded from the command line (`xcodebuild archive`, then `xcodebuild -exportArchive` with an ExportOptions.plist of method `app-store-connect`, destination `upload`, team FBJXDTHTN4), not in the Organizer. TestFlight for testers is
 C8 (LATER). Everything a build needs is on `main`; nothing lives only on
 Alex's machine. Archive the tag, not `main`, so John gets exactly the build
 that was tested whatever lands on `main` afterwards.

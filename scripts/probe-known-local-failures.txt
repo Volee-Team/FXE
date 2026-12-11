@@ -1,0 +1,13 @@
+# Red on the shared local database for reasons older than any branch
+# (drifted grants, an old seed); green in CI on a fresh one. Read by
+# scripts/probe-new-failures.sh. Add a row only with its reason.
+calendar_feed/robs_feed_is_exactly_his
+grants_are_explicit/authenticated_cannot_delete_base_tables
+grants_are_explicit/authenticated_cannot_insert_base_tables
+grants_are_explicit/authenticated_cannot_update_base_tables
+grants_are_explicit/authenticated_selects_columns_only_in_these_base_tables
+grants_are_explicit/authenticated_selects_only_these_base_tables
+grants_are_explicit/internal_helpers_not_callable_by_clients
+pricing_and_revenue/summary_expected_7200
+pro_role/r4_pro_refused_by_guard_account_privilege_columns
+pro_role/r4_pro_refused_by_guard_player_owner_column
