@@ -946,6 +946,8 @@ revealing the same summary text the page's Copy my answers produces.
 **SQL probes** in `tests/sql/`, 84 SQL probes, each printing PASS/FAIL rows,
 plus 29 shell probes that race transactions or call the API. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
+`tests/run-probes-selftest.sh` proves, without a database, that it reports a
+FAIL or ERROR row in output bigger than a pipe buffer.
 Every migration that adds a rule adds a probe that is **red first**.
 
 | Probe | Asserts |
