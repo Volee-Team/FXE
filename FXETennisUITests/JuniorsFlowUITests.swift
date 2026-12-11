@@ -256,6 +256,8 @@ final class JuniorsFlowUITests: XCTestCase {
             try? stack.delete("app_settings?key=eq.junior_waiver_version")
             try? stack.delete("junior_waiver_acceptances?account_id=eq.\(parentAccount)")
             try? stack.delete("program_approvals?requested_by=eq.\(parentAccount)")
+            // A crashed run's drop-in would hold its child (on delete restrict).
+            try? stack.delete("junior_dropins?account_id=eq.\(parentAccount)")
             try? stack.delete("players?account_id=eq.\(parentAccount)&kind=eq.junior")
             try? stack.delete("waivers?version=eq.\(fixtureVersion)")
         }

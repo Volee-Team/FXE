@@ -71,8 +71,8 @@ How this file works, so it can be trusted:
   active children, the junior waiver `junior-2026-12` published
   (`scripts/hosted-read.sh`, 2026-12-06). The double-105 rule and the level
   check are both off (`app_settings`, J3).
-- **Tests:** 85 SQL probes plus 29 shell probes, 437 unit tests, 45
-  XCUITests, 134 browser tests, 121 migrations (`scripts/check-doc-claims.sh`,
+- **Tests:** 85 SQL probes plus 30 shell probes, 438 unit tests, 45
+  XCUITests, 136 browser tests, 121 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-06). The UI suite runs on GitHub against `fxe-ci` on every
   PR that touches the app (section F).
 - **Waiting on others:** Tara: the open questions in
@@ -190,11 +190,11 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-12-06 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 85 probes plus 29 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 85 probes plus 30 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 137 checks plus the Deno error-rule tests (main CI, 2026-12-05) | real Stripe is live since 2026-10-14 (A10): 719 charges succeeded, 1 failed, 3 refunds by 2026-12-06 |
 | Push pipeline against a mock APNs | every PR | 57 checks as of 2026-09-28 | real APNs delivering since 2026-11-05 (C3) |
-| Web admin browser tests (Playwright, real sign-in) | every PR | 134 | a cold-start flake after a local reset (backlog) |
-| Swift unit tests (pure logic) | every PR | 437 | fine |
+| Web admin browser tests (Playwright, real sign-in) | every PR | 136 | a cold-start flake after a local reset (backlog) |
+| Swift unit tests (pure logic) | every PR | 438 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 271 targets (hosted watch, 2026-12-06), including a browser preflight to each function the web admin calls | only the signed-out side |
 | XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 45 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 26 and 18 (`scripts/check-ui-test-record.sh`); iOS 17 dropped 2026-10-30 |
 | Copy gate, secret scan (now Stripe keys too), migration immutability, icon gate, doc checks | every PR | – | none |

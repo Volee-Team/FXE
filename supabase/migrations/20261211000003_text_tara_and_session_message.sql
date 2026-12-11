@@ -19,8 +19,8 @@
 -- 4. admin_message_junior_session(p_session, p_body) and
 --    admin_junior_session_message_count(p_session): Tara's. Her typed body,
 --    pass-through, type 'clinic_message', one notice per account. A parent's
---    entity is one of their children on the session; a pro's is their own
---    active adult player, or none (as admin_message_everyone does).
+--    entity is one of their children on the session; a pro's is a player
+--    they own, adult first, or none (as admin_message_everyone does).
 
 -- ------------------------------------------------------------------ 1, 2
 create or replace function public.tara_text_phone()
@@ -59,10 +59,14 @@ grant execute on function public.admin_set_tara_text_phone(text) to authenticate
 
 -- ------------------------------------------------------------------ 3
 -- WHO GETS IT. A live account (deleted_at null), never the sender, once:
---   * the parent account of every sign-up with status 'in', and
---   * the account of every approved drop-in whose class date is today or
---     later in New York (one already played is not "still to come"),
+--   * the account that holds each child signed up (status 'in'), and
+--   * the account that holds each child with an approved drop-in whose class
+--     date is today or later in New York (one already played is not "still
+--     to come"),
 --   * every pro.
+-- The child's account now (players.account_id), not the booking's: a paid
+-- booking keeps the account that paid when a child moves, and the message
+-- belongs to whoever has the child (the sql-auditor, 2026-12-11).
 -- A draft or canceled session has no group: session_not_live.
 create or replace function public.junior_session_recipients(p_session uuid)
 returns table (account_id uuid, player_id uuid)
@@ -83,18 +87,21 @@ begin
   return query
     select x.account_id, (array_agg(x.player_id order by x.player_id))[1]
       from (
-        select g.account_id, g.player_id
+        select p.account_id, g.player_id
           from public.junior_session_signups g
+          join public.players p on p.id = g.player_id
          where g.session_id = p_session and g.status = 'in'
         union all
-        select d.account_id, d.player_id
+        select p.account_id, d.player_id
           from public.junior_dropins d
+          join public.players p on p.id = d.player_id
          where d.session_id = p_session and d.status = 'approved'
            and d.class_date >= public.new_york_date(now())
         union all
         select a.id, (select p.id from public.players p
-                       where p.account_id = a.id and p.kind = 'adult' and p.is_active
-                       order by p.created_at, p.id limit 1)
+                       where p.account_id = a.id
+                       order by (p.kind = 'adult') desc, p.is_active desc, p.created_at, p.id
+                       limit 1)
           from public.accounts a
          where a.role = 'pro'
       ) x
@@ -131,6 +138,9 @@ begin
     select e.account_id, e.player_id
       from public.junior_session_recipients(p_session) e
       join public.accounts a on a.id = e.account_id
+     -- Here as well as in the rule: after waiting on a deletion in flight,
+     -- Postgres re-checks only this query's own conditions on the new row.
+     where a.deleted_at is null
        for share of a
   loop
     perform public.notify_account(r.account_id, 'clinic_message', 'player', r.player_id, v_body);

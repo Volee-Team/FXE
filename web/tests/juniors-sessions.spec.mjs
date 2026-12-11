@@ -400,6 +400,26 @@ test.describe("a session's roster", () => {
     }
   });
 
+  test("Message the group on a session canceled meanwhile says so in words and tells nobody", async ({ page, request }) => {
+    const db = service(request);
+    const s = await session(db);
+    const words = "Spec canceled meanwhile.";
+    try {
+      await signInAdmin(page);
+      await juniorsTab(page);
+      await openSession(page, s);
+      await page.locator("#js-detail").getByRole("button", { name: "Message the group" }).click();
+      await db.patch(`junior_sessions?id=eq.${s.id}`, { status: "canceled", canceled_at: new Date().toISOString() });
+      await page.locator("#sm-body").fill(words);
+      await page.locator("#sessionmessage-send").click();
+      await page.locator("#sessionmessage-send").click();
+      await expect(page.locator("#sessionmessage-msg")).toHaveText("That session isn't published anymore.");
+      expect(await db.get(`notifications?body=eq.${encodeURIComponent(words)}&select=id`)).toEqual([]);
+    } finally {
+      await db.del(`notifications?body=eq.${encodeURIComponent(words)}`);
+    }
+  });
+
   test("adds a child at the family's price, sets one price, charges with her tap, and removes", async ({ page, request }) => {
     const db = service(request);
     const s = await session(db);

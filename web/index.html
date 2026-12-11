@@ -726,7 +726,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
 <dialog id="sessionmessage">
   <h3 style="margin-top:0">Message the group</h3>
   <label for="sm-body">Message</label>
-  <textarea id="sm-body" rows="5"></textarea>
+  <textarea id="sm-body" rows="5" maxlength="2000"></textarea>
   <div id="sessionmessage-recap" class="recap hide" aria-live="polite"></div>
   <div id="sessionmessage-msg"></div>
   <div class="row" style="margin-top:14px">
@@ -1813,21 +1813,24 @@ const juniors = wireJuniors(sb, { $, esc, friendly, note, reloadWeek: () => load
 const jrSessions = wireJuniorSessions(sb, { $, esc, friendly, note, money, toCents, toDollars, declineLabel, settleLedger,
   paymentsOn: () => paymentsOn, reloadWeek: () => loadClinics(),
   showJuniors: () => { showTab("juniors"); juniors.load(); } });
-// A late read never writes over what she has started typing.
-$("tara-phone").addEventListener("input", () => { $("tara-phone").dataset.typed = "1"; });
+// A read never writes over the box while she is in it, or over a save made
+// while it was on its way.
+let taraPhoneSaves = 0;
 async function loadTaraPhone() {
+  const saves = taraPhoneSaves;
   const { data, error } = await sb.rpc("tara_text_phone");
-  if (!error && $("tara-phone").dataset.typed !== "1") $("tara-phone").value = data || "";
+  if (error || saves !== taraPhoneSaves || document.activeElement === $("tara-phone")) return;
+  $("tara-phone").value = data || "";
 }
 const loadJuniorsTab = () => { juniors.load(); jrSessions.load(); loadTaraPhone(); };
 $("tara-phone-save").onclick = async () => {
   const btn = $("tara-phone-save");
   btn.disabled = true;
+  taraPhoneSaves++;
   try {
     const { data, error } = await sb.rpc("admin_set_tara_text_phone", { p_phone: $("tara-phone").value });
     if (error) throw error;
     $("tara-phone").value = data || "";
-    $("tara-phone").dataset.typed = "";
     note($("tara-phone-msg"), "Saved.", true);
   } catch (err) {
     note($("tara-phone-msg"), String(err?.message || err).includes("invalid_phone") ? "Enter a 10-digit phone number." : friendly(err));
@@ -1850,7 +1853,10 @@ $("sessionmessage-send").onclick = async () => {
   btn.disabled = true;
   try {
     if (!body) throw new Error("Write a message first.");
+    // The words read back are the words sent: changed since, read back again.
+    if (btn.dataset.recapped === "1" && body !== groupSession.recapped) unrecap("sessionmessage");
     if (btn.dataset.recapped !== "1") {
+      groupSession.recapped = body;
       const { data, error } = await sb.rpc("admin_junior_session_message_count", { p_session: groupSession.id });
       const who = `the ${groupSession.title} group`;
       recapFirst("sessionmessage", error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`, body);
@@ -1861,7 +1867,9 @@ $("sessionmessage-send").onclick = async () => {
     unrecap("sessionmessage");
     $("sessionmessage").close();
   } catch (err) {
-    note($("sessionmessage-msg"), friendly(err));
+    const m = String(err?.message || err);
+    note($("sessionmessage-msg"), m.includes("session_not_live") || m.includes("session_not_found")
+      ? "That session isn't published anymore." : friendly(err));
   }
   finally { btn.disabled = false; }
 };

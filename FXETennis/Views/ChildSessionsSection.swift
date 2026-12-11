@@ -287,7 +287,7 @@ struct ChildSessionsSection: View {
                     .accessibilityIdentifier("session.requestDropins")
                 }
                 ForEach(rows) { row in dropinRow(s, row) }
-                textTara(s, asking: rows.filter { $0.status == .requested }.map(\.date))
+                textTara(s, asking: JuniorSessionPlan.textTaraDates(rows, startTime: s.startTime, now: now))
             }
             .padding(.top, Brand.Spacing.sm)
             .accessibilityElement(children: .contain)

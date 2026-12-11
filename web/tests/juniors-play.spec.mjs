@@ -419,6 +419,33 @@ test.describe("Text Tara for Faster Approval (spec 02, John's B1 of 2026-12-11)"
   });
 });
 
+test.describe("Text Tara, a date already played", () => {
+  test("a date whose class has started is left out of the text, and alone it shows no button", async ({ page, request }) => {
+    // Spec 02: a request is open until the class starts. A session that
+    // began two weeks ago: its first class is past, the one in two weeks is not.
+    const db = service(request);
+    const kid = await child(db, DANA, "Specava");
+    const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/New_York" });
+    const s = await session(db, { first_date: addDays(today, -14) }, { dayOff: false });
+    const past = s.first_date, ahead = addDays(s.first_date, 28 - 7);
+    await db.insert("junior_dropins", { session_id: s.id, player_id: kid.id, account_id: DANA.account,
+      class_date: past, status: "requested", was_member: true, price_cents: 2500 });
+    await db.insert("app_settings", { key: "tara_text_phone", value: "7045550199" });
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    const c = card(page, s);
+    await expect(c.locator(`[data-dropin-row="${past}"]`)).toContainText("Requested");
+    await expect(c.getByRole("link", { name: "Text Tara for Faster Approval" })).toHaveCount(0);
+
+    await db.insert("junior_dropins", { session_id: s.id, player_id: kid.id, account_id: DANA.account,
+      class_date: ahead, status: "requested", was_member: true, price_cents: 2500 });
+    await page.reload();
+    const short = (iso) => dayWords(iso).replace(",", "");
+    await expect(c.getByRole("link", { name: "Text Tara for Faster Approval" })).toHaveAttribute("href",
+      "sms:+17045550199&body=" + encodeURIComponent(`Hi Tara, I asked for Specava to drop in to Red Dot on ${short(ahead)} at 4:00 PM.`));
+  });
+});
+
 test.describe("Can't Attend", () => {
   test("a signed-up child's date is reported and shown", async ({ page, request }) => {
     const db = service(request);

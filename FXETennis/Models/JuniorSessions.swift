@@ -313,6 +313,14 @@ enum JuniorSessionPlan {
     }
 
     /// The live sign-up's row: the one my_signup_id names.
+    /// The dates Text Tara asks about: still requested, and the class not
+    /// started (spec 02: a request is open until then; Tara's queue hides it
+    /// after).
+    static func textTaraDates(_ rows: [JuniorDropinRow], startTime: String, now: Date) -> [String] {
+        rows.filter { $0.status == .requested && !JuniorClock.hasStarted(date: $0.date, time: startTime, now: now) }
+            .map(\.date)
+    }
+
     static func signup(_ s: JuniorSession, bookings: [JuniorBooking]) -> JuniorBooking? {
         guard let id = s.mySignupId else { return nil }
         return bookings.first { $0.kind == .session && $0.id == id }

@@ -1418,7 +1418,9 @@ function textTaraBody(child, program, dates, startTime) {
 function textTaraHref(phone, body) {
   const d = String(phone || "").replace(/\D/g, "");
   const to = d.length === 10 ? `+1${d}` : d.length === 11 && d[0] === "1" ? `+${d}` : "";
-  return to ? `sms:${to}&body=${encodeURIComponent(body)}` : "";
+  // iPhone reads "&body=", Android "?body=" (each platform's documented form).
+  const sep = /Android/i.test(navigator.userAgent) ? "?" : "&";
+  return to ? `sms:${to}${sep}body=${encodeURIComponent(body)}` : "";
 }
 const wallTime = (hms) => {
   const [h, mi] = String(hms).split(":").map(Number);
@@ -1482,7 +1484,9 @@ function dropinsByDate(rows) {
 }
 
 function textTara(s, k, drops) {
-  const asking = drops.filter((x) => x.status === "requested").map((x) => x.class_date);
+  // Only a date whose class has not started: a request is open until then
+  // (spec 02), and Tara's queue hides it after.
+  const asking = drops.filter((x) => x.status === "requested" && !classStarted(x.class_date, s.start_time)).map((x) => x.class_date);
   const href = asking.length ? textTaraHref(taraPhone, textTaraBody(k.first_name, s.program_name, asking, s.start_time)) : "";
   return href ? `<a class="btn secondary" href="${esc(href)}" data-text-tara="${esc(s.session_id)}">Text Tara for Faster Approval</a>` : "";
 }

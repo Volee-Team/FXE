@@ -1446,4 +1446,5 @@ Decision 0066. Plain chrome, so John's standing default applies.
 | ☑ | Hi Tara, I asked for {Quinn} to drop in to {Red Dot} on {Mon Jan 11} at {4:00 PM}. | the parent's texting app, written for them | John's B1 (2026-12-11); several dates "Mon Jan 11 and Mon Jan 18", or "Mon Jan 11, Mon Jan 18 and Mon Jan 25" |
 | ☐ | Number parents text / Save / Saved. / Enter a 10-digit phone number. | Tara's laptop, Juniors, Sessions | Option 1 of two put to John; her number for Text Tara |
 | ☐ | Message the group / Message / Send / Yes, send / To the {Winter Mondays} group ({14} people): | Tara's laptop, a session's page | Option 1 of two put to John; the read-back is Message everyone's |
+| ☐ | That session isn't published anymore. | Tara's laptop, Message the group | The session was canceled while the dialog was open |
 

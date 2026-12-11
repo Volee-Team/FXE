@@ -503,4 +503,19 @@ final class JuniorSessionsTests: XCTestCase {
         XCTAssertNil(JuniorSessionCopy.textTaraURL(phone: "5550199", body: "x"), "not a US number")
         XCTAssertNil(JuniorSessionCopy.textTaraURL(phone: "27045550199", body: "x"), "eleven digits not starting 1")
     }
+
+    // Text Tara asks only about dates still requested whose class has not
+    // started: 16:00 on 2027-01-11 in Charlotte is 21:00 UTC (EST).
+    func testTextTaraLeavesOutStartedAndAnsweredDates() throws {
+        let rows = [
+            JuniorDropinRow(id: UUID(), date: "2027-01-11", status: .requested, canCancel: false),
+            JuniorDropinRow(id: UUID(), date: "2027-01-18", status: .requested, canCancel: true),
+            JuniorDropinRow(id: UUID(), date: "2027-01-25", status: .approved, canCancel: true),
+            JuniorDropinRow(id: UUID(), date: "2027-02-01", status: .declined, canCancel: false),
+        ]
+        let start = try XCTUnwrap(JuniorClock.moment("2027-01-11T21:00:00+00:00"))
+        XCTAssertEqual(JuniorSessionPlan.textTaraDates(rows, startTime: "16:00:00", now: start.addingTimeInterval(-60)),
+                       ["2027-01-11", "2027-01-18"])
+        XCTAssertEqual(JuniorSessionPlan.textTaraDates(rows, startTime: "16:00:00", now: start), ["2027-01-18"])
+    }
 }
