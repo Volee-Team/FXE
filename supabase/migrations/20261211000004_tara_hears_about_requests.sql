@@ -14,12 +14,46 @@
 -- already asked for. A drop-in call tells her once, naming its new dates.
 -- A parent's note is never in the words.
 --
--- The words are Tara's copy (hard rule 13): the defaults below, one place
--- in each function, until she answers question 196 (docs/questions-for-tara.md).
+-- At most 10 notices per parent in any 24 hours (review of PR #206): a
+-- parent could otherwise add a child, ask, remove it and repeat, or ask for
+-- a drop-in, cancel and ask again, and put their own text on Tara's lock
+-- screen without end. Past the cap the request saves exactly as before;
+-- only the notice is skipped. The cap lives in junior_request_alert_allowed.
+--
+-- Admin-facing words are ours (docs/notifications.md: she said "any
+-- sensible wording"): the defaults below, one place in each function.
+-- Question 196 (docs/questions-for-tara.md) offers her the chance to change them.
 --
 -- Each function is the previous body with only the lines marked "-- 203"
 -- added or changed: request_program_approval from 20261207000002,
 -- junior_request_dropins from 20261203000004.
+
+-- Internal: no client calls it. True while the caller's requests have told
+-- the admins fewer than v_cap times in the last 24 hours, counting program
+-- and drop-in requests about any of the caller's children, removed ones
+-- included. A call tells each admin once, so the number of calls is the most
+-- any one admin was told: counting per call this way stays right when two
+-- calls share a timestamp (one transaction) and when the admins change.
+create or replace function public.junior_request_alert_allowed()
+returns boolean
+language plpgsql stable security definer set search_path = public, pg_temp
+as $$
+declare
+  v_cap constant integer := 10;   -- notices per parent per rolling 24 hours
+  v_told integer;
+begin
+  select coalesce(max(x.n), 0) into v_told
+    from (select count(*) as n
+            from public.notifications nt
+            join public.players p on p.id = nt.entity_id
+           where p.account_id = auth.uid()
+             and nt.type in ('program_request', 'dropin_request')
+             and nt.created_at > now() - interval '24 hours'
+           group by nt.account_id) x;
+  return v_told < v_cap;
+end;
+$$;
+revoke all on function public.junior_request_alert_allowed() from public, anon, authenticated;
 
 create or replace function public.request_program_approval(p_child uuid, p_program uuid, p_note text default null)
 returns table (player_id uuid, program_id uuid, status text)
@@ -66,8 +100,8 @@ begin
    where a.status = 'requested' and excluded.request_note is not null                      -- 0066
   returning (a.xmax = 0) into v_new;                                                       -- 203
 
-  -- 203: a new request tells every admin, about the child. Tara's copy.
-  if v_new then
+  -- 203: a new request tells every admin, about the child, under the cap.
+  if v_new and public.junior_request_alert_allowed() then
     select ac.first_name || ' ' || ac.last_name || ' asked to approve '
            || p.first_name || ' for ' || g.name || '.'
       into v_body
@@ -159,8 +193,8 @@ begin
 
   -- 203: a call that created a date tells every admin once, about the
   -- child, naming the new dates as "Mon Jan 11", "Mon Jan 11 and Mon Jan
-  -- 18", or "Mon Jan 11, Mon Jan 18 and Mon Jan 25". Tara's copy.
-  if cardinality(v_new) > 0 then
+  -- 18", or "Mon Jan 11, Mon Jan 18 and Mon Jan 25". Under the cap.
+  if cardinality(v_new) > 0 and public.junior_request_alert_allowed() then
     v_days := case when cardinality(v_new) = 1 then to_char(v_new[1], 'Dy Mon FMDD')
                    else (select string_agg(to_char(x, 'Dy Mon FMDD'), ', ' order by x)
                            from unnest(v_new[1:cardinality(v_new) - 1]) x)

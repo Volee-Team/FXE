@@ -19,6 +19,13 @@
 --       <Dates>.", the new dates only, as "Mon Jan 11", two joined by
 --       "and", three as "A, B and C".
 --   d2  A call that creates no new date tells nobody: a repeat, or a refusal.
+--   d3  Fixed dates (2038, so never past): a day of the month below 10 has
+--       no leading zero, "Mon Jan 4".
+--   c1  A parent's requests tell her at most 10 times in 24 hours, program
+--       and drop-in requests together (review of PR #206: a parent could
+--       add, ask, remove and repeat, or ask, cancel and ask again, without
+--       end). Past the cap the request still saves; only the notice is
+--       skipped. Another parent's cap is their own.
 --   n1  No account that is not an admin is told either.
 
 begin;
@@ -41,6 +48,15 @@ create function pg_temp.told(p_type text, p_child uuid) returns text language sq
                                                  and nt.entity_id = p_child), ',' order by a.id), '')
     from public.accounts a where a.role = 'admin';
 $f$;
+-- Each admin's count of both request types about any child of one parent,
+-- removed children included.
+create function pg_temp.told_parent(p_parent uuid) returns text language sql as $f$
+  select coalesce(string_agg(a.id || ':' || (select count(*) from public.notifications nt
+                                               join public.players p on p.id = nt.entity_id
+                                              where nt.account_id = a.id and p.account_id = p_parent
+                                                and nt.type in ('program_request', 'dropin_request')), ',' order by a.id), '')
+    from public.accounts a where a.role = 'admin';
+$f$;
 
 -- A second admin, so "every admin once each" is more than one row. The
 -- role guard lets only an admin move member and pro; this transaction rolls back.
@@ -57,6 +73,9 @@ declare
   DANA  constant uuid := '66666666-6666-6666-6666-666666666666';
   elite uuid; dot uuid; s uuid;
   quinn uuid; nora uuid; owen uuid; ivy uuid; cal uuid; bo uuid;
+  PRIYA constant uuid := '55555555-5555-5555-5555-555555555555';
+  LENA  constant uuid := '88888888-8888-8888-8888-888888888888';
+  s38 uuid; kid uuid; pk uuid; dp uuid; i int;
   first date; dob date; both_told text; v text; n int;
 begin
   dob := (public.new_york_date(now()) - interval '9 years')::date;
@@ -205,6 +224,78 @@ begin
    where nt.type = 'dropin_request' and nt.entity_id = cal
      and nt.body = 'Rob Delgado asked to drop Cal into Req Probe Dot on ' || to_char(first + 14, 'Dy Mon FMDD') || '.';
   insert into _probe_result values ('d2e_naming_the_new_date_only', '2', n::text);
+
+  -- ---------------------------------------------------------------- d3
+  -- Expected words written out by hand: 2038-01-04 is a Monday.
+  insert into public.junior_sessions (program_id, title, first_date, last_date, start_time, end_time, capacity,
+      member_price_cents, nonmember_price_cents, dropin_member_price_cents, dropin_nonmember_price_cents,
+      member_opens_at, public_opens_at, status, published_at)
+  values (dot, 'Req Probe 2038', date '2038-01-04', date '2038-02-01', '16:00', '17:00', 8, 16000, 18000, 2000, 2500,
+          now() - interval '2 days', now() - interval '1 day', 'published', now() - interval '2 days')
+  returning id into s38;
+  perform pg_temp.as_user(ROB);
+  perform public.junior_request_dropins(s38, cal, array[date '2038-01-11', date '2038-01-04']);
+  perform pg_temp.as_user(null);
+  select count(*) into n from public.notifications nt
+   where nt.type = 'dropin_request' and nt.entity_id = cal
+     and nt.body = 'Rob Delgado asked to drop Cal into Req Probe Dot on Mon Jan 4 and Mon Jan 11.';
+  insert into _probe_result values ('d3a_fixed_dates_no_leading_zero', '2', n::text);
+
+  -- ---------------------------------------------------------------- c1
+  -- Ken: add a child, ask, remove it, twelve times.
+  for i in 1..12 loop
+    perform pg_temp.as_user(KEN);
+    select id into kid from public.add_my_child('Spam' || i, 'Probe', dob);
+    perform public.request_program_approval(kid, elite);
+    perform public.remove_my_child(kid);
+    if i = 10 then
+      insert into _probe_result values ('c1a_add_ask_remove_told_ten_times', TARA || ':10,' || DANA || ':10',
+        pg_temp.told_parent(KEN));
+    end if;
+  end loop;
+  insert into _probe_result values ('c1b_then_no_more', TARA || ':10,' || DANA || ':10', pg_temp.told_parent(KEN));
+  perform pg_temp.as_user(null);
+  select count(*) into n from public.program_approvals a join public.players p on p.id = a.player_id
+   where p.account_id = KEN and a.program_id = elite and a.status = 'requested';
+  insert into _probe_result values ('c1c_every_request_still_saved', '12', n::text);
+
+  -- Priya: seven program requests, then ask, cancel and ask again for one
+  -- drop-in date. The drop-ins count toward the same ten.
+  update public.accounts set stripe_customer_id = 'cus_probe_' || left(id::text, 4), card_last4 = '4242'
+   where id = PRIYA;
+  perform pg_temp.as_user(PRIYA);
+  for i in 1..7 loop
+    select id into kid from public.add_my_child('Loop' || i, 'Probe', dob);
+    perform public.request_program_approval(kid, elite);
+    perform public.remove_my_child(kid);
+  end loop;
+  select id into pk from public.add_my_child('Pia', 'Probe', dob);
+  perform public.accept_child_waiver(pk, 'p-req-push', 'Priya Raman');
+  for i in 1..4 loop
+    select r.dropin_id into dp from public.junior_request_dropins(s, pk, array[first + 21]) r;
+    if i < 4 then
+      perform public.junior_cancel_dropin(dp);
+    end if;
+  end loop;
+  insert into _probe_result values ('c1d_drop_ins_count_toward_the_same_ten', TARA || ':10,' || DANA || ':10',
+    pg_temp.told_parent(PRIYA));
+  perform pg_temp.as_user(null);
+  select string_agg(d.status, ',') into v from public.junior_dropins d
+   where d.player_id = pk and d.status <> 'canceled';
+  insert into _probe_result values ('c1e_the_drop_in_past_the_cap_still_saved', 'requested', coalesce(v, 'none'));
+  perform pg_temp.as_user(PRIYA);
+  select id into kid from public.add_my_child('After', 'Probe', dob);
+  perform public.request_program_approval(kid, elite);
+  insert into _probe_result values ('c1f_a_program_request_after_drop_ins_silent', TARA || ':10,' || DANA || ':10',
+    pg_temp.told_parent(PRIYA));
+
+  -- Lena: her own cap, untouched by Ken's and Priya's.
+  perform pg_temp.as_user(null);
+  insert into public.players (account_id, kind, first_name, last_name, date_of_birth) values
+    (LENA, 'junior', 'Lia', 'Probe', dob) returning id into kid;
+  perform pg_temp.as_user(LENA);
+  perform public.request_program_approval(kid, elite);
+  insert into _probe_result values ('c1g_another_parents_cap_is_their_own', both_told, pg_temp.told_parent(LENA));
 
   -- ---------------------------------------------------------------- n1
   select count(*) into n from public.notifications nt

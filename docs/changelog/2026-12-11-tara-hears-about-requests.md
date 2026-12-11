@@ -27,3 +27,17 @@ checks, 17 red before the migration and all green after. Each rule was
 broken once and its rows went red: telling on every tap, telling on an added
 note, telling once per date, telling on every drop-in call, the note in the
 words, and telling the parent too.
+
+The review, fixed in the same migration. A parent could add a child, ask,
+remove it and repeat, or ask for a drop-in, cancel and ask again, and put
+their own child's name on Tara's lock screen without end: now a parent's
+requests tell her at most 10 times in any 24 hours, program and drop-in
+requests together, and past that the request still saves without a notice
+(`junior_request_alert_allowed`, internal). The probe grew to 36 checks: the
+cap rows (3 red before, each of five ways to break the cap red), and fixed
+2038 dates with a literal "Mon Jan 4" (red with the leading zero back). New
+race probe `request_notify_race.sh`: two identical first taps at once tell
+each admin once, for a program approval and a drop-in (red with a check
+before the insert: each admin told twice). The words are ours, as all
+admin-facing words are (`docs/notifications.md`); question 196 offers them
+to Tara.
