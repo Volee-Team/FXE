@@ -276,11 +276,16 @@ end $$;
 --           Other Name   Thu Jan 21 18:00 EST = 23:00Z   same time, other name: blocks nothing
 --   first call 2|0 (name-only reads 0|2, start-only 1|1); second 0|2;
 --   cancel the Thursday copy, third call 1|1.
+-- The seed puts a clinic at now() + 40 days, so a reset from Dec 1 to Dec 7
+-- lands it in the source week; anything else in the two weeks is canceled
+-- first, as the block above does for its own weeks (CI, 2026-12-01: 3|0).
 do $$
 declare
   TARA constant uuid := '11111111-1111-1111-1111-111111111111';
   v text; thu_copy uuid;
 begin
+  update public.clinics set status = 'canceled', canceled_at = now()
+   where public.service_week_start(starts_at) in ('2027-01-10', '2027-01-17') and status <> 'canceled';
   insert into public.clinics (name, audience, starts_at, ends_at, member_opens_at, public_opens_at,
       internal_capacity, status, duration_minutes) values
     ('Skip Ladies', 'ladies', '2027-01-12 23:00+00', '2027-01-13 00:00+00', '2027-01-07 13:00+00', '2027-01-08 13:00+00', 8, 'published', 60),

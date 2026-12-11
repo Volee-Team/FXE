@@ -112,8 +112,40 @@ final class SessionStore {
             if cardAskRequested, account?.hasCard == true { cardAskRequested = false }
         }
     }
-    /// nil until known; false shows the waiver over the app (decision 0013).
-    var waiverAccepted: Bool?
+    /// nil until known; false shows the waiver over the app (decision 0013),
+    /// unless the player does not play (`waiverWallDue`).
+    var waiverAccepted: Bool? {
+        didSet { if waiverAccepted == true { waiverAskRequested = false } }
+    }
+    /// Register, a late request or Accept was refused for no waiver
+    /// (register_for_clinic; the other two since 20261210000002): the waiver
+    /// opens even for someone who said they do not play. Forgotten at
+    /// sign-out, so the next person on the phone is not walled by it.
+    var waiverAskRequested = false
+    /// Not now on the waiver (John, 2026-12-10): the app opens without it
+    /// until the next launch or sign-out. A refusal that needs it (Register,
+    /// a late request, Accept) still asks, and the server still refuses an
+    /// unsigned adult whatever this says.
+    var waiverDeferred = false
+    /// The waiver comes before the app, except for a parent who does not play.
+    /// Tara, 2026-12-09 (question 191): "They do not need to sign adult
+    /// waiver unless they play". Not playing is "I am not planning on playing
+    /// myself", which saves no rating (decision 0067). When such a parent
+    /// registers for a clinic themselves, the server refuses an unsigned
+    /// adult (`waiver_required`) and `reopen(.waiver)` asks then.
+    var waiverWallDue: Bool {
+        Self.waiverWallDue(accepted: waiverAccepted, exempt: skipsPlayerSteps,
+                           plays: activePlayer.map { $0.adultRating != nil } ?? true,
+                           asked: waiverAskRequested, deferred: waiverDeferred)
+    }
+    static func waiverWallDue(accepted: Bool?, exempt: Bool, plays: Bool, asked: Bool, deferred: Bool = false) -> Bool {
+        accepted == false && !exempt && (asked || (plays && !deferred))
+    }
+    /// Not now: back to the app; a refusal will ask again.
+    func deferWaiver() {
+        waiverDeferred = true
+        waiverAskRequested = false
+    }
     /// Consent on file for the current card-permission words (decision 0015).
     var cardConsent: Bool?
     /// Payments are on and a card is required (app_settings). Since decision
@@ -138,6 +170,10 @@ final class SessionStore {
     /// step it can be closed, and it closes itself once the webhook has
     /// recorded a new card (the decline is cleared, `account` above).
     var cardChangeRequested = false
+    /// Which policy sentence the card step shows: the juniors one when a
+    /// junior session sign-up or drop-in request opened it (Tara,
+    /// 2026-12-02), else the clinic one. Set by `reopen`.
+    var cardStepPolicy: CardPolicy = .clinics
     /// The card step is up: due at onboarding, or asked for after a decline.
     /// A declined card alone takes nothing over: browsing, My Clinics and
     /// cancelling all still work; only Register and Accept are refused.
@@ -155,6 +191,11 @@ final class SessionStore {
         guard let player = activePlayer else { return false }
         return player.gender == nil && !skipsPlayerSteps
     }
+    /// This app is below app_settings.min_app_version: UpdateRequiredView
+    /// replaces the app (20261130000005). Read with every profile load, so
+    /// after sign-in and on each return to the front; a read that fails, or
+    /// a value that is not a version, leaves it false (fail open).
+    var updateRequired = false
     var authError: String?
     /// Why the identity could not be loaded; shown by LoadFailedView.
     var loadFailureLine: String?
@@ -288,15 +329,19 @@ final class SessionStore {
         }
     }
 
-    private func forgetIdentity() {
+    /// Internal, not private, so a test can sign out without a network.
+    func forgetIdentity() {
         account = nil
         players = []
         activePlayer = nil
         waiverAccepted = nil
+        waiverAskRequested = false
+        waiverDeferred = false
         cardConsent = nil
         cardsRequired = false
         cardChangeRequested = false
         cardAskRequested = false
+        cardStepPolicy = .clinics
     }
 
     /// Loads the account, its players and the two gates. A failure changes
@@ -323,7 +368,22 @@ final class SessionStore {
         if let accepted = try? await ProfileRepository.myWaiverAccepted(), started == generation { waiverAccepted = accepted }
         if let consent = try? await PaymentsRepository.myCardConsent(), started == generation { cardConsent = consent }
         if let required = try? await PaymentsRepository.cardStepRequired(), started == generation { cardsRequired = required }
+        // The required-update gate. Unlike the gates above, a failed read
+        // does not keep its last answer: it opens the app.
+        let minimum = try? await ProfileRepository.minAppVersion()
+        // Written only when it changes: RootView reads it, and an
+        // @Observable write redraws the root even with the same value.
+        let required = AppVersion.updateRequired(current: AppVersion.bundleVersion, minimum: minimum)
+        if started == generation, required != updateRequired { updateRequired = required }
         guard started == generation else { return .superseded }
+        // Which version this account runs, for Tara's count before a
+        // minimum is raised. Fire and forget: never waited on, never shown.
+        if let version = AppVersion.bundleVersion {
+            let build = AppVersion.bundleBuild
+            Task.detached(priority: .background) {
+                try? await ProfileRepository.reportAppVersion(version, build: build)
+            }
+        }
         saveSnapshot()
         return result
     }
@@ -357,12 +417,16 @@ final class SessionStore {
     /// passed (a new waiver version, a check that failed at launch, a card
     /// removed, payments switched on since). Reopen the step instead of only
     /// saying so: WaiverView's promise, and decision 0013 §4.
-    func reopen(_ gate: Gate) async {
+    /// `policy`: the card step's sentence (juniors' sessions pass .juniors).
+    func reopen(_ gate: Gate, policy: CardPolicy = .clinics) async {
+        if gate != .waiver { cardStepPolicy = policy }
         switch gate {
         case .waiver:
             // The waiver sheet opens on false (admins are exempt there, and
-            // the server never asks them).
+            // the server never asks them), for a parent who does not play
+            // too, now that the server has asked (question 191).
             waiverAccepted = false
+            waiverAskRequested = true
         case .card:
             // Fresh card summary and payments switches; the card step opens if
             // they say a card is due.

@@ -26,7 +26,7 @@ KEY="${SUPABASE_ANON_KEY:-$(grep -o 'sb_publishable_[A-Za-z0-9_-]*' "$(dirname "
 [ -n "$KEY" ] || { echo "no publishable key found"; exit 2; }
 
 RELATIONS="clinics registrations players accounts player_notes clinic_templates payments devices notifications app_settings waivers waiver_acceptances card_consents review_links review_responses reset_links_issued calendar_feeds app_link_visits app_diagnostics admin_settings late_requests clinic_messages clinic_message_recipients news_posts news_reads clinics_public my_registrations my_clinic_messages my_news my_past_clinics clinics_admin templates_admin registrations_admin payments_ledger revenue_by_clinic"
-EDGE="delete-account stripe-charge stripe-setup-intent push admin-reset-link stripe-payouts"
+EDGE="delete-account stripe-charge stripe-setup-intent push admin-reset-link stripe-payouts clinic-photo-upload clinic-photo-purge"
 # Edge functions that take no JWT on purpose, each with its own credential and
 # a refusal that is not 401: review-submit (the link token; 400/404 without
 # one) and stripe-webhook (Stripe's signature; 400 bad_signature). Their
@@ -36,11 +36,35 @@ EDGE="delete-account stripe-charge stripe-setup-intent push admin-reset-link str
 EDGE_EXEMPT="review-submit stripe-webhook calendar-feed app-visit"
 # Called from the web admin or the members' website in a browser, so they
 # need CORS (_shared/cors.ts).
-BROWSER_EDGE="review-submit stripe-charge admin-reset-link stripe-payouts stripe-setup-intent delete-account"
+BROWSER_EDGE="review-submit stripe-charge admin-reset-link stripe-payouts stripe-setup-intent delete-account clinic-photo-upload"
+
+# A pull request's own new functions cannot be on hosted yet: hosted is pushed
+# after the merge (CLAUDE.md, gate.sh), so until 2026-12-10 every PR adding a
+# function stayed red here until it was pushed before merge with
+# FXE_PUSH_BEFORE_MERGE (#192 on 12-09, #193 on 12-10). probes.yml sets
+# SMOKE_BASE_REF to the PR's base, or to origin/main on a push to any other
+# branch; a function created in a migration file the branch adds then reads
+# PENDING on a 404 and does not fail. Unset (a push to main, the daily
+# hosted-watch, by hand) every 404 fails as before, so a merged migration
+# nobody pushed turns main red until it is pushed. Functions only: a new edge
+# function or table still needs its deploy before the merge.
+PENDING=" "
+if [ -n "${SMOKE_BASE_REF:-}" ]; then
+  while IFS= read -r m; do
+    [ -n "$m" ] || continue
+    for fn in $(grep -oiE 'create +(or +replace +)?function +public\.[a-z0-9_]+' "$m" | sed -E 's/.*public\.//' | tr 'A-Z' 'a-z'); do
+      PENDING="$PENDING$fn "
+    done
+  done <<< "$(git diff --name-only --diff-filter=A "$SMOKE_BASE_REF...HEAD" -- supabase/migrations)"
+  echo "pending (new in this PR): ${PENDING# }"
+fi
 
 bad=0; n=0
 check() {  # kind name code
   n=$((n+1))
+  if [ "$1" = "rpc" ] && [ "$3" = "404" ] && [ "${PENDING#* $2 }" != "$PENDING" ]; then
+    printf 'PENDING %-11s %-28s %s (new in this PR; pushed after merge)\n' "$1" "$2" "$3"; return
+  fi
   case "$3" in
     401|403) printf 'closed %-12s %-28s %s\n' "$1" "$2" "$3" ;;
     406) if [ "$1" = "net-schema" ]; then printf 'closed %-12s %-28s %s\n' "$1" "$2" "$3"
@@ -63,7 +87,7 @@ while IFS=$'\t' read -r f args; do
   [ -n "$f" ] || continue
   code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/rpc/$f" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d "$args")
   check rpc "$f" "$code"
-done < "$(dirname "$0")/hosted-smoke-functions.txt"
+done < "${SMOKE_FUNCTIONS:-$(dirname "$0")/hosted-smoke-functions.txt}"  # tests/smoke/pending.sh passes a short list
 # The call build 9 makes, with two arguments (decision 0039 added an optional
 # third). The generated list sends all three, so without this line a hosted
 # register_for_clinic that lost its default would pass: 404 here means every
@@ -71,6 +95,17 @@ done < "$(dirname "$0")/hosted-smoke-functions.txt"
 n=$((n+1))
 code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/rpc/register_for_clinic" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}')
 check rpc "register_for_clinic/2" "$code"
+# The call the 1.1.0 app makes, with two arguments (decision 0066 added an
+# optional note): 404 here means no 1.1.0 parent can ask for Junior Elite.
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/rpc/request_program_approval" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{"p_child":"00000000-0000-0000-0000-000000000000","p_program":"00000000-0000-0000-0000-000000000000"}')
+check rpc "request_program_approval/2" "$code"
+# The call the 1.0.x apps and the website make to send a clinic message,
+# with the three arguments it had before photos (20261202000001 added
+# p_photo_paths with a default). The generated list sends all four, so
+# without this line a hosted function that lost the default would pass.
+n=$((n+1))
+code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/rest/v1/rpc/send_clinic_message" -H "apikey: $KEY" -H "Authorization: Bearer $KEY" -H "Content-Type: application/json" -d '{"p_audience":"x","p_body":"x","p_clinic":"00000000-0000-0000-0000-000000000000"}')
+check rpc "send_clinic_message/3" "$code"
 for e in $EDGE; do
   code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/functions/v1/$e" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
   check edge "$e" "$code"

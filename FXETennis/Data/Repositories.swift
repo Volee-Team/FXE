@@ -293,13 +293,16 @@ struct Waiver: Codable, Sendable {
     let body: String
 
     struct Paragraph { let text: String; let isHeading: Bool }
-    /// Her document is headings ("1  Activities and Released Parties") and
-    /// paragraphs, stored blank-line separated. A heading is a short line
-    /// starting with a number and two spaces, as she typed them.
+    /// Her documents are headings and paragraphs, stored blank-line
+    /// separated. A heading is a short line that is numbered ("1  Activities
+    /// and Released Parties", the adult waiver) or ends without punctuation
+    /// ("Emergency care", the junior waiver of 2026-12-02); a sentence always
+    /// ends in punctuation. The adult waiver's headings are the same either way.
     var paragraphs: [Paragraph] {
         body.components(separatedBy: "\n\n").map { raw in
             let t = raw.trimmingCharacters(in: .whitespacesAndNewlines)
-            let heading = t.count < 60 && (t.range(of: "^[0-9]+  ", options: .regularExpression) != nil || t == "Participant Acknowledgment" || t.hasPrefix("IMPORTANT NOTICE"))
+            let heading = t.count < 60 && (t.range(of: "^[0-9]+  ", options: .regularExpression) != nil || t == "Participant Acknowledgment" || t.hasPrefix("IMPORTANT NOTICE")
+                || t.range(of: "[.:;!?,)]$", options: .regularExpression) == nil)
             return Paragraph(text: t, isHeading: heading)
         }.filter { !$0.text.isEmpty }
     }
@@ -325,6 +328,33 @@ enum ProfileRepository {
         _ = try await supabase
             .rpc("accept_waiver", params: P(p_version: version, p_legal_name: legalName, p_app_version: appVersion))
             .execute()
+    }
+
+    /// The lowest app version allowed in (app_settings.min_app_version,
+    /// 20261130000005), or nil when the row is missing.
+    static func minAppVersion() async throws -> String? {
+        struct Row: Decodable { let value: String }
+        let rows: [Row] = try await supabase.from("app_settings").select("value")
+            .eq("key", value: "min_app_version").execute().value
+        return rows.first?.value
+    }
+
+    /// Records which version this account is running (report_app_version).
+    static func reportAppVersion(_ version: String, build: String?) async throws {
+        struct P: Encodable {
+            let p_version: String
+            let p_build: String?
+            // Both keys written, null included: Swift's synthesized Encodable
+            // omits a nil optional, and PostgREST then looks for a function
+            // with fewer arguments and answers 404 (2026-09-01).
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: CodingKeys.self)
+                try c.encode(p_version, forKey: .p_version)
+                try c.encode(p_build, forKey: .p_build)
+            }
+            enum CodingKeys: String, CodingKey { case p_version, p_build }
+        }
+        _ = try await supabase.rpc("report_app_version", params: P(p_version: version, p_build: build)).execute()
     }
 
     /// Account deletion (decision 0013 §5, App Store 5.1.1(v)). The edge
@@ -431,7 +461,21 @@ enum ProfileRepository {
     static func updateMyProfile(firstName: String, lastName: String, phone: String?, adultRating: Double?, levelNote: String? = nil, player: UUID) async throws {
         guard let uid = supabase.auth.currentUser?.id else { return }
         struct AccountPatch: Encodable { let first_name: String; let last_name: String; let phone: String? }
-        struct PlayerPatch: Encodable { let first_name: String; let last_name: String; let adult_rating: Double?; let level_note: String? }
+        struct PlayerPatch: Encodable {
+            let first_name: String; let last_name: String; let adult_rating: Double?; let level_note: String?
+            // adult_rating is always sent, null included: synthesized
+            // Encodable omits a nil, which would keep the old rating when a
+            // player switches to "I am not planning on playing myself".
+            // level_note keeps the old omit-when-nil behaviour.
+            func encode(to encoder: Encoder) throws {
+                var c = encoder.container(keyedBy: K.self)
+                try c.encode(first_name, forKey: .first_name)
+                try c.encode(last_name, forKey: .last_name)
+                try c.encode(adult_rating, forKey: .adult_rating)
+                try c.encodeIfPresent(level_note, forKey: .level_note)
+            }
+            enum K: String, CodingKey { case first_name, last_name, adult_rating, level_note }
+        }
         _ = try await supabase.from("accounts")
             .update(AccountPatch(first_name: firstName, last_name: lastName, phone: phone))
             .eq("id", value: uid)

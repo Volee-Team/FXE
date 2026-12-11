@@ -88,6 +88,22 @@ language sql as $$
     from fresh f;
 $$;
 
+-- Tara, 2026-12-10: her cancel notice names the clinic's day and time,
+-- "on Thursday, Dec 17 at 9:00 AM" (20261210000003). Built here by hand from
+-- arrays and arithmetic, not to_char, so it cannot share a formatting mistake
+-- with the migration: New York's weekday, month, day, 12-hour clock.
+create function pg_temp.ny_when(p_ts timestamptz) returns text
+language sql as $$
+  with t as (select p_ts at time zone 'America/New_York' as l)
+  select (array['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'])[extract(dow from l)::int + 1]
+      || ', ' || (array['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'])[extract(month from l)::int]
+      || ' ' || extract(day from l)::int
+      || ' at ' || ((extract(hour from l)::int + 11) % 12 + 1)
+      || ':' || lpad(extract(minute from l)::int::text, 2, '0')
+      || case when extract(hour from l) < 12 then ' AM' else ' PM' end
+    from t;
+$$;
+
 do $$
 declare
   TARA    constant uuid := '11111111-1111-1111-1111-111111111111';
@@ -353,7 +369,11 @@ begin
   perform public.cancel_registration(reg_ken_thu);
   perform set_config('role', 'postgres', true);
   insert into _probe_result values ('own_cancel_sends_15_to_tara',
-    'tara:player_canceled:registration=ref:Ken Whitfield canceled Probe Copy Thursday.', pg_temp.delta(reg_ken_thu));
+    -- By hand: next week's Thursday at 9:00 AM (the fixture's comment); only
+    -- its month and day come from the calendar.
+    'tara:player_canceled:registration=ref:Ken Whitfield canceled Probe Copy Thursday on Thursday, '
+      || (array['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'])[extract(month from monday + interval '10 days')::int]
+      || ' ' || extract(day from monday + interval '10 days')::int || ' at 9:00 AM.', pg_temp.delta(reg_ken_thu));
 
   -- 17. Ken registers into the Pool (#5), then cancels that himself: #15 to
   --     Tara and no #6, because #6 is Tara removing him, not his own tap.
@@ -372,7 +392,8 @@ begin
   perform public.cancel_registration(reg_ken_pool);
   perform set_config('role', 'postgres', true);
   insert into _probe_result values ('own_pool_cancel_sends_15_and_no_6',
-    'tara:player_canceled:registration=ref:Ken Whitfield canceled Probe Copy Pool.', pg_temp.delta(reg_ken_pool));
+    'tara:player_canceled:registration=ref:Ken Whitfield canceled Probe Copy Pool on '
+      || pg_temp.ny_when((select starts_at from public.clinics where id = pool_c)) || '.', pg_temp.delta(reg_ken_pool));
 
   -- 18. Maria's own late cancel with a note: #15 keeps today's suffixes.
   perform set_config('request.jwt.claims', json_build_object('sub', MARIA)::text, true);
@@ -380,7 +401,9 @@ begin
   perform public.cancel_registration(reg_maria_soon, '  Kid has a fever.  ');
   perform set_config('role', 'postgres', true);
   insert into _probe_result values ('late_cancel_sends_15_with_fee_and_note',
-    'tara:player_canceled:registration=ref:Maria Alvarez canceled Probe Copy Soon. Late, fee applies. Note: "Kid has a fever."',
+    'tara:player_canceled:registration=ref:Maria Alvarez canceled Probe Copy Soon on '
+      || pg_temp.ny_when((select starts_at from public.clinics where name = 'Probe Copy Soon'))
+      || '. Late, fee applies. Note: "Kid has a fever."',
     pg_temp.delta(reg_maria_soon));
 
   -- ========================= an approved late request: one event, one row

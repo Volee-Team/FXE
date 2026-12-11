@@ -1,0 +1,20 @@
+# Red lines on the shared local database for reasons older than any branch,
+# whole, as scripts/probe-new-failures.sh prints them; green in CI on a fresh
+# database. Add a line only with its reason. A line ending in " *" matches by
+# prefix, for a row whose actual value moves with leftover local rows.
+
+# The local database's grants drifted from the migrations (news_reads,
+# card_required, courtesy_cancel_days); hosted and CI match them.
+grants_are_explicit :: authenticated_cannot_delete_base_tables | | news_reads | FAIL
+grants_are_explicit :: authenticated_cannot_insert_base_tables | | news_reads | FAIL
+grants_are_explicit :: authenticated_cannot_update_base_tables | | news_reads | FAIL
+grants_are_explicit :: authenticated_selects_columns_only_in_these_base_tables | accounts, app_settings, late_requests, level_approvals, notifications, payments, players | accounts, app_settings, late_requests, level_approvals, news_reads, notifications, payments, players | FAIL
+grants_are_explicit :: authenticated_selects_only_these_base_tables | accounts, app_settings, late_requests, players | accounts, app_settings, late_requests, news_reads, players | FAIL
+grants_are_explicit :: internal_helpers_not_callable_by_clients | | card_required, courtesy_cancel_days | FAIL
+pro_role :: r4_pro_refused_by_guard_account_privilege_columns | not_authorized | function "guard_account_privilege_columns" in FROM has unsupported return type trigger | FAIL
+pro_role :: r4_pro_refused_by_guard_player_owner_column | not_authorized | function "guard_player_owner_column" in FROM has unsupported return type trigger | FAIL
+
+# The seed's clinics were placed relative to the day of the last reset.
+calendar_feed :: robs_feed_is_exactly_his | Feed Rob|in | Tuesday Ladies 3.0+|in, Feed Rob|in | FAIL
+pricing_and_revenue :: summary_expected_7200 | 7200 | *
+pricing_and_revenue :: summary_member_90_is_2 | 2 | *

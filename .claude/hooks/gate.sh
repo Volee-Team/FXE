@@ -1,5 +1,5 @@
 #!/bin/bash
-# gate.sh: a PreToolUse hook on Bash that refuses three commands outright
+# gate.sh: a PreToolUse hook on Bash that refuses four commands outright
 # (exit 2: the command does not run and the model is told why).
 #
 #   1. `gh pr merge` while any check on that PR is not green. "CI is the
@@ -49,6 +49,19 @@ fi
 #      changes to tracked files is refused: what is checked must be what goes.
 if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git push'; then
   root=$(git rev-parse --show-toplevel 2>/dev/null)
+  # Hooks run on every prompt and reply, and a shell-quoting slip (an
+  # apostrophe inside a python -c '...' block) breaks one silently: it
+  # happened 2026-10-04 and again 2026-12-06. Refuse a push while any hook
+  # fails `bash -n`.
+  if [ -n "$root" ]; then
+    for h in "$root"/.claude/hooks/*.sh; do
+      if ! err=$(bash -n "$h" 2>&1); then
+        echo "gate: ${h#$root/} has a shell syntax error, so it fails on every run. Fix it before pushing:" >&2
+        printf '%s\n' "$err" | head -3 >&2
+        exit 2
+      fi
+    done
+  fi
   if [ -n "$root" ] && ! (cd "$root" && git diff --quiet HEAD --); then
     echo "gate: tracked files have uncommitted changes, so the doc checks would judge files this push does not carry. Commit or stash them, then push in a command of its own:" >&2
     (cd "$root" && git diff --name-only HEAD --) | head -5 >&2
@@ -65,10 +78,50 @@ if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git push'; then
   fi
 fi
 
+#   4. `supabase db push` while a local migration is not on origin/main.
+#      Hosted then holds a version `main` does not have, and the next person's
+#      push from main is refused for it. It happened three times in eleven
+#      days: 11-20 and 11-25 (#153, five days unmerged) and 11-30 (the level
+#      check, from an unmerged branch). A real emergency (Tara needs it live
+#      now) can still go: put FXE_PUSH_BEFORE_MERGE=1 in the command, and
+#      merge the PR the same day.
+if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*([A-Z_]+=[^ ]+ )*supabase db push'; then
+  case "$cmd" in *FXE_PUSH_BEFORE_MERGE=1*) ;; *)
+    root=$(git rev-parse --show-toplevel 2>/dev/null)
+    if [ -n "$root" ]; then
+      (cd "$root" && git fetch -q origin main 2>/dev/null)
+      unmerged=$(cd "$root" && for f in supabase/migrations/*.sql; do git cat-file -e "origin/main:$f" 2>/dev/null || echo "$f"; done)
+      if [ -n "$unmerged" ]; then
+        echo "gate: these migrations are not on origin/main yet, so pushing them makes hosted ahead of main:" >&2
+        printf '%s\n' "$unmerged" | head -5 >&2
+        echo "Merge the PR first, then push from main. For a real emergency put FXE_PUSH_BEFORE_MERGE=1 in the command and merge the same day." >&2
+        exit 2
+      fi
+    fi
+  esac
+fi
+
 if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*(supabase db reset|docker exec[^|;]*supabase_db_FXE-Tennis[^|;]*psql)'; then
   if [ -d /tmp/fxe-ui-tests.lock ] && kill -0 "$(cat /tmp/fxe-ui-tests.lock/pid 2>/dev/null)" 2>/dev/null; then
     case "$cmd" in *run-ui-tests.sh*) exit 0;; esac
     echo "gate: a UI test run holds the local database (/tmp/fxe-ui-tests.lock). Wait for it to finish." >&2; exit 2
+  fi
+fi
+# 3. A reset where supabase/.temp/postgres-version is missing. The directory
+# is the last `cd` before the reset in the command, else the hook's cwd.
+# A reset of a remote database (--db-url, --linked) is not this case.
+if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\||\()[[:space:]]*supabase db reset' \
+   && ! printf '%s' "$cmd" | grep -qE 'supabase db reset[^;&|]*--(db-url|linked)'; then
+  dir=$(printf '%s' "$input" | python3 -c '
+import json, re, sys
+d = json.load(sys.stdin)
+cmd = d.get("tool_input", {}).get("command", "")
+head = cmd[:cmd.find("supabase db reset")]
+cds = re.findall(r"(?:^|&&|;|\|\||\()\s*cd\s+(\"[^\"]+\"|\x27[^\x27]+\x27|[^\s;&|)]+)", head)
+print(cds[-1].strip("\"\x27") if cds else d.get("cwd", ""))' 2>/dev/null)
+  if [ -n "$dir" ] && [ -d "$dir/supabase" ] && [ ! -f "$dir/supabase/.temp/postgres-version" ]; then
+    echo "gate: $dir has no supabase/.temp/postgres-version, so a reset would rebuild the local database on a Postgres that crashes in the probes. Copy it first: mkdir -p $dir/supabase/.temp && cp <main checkout>/supabase/.temp/* $dir/supabase/.temp/" >&2
+    exit 2
   fi
 fi
 exit 0

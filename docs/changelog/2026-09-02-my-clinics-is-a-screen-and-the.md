@@ -1,0 +1,3 @@
+# 2026-09-02
+
+**2026-09-02** — **My Clinics is a screen, and the list has an edge.** "View All Clinics" under My Clinics on Home opened the browse list, which is every clinic, not mine; it now opens a My Clinics screen: the clinics I hold a live registration in, grouped by week, each wearing its status chip, with the empty state handing off to the open list. The browse list gained the other edge it was missing: the view drops finished clinics (08-28), and the client now stops five weeks out, so a season Tara publishes in bulk is not one endless scroll. Eighth XCUITest: the link opens a screen titled My Clinics and renders none of the browse list's cards.

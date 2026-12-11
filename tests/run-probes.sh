@@ -63,7 +63,11 @@ echo "════ SQL probes ════"
 for f in tests/sql/*.sql; do
   name=$(basename "$f" .sql)
   out=$(docker exec -i "$DB" psql -U postgres -d postgres -f - < "$f" 2>&1)
-  if echo "$out" | grep -q "FAIL"; then
+  # A here-string, never `echo "$out" | grep -q`: under pipefail, grep -q
+  # quitting at the first match kills echo with SIGPIPE once the output is
+  # past the 64 KB pipe buffer, the test reads false, and the probe fell
+  # through to "ok" (pro_role, 2026-12-11; tests/run-probes-selftest.sh).
+  if grep -q "FAIL" <<< "$out"; then
     echo "  FAIL  $name"
     echo "$out" | grep -E "FAIL" | sed 's/^/          /'
     FAILED=1
@@ -71,7 +75,7 @@ for f in tests/sql/*.sql; do
   # pattern to start-of-line silently let every SQL error through as a pass.
   # Match ERROR anywhere. (Found 2026-08-10, after a NOT NULL column made five
   # probes abort and the suite still reported them green.)
-  elif echo "$out" | grep -qiE "ERROR:|server closed"; then
+  elif grep -qiE "ERROR:|server closed" <<< "$out"; then
     echo "  ERROR $name"
     echo "$out" | grep -iE "ERROR:|server closed" | head -3 | sed 's/^/          /'
     FAILED=1

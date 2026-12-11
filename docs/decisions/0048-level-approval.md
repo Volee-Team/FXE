@@ -1,11 +1,17 @@
 # 0048. Below a clinic's level, a player asks Tara once (2026-11-05)
 
+**Off again 2026-11-30 (`20261130000002`):** Tara, relayed by John: take the level check off again. Approvals she gave are kept.
+
+**Back on 2026-11-27 (`20261127000002`):** switched off 2026-11-06 (`20261106000002`) while the 1.0.1 app had no Request Approval button. Tara's next-update note (2026-11-23): *"only 4.0's or higher get in to 4.0+ clinic"*; John: on, as built.
+
 **Status:** accepted by John, 2026-11-04 ("now make the changes"); built in
 `supabase/migrations/20261105000002_level_approval.sql`. Item 4 of Tara's
 email of 2026-10-15 (decision 0041), which was recorded and never built.
 Same day, same PR: the non-member 90-minute price goes from $28 to $30 for
 clinics from the week of 2026-11-08
 (`supabase/migrations/20261105000001_nonmember_ninety_thirty.sql`).
+
+**Price reversed 2026-11-07 (forward note added 2026-11-14):** back to $28 at Tara's text (20261107000001). Beginner clinics carry no minimum since 0049 (20261106000001).
 
 ## Her words
 
@@ -98,7 +104,8 @@ everyone. Approvals already given are kept. **The lesson:** a server refusal
 the app in the store does not know becomes the wrong sentence on every
 member's phone, so a new refusal ships after the app that explains it, or
 behind a switch that starts off. Turning it back on (one migration) waits
-for 1.0.2 in the store and Tara's yes.
+on Tara's yes (checklist J3); the App Store has had 1.0.3 since 2026-11-13,
+and Request Approval has been in the store app since 1.0.2.
 
 ## Rating change dropped quietly, 2026-11-06
 
@@ -112,3 +119,21 @@ the rest through; the rule (only Tara moves a set rating) is unchanged.
 to land with 2.5 kept, and `the_rest_of_that_save_lands`. Same lesson as the
 switch above: a refusal the store app cannot explain does more harm than the
 thing it refuses.
+
+## Amended 2026-12-03: players set their own rating
+
+Tara, relayed by John, with a player's note on her screen ("Probably a 3.0
+not a 2.5 but I can't change in the app!"): *"Just need to make sure players
+can change their rating. Usta released 2026 ratings yesterday so many people
+requesting to change in app."* `20261204000001` drops `guard_player_rating`:
+a player's own change now saves, from the app (every version, since they all
+send the rating with Edit details) and the members' site. Tara still sets
+anyone's (`admin_set_player_rating`). `level_approval.sql`:
+`player_changes_her_own_rating` (red on the old trigger, where 3.0 came back
+2.5) and `not_someone_elses_rating`.
+
+The trade, written down so it is not rediscovered: the lock existed because
+a player could otherwise raise their rating past the level check. The check
+is off on hosted (`20261130000002`). If Tara switches it on again, a player
+can rate themselves into a higher clinic; she decides then whether that
+matters more than letting people update their USTA rating.

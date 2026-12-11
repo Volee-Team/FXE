@@ -39,6 +39,12 @@ final class AdminClinicsModel {
     var held: [HeldCharge] = []
     /// Players asking for clinics above their rating (decision 0048).
     var levelRequests: [AdminLevelApproval] = []
+    /// Parents asking for a juniors program that needs her (decision 0065).
+    var programRequests: [AdminProgramApproval] = []
+    /// Parents asking to drop a child in to one session class (decision 0063).
+    var dropinRequests: [AdminDropinRequest] = []
+    /// Drop-ins with an answer on its way, so a second tap cannot send another.
+    var answeringDropins: Set<UUID> = []
 
     /// Clinics that ended with someone who still owes a fee.
     /// Only while payments are on: the tap is the resolving action.
@@ -71,6 +77,9 @@ final class AdminClinicsModel {
             disputes = (try? await AdminRepository.moneyDisputes()) ?? []
             held = (try? await AdminRepository.heldCharges()) ?? []
             levelRequests = ((try? await AdminRepository.levelApprovals()) ?? []).filter(\.isRequest)
+            programRequests = ((try? await AdminRepository.programApprovals()) ?? []).filter(\.isRequest)
+            let now = Date()
+            dropinRequests = ((try? await AdminRepository.dropinRequests()) ?? []).filter { $0.isOpen(now: now) }
             error = nil
             await loadCounts()
         } catch {
@@ -105,6 +114,39 @@ final class AdminClinicsModel {
             try await AdminRepository.setLevelApproval(playerId: request.playerId, level: request.level, approved: approve)
         } catch {
             line = RequestFailure(error).line ?? "That didn't go through. Check your connection and try again."
+        }
+        await load()
+        if let line { self.error = line }
+    }
+
+    /// Approve or Decline on a program request, one tap as the level ones.
+    /// Answered meanwhile on her laptop: the list reloads and says so.
+    func answer(_ request: AdminProgramApproval, approve: Bool) async {
+        var line: String?
+        do {
+            try await AdminRepository.decideProgramApproval(child: request.playerId, program: request.programId, approve: approve)
+        } catch {
+            line = String(describing: error).contains("approval_already_decided")
+                ? AdminClinicModel.changedUnderYou
+                : (RequestFailure(error).line ?? "That didn't go through. Check your connection and try again.")
+        }
+        await load()
+        if let line { self.error = line }
+    }
+
+    /// Approve or Decline on a drop-in request, one tap as on her laptop.
+    /// Answered or canceled meanwhile: the list reloads and says so.
+    func answer(_ request: AdminDropinRequest, approve: Bool) async {
+        guard !answeringDropins.contains(request.dropinId) else { return }
+        answeringDropins.insert(request.dropinId)
+        defer { answeringDropins.remove(request.dropinId) }
+        var line: String?
+        do {
+            try await AdminRepository.decideDropin(request.dropinId, approve: approve)
+        } catch {
+            line = String(describing: error).contains("dropin_not_open")
+                ? AdminClinicModel.changedUnderYou
+                : (RequestFailure(error).line ?? "That didn't go through. Check your connection and try again.")
         }
         await load()
         if let line { self.error = line }
@@ -163,19 +205,34 @@ struct AdminClinicsView: View {
         nonmutating set { pendingHeldAnswer = newValue.map { PendingHeldAnswer(charge: $0.0, label: $0.1, outcome: $0.2) } }
     }
 
-    private var today: [ClinicAdmin] {
-        model.clinics.filter { Calendar.current.isDateInToday($0.startsAt) }
+    /// Canceled clinics wait behind Show canceled, as on the laptop
+    /// (2026-09-10). Tara, 2026-11-20, of a duplicate she canceled: "I can't
+    /// see the canceled coed 105 from my desktop, but I can see it on my
+    /// phone". Nothing is deleted (hard rule 4); the switch is remembered.
+    @AppStorage("admin.showCanceled") private var showCanceled = false
+    private var listed: [ClinicAdmin] {
+        showCanceled ? model.clinics : model.clinics.filter { !$0.isCanceled }
     }
-    private var upcoming: [ClinicAdmin] {
-        model.clinics.filter { $0.startsAt > .now && !Calendar.current.isDateInToday($0.startsAt) }
+    private var hiddenCanceled: Int {
+        (today(model.clinics) + upcoming(model.clinics) + past(model.clinics)).filter(\.isCanceled).count
     }
+
+    private func today(_ all: [ClinicAdmin]) -> [ClinicAdmin] {
+        all.filter { Calendar.current.isDateInToday($0.startsAt) }
+    }
+    private func upcoming(_ all: [ClinicAdmin]) -> [ClinicAdmin] {
+        all.filter { $0.startsAt > .now && !Calendar.current.isDateInToday($0.startsAt) }
+    }
+    private var today: [ClinicAdmin] { today(listed) }
+    private var upcoming: [ClinicAdmin] { upcoming(listed) }
     /// Only the last 7 days (Tara, 2026-10-19: "she doesn't need to see all
     /// past clinics just maybe the past week"). An older clinic that still
     /// owes a fee stays in Action Needed, which reads its own list.
-    private var past: [ClinicAdmin] {
-        model.clinics.filter { PastWeek.contains(endsAt: $0.endsAt) && !Calendar.current.isDateInToday($0.startsAt) }
+    private func past(_ all: [ClinicAdmin]) -> [ClinicAdmin] {
+        all.filter { PastWeek.contains(endsAt: $0.endsAt) && !Calendar.current.isDateInToday($0.startsAt) }
             .sorted { $0.startsAt > $1.startsAt }
     }
+    private var past: [ClinicAdmin] { past(listed) }
 
     var body: some View {
         NavigationStack {
@@ -201,6 +258,13 @@ struct AdminClinicsView: View {
                         section("Upcoming", upcoming, empty: "Nothing scheduled yet.")
                         if !past.isEmpty {
                             section("Past", past, empty: "")
+                        }
+                        if hiddenCanceled > 0 {
+                            Toggle("Show canceled", isOn: $showCanceled)
+                                .brandFont(.subheadline)
+                                .foregroundStyle(Brand.textSecondary)
+                                .tint(Brand.navy)
+                                .accessibilityIdentifier("admin.showCanceled")
                         }
                     }
                     .padding(Brand.Spacing.pageMargin)
@@ -258,17 +322,19 @@ struct AdminClinicsView: View {
     }
 
     private var actionNeeded: some View {
-        let waiting = model.rosterCounts.values.reduce(0) { $0 + $1.responseNeeded }
+        // The same per-clinic rows the card lists, so a count that only a
+        // closed clinic holds cannot raise an empty Action Needed card.
+        let waiting = perClinic(openOnly: true) { model.rosterCounts[$0]?.responseNeeded ?? 0 }.reduce(0) { $0 + $1.count }
         // The Paid flag cannot turn true before a clinic ends, so with the card
         // as the only way to pay this always equalled everyone booked (the
         // audit, 2026-09-27). Shown only while Zelle is allowed.
         let unpaid = model.zelleAllowed ? model.rosterCounts.values.reduce(0) { $0 + $1.unpaid } : 0
-        let pool = model.rosterCounts.values.reduce(0) { $0 + $1.pool }
+        let pool = perClinic(openOnly: true) { model.rosterCounts[$0]?.pool ?? 0 }.reduce(0) { $0 + $1.count }
 
-        let asks = model.lateRequests.count
+        let asks = perClinic(openOnly: true) { id in model.lateRequests.filter { $0.clinicId == id }.count }.reduce(0) { $0 + $1.count }
         let news = model.notices.count
         let money = !model.uncharged.isEmpty || !model.declines.isEmpty || !model.disputes.isEmpty || !model.held.isEmpty
-        let levels = model.levelRequests.count
+        let levels = model.levelRequests.count + model.programRequests.count + model.dropinRequests.count
 
         return Group {
             if waiting > 0 || unpaid > 0 || pool > 0 || asks > 0 || news > 0 || money || levels > 0 {
@@ -350,6 +416,46 @@ struct AdminClinicsView: View {
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("admin.actionNeeded.level")
                         }
+                        // Decision 0065: a parent asks for a program that
+                        // needs her (Junior Elite, Elite); she answers here.
+                        ForEach(model.programRequests) { r in
+                            VStack(alignment: .leading, spacing: 2) {
+                                needRow(Brand.Status.responseNeeded,
+                                        "\(r.childName)\(r.age.map { " (\($0))" } ?? "") asks for \(r.programName)",
+                                        detail: r.parentName.map { "Parent: \($0)" })
+                                // The parent's note (decision 0066): what she decides from.
+                                if let note = r.requestNote, !note.isEmpty {
+                                    Text(note)
+                                        .brandFont(.subheadline)
+                                        .foregroundStyle(Brand.textPrimary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .padding(.leading, 17)
+                                        .accessibilityIdentifier("admin.program.note")
+                                }
+                                HStack(spacing: Brand.Spacing.sm) {
+                                    programAnswer(r, label: "Approve", approve: true)
+                                    programAnswer(r, label: "Decline", approve: false)
+                                }
+                                .padding(.leading, 17)
+                            }
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("admin.actionNeeded.program")
+                        }
+                        // Decision 0063: a parent asks to drop a child in to
+                        // one session class; she answers here or on her laptop.
+                        ForEach(model.dropinRequests) { r in
+                            VStack(alignment: .leading, spacing: 2) {
+                                needRow(Brand.Status.responseNeeded, r.line,
+                                        detail: r.parentName.map { "Parent: \($0)" })
+                                HStack(spacing: Brand.Spacing.sm) {
+                                    dropinAnswer(r, label: "Approve", approve: true)
+                                    dropinAnswer(r, label: "Decline", approve: false)
+                                }
+                                .padding(.leading, 17)
+                            }
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("admin.actionNeeded.dropin")
+                        }
                         // Every row opens what it counts (Tara, 2026-10-30:
                         // she tapped "2 in the Player Pool" and nothing
                         // happened). The cancellations and replies open the
@@ -413,6 +519,33 @@ struct AdminClinicsView: View {
         .accessibilityIdentifier("admin.level.\(approve ? "approve" : "decline")")
     }
 
+    private func programAnswer(_ r: AdminProgramApproval, label: String, approve: Bool) -> some View {
+        Button {
+            Task { await model.answer(r, approve: approve) }
+        } label: {
+            Text(label)
+                .brandFont(.chip)
+                .foregroundStyle(Brand.navy)
+                .frame(minHeight: Brand.Layout.minTapTarget)
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("admin.program.\(approve ? "approve" : "decline")")
+    }
+
+    private func dropinAnswer(_ r: AdminDropinRequest, label: String, approve: Bool) -> some View {
+        Button {
+            Task { await model.answer(r, approve: approve) }
+        } label: {
+            Text(label)
+                .brandFont(.chip)
+                .foregroundStyle(Brand.navy)
+                .frame(minHeight: Brand.Layout.minTapTarget)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.answeringDropins.contains(r.dropinId))
+        .accessibilityIdentifier("admin.dropin.\(approve ? "approve" : "decline")")
+    }
+
     private func heldAnswer(_ h: HeldCharge, label: String, outcome: String) -> some View {
         Button {
             pendingHeld = (h, label, outcome)
@@ -464,10 +597,12 @@ struct AdminClinicsView: View {
     /// `openOnly`: a clinic that is over drops out (Tara, 2026-11-08: "the
     /// action of that completed clinic cleared"). A Waitlist, an unanswered
     /// invitation or a late request means nothing once it has ended; money
-    /// still owed does, so the unpaid rows keep every clinic.
+    /// still owed does, so the unpaid rows keep every clinic. A canceled
+    /// clinic drops out too (Tara, 2026-11-23: an ask for a canceled clinic
+    /// was still there the day after).
     private func perClinic(openOnly: Bool = false, _ count: (UUID) -> Int) -> [(clinic: ClinicAdmin, count: Int)] {
         model.clinics.sorted { $0.startsAt < $1.startsAt }
-            .filter { !openOnly || !ClinicCompleted.isCompleted(endsAt: $0.endsAt, canceled: $0.isCanceled) }
+            .filter { !openOnly || !ClinicCompleted.isClosed(endsAt: $0.endsAt, canceled: $0.isCanceled) }
             .map { ($0, count($0.id)) }
             .filter { $0.1 > 0 }
     }
@@ -532,6 +667,7 @@ private struct AdminClinicRow: View {
                     .brandFont(.headline)
                     .foregroundStyle(Brand.navy)
                 Spacer()
+                if clinic.isPrivate == true { PrivateChip() }
                 if clinic.isCanceled {
                     StatusChip(.canceled)
                 } else if clinic.isDraft {
@@ -593,6 +729,22 @@ private struct AdminClinicRow: View {
     }
 }
 
+/// "Private" on Tara's clinic card and clinic page (decision 0062): the
+/// clinic is listed only to who she invites or adds. Icon and word, never
+/// colour alone.
+struct PrivateChip: View {
+    var body: some View {
+        Label("Private", systemImage: "lock.fill")
+            .brandFont(.chip)
+            .foregroundStyle(Brand.textPrimary)
+            .padding(.horizontal, Brand.Spacing.xs)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(Brand.surfaceWarm))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("admin.clinic.private")
+    }
+}
+
 /// Which ended clinics Tara's Past section shows: those that ended in the
 /// last 7 days. Pure, so `PastWeekTests` can pin the edges.
 enum PastWeek {
@@ -606,5 +758,10 @@ enum PastWeek {
 enum ClinicCompleted {
     static func isCompleted(endsAt: Date, canceled: Bool, now: Date = .now) -> Bool {
         !canceled && endsAt < now
+    }
+
+    /// Nothing about it is left to answer: it has ended, or it was canceled.
+    static func isClosed(endsAt: Date, canceled: Bool, now: Date = .now) -> Bool {
+        canceled || endsAt < now
     }
 }

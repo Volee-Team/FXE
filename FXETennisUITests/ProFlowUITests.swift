@@ -54,6 +54,14 @@ final class ProFlowUITests: XCTestCase {
                       "Today's seeded clinic is not on the Today tab. Texts: \(app.staticTexts.allElementsBoundByIndex.map(\.label).prefix(30))")
         XCTAssertTrue(app.staticTexts["Lena Brooks"].waitForExistence(timeout: 10), "Lena is not listed")
         XCTAssertTrue(app.staticTexts["Theo Grant"].exists, "Theo is not listed")
+        // Decision 0066: each adult's rating beside the name (the seed's
+        // Lena 3.5, Theo 3.0).
+        let ratings = app.staticTexts.matching(identifier: "pro.rating").allElementsBoundByIndex.map(\.label)
+        XCTAssertTrue(ratings.contains("rated 3.5") && ratings.contains("rated 3.0"), "Ratings were \(ratings)")
+        // Tara, 2026-12-10: member or not beside the rating (the seed's Lena
+        // a member, Theo not).
+        let members = app.staticTexts.matching(identifier: "pro.member").allElementsBoundByIndex.map(\.label)
+        XCTAssertTrue(members.contains("Member") && members.contains("Non-member"), "Member status was \(members)")
         let lenaCourt = app.buttons.matching(identifier: "pro.court")
             .matching(NSPredicate(format: "label CONTAINS[c] 'Lena Brooks, court 1'")).firstMatch
         XCTAssertTrue(lenaCourt.exists, "Lena's court is not shown")
@@ -164,6 +172,66 @@ final class ProFlowUITests: XCTestCase {
 
     // MARK: - helpers (mirrors AdminFlowUITests; kept local so each file reads alone)
 
+    /// Spec 05 (20261210000005): on today's juniors class a pro taps Add
+    /// Walk-In, types a child who is not in the app with the parent and a
+    /// phone, and the child is on the class as a Walk-In, waiting for Tara.
+    func testProAddsAWalkIn() throws {
+        guard let key = ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"], !key.isEmpty else {
+            throw XCTSkip("Needs the local stack's service key (TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY)")
+        }
+        let stack = ServiceRest(base: ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321", key: key)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let f = DateFormatter()
+        f.calendar = cal; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        let today = f.string(from: Date())
+        let clean: () -> Void = {
+            for s in (try? stack.ids("junior_sessions?title=eq.UI%20walk-in%20session")) ?? [] {
+                try? stack.delete("junior_walkins?session_id=eq.\(s)")
+                try? stack.delete("junior_dropins?session_id=eq.\(s)")
+            }
+            try? stack.delete("junior_sessions?title=eq.UI%20walk-in%20session")
+        }
+        clean()
+        addTeardownBlock(clean)
+        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Orange%20Dot").first, "No Orange Dot program")
+        _ = try stack.insert("junior_sessions", [
+            "program_id": program, "title": "UI walk-in session", "first_date": today, "last_date": today,
+            "start_time": "00:00", "end_time": "23:59", "capacity": 8,
+            "member_price_cents": 16000, "nonmember_price_cents": 18000,
+            "dropin_member_price_cents": 2000, "dropin_nonmember_price_cents": 2500,
+            "member_opens_at": "2026-01-01T13:00:00Z", "public_opens_at": "2026-01-02T17:00:00Z",
+            "signup_open": true, "status": "published", "published_at": "2026-01-01T13:00:00Z"])
+
+        app.launch()
+        signIn(as: pro)
+        XCTAssertTrue(todayTab.waitForExistence(timeout: 10), "A pro has no Manage tab")
+        openToday()
+        let add = app.buttons["pro.junior.addWalkin"]
+        XCTAssertTrue(add.waitForExistence(timeout: 20), "No Add Walk-In on today's juniors class")
+        keepScreenshot("1 today's juniors class, Add Walk-In")
+        add.tap()
+        XCTAssertTrue(app.navigationBars["Add Walk-In"].waitForExistence(timeout: 10), "The Add Walk-In sheet never opened")
+        let addButton = app.buttons["pro.walkin.add"]
+        XCTAssertFalse(addButton.isEnabled, "Add was on with nothing typed")
+        for (field, text) in [("pro.walkin.first", "Zoe"), ("pro.walkin.last", "Walkin"),
+                              ("pro.walkin.parent", "Pat Walkin"), ("pro.walkin.phone", "7045550199")] {
+            let el = app.textFields[field]
+            XCTAssertTrue(el.waitForExistence(timeout: 5), "No \(field)")
+            el.tap()
+            el.typeText(text)
+        }
+        keepScreenshot("2 the sheet, a child not in the app")
+        XCTAssertTrue(addButton.isEnabled, "Add stayed off with both names, the parent and a phone")
+        addButton.tap()
+        XCTAssertTrue(app.staticTexts["Zoe Walkin"].waitForExistence(timeout: 20), "Zoe is not on the class after Add")
+        let kinds = app.staticTexts.matching(identifier: "pro.junior.kind").allElementsBoundByIndex.map(\.label)
+        XCTAssertTrue(kinds.contains("Walk-In"), "Kinds were \(kinds)")
+        keepScreenshot("3 Zoe on the class as a Walk-In")
+        XCTAssertEqual(try stack.count("junior_walkins?child_first_name=eq.Zoe&child_last_name=eq.Walkin&player_id=is.null"), 1,
+                       "the database agrees: one walk-in waiting for Tara")
+    }
+
     /// A screenshot kept in the result bundle even when the test passes, so
     /// each step can be looked at afterwards (CLAUDE.md: UI changes are
     /// verified by screenshots read back, not by a green line alone).
@@ -209,6 +277,9 @@ final class ProFlowUITests: XCTestCase {
         }
         let out = app.buttons["profile.signOut"]
         XCTAssertTrue(out.waitForExistence(timeout: 15), "No sign-out control on Profile")
+        // Profile is taller than the screen since My Children (decision 0061):
+        // bring Sign Out up from under the floating tab bar before tapping it.
+        for _ in 0..<3 where out.frame.maxY > app.frame.height - 120 { app.swipeUp() }
         out.tap()
         XCTAssertTrue(app.textFields["auth.email"].waitForExistence(timeout: 15))
     }

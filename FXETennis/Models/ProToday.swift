@@ -29,6 +29,14 @@ struct ProTodayRow: Decodable, Sendable, Equatable {
     let courtNumber: Int?
     let noShow: Bool?
     let lateCancel: Bool?
+    /// The adult's NTRP rating (decision 0066, Tara 2026-12-07: "allow pros
+    /// to see usta ratings on everyone"); nil when unrated, or from a server
+    /// before 20261207000002.
+    var adultRating: Double? = nil
+    /// Member or not, as Tara has it now (20261210000004; Tara 2026-12-10:
+    /// "Pros should see if players are members or nonmembers (along with
+    /// rating)"); nil from a server before it.
+    var isMember: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case clinicId = "clinic_id"
@@ -41,6 +49,8 @@ struct ProTodayRow: Decodable, Sendable, Equatable {
         case courtNumber = "court_number"
         case noShow = "no_show"
         case lateCancel = "late_cancel"
+        case adultRating = "adult_rating"
+        case isMember = "is_member"
     }
 }
 
@@ -52,6 +62,8 @@ struct ProTodayPlayer: Identifiable, Sendable, Equatable {
     let lastName: String
     let court: Int?
     let noShow: Bool
+    var rating: Double? = nil
+    var isMember: Bool? = nil
 
     var name: String { "\(firstName) \(lastName)" }
 }
@@ -63,6 +75,8 @@ struct ProDay: Identifiable, Sendable, Equatable {
     let title: String
     let isToday: Bool
     var clinics: [ProTodayClinic]
+    /// The day's juniors classes (pro_junior_week, decision 0068).
+    var juniors: [ProJuniorClass] = []
 }
 
 /// One of the week's clinics and who is coming.
@@ -91,7 +105,9 @@ enum ProToday {
                     firstName: row.firstName ?? "",
                     lastName: row.lastName ?? "",
                     court: row.courtNumber,
-                    noShow: row.noShow ?? false))
+                    noShow: row.noShow ?? false,
+                    rating: row.adultRating,
+                    isMember: row.isMember))
             }
             clinics[row.clinicId] = clinic
         }
@@ -116,17 +132,22 @@ enum ProToday {
     /// The week (pro_week, 20261107000002) as New York days, today first.
     /// Tara, 2026-11-06: "Allow pros to have access to the week ahead and what
     /// players are signed up. Not just day of".
-    static func days(_ rows: [ProTodayRow], now: Date = .now) -> [ProDay] {
+    /// A day with only juniors classes is a day too.
+    static func days(_ rows: [ProTodayRow], juniors: [ProJuniorRow] = [], now: Date = .now) -> [ProDay] {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = ServiceWeek.timeZone
         let today = calendar.startOfDay(for: now)
         var days: [Date: [ProTodayClinic]] = [:]
+        var classes: [Date: [ProJuniorClass]] = [:]
         for clinic in group(rows) {
             days[calendar.startOfDay(for: clinic.startsAt), default: []].append(clinic)
         }
-        return days.keys.sorted().map { day in
+        for c in ProJuniors.classes(juniors) {
+            classes[calendar.startOfDay(for: c.startsAt), default: []].append(c)
+        }
+        return Set(days.keys).union(classes.keys).sorted().map { day in
             ProDay(id: day, title: dayTitle(day, today: today, calendar: calendar),
-                   isToday: day == today, clinics: days[day] ?? [])
+                   isToday: day == today, clinics: days[day] ?? [], juniors: classes[day] ?? [])
         }
     }
 
@@ -147,6 +168,11 @@ enum ProToday {
         CancelPolicy.isInsideCutoff(startsAt: startsAt, cutoffHours: cutoffHours, now: now)
     }
 
+    /// Beside the rating on a player's row; nothing from an older server.
+    static func memberLine(_ isMember: Bool?) -> String? {
+        isMember.map { $0 ? "Member" : "Non-member" }
+    }
+
     static let changedUnderYou = "That just changed. Here's the latest."
     static let onlyTara = "Only Tara can change this."
 
@@ -165,7 +191,10 @@ enum ProToday {
         if e.contains("not_late_yet") { return "Not late yet." }
         if e.contains("clinic_canceled") { return "That clinic is canceled." }
         if e.contains("registration_not_in") || e.contains("not_today") || e.contains("not_this_week")
-            || e.contains("registration_not_found") {
+            || e.contains("registration_not_found")
+            // The juniors marks (pro_set_junior_no_show, decision 0068).
+            || e.contains("signup_not_found") || e.contains("dropin_not_found") || e.contains("dropin_not_approved")
+            || e.contains("session_not_found") || e.contains("not_a_class_date") || e.contains("class_not_started") {
             return changedUnderYou
         }
         // Demoted from pro while the tab was open: the tab goes at the next

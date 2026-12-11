@@ -81,8 +81,12 @@ final class AccessibilityAuditUITests: XCTestCase {
         // "8:31 PM to 9:31 PM" landed on a white court line in the photo:
         // 12.7:1 by scripts/measure-contrast.py from the run's own app
         // screenshot at frame (24, 472.5, 114.5, 16), in the dark text style.
+        // The Programs page's sign-up line joined them on 2026-12-07 (iPhone
+        // SE, iOS 18.6): navy on the porcelain wash, 14.9:1 by
+        // scripts/measure-contrast.py from the run's own app screenshot at
+        // frame (24, 92, 240, 38).
         if issue.auditType == .contrast,
-           ["roster.count", "today.count", "roster.dateLine", "week.heading", "clinics.week", "pro.timeLine"].contains(e.identifier) { return true }
+           ["roster.count", "today.count", "roster.dateLine", "week.heading", "clinics.week", "pro.timeLine", "programs.signUpHint"].contains(e.identifier) { return true }
         // iOS 17 only: a clinic card's name and status chip on My Clinics are
         // called "partially unsupported" for Dynamic Type. Seen growing on the
         // iPhone 15 (iOS 17.5) at accessibility-extra-large, 2026-10-01: the
@@ -246,9 +250,29 @@ final class AccessibilityAuditUITests: XCTestCase {
             app.navigationBars.buttons.firstMatch.tap()
         }
 
+        // My Children and the Programs list, from Profile (decision 0061).
+        let myChildren = app.buttons["profile.myChildren"]
+        if myChildren.waitForExistence(timeout: 5) {
+            myChildren.tap()
+            XCTAssertTrue(app.buttons["children.add"].waitForExistence(timeout: 15))
+            sleep(2)
+            audit("my children")
+            let programs = app.buttons["children.programs"]
+            if programs.waitForExistence(timeout: 5) {
+                programs.tap()
+                XCTAssertTrue(app.descendants(matching: .any)["programs.card"].firstMatch.waitForExistence(timeout: 15))
+                sleep(2)
+                audit("programs")
+                app.navigationBars.buttons.firstMatch.tap()
+            }
+            app.navigationBars.buttons.firstMatch.tap()
+            XCTAssertTrue(app.buttons["profile.signOut"].waitForExistence(timeout: 15))
+        }
+
         // Edit details
         let edit = app.buttons["profile.edit"]
         if edit.waitForExistence(timeout: 5) {
+            for _ in 0..<3 where edit.frame.maxY > app.frame.height - 120 { app.swipeUp() }
             edit.tap(); sleep(1)
             settle(app.buttons["edit.save"])
             audit("edit details")

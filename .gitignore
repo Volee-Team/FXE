@@ -11,6 +11,16 @@
 .env.*
 !.env.example
 
+# Key and certificate files (2026-11-21). The backup key's file name is the one
+# .github/backup-recipient.txt tells you to create; an APNs .p8 can push to
+# every member's phone. scripts/secret-scan.sh also fails if one is tracked.
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+fxe-backup-key.txt
+
 .DS_Store
 *.xcuserstate
 xcuserdata/
@@ -43,3 +53,11 @@ docs/prompt-log/*
 # A one-off claude.ai build of Tara's review page (2026-10-12). The live page
 # is web/review.html; the first one is history in docs/archive/tara-review/.
 docs/tara-review/
+
+# Session caches written by the hooks (open PR files, who I am)
+.claude/.cache/
+
+# Scratch SQL at the top of the repo (break_*.sql, fn_*.sql: seven came in
+# with a merge on 2026-12-01 and sat unused until 2026-12-10). Real SQL lives
+# under supabase/ and tests/.
+/*.sql

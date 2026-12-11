@@ -249,11 +249,22 @@ final class PlayerFlowUITests: XCTestCase {
         // Decision 0044: the gender question is required too.
         XCTAssertFalse(go.isEnabled, "Continue was enabled before the gender question was answered")
         app.buttons["profile.gender.female"].tap()
+        XCTAssertFalse(go.isEnabled, "Continue was enabled with no rating and no 'not playing'")
+        // A parent who does not play answers this instead of a rating (Tara,
+        // 2026-12-07); it completes the form on its own.
+        let notPlaying = app.buttons["profile.notPlaying"]
+        XCTAssertTrue(notPlaying.waitForExistence(timeout: 5), "No 'I am not planning on playing myself' choice")
+        if !notPlaying.isHittable { app.swipeUp() }
+        notPlaying.tap()
+        XCTAssertTrue(notPlaying.isSelected, "'Not playing' did not show as chosen")
+        XCTAssertTrue(go.isEnabled, "Continue stayed disabled with 'not playing' chosen")
         // Pills carry the VoiceOver label "USTA 3.0" (NTRPRating.displayName).
+        // Picking one replaces "not playing": the two are one answer.
         let pill = app.buttons["USTA 3.0"].firstMatch
         XCTAssertTrue(pill.waitForExistence(timeout: 5), "No rating pill to tap")
         if !pill.isHittable { app.swipeUp() }
         pill.tap()
+        XCTAssertFalse(notPlaying.isSelected, "'Not playing' stayed chosen beside a rating")
         XCTAssertTrue(go.isEnabled, "Continue stayed disabled after a complete form")
 
         // The software keyboard is still up from the name fields and covers the
@@ -283,6 +294,34 @@ final class PlayerFlowUITests: XCTestCase {
                        "Home was already there behind the waiver")
         XCTAssertFalse(app.tabBars.buttons["Clinics"].exists,
                        "The tab bar was already there behind the waiver")
+
+        // Not now (John, 2026-12-10): into the app unsigned. Signing out and
+        // in again asks again, and the rest of this test signs it.
+        let notNow = app.buttons["waiver.notNow"]
+        XCTAssertTrue(notNow.waitForExistence(timeout: 5), "No Not now on the waiver")
+        if !notNow.isHittable { app.swipeUp() }
+        notNow.tap()
+        XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20), "Not now did not open the app")
+        keepScreenshot("waiver-not-now-home")
+        signOut()
+        let again = app.textFields["auth.email"]
+        again.tap()
+        again.typeText(email)
+        let againPassword = app.secureTextFields["auth.password"]
+        againPassword.tap()
+        againPassword.typeText("testpassword123")
+        app.buttons["auth.submit"].tap()
+        dismissSavePasswordSheetIfPresent()
+        XCTAssertTrue(app.descendants(matching: .any)["waiver.screen"].waitForExistence(timeout: 20),
+                      "Signing in again did not ask for the waiver")
+        // iOS 26 can raise Save Password late, over the waiver, after the
+        // check above has given up (CI, 2026-12-11: agree "not hittable"
+        // under the sheet, twice in one run). Look again before touching it.
+        dismissSavePasswordSheetIfPresent()
+        swipes = 0
+        while !agree.exists && swipes < 15 { app.swipeUp(); swipes += 1 }
+        XCTAssertTrue(agree.waitForExistence(timeout: 5), "The waiver's agree box was not at its end the second time")
+
         let sign = app.buttons["waiver.sign"]
         XCTAssertFalse(sign.isEnabled, "Sign was enabled before the box was ticked and a name typed")
         agree.tap()
@@ -360,6 +399,8 @@ final class PlayerFlowUITests: XCTestCase {
 
         let edit = app.buttons["profile.edit"]
         XCTAssertTrue(edit.waitForExistence(timeout: 20), "No Edit details button on Profile")
+        // Clear of the floating tab bar (Profile is taller since My Children).
+        for _ in 0..<3 where edit.frame.maxY > app.frame.height - 120 { app.swipeUp() }
         edit.tap()
 
         let phone = app.textFields["edit.phone"]
@@ -392,6 +433,102 @@ final class PlayerFlowUITests: XCTestCase {
     /// clinics, not the browse list. Either the empty state or a card is
     /// acceptable: which one depends on whether an earlier test left Maria
     /// registered, and both are correct.
+    /// Tara, 2026-12-03: "players can change their rating" (20261204000001).
+    /// From 2026-11-05 a set rating showed here as text only. Maria (3.5)
+    /// picks 4.0, saves, and the database has 4.0; put back afterwards.
+    func testPlayerChangesTheirOwnRating() throws {
+        guard let key = ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"], !key.isEmpty else {
+            throw XCTSkip("Needs the local stack's service key (TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY)")
+        }
+        let stack = ServiceRest(base: ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321", key: key)
+        let maria = "a0000000-0000-0000-0000-000000000001"
+        addTeardownBlock { try? stack.patch("players?id=eq.\(maria)", ["adult_rating": "3.5"]) }
+
+        app.launch()
+        signIn(as: memberEmail)
+        dismissSavePasswordSheetIfPresent()
+        openProfileTab()
+        let edit = app.buttons["profile.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 20), "No Edit details button on Profile")
+        for _ in 0..<3 where edit.frame.maxY > app.frame.height - 120 { app.swipeUp() }
+        edit.tap()
+
+        let current = app.buttons["USTA 3.5"]
+        XCTAssertTrue(current.waitForExistence(timeout: 10), "The rating is not offered to change")
+        XCTAssertTrue(current.isSelected, "Her current 3.5 is not the one selected")
+        let higher = app.buttons["USTA 4.0"]
+        XCTAssertTrue(higher.exists, "No 4.0 to pick")
+        higher.tap()
+        app.buttons["edit.save"].tap()
+        XCTAssertTrue(app.buttons["profile.edit"].waitForExistence(timeout: 20), "Save did not return to Profile")
+
+        let deadline = Date().addingTimeInterval(10)
+        var saved = ""
+        while Date() < deadline {
+            saved = (try? rating(stack, maria)) ?? ""
+            if saved == "4" || saved == "4.0" { break }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        XCTAssertTrue(saved == "4" || saved == "4.0", "the database has \(saved), not 4.0")
+    }
+
+    /// Tara, 2026-12-07: a parent who does not play says so instead of a
+    /// rating. Maria (3.5) picks "I am not planning on playing myself" in
+    /// Edit details, saves, and the database has no rating; reopening shows
+    /// that choice. Put back afterwards.
+    func testPlayerSaysTheyAreNotPlaying() throws {
+        guard let key = ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"], !key.isEmpty else {
+            throw XCTSkip("Needs the local stack's service key (TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY)")
+        }
+        let stack = ServiceRest(base: ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321", key: key)
+        let maria = "a0000000-0000-0000-0000-000000000001"
+        addTeardownBlock { try? stack.patch("players?id=eq.\(maria)", ["adult_rating": "3.5"]) }
+
+        app.launch()
+        signIn(as: memberEmail)
+        dismissSavePasswordSheetIfPresent()
+        openProfileTab()
+        let edit = app.buttons["profile.edit"]
+        XCTAssertTrue(edit.waitForExistence(timeout: 20), "No Edit details button on Profile")
+        for _ in 0..<3 where edit.frame.maxY > app.frame.height - 120 { app.swipeUp() }
+        edit.tap()
+
+        let notPlaying = app.buttons["edit.notPlaying"]
+        XCTAssertTrue(notPlaying.waitForExistence(timeout: 10), "No 'not playing' choice in Edit details")
+        XCTAssertFalse(notPlaying.isSelected, "'Not playing' chosen for a player with a rating")
+        if !notPlaying.isHittable { app.swipeUp() }
+        notPlaying.tap()
+        XCTAssertFalse(app.buttons["USTA 3.5"].isSelected, "Her 3.5 stayed chosen beside 'not playing'")
+        app.buttons["edit.save"].tap()
+        XCTAssertTrue(app.buttons["profile.edit"].waitForExistence(timeout: 20), "Save did not return to Profile")
+
+        let deadline = Date().addingTimeInterval(10)
+        var saved = ""
+        while Date() < deadline {
+            saved = (try? rating(stack, maria)) ?? ""
+            if saved == "<null>" { break }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+        }
+        XCTAssertEqual(saved, "<null>", "the database kept a rating (\(saved)) after 'not playing'")
+
+        for _ in 0..<3 where edit.frame.maxY > app.frame.height - 120 { app.swipeUp() }
+        edit.tap()
+        XCTAssertTrue(app.buttons["edit.notPlaying"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["edit.notPlaying"].isSelected, "Reopening did not show 'not playing'")
+    }
+
+    private func rating(_ stack: ServiceRest, _ player: String) throws -> String {
+        var request = URLRequest(url: URL(string: "\(stack.base)/rest/v1/players?id=eq.\(player)&select=adult_rating")!)
+        request.setValue(stack.key, forHTTPHeaderField: "apikey")
+        request.setValue("Bearer \(stack.key)", forHTTPHeaderField: "Authorization")
+        let done = DispatchSemaphore(value: 0)
+        var body = Data()
+        URLSession.shared.dataTask(with: request) { data, _, _ in body = data ?? Data(); done.signal() }.resume()
+        _ = done.wait(timeout: .now() + 20)
+        let rows = try JSONSerialization.jsonObject(with: body) as? [[String: Any]]
+        return rows?.first?["adult_rating"].map { "\($0)" } ?? ""
+    }
+
     func testProfileOpensMyClinics() {
         app.launch()
         signIn(as: memberEmail)
@@ -524,12 +661,25 @@ final class PlayerFlowUITests: XCTestCase {
         return false
     }
 
+    /// Waits for the element and taps it, scrolling it up into view when it
+    /// sits below the screen. On the iPhone SE the Waitlist place line
+    /// (1.1.1) pushes Leave Waitlist under the tab bar (seen in CI,
+    /// 2026-12-07: the button at y 630.5, the tab bar from 619), where a
+    /// person scrolls and the test, until then, did not.
     private func tapWhenReady(_ element: XCUIElement, timeout: TimeInterval = 20) -> Bool {
-        let hittable = NSPredicate(format: "isHittable == true")
-        let exp = XCTNSPredicateExpectation(predicate: hittable, object: element)
-        guard XCTWaiter().wait(for: [exp], timeout: timeout) == .completed else { return false }
-        element.tap()
-        return true
+        let deadline = Date().addingTimeInterval(timeout)
+        let window = app.windows.firstMatch.frame
+        var swipes = 0
+        while Date() < deadline {
+            if element.exists && element.isHittable { element.tap(); return true }
+            if element.exists, swipes < 4, element.frame.minY > window.minY + window.height * 0.6 {
+                app.swipeUp(velocity: .slow)
+                swipes += 1
+            } else {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.5))
+            }
+        }
+        return false
     }
 
     /// Leaves the open clinic with NO live registration, whatever state it was
@@ -663,6 +813,46 @@ final class PlayerFlowUITests: XCTestCase {
         return stack
     }
 
+    // MARK: - the required-update gate
+
+    /// 20261130000005: an app below app_settings.min_app_version ('1.0.0' in
+    /// the migration) is replaced by the update screen once signed in; the
+    /// same app at its real version opens Home. FXE_FAKE_APP_VERSION is
+    /// honoured by DEBUG builds only (AppVersion.bundleVersion).
+    func testAnAppBelowTheMinimumIsAskedToUpdate() {
+        app.launchEnvironment["FXE_FAKE_APP_VERSION"] = "0.9.0"
+        app.launch()
+        signIn(as: memberEmail)
+
+        let message = app.staticTexts["update.message"]
+        XCTAssertTrue(message.waitForExistence(timeout: 20), "The update screen never appeared for 0.9.0")
+        XCTAssertEqual(message.label, "Please update FXE Tennis to keep using it.")
+        let update = app.buttons["update.button"]
+        XCTAssertTrue(update.exists, "No Update button")
+        XCTAssertEqual(update.label, "Update")
+        XCTAssertFalse(app.staticTexts["home.greeting"].exists, "Home showed behind the update screen")
+        keepScreenshot("update-required-0.9.0")
+
+        // The real version: no update screen, Home.
+        app.terminate()
+        app.launchEnvironment.removeValue(forKey: "FXE_FAKE_APP_VERSION")
+        app.launch()
+        signIn(as: memberEmail)
+        XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20),
+                      "Home never appeared at the real version")
+        XCTAssertFalse(app.staticTexts["update.message"].exists, "The update screen showed at the real version")
+        keepScreenshot("home-at-the-real-version")
+    }
+
+    /// A screenshot kept in the result bundle even when the test passes
+    /// (CLAUDE.md: UI changes are verified by screenshots read back).
+    private func keepScreenshot(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     // MARK: - helpers
 
     private func signIn(as email: String) {
@@ -725,6 +915,9 @@ final class PlayerFlowUITests: XCTestCase {
         openProfileTab()
         let out = app.buttons["profile.signOut"]
         XCTAssertTrue(out.waitForExistence(timeout: 10), "No sign-out control on Profile")
+        // Profile is taller than the screen since My Children (decision 0061):
+        // bring Sign Out up from under the floating tab bar before tapping it.
+        for _ in 0..<3 where out.frame.maxY > app.frame.height - 120 { app.swipeUp() }
         out.tap()
         XCTAssertTrue(app.textFields["auth.email"].waitForExistence(timeout: 15),
                       "Sign-out did not return to the auth screen")

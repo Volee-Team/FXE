@@ -26,6 +26,11 @@
   main { max-width: 1080px; margin: 0 auto; padding: 20px; }
   h2 { font-size: 13px; letter-spacing: .06em; text-transform: uppercase;
        color: var(--fxe-text-secondary); margin: 28px 0 10px; }
+  /* A heading that folds the card under it (Juniors tab, 2026-12-10). */
+  h2 button.fold { all: unset; cursor: pointer; }
+  h2 button.fold::before { content: "▾ "; }
+  h2 button.fold[aria-expanded="false"]::before { content: "▸ "; }
+  h2 button.fold:focus-visible { outline: 2px solid var(--fxe-navy); outline-offset: 2px; }
   .card {
     background: var(--fxe-surface-raised); border: 1px solid var(--fxe-hairline);
     border-radius: 14px; padding: 16px; margin-bottom: 12px;
@@ -50,6 +55,12 @@
   button.primary { background: var(--fxe-navy); color: var(--fxe-text-on-navy);
                    border-color: var(--fxe-navy); }
   button.small { min-height: 38px; padding: 6px 12px; font-size: 14px; }
+  /* A roster name that opens Message on that player (Tara, 2026-11-23). */
+  button.name-link { border: 0; background: none; padding: 0; min-height: 0; text-align: left;
+    text-decoration: underline; text-decoration-color: var(--fxe-border); text-underline-offset: 3px; }
+  .recap { margin-top: 10px; padding: 10px 12px; border-radius: 10px; border: 1.5px solid var(--fxe-border);
+    background: var(--fxe-surface-raised); white-space: pre-wrap; overflow-wrap: anywhere; }
+  input.cancel-message { width: auto; min-width: 16rem; margin-left: 6px; min-height: 38px; font-size: 14px; }
   /* One person's fee (decision 0037): the green, white text at 4.98:1. */
   button.charge { background: var(--fxe-court); color: var(--fxe-text-on-court);
                   border-color: var(--fxe-court); }
@@ -186,6 +197,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
       <button role="tab" data-tab="week" aria-selected="true">This week</button>
       <button role="tab" data-tab="courts" aria-selected="false">Courts</button>
       <button role="tab" data-tab="players" aria-selected="false">Players</button>
+      <button role="tab" data-tab="juniors" aria-selected="false">Juniors</button>
       <button role="tab" data-tab="signups" aria-selected="false">Sign-ups</button>
       <button role="tab" data-tab="money" aria-selected="false">Money</button>
     </nav>
@@ -207,6 +219,13 @@ table.signups th { font-weight: 600; color: #6E6552; }
       <div id="late" class="card hide"></div>
       <!-- Decision 0048: players asking to attend clinics above their rating. -->
       <div id="levels" class="card hide"></div>
+      <!-- Decision 0061: parents asking for Junior Elite or Elite. -->
+      <div id="program-asks" class="card hide"></div>
+      <!-- Decision 0063: drop-in requests and junior fees to follow up
+           (junior-sessions.js). -->
+      <div id="dropin-asks" class="card hide"></div>
+      <div id="junior-fees" class="card hide"></div>
+      <div id="junior-walkins" class="card hide"></div>
       <div id="money-needs" class="card hide"></div>
       <div id="notes" class="card hide"></div>
     </div>
@@ -249,6 +268,9 @@ table.signups th { font-weight: 600; color: #6E6552; }
 
     <div id="tab-players" role="tabpanel" class="hide">
     <h2>Players</h2>
+    <!-- John, 2026-11-30: Tara messages everyone on the app at once, or
+         members or non-members only (admin_message_everyone). -->
+    <p style="margin:0 0 10px"><button type="button" class="primary" id="open-messageeveryone">Message everyone</button></p>
     <div class="card">
       <div class="row">
         <input id="p-query" class="grow" placeholder="Search by name" aria-label="Search players by name">
@@ -262,6 +284,61 @@ table.signups th { font-weight: 600; color: #6E6552; }
          the app installs from, so it never needs reprinting. -->
     <p class="muted" style="margin-top:14px"><a href="qr.html" target="_blank" rel="noopener" id="open-qr">QR code for the app</a> <span class="muted" id="qr-visits"></span></p>
 
+    </div>
+
+    <!-- Juniors phase 1 (decision 0061), drawn by juniors.js. The parents'
+         requests for Junior Elite and Elite, approving a child herself, and
+         her programs. Nothing here decides who may ask: the server does. -->
+    <div id="tab-juniors" role="tabpanel" class="hide">
+    <!-- Juniors phase 2 (decision 0063), drawn by junior-sessions.js: her
+         school-year sessions, each class against its cap, the children
+         signed up and the drop-ins. Counts are hers; parents see none. -->
+    <h2 data-fold="sessions">Sessions</h2>
+    <div class="card">
+      <div class="row">
+        <span class="grow"></span>
+        <label class="muted" style="white-space:nowrap;display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="js-show-canceled" style="width:auto;margin:0"> Include canceled</label>
+        <button class="small" id="new-elite-day">New Elite day</button>
+        <button class="small primary" id="js-new">New session</button>
+      </div>
+      <div id="js-list" style="margin-top:10px"><p class="muted">Loading…</p></div>
+      <!-- Text Tara for Faster Approval (spec 02; John's A1, 2026-12-11):
+           the number a parent's text goes to, typed once here
+           (admin_set_tara_text_phone). Empty: parents see no button. -->
+      <div class="row" style="margin-top:14px">
+        <label for="tara-phone" style="margin:0;white-space:nowrap">Number parents text</label>
+        <input id="tara-phone" class="grow" type="tel" autocomplete="off">
+        <button class="small" id="tara-phone-save">Save</button>
+      </div>
+      <div id="tara-phone-msg"></div>
+    </div>
+    <!-- Outside the card, so a folded Sessions never hides an error from an
+         open session below it (review, 2026-12-10). -->
+    <div id="js-msg"></div>
+    <div id="js-detail" class="card hide"></div>
+    <h2 data-fold="approvals">Program approvals</h2>
+    <div class="card">
+      <div id="jr-approvals"><p class="muted">Loading…</p></div>
+      <div id="jr-msg"></div>
+    </div>
+    <h2 data-fold="approve-child">Approve a child</h2>
+    <div class="card">
+      <div class="row">
+        <input id="jr-query" class="grow" placeholder="Search children by name" aria-label="Search children by name">
+        <select id="jr-program" aria-label="Program" style="width:auto;margin:0"></select>
+      </div>
+      <div id="jr-results" style="margin-top:10px"></div>
+      <div id="jr-pre-msg"></div>
+    </div>
+    <h2 data-fold="programs">Programs</h2>
+    <div class="card">
+      <div class="row">
+        <span class="grow muted">Parents see each program's name, ages and description.</span>
+        <label class="muted" style="white-space:nowrap;display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="jr-show-archived" style="width:auto;margin:0"> Include archived</label>
+        <button class="small primary" id="jr-new">New program</button>
+      </div>
+      <div id="jr-programs" style="margin-top:10px"></div>
+    </div>
     </div>
 
     <!-- Everyone who has made an account, newest first (Tara, 2026-11-08:
@@ -440,6 +517,83 @@ table.signups th { font-weight: 600; color: #6E6552; }
   </div>
 </dialog>
 
+<!-- A junior session (admin_save_junior_session, decision 0063). Start and
+     end are New York wall-clock times; the two openings are read on New
+     York's clock whatever zone the laptop is in (decision 0038). -->
+<dialog id="session">
+  <h3 id="se-title-h" style="margin-top:0">New session</h3>
+  <div class="grid">
+    <div><label for="se-program">Session program</label><select id="se-program"></select></div>
+    <div><label for="se-title">Title</label><input id="se-title" maxlength="80"></div>
+    <div><label for="se-first">First class</label><input id="se-first" type="date"></div>
+    <div><label for="se-last">Last class</label><input id="se-last" type="date"></div>
+    <div><label for="se-start">Starts</label><input id="se-start" type="time"></div>
+    <div><label for="se-end">Ends</label><input id="se-end" type="time"></div>
+    <div><label for="se-cap">Max children</label><input id="se-cap" type="number" min="1" step="1"></div>
+  </div>
+  <div class="grid">
+    <div><label for="se-member">Member session price</label><input id="se-member" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="se-nonmember">Non-member session price</label><input id="se-nonmember" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="se-dmember">Member drop-in price</label><input id="se-dmember" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="se-dnonmember">Non-member drop-in price</label><input id="se-dnonmember" inputmode="decimal" autocomplete="off"></div>
+    <div><label for="se-mopens">Members open</label><input id="se-mopens" type="datetime-local"></div>
+    <div><label for="se-popens">Everyone else opens</label><input id="se-popens" type="datetime-local"></div>
+  </div>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer">
+    <input type="checkbox" id="se-signup" style="width:18px;height:18px;min-height:0">
+    Sign-up for the whole session
+  </label>
+  <p class="muted" style="margin-top:10px">Times are Charlotte time.</p>
+  <div id="session-msg"></div>
+  <div class="row" style="margin-top:14px">
+    <span class="grow"></span>
+    <button type="button" id="se-cancel">Cancel</button>
+    <button type="button" class="primary" id="se-save">Save</button>
+  </div>
+</dialog>
+
+<!-- One child's price on a sign-up or a drop-in (admin_set_signup_price,
+     admin_set_dropin_price). $0 means nothing to charge. -->
+<dialog id="jrprice">
+  <h3 id="jp-title" style="margin-top:0">Set price</h3>
+  <label for="jp-amount">Price</label>
+  <input id="jp-amount" inputmode="decimal" autocomplete="off">
+  <div id="jrprice-msg"></div>
+  <div class="row" style="margin-top:14px">
+    <span class="grow"></span>
+    <button type="button" id="jp-cancel">Cancel</button>
+    <button type="button" class="primary" id="jp-save">Save</button>
+  </div>
+</dialog>
+
+<!-- A junior program (admin_save_junior_program). Archive and Restore are
+     buttons on the list, so the dialog keeps whether it is archived. -->
+<dialog id="program">
+  <h3 id="pg-title" style="margin-top:0">New program</h3>
+  <label for="pg-name">Name</label>
+  <input id="pg-name" maxlength="60">
+  <label for="pg-ages">Ages</label>
+  <input id="pg-ages" maxlength="120" placeholder="Ages 6-10">
+  <label for="pg-desc">Description</label>
+  <textarea id="pg-desc" rows="5" maxlength="2000"></textarea>
+  <div class="grid">
+    <div>
+      <label for="pg-order">Order in the list</label>
+      <input id="pg-order" type="number" step="1">
+    </div>
+  </div>
+  <label style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer">
+    <input type="checkbox" id="pg-approval" style="width:18px;height:18px;min-height:0">
+    Needs your approval
+  </label>
+  <div id="program-msg"></div>
+  <div class="row" style="margin-top:14px">
+    <span class="grow"></span>
+    <button type="button" id="pg-cancel">Cancel</button>
+    <button type="button" class="primary" id="pg-save">Save</button>
+  </div>
+</dialog>
+
 <dialog id="edit">
   <h3 id="edit-title" style="margin-top:0">New clinic</h3>
   <form method="dialog" id="edit-form">
@@ -456,7 +610,14 @@ table.signups th { font-weight: 600; color: #6E6552; }
           <option value="ladies">Ladies</option>
           <option value="men">Men</option>
           <option value="coed">Coed</option>
+          <option value="juniors">Juniors</option>
         </select>
+      </div>
+      <!-- Launch checklist J8 (decision 0063 §5): a juniors clinic, such as an
+           Elite day, is tied to its program, or no parent ever sees it. -->
+      <div id="program-row" class="hide">
+        <label for="f-program">Juniors program</label>
+        <select id="f-program"></select>
       </div>
       <div>
         <label for="f-starts">Date &amp; time</label>
@@ -482,6 +643,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
       Friday noon, for the whole week this clinic falls in. Prices come from the
       clinic length.
     </p>
+    <p id="program-price" class="muted hide">For juniors, set the price with Change price after saving.</p>
     <div id="edit-msg"></div>
     <div class="row" style="margin-top:14px">
       <span class="grow"></span>
@@ -516,6 +678,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
   <label for="m-body">Message</label>
   <textarea id="m-body" rows="5"></textarea>
   <button type="button" class="small" id="m-save" style="margin-top:8px">Save this message</button>
+  <div id="message-recap" class="recap hide" aria-live="polite"></div>
   <div id="message-msg"></div>
   <div class="row" style="margin-top:14px">
     <span class="grow"></span>
@@ -659,11 +822,57 @@ table.signups th { font-weight: 600; color: #6E6552; }
   <label for="mp-body">Message</label>
   <textarea id="mp-body" rows="5"></textarea>
   <button type="button" class="small" id="mp-save" style="margin-top:8px">Save this message</button>
+  <div id="messageplayer-recap" class="recap hide" aria-live="polite"></div>
   <div id="messageplayer-msg"></div>
   <div class="row" style="margin-top:14px">
     <span class="grow"></span>
     <button type="button" id="messageplayer-cancel">Cancel</button>
     <button type="button" class="primary" id="messageplayer-send">Send</button>
+  </div>
+</dialog>
+
+<!-- Everyone on the app, or members or non-members only
+     (admin_message_everyone, 20261130000006; John, 2026-11-30). A
+     notification to each account, once, nothing kept on a clinic. The first
+     Send reads it back with how many it reaches (admin_everyone_count). The
+     phone's MessageEveryoneSheet. -->
+<dialog id="messageeveryone">
+  <h3 style="margin-top:0">Message everyone</h3>
+  <label for="me-audience">To</label>
+  <select id="me-audience">
+    <option value="everyone">Everyone</option>
+    <option value="members">Members</option>
+    <option value="nonmembers">Non-members</option>
+  </select>
+  <p id="me-saved-label" class="muted" style="margin:10px 0 4px">Saved</p>
+  <div id="me-saved" class="saved-list" role="group" aria-labelledby="me-saved-label"></div>
+  <label for="me-body">Message</label>
+  <textarea id="me-body" rows="5"></textarea>
+  <button type="button" class="small" id="me-save" style="margin-top:8px">Save this message</button>
+  <div id="messageeveryone-recap" class="recap hide" aria-live="polite"></div>
+  <div id="messageeveryone-msg"></div>
+  <div class="row" style="margin-top:14px">
+    <span class="grow"></span>
+    <button type="button" id="messageeveryone-cancel">Cancel</button>
+    <button type="button" class="primary" id="messageeveryone-send">Send</button>
+  </div>
+</dialog>
+
+<!-- Message the group (spec 02: "Tara messages the entire group with the
+     makeup date"; John's C1, 2026-12-11): every parent with a child signed
+     up or an approved drop-in still to come, and every pro
+     (admin_message_junior_session). The first Send reads it back with how
+     many it reaches. -->
+<dialog id="sessionmessage">
+  <h3 style="margin-top:0">Message the group</h3>
+  <label for="sm-body">Message</label>
+  <textarea id="sm-body" rows="5" maxlength="2000"></textarea>
+  <div id="sessionmessage-recap" class="recap hide" aria-live="polite"></div>
+  <div id="sessionmessage-msg"></div>
+  <div class="row" style="margin-top:14px">
+    <span class="grow"></span>
+    <button type="button" id="sessionmessage-cancel">Cancel</button>
+    <button type="button" class="primary" id="sessionmessage-send">Send</button>
   </div>
 </dialog>
 
@@ -674,6 +883,8 @@ import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, ny
 import { readAll, readByIds } from "./read.js";
 import { wireSavedMessages } from "./saved-messages.js";
 import { wireCourts } from "./courts.js";
+import { wireJuniors, requestRow, approvalWords } from "./juniors.js";
+import { wireJuniorSessions } from "./junior-sessions.js";
 
 // implicit flow: a reset started on one device (the phone) must finish on
 // another (this page). PKCE ties the emailed code to the device that asked.
@@ -976,6 +1187,12 @@ function friendly(e) {
 }
 
 let editingId = null;
+// Juniors clinics and their program (J8): clinic id -> { id, name }.
+let clinicProgram = {};
+let juniorPrograms = [];
+// Whether the dialog opened as New clinic: Save as template follows it, not
+// whether a first Save has already created the clinic.
+let openedAsNew = false;
 let messagingClinic = null;
 let walkupClinic = null;
 let invitingClinic = null;
@@ -1018,6 +1235,7 @@ async function showApp() {
   if (!$("tab-money").classList.contains("hide")) loadPayouts();
   if (!$("tab-signups").classList.contains("hide")) loadSignups();
   if (!$("tab-courts").classList.contains("hide")) courts.load();
+  if (!$("tab-juniors").classList.contains("hide")) loadJuniorsTab();
   loadBoardRate();
   loadAppLinkVisits();
 }
@@ -1075,6 +1293,13 @@ async function loadActionNeeded(clinics, byPlayer, owed, stale = () => false) {
   const { data: levelRows } = await sb.rpc("admin_level_approvals");
   if (stale()) return;
   const asks = (levelRows || []).filter(r => r.status === "requested");
+  // Parents asking for Junior Elite or Elite (decision 0061), leniently too.
+  const { rows: programRows } = await juniors.readApprovals();
+  if (stale()) return;
+  const programAsks = programRows.filter(r => r.status === "requested");
+  // Drop-in requests and junior fees to follow up (decision 0063).
+  const juniorAction = await jrSessions.readAction();
+  if (stale()) return;
   // Held charges (20260927300003): Stripe may or may not have taken them, and
   // only Tara, looking in Stripe, can say. Until 2026-10-12 they were only on
   // the Money tab's newest 50 rows, and a busy week pushed them off it (audit).
@@ -1131,7 +1356,12 @@ async function loadActionNeeded(clinics, byPlayer, owed, stale = () => false) {
   lateEl.classList.toggle("hide", !(late || []).length);
   notesEl.classList.toggle("hide", !(notes || []).length);
   levelsEl.classList.toggle("hide", !asks.length);
-  $("action").classList.toggle("hide", !(late || []).length && !(notes || []).length && !moneyRows.length && !asks.length);
+  const programEl = $("program-asks");
+  programEl.classList.toggle("hide", !programAsks.length);
+  programEl.innerHTML = programAsks.length
+    ? `<div class="name">Program requests</div>` + programAsks.map(r => requestRow(r, esc)).join("") : "";
+  const juniorRows = jrSessions.drawAction(juniorAction);
+  $("action").classList.toggle("hide", !(late || []).length && !(notes || []).length && !moneyRows.length && !asks.length && !programAsks.length && !juniorRows);
 
   // Approve lets them sign up for every clinic at that level and below, for
   // good, and tells them; Decline drops the request and they may ask again.
@@ -1560,6 +1790,12 @@ async function loadClinics() {
   if (stale()) return;
   if (owedOld.error) return note($("msg"), friendly(owedOld.error));
   const clinics = [...cur.data, ...owedOld.data, ...past.data];
+  // Which clinics are an Elite day or another juniors program (J8). A failed
+  // read only hides the chip; the week still shows.
+  const progs = await sb.rpc("admin_junior_clinic_programs");
+  if (stale()) return;
+  clinicProgram = {};
+  for (const r of progs.data || []) clinicProgram[r.clinic_id] = { id: r.program_id, name: r.program_name };
   // The tab starts today (Tara, 2026-11-07); earlier days of this week wait
   // behind Show earlier with the rest.
   const { current, earlier } = splitThisWeek(clinics, { since: nyDayStart(), paymentsOn, owed: new Set(owed.data) });
@@ -1645,11 +1881,19 @@ async function loadClinics() {
           const p = byPlayer[r.player_id];
           const who = p ? `${p.first_name} ${p.last_name}` : "Unknown player";
           const sub = p ? `${ntrp(p.adult_rating)}, ${p.is_member ? "Member" : "Non-member"}` : "";
+          // A canceled row says when (Tara, 2026-11-27: "can I see when or
+          // what time someone canceled").
           // The Player Pool is where she chooses, so its rows carry the
           // player's history (decision 0027 §1).
+          // The name opens Message on this player (Tara, 2026-11-23: "find
+          // myself wanting to click on name in clinic list and send them a
+          // message"), for the rows Message's One player lists.
+          const name = ["in", "pool", "response_needed"].includes(s) && p
+            ? `<button type="button" class="name name-link" data-message="${c.id}" data-messageto="${r.player_id}">${esc(who)}</button>`
+            : `<span class="name">${esc(who)}</span>`;
           return `<div class="row">
             ${s === "pool" ? `<span class="muted" style="width:18px;text-align:right">${i + 1}</span>` : ""}
-            <span class="grow"><span class="name">${esc(who)}</span><br><span class="muted">${esc(sub)}</span>${r.price_set_by_admin ? `<br><span class="muted" data-price-set="${r.id}">Price set: ${money(r.price_cents_charged)}</span>` : ""}${s === "pool" ? historyHtml(history[r.player_id]) : ""}${r.player_note ? `<br><span class="player-note" data-player-note="${r.id}">“${esc(r.player_note)}”</span>` : ""}</span>
+            <span class="grow">${name}<br><span class="muted">${esc(sub)}</span>${s === "canceled" && r.canceled_at ? `<br><span class="muted" data-canceled-at="${r.id}">Canceled ${fmtDate(r.canceled_at)}</span>` : ""}${r.price_set_by_admin ? `<br><span class="muted" data-price-set="${r.id}">Price set: ${money(r.price_cents_charged)}</span>` : ""}${s === "pool" ? historyHtml(history[r.player_id]) : ""}${r.player_note ? `<br><span class="player-note" data-player-note="${r.id}">“${esc(r.player_note)}”</span>` : ""}</span>
             ${extra(r)}
           </div>`;
         }).join("")}
@@ -1660,7 +1904,7 @@ async function loadClinics() {
       <div class="row">
         <span class="grow"><span class="name">${esc(c.name)}</span><br>
           <span class="muted">${fmtDate(c.starts_at)}<br>${c.duration_minutes} min,
-          <span data-price-line="${c.id}">${priceLine(c)}</span></span>${c.rain_half ? ` <span class="chip rain" data-rain-chip="${c.id}">Rain: half price</span>` : ""}${c.status !== "canceled" && new Date(c.ends_at) < new Date() ? ` <span class="chip done" data-completed="${c.id}">Completed</span>` : ""}</span>
+          <span data-price-line="${c.id}">${priceLine(c)}</span></span>${c.rain_half ? ` <span class="chip rain" data-rain-chip="${c.id}">Rain: half price</span>` : ""}${c.is_private ? ` <span class="chip guest" data-private-chip="${c.id}">Private</span>` : ""}${clinicProgram[c.id] ? ` <span class="chip" data-program-chip="${c.id}">${esc(clinicProgram[c.id].name)}</span>` : ""}${c.status !== "canceled" && new Date(c.ends_at) < new Date() ? ` <span class="chip done" data-completed="${c.id}">Completed</span>` : ""}</span>
         <span class="muted" data-taken="${c.id}">${group("in").length + guests.length}/${c.internal_capacity}</span>
         <button class="small" data-edit="${c.id}">Edit</button>
         <button class="small" data-message="${c.id}">Message</button>
@@ -1671,6 +1915,7 @@ async function loadClinics() {
         ${c.status !== "canceled" ? `<button class="small" data-price="${c.id}">Change price</button>` : ""}
         ${c.status !== "canceled" ? `<button class="small" data-rain="${c.id}" data-on="${c.rain_half ? "" : "1"}">${c.rain_half ? "Back to full price" : "Charge half (rain)"}</button>` : ""}
         ${c.status !== "canceled" ? `<a class="button small" href="sheet.html?clinic=${c.id}" target="_blank" rel="noopener">Court sheet</a>` : ""}
+        ${c.status !== "canceled" ? `<label class="muted" style="display:inline-flex;align-items:center;gap:6px;margin:0"><input type="checkbox" data-private="${c.id}"${c.is_private ? " checked" : ""} style="width:auto;margin:0"> Private: only people you invite or add see it</label>` : ""}
         ${zelleOn && unpaidIn(c).length ? `<button class="small" data-remind="${c.id}" data-n="${unpaidIn(c).length}">Remind unpaid (${unpaidIn(c).length})</button>` : ""}
         ${c.status === "draft" ? `<button class="small primary" data-publish="${c.id}">Publish</button>` : ""}
         ${c.status !== "canceled" ? `<button class="small" data-cancelclinic="${c.id}">Cancel clinic</button>` : `<span class="chip canceled">Canceled</span>`}
@@ -1704,7 +1949,93 @@ async function loadClinics() {
 // she was. Everything still loads on sign-in, so switching is instant.
 // The Courts tab (decision 0058): its own module, drawn when the tab opens.
 const courts = wireCourts(sb, { $, esc, friendly, note });
-const TABS = ["week", "courts", "players", "signups", "money"];
+// The Juniors tab (decision 0061). Its buttons, here and on Action Needed,
+// read the week and the Players tab again after each change.
+const juniors = wireJuniors(sb, { $, esc, friendly, note, reloadWeek: () => loadClinics(), reloadPlayers: () => searchPlayers() });
+// Sessions and drop-ins (decision 0063): on the same tab, and two cards on
+// Action Needed. Charge uses this page's settleLedger, as the adult Charge.
+const jrSessions = wireJuniorSessions(sb, { $, esc, friendly, note, money, toCents, toDollars, declineLabel, settleLedger,
+  paymentsOn: () => paymentsOn, reloadWeek: () => loadClinics(),
+  showJuniors: () => { showTab("juniors"); juniors.load(); } });
+// A read never writes over the box while she is in it, or over a save made
+// while it was on its way.
+let taraPhoneSaves = 0;
+async function loadTaraPhone() {
+  const saves = taraPhoneSaves;
+  const { data, error } = await sb.rpc("tara_text_phone");
+  if (error || saves !== taraPhoneSaves || document.activeElement === $("tara-phone")) return;
+  $("tara-phone").value = data || "";
+}
+const loadJuniorsTab = () => { juniors.load(); jrSessions.load(); loadTaraPhone(); };
+$("tara-phone-save").onclick = async () => {
+  const btn = $("tara-phone-save");
+  btn.disabled = true;
+  taraPhoneSaves++;
+  try {
+    const { data, error } = await sb.rpc("admin_set_tara_text_phone", { p_phone: $("tara-phone").value });
+    if (error) throw error;
+    $("tara-phone").value = data || "";
+    note($("tara-phone-msg"), "Saved.", true);
+  } catch (err) {
+    note($("tara-phone-msg"), String(err?.message || err).includes("invalid_phone") ? "Enter a 10-digit phone number." : friendly(err));
+  } finally { btn.disabled = false; }
+};
+// Message the group, from a session's own page.
+let groupSession = null;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-jsmessage]"); if (!b) return;
+  groupSession = { id: b.dataset.jsmessage, title: b.dataset.title };
+  $("sm-body").value = "";
+  note($("sessionmessage-msg"), ""); unrecap("sessionmessage");
+  $("sessionmessage").showModal();
+});
+$("sessionmessage-cancel").onclick = () => $("sessionmessage").close();
+$("sm-body").addEventListener("input", () => unrecap("sessionmessage"));
+$("sessionmessage-send").onclick = async () => {
+  const btn = $("sessionmessage-send");
+  const body = $("sm-body").value.trim();
+  btn.disabled = true;
+  try {
+    if (!body) throw new Error("Write a message first.");
+    // The words read back are the words sent: changed since, read back again.
+    if (btn.dataset.recapped === "1" && body !== groupSession.recapped) unrecap("sessionmessage");
+    if (btn.dataset.recapped !== "1") {
+      groupSession.recapped = body;
+      const { data, error } = await sb.rpc("admin_junior_session_message_count", { p_session: groupSession.id });
+      const who = `the ${groupSession.title} group`;
+      recapFirst("sessionmessage", error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`, body);
+      return;
+    }
+    const { error } = await sb.rpc("admin_message_junior_session", { p_session: groupSession.id, p_body: body });
+    if (error) throw error;
+    unrecap("sessionmessage");
+    $("sessionmessage").close();
+  } catch (err) {
+    const m = String(err?.message || err);
+    note($("sessionmessage-msg"), m.includes("session_not_live") || m.includes("session_not_found")
+      ? "That session isn't published anymore." : friendly(err));
+  }
+  finally { btn.disabled = false; }
+};
+// Tara, 2026-12-10: "allow user to minimize the box. So if I don't want to
+// see the 20 kids I approved, I have the option to just minimize." Each
+// Juniors heading folds the card under it; this laptop remembers the fold.
+for (const h of document.querySelectorAll("#tab-juniors h2[data-fold]")) {
+  const card = h.nextElementSibling, key = "fxe.fold." + h.dataset.fold;
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "fold"; b.textContent = h.textContent;
+  h.replaceChildren(b);
+  const show = (open) => { card.classList.toggle("hide", !open); b.setAttribute("aria-expanded", String(open)); };
+  let open = true;
+  try { open = localStorage.getItem(key) !== "closed"; } catch {}
+  show(open);
+  b.addEventListener("click", () => {
+    const now = b.getAttribute("aria-expanded") !== "true";
+    show(now);
+    try { localStorage.setItem(key, now ? "open" : "closed"); } catch {}
+  });
+}
+const TABS = ["week", "courts", "players", "juniors", "signups", "money"];
 const showTab = (name) => {
   for (const b of document.querySelectorAll(".tabs [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === name));
   for (const n of [...TABS, "testing"]) $("tab-" + n).classList.toggle("hide", n !== name);
@@ -1716,6 +2047,7 @@ for (const b of document.querySelectorAll(".tabs [role=tab]")) b.addEventListene
   if (b.dataset.tab === "money") loadPayouts();
   if (b.dataset.tab === "signups") loadSignups();
   if (b.dataset.tab === "courts") courts.load();
+  if (b.dataset.tab === "juniors") loadJuniorsTab();
 });
 $("open-testing").addEventListener("click", () => { showTab("testing"); window.scrollTo(0, 0); });
 try { const t = localStorage.getItem("fxe.tab"); if (TABS.includes(t)) showTab(t); } catch {}
@@ -1734,6 +2066,19 @@ document.addEventListener("change", async (e) => {
     if (error) throw error;
     await loadClinics();
   } catch (err) { note($("msg"), friendly(err)); sel.disabled = false; }
+});
+
+// Private (decision 0062, Tara 2026-11-23: "private events/clinics and allow
+// me to privately invite people to that clinic"): listed only to who she
+// invites or adds. Switching tells nobody, so no question first.
+document.addEventListener("change", async (e) => {
+  const box = e.target.closest("input[data-private]"); if (!box) return;
+  box.disabled = true;
+  try {
+    const { error } = await sb.rpc("admin_set_clinic_private", { p_clinic: box.dataset.private, p_private: box.checked });
+    if (error) throw error;
+    await loadClinics();
+  } catch (err) { note($("msg"), friendly(err)); box.checked = !box.checked; box.disabled = false; }
 });
 
 // A guest's court, the same five courts (admin_set_guest_court).
@@ -1840,14 +2185,34 @@ document.addEventListener("click", async (e) => {
   if (b.dataset.restoretpl) return run(() => call("admin_set_template_archived", { p_id: b.dataset.restoretpl, p_archived: false }));
   if (b.dataset.cancelclinic) {
     // Two clicks, five seconds apart at most. Canceling notifies everyone in
-    // You're In!, the Player Pool and Response Needed, so a stray click must
-    // not do it; a native confirm() dialog is not styleable and blocks tests.
+    // You're In!, the Player Pool and Response Needed, and anyone still
+    // asking to get in, so a stray click must not do it; a native confirm()
+    // dialog is not styleable and blocks tests. The first click also opens a
+    // box for her own message (Tara, 2026-11-23: "when canceling, allow me to
+    // send a message when I cancel"); while she is typing in it, or it holds
+    // text, the button stays armed.
     if (b.dataset.armed !== "1") {
       b.dataset.armed = "1"; b.textContent = "Really cancel? Everyone is told."; b.classList.add("danger");
-      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Cancel clinic"; b.classList.remove("danger"); } }, 5000);
+      const box = document.createElement("input");
+      box.type = "text"; box.maxLength = 500; box.className = "cancel-message";
+      box.placeholder = "Message to players (optional)";
+      box.setAttribute("aria-label", "Message to players (optional)");
+      b.after(box);
+      const disarm = () => {
+        if (!b.isConnected) return;
+        if (box.value.trim() || document.activeElement === box) { setTimeout(disarm, 5000); return; }
+        b.dataset.armed = ""; b.textContent = "Cancel clinic"; b.classList.remove("danger"); box.remove();
+      };
+      setTimeout(disarm, 5000);
       return;
     }
-    return run(() => call("cancel_clinic", { p_clinic: b.dataset.cancelclinic }));
+    const box = b.nextElementSibling && b.nextElementSibling.classList.contains("cancel-message") ? b.nextElementSibling : null;
+    const message = box ? box.value.trim() : "";
+    // p_message only when she wrote one: the one-argument call keeps working
+    // against a database that has not had 20261125000002 yet.
+    return run(() => call("cancel_clinic", message
+      ? { p_clinic: b.dataset.cancelclinic, p_message: message }
+      : { p_clinic: b.dataset.cancelclinic }));
   }
   if (b.dataset.remove) {
     // Out of the clinic, the same RPC the phone's Remove uses; kept as
@@ -1975,13 +2340,22 @@ document.addEventListener("click", async (e) => {
     const { error } = await sb.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", b.dataset.seen);
     if (error) throw error;
   });
-  if (b.dataset.message)  { messagingClinic = b.dataset.message; $("m-body").value = ""; note($("message-msg"), ""); fillOnePlayer(); $("message").showModal(); return; }
+  if (b.dataset.message)  {
+    messagingClinic = b.dataset.message; $("m-body").value = ""; note($("message-msg"), ""); unrecap("message"); fillOnePlayer();
+    // A roster name: start on One player, with them chosen.
+    if (b.dataset.messageto && $("m-player").querySelector(`option[value="${b.dataset.messageto}"]`)) {
+      $("m-audience").value = "player"; $("m-player").value = b.dataset.messageto; showOnePlayer();
+    } else {
+      $("m-audience").value = "everyone"; showOnePlayer();
+    }
+    $("message").showModal(); return;
+  }
   if (b.dataset.walkup)   { walkupClinic = b.dataset.walkup; $("w-query").value = ""; $("w-results").innerHTML = ""; note($("walkup-msg"), ""); $("walkup").showModal(); $("w-query").focus(); return; }
   if (b.dataset.inviteany) { invitingClinic = b.dataset.inviteany; $("i-query").value = ""; $("i-results").innerHTML = ""; note($("inviteany-msg"), ""); $("inviteany").showModal(); $("i-query").focus(); return; }
   if (b.dataset.messageplayer) {
     messagingPlayer = b.dataset.messageplayer;
     $("mp-to").textContent = `To ${b.dataset.name}`;
-    $("mp-body").value = ""; note($("messageplayer-msg"), "");
+    $("mp-body").value = ""; note($("messageplayer-msg"), ""); unrecap("messageplayer");
     $("messageplayer").showModal();
     return;
   }
@@ -2060,10 +2434,13 @@ async function showNoteEdited(playerId) {
   el.textContent = data ? `Edited ${fmtDate(data)}.` : "";
 }
 
-async function openEdit(id) {
+// `elite`: New Elite day on the Juniors tab (John, 2026-12-10), the same form
+// with Juniors and the Elite program already chosen.
+async function openEdit(id, { elite = false } = {}) {
   editingId = id || null;
+  openedAsNew = !id;
   note($("edit-msg"), "");
-  $("edit-title").textContent = id ? "Edit clinic" : "New clinic";
+  $("edit-title").textContent = id ? "Edit clinic" : elite ? "New Elite day" : "New clinic";
   // Templates only make sense when CREATING: prefilling over an existing
   // clinic would silently overwrite fields Tara already set.
   $("template-row").classList.toggle("hide", !!id);
@@ -2080,6 +2457,12 @@ async function openEdit(id) {
   } else {
     $("edit-form").reset(); $("f-duration").value = 60; $("f-capacity").value = 8;
   }
+  await loadProgramChoices(id ? clinicProgram[id]?.id : null);
+  if (elite) {
+    $("f-audience").value = "juniors";
+    $("f-program").value = juniorPrograms.find(g => g.name === "Elite")?.id || "";
+  }
+  showProgramRow();
   $("edit").showModal();
 }
 
@@ -2089,9 +2472,31 @@ $("f-template").onchange = () => {
   $("f-name").value = t.name; $("f-audience").value = t.audience;
   $("f-duration").value = t.duration_minutes; $("f-capacity").value = t.internal_capacity;
   $("f-desc").value = t.description || "";
+  showProgramRow();
 };
 
 $("new-clinic").onclick = () => openEdit(null);
+$("new-elite-day").onclick = () => openEdit(null, { elite: true });
+
+// The program menu lists Tara's active programs, plus the clinic's own if she
+// has since archived it, so an edit never silently unties it.
+async function loadProgramChoices(current) {
+  const { data, error } = await sb.rpc("admin_junior_programs");
+  if (error) note($("edit-msg"), "Couldn't load programs.");
+  juniorPrograms = (data || []).filter(g => g.active || g.id === current);
+  $("f-program").innerHTML = `<option value="">Choose a program</option>` +
+    juniorPrograms.map(g => `<option value="${g.id}">${esc(g.name)}</option>`).join("");
+  $("f-program").value = current || "";
+}
+function showProgramRow() {
+  const juniors = $("f-audience").value === "juniors";
+  $("program-row").classList.toggle("hide", !juniors);
+  $("program-price").classList.toggle("hide", !juniors);
+  // A template keeps no program, so a juniors clinic is not offered as one.
+  $("save-template-row").classList.toggle("hide", !!editingId || juniors);
+  if (juniors) $("f-save-template").checked = false;
+}
+$("f-audience").addEventListener("change", showProgramRow);
 
 // Copy to next week (admin_copy_week, 20260928800002; decision 0027 §2). The
 // week is this service week, named by its New York Sunday, the same week the
@@ -2303,10 +2708,22 @@ const playerRow = (pl, history, who, approved = []) => `<div class="row" data-pl
   <div class="row"><code class="grow" style="word-break:break-all" data-resetvalue="${pl.id}"></code><button class="small" data-copyreset="${pl.id}">Copy</button></div>
   <span class="muted">Text this to them. It works once, within an hour.</span>
 </div>
-<div class="hide" id="note-${pl.id}" style="margin:0 0 10px 0">
+${noteBlock(pl)}`;
+// Her private note on anyone, adult or child.
+const noteBlock = (pl) => `<div class="hide" id="note-${pl.id}" style="margin:0 0 10px 0">
   <textarea rows="3" aria-label="Private note" data-notebody="${pl.id}" style="width:100%"></textarea>
   <div class="row"><span class="muted grow">Only you can see this. <span data-noteedited="${pl.id}"></span></span><button class="small primary" data-savenote="${pl.id}">Save note</button></div>
 </div>`;
+// A child (decision 0061), under the parent's row when the parent is on the
+// list too. None of the adult controls: a child has no membership, gender,
+// rating, level, Pro box, messages of its own or sign-in to reset. The
+// parent adds, edits and removes the child; Tara keeps her note.
+const juniorRow = (pl, who, waiver, programs, underParent) => `<div class="row" data-player-row="${pl.id}" data-junior="${pl.id}"${underParent ? ' style="margin-left:28px"' : ""}>
+  <span class="grow"><span class="name">${esc(pl.first_name)} ${esc(pl.last_name)}</span> <span class="muted">(junior)</span>${pl.has_notes ? ' <span class="muted" title="Has a note">✎</span>' : ""}<br>
+    <span class="muted">Age ${esc(pl.age)}${pl.is_active ? "" : ", Removed"}${waiver === "signed" ? ", Waiver signed" : waiver === "needed" ? ", Waiver not signed" : ""}</span>${phoneHtml(pl, who)}${programs.length ? `<br><span class="muted" data-junior-programs="${pl.id}">${programs.join(". ")}</span>` : ""}</span>
+  <button class="small" data-notes="${pl.id}">Note</button>
+</div>
+${noteBlock(pl)}`;
 
 let playerSeq = 0;
 async function searchPlayers() {
@@ -2329,8 +2746,29 @@ async function searchPlayers() {
   const approvedBy = {};
   for (const a of (levels.error ? [] : levels.data || []).filter(a => a.status === "approved"))
     (approvedBy[a.player_id] ||= []).push(a);
+  // Children (decision 0061): each one's waiver and programs, leniently
+  // (no answer shows nothing), and each under its parent's row when the
+  // parent is on the list.
+  const kids = (data || []).filter(pl => pl.kind === "junior");
+  const [kidWaivers, kidPrograms] = await Promise.all([
+    Promise.all(kids.map(k => sb.rpc("child_waiver_status", { p_child: k.id }).then(r => [k.id, r.error ? null : r.data]))),
+    kids.length ? juniors.readApprovals() : { rows: [] }]);
+  if (seq !== playerSeq) return;
+  const waiverOf = Object.fromEntries(kidWaivers);
+  const programsOf = {};
+  for (const r of kidPrograms.rows || []) (programsOf[r.player_id] ||= []).push(r);
+  const adultOn = new Set((data || []).filter(pl => pl.kind !== "junior").map(pl => roles.get(pl.id)?.account).filter(Boolean));
+  const kidsOf = {};
+  for (const k of kids) { const acc = roles.get(k.id)?.account; if (adultOn.has(acc)) (kidsOf[acc] ||= []).push(k); }
+  const kidRow = (k, under) => juniorRow(k, roles.get(k.id), waiverOf[k.id], approvalWords(programsOf[k.id], esc), under);
   $("p-results").innerHTML = (data || []).length
-    ? data.map(pl => playerRow(pl, history[pl.id], roles.get(pl.id), approvedBy[pl.id])).join("")
+    ? data.map(pl => {
+        if (pl.kind === "junior") return adultOn.has(roles.get(pl.id)?.account) ? "" : kidRow(pl, false);
+        const acc = roles.get(pl.id)?.account;
+        const under = kidsOf[acc] || [];
+        delete kidsOf[acc];   // two adults on one account: the children go under the first
+        return playerRow(pl, history[pl.id], roles.get(pl.id), approvedBy[pl.id]) + under.map(k => kidRow(k, true)).join("");
+      }).join("")
     : (q ? `<p class="muted">Nobody by that name yet. They may need to sign up in the app first.</p>`
          : `<p class="muted">No players yet.</p>`);
 }
@@ -2549,9 +2987,42 @@ $("edit-save").onclick = async () => {
       p_internal_capacity: Number($("f-capacity").value),
       p_description: $("f-desc").value,
     };
-    const { error } = await sb.rpc("admin_upsert_clinic", params);
-    if (error) throw error;
-    if (!editingId && $("f-save-template").checked) {
+    const creating = openedAsNew;
+    const juniors = params.p_audience === "juniors";
+    const program = $("f-program").value || null;
+    if (juniors && !program) { note($("edit-msg"), "Choose a program."); return; }
+    // Children and adults never share a clinic (guard_player_kind checks a
+    // registration only when it is made), so the audience does not cross
+    // between Juniors and adults while anyone is on the clinic.
+    const wasJuniors = !!(editingId && clinicIndex[editingId]?.audience === "juniors");
+    const live = (regsByClinic[editingId] || []).filter(r => r.status !== "canceled").length;
+    if (editingId && live && wasJuniors !== juniors) {
+      note($("edit-msg"), "Remove everyone from this clinic before changing it between juniors and adults."); return;
+    }
+    // Leaving Juniors: untie the program first, since only a juniors clinic
+    // may carry one (clinics_program_is_juniors). If the save is then refused,
+    // tie it back, so a published Elite day never drops off parents' lists.
+    const untied = editingId && !juniors && clinicProgram[editingId] ? clinicProgram[editingId].id : null;
+    if (untied) {
+      const { error: pe } = await sb.rpc("admin_set_clinic_program", { p_clinic: editingId, p_program: null });
+      if (pe) throw pe;
+    }
+    const { data: saved, error } = await sb.rpc("admin_upsert_clinic", params);
+    if (error) {
+      if (untied) {
+        const { error: back } = await sb.rpc("admin_set_clinic_program", { p_clinic: editingId, p_program: untied });
+        if (back) { note($("edit-msg"), "Couldn't save. This clinic lost its program: choose Juniors and its program again."); return; }
+      }
+      throw error;
+    }
+    // A new clinic is saved now: a second Save edits it rather than making
+    // another, even if tying the program below fails (J8 review).
+    if (!editingId) editingId = saved.id;
+    if (juniors && program !== clinicProgram[editingId]?.id) {
+      const { error: pe } = await sb.rpc("admin_set_clinic_program", { p_clinic: saved.id, p_program: program });
+      if (pe) throw pe;
+    }
+    if (creating && $("f-save-template").checked) {
       const { error: te } = await sb.rpc("admin_upsert_template", {
         p_name: params.p_name, p_audience: params.p_audience,
         p_duration_minutes: params.p_duration_minutes,
@@ -2582,13 +3053,40 @@ function fillOnePlayer() {
 const showOnePlayer = () => $("m-player").classList.toggle("hide", $("m-audience").value !== "player");
 $("m-audience").addEventListener("change", showOnePlayer);
 
+// Tara, 2026-11-23: "are you sure you want to send this message with a recap
+// of the message to players". Send's first click shows who gets it and the
+// message, and the button becomes "Yes, send"; the second click sends. Any
+// change to the message or to who gets it takes it back to Send. In the
+// dialog, not confirm(): a native dialog is not styleable and blocks tests.
+function recapFirst(dialog, to, body) {
+  const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
+  if (btn.dataset.recapped === "1") return true;
+  box.innerHTML = `<strong>Send this message?</strong>\nTo ${esc(to)}:\n\n${esc(body)}`;
+  box.classList.remove("hide");
+  btn.dataset.recapped = "1"; btn.textContent = "Yes, send";
+  return false;
+}
+function unrecap(dialog) {
+  const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
+  btn.dataset.recapped = ""; btn.textContent = "Send";
+  box.classList.add("hide"); box.innerHTML = "";
+}
+for (const id of ["m-body", "m-audience", "m-player"]) $(id).addEventListener("input", () => unrecap("message"));
+$("m-audience").addEventListener("change", () => unrecap("message"));
+$("m-player").addEventListener("change", () => unrecap("message"));
+$("mp-body").addEventListener("input", () => unrecap("messageplayer"));
+
 $("message-send").onclick = async () => {
   const btn = $("message-send");
   const toOne = $("m-audience").value === "player";
   if (toOne && !$("m-player").value) { $("m-player").focus(); return; }
+  const body = $("m-body").value.trim();
+  if (body) {
+    const pick = toOne ? $("m-player") : $("m-audience");
+    if (!recapFirst("message", pick.options[pick.selectedIndex].text, body)) return;
+  }
   btn.disabled = true;
   try {
-    const body = $("m-body").value.trim();
     if (!body) throw new Error("Write a message first.");
     // One player goes through admin_message_player and stays on this clinic
     // for them alone; send_clinic_message refuses 'player' (invalid_audience).
@@ -2596,6 +3094,7 @@ $("message-send").onclick = async () => {
       ? await sb.rpc("admin_message_player", { p_player: $("m-player").value, p_body: body, p_clinic: messagingClinic })
       : await sb.rpc("send_clinic_message", { p_clinic: messagingClinic, p_audience: $("m-audience").value, p_body: body });
     if (error) throw error;
+    unrecap("message");
     $("message").close();
   } catch (err) {
     // player_not_on_clinic: they were canceled since the dialog opened.
@@ -2608,15 +3107,52 @@ $("message-send").onclick = async () => {
 
 // The Players tab's message: a notification only, no clinic.
 $("messageplayer-send").onclick = async () => {
-  const btn = $("messageplayer-send"); btn.disabled = true;
+  const btn = $("messageplayer-send");
+  const body = $("mp-body").value.trim();
+  if (body && !recapFirst("messageplayer", $("mp-to").textContent.replace(/^To /, ""), body)) return;
+  btn.disabled = true;
   try {
-    const body = $("mp-body").value.trim();
     if (!body) throw new Error("Write a message first.");
     const { error } = await sb.rpc("admin_message_player", { p_player: messagingPlayer, p_body: body });
     if (error) throw error;
+    unrecap("messageplayer");
     $("messageplayer").close();
   } catch (err) {
     note($("messageplayer-msg"), (err?.message || "").includes("player_not_found") ? "That player's account was deleted." : friendly(err));
+  }
+  finally { btn.disabled = false; }
+};
+
+// Message everyone, from the Players tab. The recap names who and how many;
+// a count that fails to load leaves the number out ("To everyone:").
+const EVERYONE_WHO = { everyone: "everyone", members: "members", nonmembers: "non-members" };
+$("open-messageeveryone").onclick = () => {
+  $("me-audience").value = "everyone"; $("me-body").value = "";
+  note($("messageeveryone-msg"), ""); unrecap("messageeveryone");
+  $("messageeveryone").showModal();
+};
+$("messageeveryone-cancel").onclick = () => $("messageeveryone").close();
+$("me-body").addEventListener("input", () => unrecap("messageeveryone"));
+$("me-audience").addEventListener("change", () => unrecap("messageeveryone"));
+$("messageeveryone-send").onclick = async () => {
+  const btn = $("messageeveryone-send");
+  const audience = $("me-audience").value;
+  const body = $("me-body").value.trim();
+  btn.disabled = true;
+  try {
+    if (!body) throw new Error("Write a message first.");
+    if (btn.dataset.recapped !== "1") {
+      const { data, error } = await sb.rpc("admin_everyone_count", { p_audience: audience });
+      const who = EVERYONE_WHO[audience];
+      recapFirst("messageeveryone", error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`, body);
+      return;
+    }
+    const { error } = await sb.rpc("admin_message_everyone", { p_audience: audience, p_body: body });
+    if (error) throw error;
+    unrecap("messageeveryone");
+    $("messageeveryone").close();
+  } catch (err) {
+    note($("messageeveryone-msg"), friendly(err));
   }
   finally { btn.disabled = false; }
 };
@@ -2628,6 +3164,10 @@ wireSavedMessages(sb, {
 wireSavedMessages(sb, {
   dialog: $("messageplayer"), box: $("mp-body"), list: $("mp-saved"), save: $("mp-save"),
   say: (text) => note($("messageplayer-msg"), text), friendly, idPrefix: "mp-saved-",
+});
+wireSavedMessages(sb, {
+  dialog: $("messageeveryone"), box: $("me-body"), list: $("me-saved"), save: $("me-save"),
+  say: (text) => note($("messageeveryone-msg"), text), friendly, idPrefix: "me-saved-",
 });
 
 $("forgot").onclick = async () => {

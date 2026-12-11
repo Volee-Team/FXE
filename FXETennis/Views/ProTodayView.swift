@@ -27,6 +27,12 @@
 //  and every row has Tara's court menu (pro_assign_court). Came / No-show and
 //  Late cancel stay on today's clinics only, as the server allows.
 //
+//  The juniors (decision 0068, Tara's spec 05): each session class in the
+//  week, its children with age, Session or Drop-In, Can't Attend, and the
+//  parent's phone; Came / No-show on today's class once started; Requested
+//  and Canceled drop-ins kept apart. No price, no paid flag: "Only Tara
+//  controls money."
+//
 //  The 105 rounds (decision 0056). Tara, 2026-11-11: "Just wanna make sure
 //  that they can position people on the courts like I can do now", and "I
 //  think can change the rounds. That's totally fine. Probably need it in case
@@ -53,7 +59,9 @@ final class ProTodayModel {
         loading = true
         defer { loading = false }
         do {
-            days = ProToday.days(try await ProRepository.week())
+            async let week = ProRepository.week()
+            async let juniors = ProRepository.juniorWeek()
+            days = ProToday.days(try await week, juniors: try await juniors)
             cutoffHours = (try? await RegistrationRepository.cancelCutoffHours()) ?? 3
             error = nil
             loaded = true
@@ -86,6 +94,7 @@ struct ProTodayView: View {
     /// A 105 whose rounds are open: the pro sets them in their week
     /// (decision 0056; 0054 had them read-only).
     @State private var roundsFor: ProTodayClinic?
+    @State private var walkinFor: ProJuniorClass?
 
     var body: some View {
         NavigationStack {
@@ -118,6 +127,9 @@ struct ProTodayView: View {
                             ForEach(day.clinics) { clinic in
                                 clinicCard(clinic, today: day.isToday)
                             }
+                            ForEach(day.juniors) { c in
+                                juniorCard(c, today: day.isToday)
+                            }
                         }
                     }
                     .padding(Brand.Spacing.pageMargin)
@@ -149,6 +161,9 @@ struct ProTodayView: View {
         }
         .task { await model.load() }
         .reloadOnForeground { await model.load() }
+        .sheet(item: $walkinFor) { c in
+            ProWalkInSheet(juniorClass: c, onAdded: { await model.load() })
+        }
         .sheet(item: $roundsFor) { clinic in
             RoundsSheet(clinicId: clinic.id, clinicName: clinic.name, people: [], editable: true,
                         onSaved: { await model.load() },
@@ -258,13 +273,29 @@ struct ProTodayView: View {
         .accessibilityIdentifier("pro.row")
     }
 
-    /// The name. The court is on the menu beside it, or under it on today's
-    /// clinics.
+    /// The name, then the player's rating (decision 0066) and member status
+    /// (Tara, 2026-12-10). The court
+    /// is on the menu beside it, or under it on today's clinics.
     private func identity(_ player: ProTodayPlayer) -> some View {
-        Text(player.name)
-            .brandFont(.bodyEmphasis)
-            .foregroundStyle(Brand.textPrimary)
-            .fixedSize(horizontal: false, vertical: true)
+        HStack(alignment: .firstTextBaseline, spacing: Brand.Spacing.xs) {
+            Text(player.name)
+                .brandFont(.bodyEmphasis)
+                .foregroundStyle(Brand.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+            if let rating = player.rating {
+                Text(LevelGate.number(rating))
+                    .brandFont(.subheadline)
+                    .foregroundStyle(Brand.textSecondary)
+                    .accessibilityLabel("rated \(LevelGate.number(rating))")
+                    .accessibilityIdentifier("pro.rating")
+            }
+            if let member = ProToday.memberLine(player.isMember) {
+                Text(member)
+                    .brandFont(.subheadline)
+                    .foregroundStyle(Brand.textSecondary)
+                    .accessibilityIdentifier("pro.member")
+            }
+        }
     }
 
     /// The two controls, side by side; stacked too at the accessibility
@@ -354,6 +385,153 @@ struct ProTodayView: View {
         .disabled(model.busy.contains(player.id))
         .accessibilityIdentifier("pro.lateCancel")
         .accessibilityLabel("Late cancel \(player.name)")
+    }
+
+    // MARK: - Juniors (decision 0068)
+
+    private func juniorCard(_ c: ProJuniorClass, today: Bool) -> some View {
+        let canMark = ProJuniors.canMark(c, isToday: today)
+        return VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
+            Text(c.programName)
+                .brandFont(.headline)
+                .foregroundStyle(Brand.navy)
+            Text(timeLine(startsAt: c.startsAt, endsAt: c.endsAt))
+                .brandFont(.subheadline)
+                .foregroundStyle(Brand.textPrimary)
+                .accessibilityIdentifier("pro.junior.timeLine")
+
+            if c.coming.isEmpty {
+                Text("Nobody is in yet.")
+                    .brandFont(.body)
+                    .foregroundStyle(Brand.textSecondary)
+                    .frame(maxWidth: .infinity, minHeight: Brand.Layout.comfortableTapTarget, alignment: .leading)
+                    .padding(.horizontal, Brand.Spacing.cardPadding)
+                    .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
+                    .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md).stroke(Brand.hairline))
+            } else {
+                juniorList(c.coming, classDate: c.classDate, canMark: canMark)
+            }
+            if !c.others.isEmpty {
+                juniorList(c.others, classDate: c.classDate, canMark: false)
+            }
+            // Spec 05: "Add Walk-In -> Select existing child OR enter child
+            // name, parent name and parent phone -> Record attendance."
+            if ProJuniors.canAddWalkin(isToday: today) {
+                Button { walkinFor = c } label: {
+                    Label("Add Walk-In", systemImage: "person.badge.plus")
+                        .brandFont(.chip)
+                        .foregroundStyle(Brand.navy)
+                        .frame(minHeight: Brand.Layout.minTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pro.junior.addWalkin")
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pro.junior.class")
+    }
+
+    private func juniorList(_ children: [ProJuniorChild], classDate: String, canMark: Bool) -> some View {
+        VStack(spacing: 0) {
+            ForEach(children) { child in
+                juniorRow(child, classDate: classDate, canMark: canMark && child.kind.canMarkNoShow)
+                if child.id != children.last?.id {
+                    Divider().background(Brand.hairline)
+                }
+            }
+        }
+        .padding(.horizontal, Brand.Spacing.cardPadding)
+        .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
+        .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md).stroke(Brand.hairline))
+    }
+
+    private func juniorRow(_ child: ProJuniorChild, classDate: String, canMark: Bool) -> some View {
+        VStack(alignment: .leading, spacing: Brand.Spacing.xxs) {
+            HStack(alignment: .firstTextBaseline, spacing: Brand.Spacing.xs) {
+                Text(child.name)
+                    .brandFont(.bodyEmphasis)
+                    .foregroundStyle(Brand.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                if let age = ProJuniors.ageLine(child.age) {
+                    Text(age)
+                        .brandFont(.subheadline)
+                        .foregroundStyle(Brand.textSecondary)
+                }
+            }
+            // The kind in words, and Can't Attend when the parent said so.
+            Text([child.kind.label, child.absent ? "Can't Attend" : nil].compactMap { $0 }.joined(separator: ", "))
+                .brandFont(.subheadline)
+                .foregroundStyle(child.absent || child.kind == .canceled ? Brand.Status.canceled.ink : Brand.textSecondary)
+                .accessibilityIdentifier("pro.junior.kind")
+            if let phone = child.parentPhone?.trimmingCharacters(in: .whitespaces), !phone.isEmpty {
+                Text("\(PlayerPhone.label(kind: "junior", playerFirst: child.firstName, playerLast: child.lastName, holderFirst: child.parentFirstName, holderLast: child.parentLastName)): \(phone)")
+                    .brandFont(.subheadline)
+                    .foregroundStyle(Brand.textPrimary)
+                    .textSelection(.enabled)
+                    .accessibilityIdentifier("pro.junior.phone")
+                HStack(spacing: Brand.Spacing.sm) {
+                    if let text = PlayerPhone.textURL(phone) {
+                        Link(destination: text) {
+                            Label("Text", systemImage: "message")
+                                .brandFont(.chip)
+                                .foregroundStyle(Brand.textOnNavy)
+                                .padding(.horizontal, Brand.Spacing.sm)
+                                .frame(minHeight: Brand.Layout.minTapTarget)
+                                .background(Capsule().fill(Brand.navy))
+                        }
+                        .accessibilityIdentifier("pro.junior.text")
+                    }
+                    if let call = PlayerPhone.callURL(phone) {
+                        Link(destination: call) {
+                            Label("Call", systemImage: "phone")
+                                .brandFont(.chip)
+                                .foregroundStyle(Brand.navy)
+                                .padding(.horizontal, Brand.Spacing.sm)
+                                .frame(minHeight: Brand.Layout.minTapTarget)
+                                .background(Capsule().fill(Brand.surfaceRaised))
+                                .overlay(Capsule().stroke(Brand.navy, lineWidth: Brand.Layout.borderWidth))
+                        }
+                        .accessibilityIdentifier("pro.junior.call")
+                    }
+                    if canMark {
+                        Spacer(minLength: 0)
+                        juniorNoShowToggle(child, classDate: classDate)
+                    }
+                }
+            } else if canMark {
+                juniorNoShowToggle(child, classDate: classDate)
+            }
+        }
+        .padding(.vertical, Brand.Spacing.xs)
+        .frame(maxWidth: .infinity, minHeight: Brand.Layout.comfortableTapTarget, alignment: .leading)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("pro.junior.row")
+    }
+
+    /// The same Came / No-show toggle as a clinic row's.
+    private func juniorNoShowToggle(_ child: ProJuniorChild, classDate: String) -> some View {
+        Button {
+            Task { await model.perform(child.id) {
+                try await ProRepository.setJuniorNoShow(child, classDate: classDate, noShow: !child.noShow)
+            } }
+        } label: {
+            Label(child.noShow ? "No-show" : "Came",
+                  systemImage: child.noShow ? "person.fill.xmark" : "person.fill.checkmark")
+                .brandFont(.chip)
+                .fixedSize()
+                .foregroundStyle(child.noShow ? Brand.Status.canceled.ink : Brand.textSecondary)
+                .frame(minHeight: Brand.Layout.minTapTarget)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .disabled(model.busy.contains(child.id))
+        .accessibilityIdentifier("pro.junior.noShowToggle")
+        .accessibilityLabel("\(child.name), \(child.noShow ? "no-show" : "came")")
+    }
+
+    private func timeLine(startsAt: Date, endsAt: Date) -> String {
+        startsAt.formatted(.dateTime.hour().minute()) + " to " + endsAt.formatted(.dateTime.hour().minute())
     }
 
     private func timeLine(_ clinic: ProTodayClinic) -> String {

@@ -50,7 +50,9 @@ private struct NoteParams: Encodable { let p_player: UUID; let p_body: String }
 private struct MembershipParams: Encodable { let p_player: UUID; let p_is_member: Bool }
 private struct ActiveParams: Encodable { let p_player: UUID; let p_active: Bool }
 
-private struct CancelClinicParams: Encodable { let p_clinic: UUID }
+/// `p_message` is left out when nil (synthesized Encodable), so a cancel
+/// without a message is the one-argument call.
+private struct CancelClinicParams: Encodable { let p_clinic: UUID; let p_message: String? }
 
 private struct SetPaidParams: Encodable {
     let p_registration: UUID
@@ -89,6 +91,9 @@ struct ClinicAdmin: Codable, Identifiable, Sendable {
     /// Charge half (rain) is on (decision 0053). Read on the clinic page only
     /// (AdminRepository.clinic); the list does not ask for it.
     var rainHalf: Bool? = nil
+    /// Private (decision 0062): listed only to who she invites or adds.
+    /// Optional, so a server from before 20261130000003 still decodes.
+    var isPrivate: Bool? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, audience, category, status
@@ -98,6 +103,7 @@ struct ClinicAdmin: Codable, Identifiable, Sendable {
         case memberPriceCents = "member_price_cents"
         case nonmemberPriceCents = "nonmember_price_cents"
         case rainHalf = "rain_half"
+        case isPrivate = "is_private"
     }
 
     var isCanceled: Bool { status == "canceled" }
@@ -133,6 +139,9 @@ struct RegistrationAdmin: Codable, Identifiable, Sendable {
     /// (decision 0054, item 10). Optional: older servers do not send them.
     var priceCentsCharged: Int? = nil
     var priceSetByAdmin: Bool? = nil
+    /// When the row was canceled, shown on the Canceled list (Tara,
+    /// 2026-11-27: "can I see when or what time someone canceled").
+    var canceledAt: Date? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, status, paid
@@ -151,6 +160,7 @@ struct RegistrationAdmin: Codable, Identifiable, Sendable {
         case feeWaivedAt = "fee_waived_at"
         case priceCentsCharged = "price_cents_charged"
         case priceSetByAdmin = "price_set_by_admin"
+        case canceledAt = "canceled_at"
     }
 
     /// A charge that is pending, processing or went through. The server's rule
@@ -245,10 +255,13 @@ enum AdminRepository {
 
     /// Every clinic, soonest first, including drafts. Returns zero rows to a
     /// non-admin because `clinics_admin` is `where is_admin()`.
+    /// Every column (`*`), so the Private chip's `is_private` arrives when
+    /// the server has it and a server without it still answers: naming a
+    /// column it lacks would fail the whole list.
     static func allClinics() async throws -> [ClinicAdmin] {
         try await supabase
             .from("clinics_admin")
-            .select("id,name,audience,category,starts_at,ends_at,status,internal_capacity,member_price_cents,nonmember_price_cents")
+            .select("*")
             .order("starts_at", ascending: true)
             .execute()
             .value
@@ -318,9 +331,13 @@ enum AdminRepository {
     /// everyone in You're In!, the Player Pool and Response Needed; it raises
     /// already_canceled on a second call, so the UI never double-notifies.
     /// Archive, never delete (hard rule 4): the row and its registrations stay.
-    static func cancelClinic(_ clinic: UUID) async throws {
+    /// `message`: Tara's own words, sent after "<clinic> has been canceled."
+    /// and kept on the clinic's board. Blank means none (the server trims).
+    static func cancelClinic(_ clinic: UUID, message: String? = nil) async throws {
         _ = try await supabase
-            .rpc("cancel_clinic", params: CancelClinicParams(p_clinic: clinic))
+            .rpc("cancel_clinic", params: CancelClinicParams(
+                p_clinic: clinic,
+                p_message: message.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }))
             .execute()
     }
 
@@ -540,6 +557,27 @@ enum AdminRepository {
         try await supabase
             .rpc("admin_message_player", params: P(p_player: player, p_body: body, p_clinic: clinic))
             .execute()
+    }
+
+    /// Everyone on the app, or only members, or only non-members
+    /// (admin_message_everyone, 20261130000006). John, 2026-11-30. A
+    /// notification to each account, once; returns how many were told.
+    static func messageEveryone(_ audience: EveryoneAudience, body: String) async throws -> Int {
+        struct P: Encodable { let p_audience: String; let p_body: String }
+        return try await supabase
+            .rpc("admin_message_everyone", params: P(p_audience: audience.rawValue, p_body: body))
+            .execute()
+            .value
+    }
+
+    /// How many accounts Message everyone would reach, for the confirmation
+    /// (admin_everyone_count). The same rule the send uses.
+    static func everyoneCount(_ audience: EveryoneAudience) async throws -> Int {
+        struct P: Encodable { let p_audience: String }
+        return try await supabase
+            .rpc("admin_everyone_count", params: P(p_audience: audience.rawValue))
+            .execute()
+            .value
     }
 
     /// Invite anyone, not only the Waitlist (admin_invite_player,
@@ -990,6 +1028,134 @@ extension AdminRepository {
         struct P: Encodable { let p_player: UUID; let p_rating: Double }
         try await supabase
             .rpc("admin_set_player_rating", params: P(p_player: playerId, p_rating: rating))
+            .execute()
+    }
+}
+
+/// A parent asking Tara to approve a child for a program that needs it
+/// (decision 0061), as `admin_program_approvals` returns it. Her phone shows
+/// the waiting ones in Action Needed (decision 0065; her laptop's Juniors tab
+/// has had them since 2026-11-18).
+struct AdminProgramApproval: Decodable, Identifiable, Hashable, Sendable {
+    let playerId: UUID
+    let childFirstName: String
+    let childLastName: String
+    let age: Int?
+    let parentFirstName: String?
+    let parentLastName: String?
+    let programId: UUID
+    let programName: String
+    let status: String
+    /// The parent's note with the request (decision 0066); nil before
+    /// 20261207000002 or when none was written.
+    var requestNote: String? = nil
+
+    var id: String { "\(playerId.uuidString)-\(programId.uuidString)" }
+    var isRequest: Bool { status == "requested" }
+    var childName: String { "\(childFirstName) \(childLastName)" }
+    var parentName: String? {
+        let n = [parentFirstName, parentLastName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+        return n.isEmpty ? nil : n
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case age, status
+        case playerId = "player_id"
+        case childFirstName = "child_first_name"
+        case childLastName = "child_last_name"
+        case parentFirstName = "parent_first_name"
+        case parentLastName = "parent_last_name"
+        case programId = "program_id"
+        case programName = "program_name"
+        case requestNote = "request_note"
+    }
+}
+
+extension AdminRepository {
+    static func programApprovals() async throws -> [AdminProgramApproval] {
+        try await supabase.rpc("admin_program_approvals").execute().value
+    }
+
+    /// Approve or Decline a waiting request. Refuses approval_already_decided
+    /// when it was answered meanwhile (on her laptop, say).
+    static func decideProgramApproval(child: UUID, program: UUID, approve: Bool) async throws {
+        struct P: Encodable { let p_child: UUID; let p_program: UUID; let p_approve: Bool }
+        try await supabase
+            .rpc("admin_decide_program_approval", params: P(p_child: child, p_program: program, p_approve: approve))
+            .execute()
+    }
+}
+
+/// A parent asking Tara to let a child drop in to one class of a session
+/// (decision 0063), as `admin_junior_dropins` returns it. Her laptop's
+/// Action Needed has had these since 2026-12-03; her phone shows the waiting
+/// ones there too, with the same Approve and Decline.
+struct AdminDropinRequest: Decodable, Identifiable, Hashable, Sendable {
+    let dropinId: UUID
+    let programName: String
+    /// The class date, "2027-01-11", New York's calendar.
+    let classDate: String
+    /// When the class starts, as the server sends it.
+    let startsAt: String?
+    let childFirstName: String
+    let childLastName: String
+    let age: Int?
+    let parentFirstName: String?
+    let parentLastName: String?
+    let status: String
+
+    var id: UUID { dropinId }
+    var isRequest: Bool { status == "requested" }
+    /// A request waits for her until the class starts (spec 02: "Requests
+    /// remain open until the class starts"); after that it is not hers to
+    /// answer on the phone.
+    func isOpen(now: Date) -> Bool {
+        guard isRequest else { return false }
+        guard let start = JuniorClock.moment(startsAt) else { return true }
+        return start > now
+    }
+    /// "Quinn Brown (5) asked to drop in to Red Dot on Mon, Jan 11, 4:00 PM",
+    /// her laptop's words and time, with the age as the program requests show it.
+    var line: String {
+        "\(childFirstName) \(childLastName)\(age.map { " (\($0))" } ?? "") asked to drop in to \(programName) on \(when)"
+    }
+    private var when: String {
+        guard let start = JuniorClock.moment(startsAt) else { return JuniorSessionWords.classDay(classDate) }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "America/New_York")
+        f.dateFormat = "EEE, MMM d, h:mm a"
+        return f.string(from: start)
+    }
+    var parentName: String? {
+        let n = [parentFirstName, parentLastName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+        return n.isEmpty ? nil : n
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case age, status
+        case dropinId = "dropin_id"
+        case programName = "program_name"
+        case classDate = "class_date"
+        case startsAt = "starts_at"
+        case childFirstName = "child_first_name"
+        case childLastName = "child_last_name"
+        case parentFirstName = "parent_first_name"
+        case parentLastName = "parent_last_name"
+    }
+}
+
+extension AdminRepository {
+    static func dropinRequests() async throws -> [AdminDropinRequest] {
+        try await supabase.rpc("admin_junior_dropins").execute().value
+    }
+
+    /// Approve or Decline a waiting drop-in. Refuses dropin_not_open when it
+    /// was answered or canceled meanwhile.
+    static func decideDropin(_ dropin: UUID, approve: Bool) async throws {
+        struct P: Encodable { let p_dropin: UUID; let p_approve: Bool }
+        try await supabase
+            .rpc("admin_decide_dropin", params: P(p_dropin: dropin, p_approve: approve))
             .execute()
     }
 }

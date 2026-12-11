@@ -275,8 +275,17 @@ delete from public.app_settings where key = 'stripe_live_since';
 update public.app_settings set value = 'false' where key = 'payments_enabled';
 update public.app_settings set value = '' where key = 'payments_enabled_at';
 
--- Decision 0048: the level check is OFF on hosted from 2026-11-06 until the
--- 1.0.2 app is out (20261106000002). Local and CI run with it ON, so
--- level_approval.sql and testAdminK keep testing the gate Tara will switch
--- back on; level_approval.sql also tests it switched off.
+-- Decision 0048: the level check was OFF on hosted from 2026-11-06
+-- (20261106000002), ON from 20261127000002, and OFF again from
+-- 20261130000002 (Tara). Local and CI run with it on, so the gate stays
+-- tested; level_approval.sql also tests it switched off.
 update public.app_settings set value = 'true' where key = 'level_check_enabled';
+-- The double-105 rule likewise (20261125000001): off on hosted, on here so it stays tested.
+update public.app_settings set value = 'true' where key = 'double_105_rule_enabled';
+
+-- Decision 0061: Tara's junior waiver is current on hosted from
+-- 20261203000005. Local and CI start with no junior text current, so the
+-- juniors probes and tests keep publishing their own versions and the
+-- "not available yet" path stays tested; junior_waiver_text.sql pins her
+-- text itself, which stays in waivers.
+delete from public.app_settings where key = 'junior_waiver_version';
