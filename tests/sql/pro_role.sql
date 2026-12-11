@@ -719,7 +719,7 @@ begin
   insert into _probe_result values ('r10_pro_week_shows_the_child', '1|1', v);
   select count(*) filter (where last_name = 'Unseenbypros')::text into v from public.clinic_round_people(c_jr105);
   insert into _probe_result values ('r10_round_people_has_the_child_for_a_pro', '1', v);
-  select count(*) filter (where last_name = 'Unseenbypros' or person_id = r_kid)::text into v from public.clinic_rounds(c_jr105);
+  select count(*) filter (where last_name = 'Unseenbypros' and person_id = r_kid)::text into v from public.clinic_rounds(c_jr105);
   insert into _probe_result values ('r10_rounds_show_a_pro_the_seated_child', '1', v);
   insert into _probe_result values ('r10_a_pro_seats_the_child', 'ok',
     pg_temp.try(format('select public.admin_set_round_court(%L, 2::smallint, 1::smallint, array[%L::uuid, null, null, null, null, null])', c_jr105, r_kid)));
@@ -727,6 +727,15 @@ begin
     pg_temp.try(format('select public.pro_assign_court(%L, 2::smallint)', r_kid)));
   insert into _probe_result values ('r10_a_pro_marks_the_child', 'ok',
     pg_temp.try(format('select public.pro_set_no_show(%L, true)', r_kid)));
+  -- A late cancel stays Tara's: it takes the child off and bills the family.
+  insert into _probe_result values ('r10_a_pro_cannot_late_cancel_the_child', 'not_today',
+    pg_temp.try(format('select public.pro_mark_late_cancel(%L, null)', r_kid)));
+  -- What a pro reads of the child: no rating, the family's member status.
+  select string_agg(coalesce(w.adult_rating::text, 'none') || ':' || w.is_member::text, ',') into v
+    from public.pro_today() w where w.registration_id = r_kid;
+  perform pg_temp.as_owner();
+  insert into _probe_result values ('r10_child_has_no_rating_and_the_familys_membership', 'none:' || public.family_is_member(MARIA)::text, v);
+  perform pg_temp.act_as(CASEY);
   perform pg_temp.as_owner();
   select (select count(*) from public.clinic_round_spots where clinic_id = c_jr105 and round_number = 2)::text
       || '|' || (select count(*) from public.clinic_round_spots where clinic_id = c_jr105 and round_number = 1 and registration_id = r_kid)::text

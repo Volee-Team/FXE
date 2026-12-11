@@ -12,8 +12,13 @@
 --   clinic_rounds          the seated child's name
 --   admin_set_round_court  a pro may seat the child
 --   pro_assign_court       a pro may set the child's court
---   require_pro_today      Came / No-show and late cancel (pro_set_no_show,
---                          pro_mark_late_cancel) reach the child
+--   require_pro_today      Came / No-show (pro_set_no_show) reaches the child
+--
+-- A late cancel does not: pro_mark_late_cancel keeps the child out with the
+-- same one word, not_today. J10 names Came / No-show, as decision 0068 gave
+-- pros on a session child; a late cancel takes the child off the roster and
+-- bills the family the full fee, and that is Tara's (the sql-auditor,
+-- 2026-12-11).
 --
 -- What a pro sees of a child is what they see of an adult: name, court,
 -- Came / No-show, rating (none for a child) and member status (a child's is
@@ -302,3 +307,31 @@ begin
   return v_clinic;
 end;
 $function$;
+
+create or replace function public.pro_mark_late_cancel(p_registration uuid, p_note text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare v_clinic uuid;
+begin
+  v_clinic := public.require_pro_today(p_registration);
+  -- A child's late cancel is Tara's (20261211000001): the same answer.
+  if exists (select 1 from public.registrations r join public.players p on p.id = r.player_id
+              where r.id = p_registration and p.kind <> 'adult') then
+    raise exception 'not_today' using errcode = 'P0001';
+  end if;
+  begin
+    perform public.registration_mark_late_cancel(p_registration, p_note);
+  exception when others then
+    if sqlerrm = 'charged_refund_first' then
+      raise exception 'clinic_locked' using errcode = 'P0001';
+    end if;
+    raise;
+  end;
+  if public.pro_clinic_locked(v_clinic) then
+    raise exception 'clinic_locked' using errcode = 'P0001';
+  end if;
+end;
+$$;
