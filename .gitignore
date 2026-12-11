@@ -56,3 +56,8 @@ docs/tara-review/
 
 # Session caches written by the hooks (open PR files, who I am)
 .claude/.cache/
+
+# Scratch SQL at the top of the repo (break_*.sql, fn_*.sql: seven came in
+# with a merge on 2026-12-01 and sat unused until 2026-12-10). Real SQL lives
+# under supabase/ and tests/.
+/*.sql

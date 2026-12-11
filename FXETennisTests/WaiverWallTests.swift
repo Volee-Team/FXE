@@ -6,8 +6,32 @@ import XCTest
 /// they play". Expected values from the rule, by hand.
 @MainActor
 final class WaiverWallTests: XCTestCase {
-    private func due(_ accepted: Bool?, exempt: Bool = false, plays: Bool, asked: Bool = false) -> Bool {
-        SessionStore.waiverWallDue(accepted: accepted, exempt: exempt, plays: plays, asked: asked)
+    private func due(_ accepted: Bool?, exempt: Bool = false, plays: Bool, asked: Bool = false, deferred: Bool = false) -> Bool {
+        SessionStore.waiverWallDue(accepted: accepted, exempt: exempt, plays: plays, asked: asked, deferred: deferred)
+    }
+
+    /// John, 2026-12-10, "add not now": Not now opens the app unsigned; a
+    /// refusal that needs the waiver asks again anyway.
+    func testNotNowOpensTheAppAndARefusalStillAsks() {
+        XCTAssertFalse(due(false, plays: true, deferred: true))
+        XCTAssertTrue(due(false, plays: true, asked: true, deferred: true))
+    }
+
+    func testNotNowThenARefusalThenNotNowAgainAndSignOut() async {
+        let session = SessionStore()
+        session.waiverAccepted = false
+        session.activePlayer = player(rating: 3.5)
+        XCTAssertTrue(session.waiverWallDue)
+        session.deferWaiver()
+        XCTAssertFalse(session.waiverWallDue, "Not now: the app")
+        await session.reopen(.waiver)           // Register said waiver_required
+        XCTAssertTrue(session.waiverWallDue, "a refusal asks again")
+        session.deferWaiver()
+        XCTAssertFalse(session.waiverWallDue, "and Not now works again")
+        session.forgetIdentity()
+        session.waiverAccepted = false
+        session.activePlayer = player(rating: 3.5)
+        XCTAssertTrue(session.waiverWallDue, "signed out: the next person is asked")
     }
 
     func testAPlayerSignsBeforeTheApp() {

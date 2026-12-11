@@ -94,6 +94,7 @@ struct ProTodayView: View {
     /// A 105 whose rounds are open: the pro sets them in their week
     /// (decision 0056; 0054 had them read-only).
     @State private var roundsFor: ProTodayClinic?
+    @State private var walkinFor: ProJuniorClass?
 
     var body: some View {
         NavigationStack {
@@ -160,6 +161,9 @@ struct ProTodayView: View {
         }
         .task { await model.load() }
         .reloadOnForeground { await model.load() }
+        .sheet(item: $walkinFor) { c in
+            ProWalkInSheet(juniorClass: c, onAdded: { await model.load() })
+        }
         .sheet(item: $roundsFor) { clinic in
             RoundsSheet(clinicId: clinic.id, clinicName: clinic.name, people: [], editable: true,
                         onSaved: { await model.load() },
@@ -269,7 +273,8 @@ struct ProTodayView: View {
         .accessibilityIdentifier("pro.row")
     }
 
-    /// The name, and the player's rating after it (decision 0066). The court
+    /// The name, then the player's rating (decision 0066) and member status
+    /// (Tara, 2026-12-10). The court
     /// is on the menu beside it, or under it on today's clinics.
     private func identity(_ player: ProTodayPlayer) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Brand.Spacing.xs) {
@@ -283,6 +288,12 @@ struct ProTodayView: View {
                     .foregroundStyle(Brand.textSecondary)
                     .accessibilityLabel("rated \(LevelGate.number(rating))")
                     .accessibilityIdentifier("pro.rating")
+            }
+            if let member = ProToday.memberLine(player.isMember) {
+                Text(member)
+                    .brandFont(.subheadline)
+                    .foregroundStyle(Brand.textSecondary)
+                    .accessibilityIdentifier("pro.member")
             }
         }
     }
@@ -403,6 +414,19 @@ struct ProTodayView: View {
             if !c.others.isEmpty {
                 juniorList(c.others, classDate: c.classDate, canMark: false)
             }
+            // Spec 05: "Add Walk-In -> Select existing child OR enter child
+            // name, parent name and parent phone -> Record attendance."
+            if ProJuniors.canAddWalkin(isToday: today) {
+                Button { walkinFor = c } label: {
+                    Label("Add Walk-In", systemImage: "person.badge.plus")
+                        .brandFont(.chip)
+                        .foregroundStyle(Brand.navy)
+                        .frame(minHeight: Brand.Layout.minTapTarget)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("pro.junior.addWalkin")
+            }
         }
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("pro.junior.class")
@@ -411,7 +435,7 @@ struct ProTodayView: View {
     private func juniorList(_ children: [ProJuniorChild], classDate: String, canMark: Bool) -> some View {
         VStack(spacing: 0) {
             ForEach(children) { child in
-                juniorRow(child, classDate: classDate, canMark: canMark && child.kind.isComing)
+                juniorRow(child, classDate: classDate, canMark: canMark && child.kind.canMarkNoShow)
                 if child.id != children.last?.id {
                     Divider().background(Brand.hairline)
                 }

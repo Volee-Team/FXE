@@ -55,7 +55,7 @@ declare
   MARIA constant uuid := '22222222-2222-2222-2222-222222222222';
   CASEY constant uuid := '77777777-7777-7777-7777-777777777777';   -- the seeded pro
   ny date := (now() at time zone 'America/New_York')::date;
-  kid uuid; jem uuid; elm uuid; v text; n int;
+  kid uuid; jem uuid; elm uuid; v text; n int; m_player uuid; m_before boolean;
 begin
   -- Her programs as they are live (names, ages, approval, her order numbers).
   update public.junior_programs set active = false;
@@ -137,6 +137,45 @@ begin
   insert into _probe_result values ('p3_today_ratings_match', '0', n::text);
   select count(*) into n from public.pro_today() w where w.registration_id is not null and w.adult_rating is not null;
   insert into _probe_result values ('p4_today_has_ratings', 'true', (n > 0)::text);
+
+  -- m. Tara, 2026-12-10: "Pros should see if players are members or
+  --    nonmembers (along with rating)" (20261210000004): each adult on a
+  --    pro's week and today carries their member status as it is now.
+  select count(*) into n from public.pro_week() w
+    join public.registrations r on r.id = w.registration_id
+    join public.players p on p.id = r.player_id
+   where w.is_member is distinct from p.is_member;
+  insert into _probe_result values ('m1_week_membership_matches', '0', n::text);
+  select count(*) into n from public.pro_today() w
+    join public.registrations r on r.id = w.registration_id
+    join public.players p on p.id = r.player_id
+   where w.is_member is distinct from p.is_member;
+  insert into _probe_result values ('m2_today_membership_matches', '0', n::text);
+  select count(*) into n from public.pro_week() w where w.registration_id is not null and w.is_member is null;
+  insert into _probe_result values ('m3_every_adult_says_one_or_the_other', '0', n::text);
+  -- Tara changes one of them; the pro's next read says so.
+  select r.player_id, p.is_member into m_player, m_before from public.pro_week() w
+    join public.registrations r on r.id = w.registration_id
+    join public.players p on p.id = r.player_id
+   order by r.id limit 1;
+  perform pg_temp.as_user(null);
+  update public.players set is_member = not m_before where id = m_player;
+  perform pg_temp.as_user(CASEY);
+  select string_agg(distinct w.is_member::text, ',') into v from public.pro_week() w
+    join public.registrations r on r.id = w.registration_id where r.player_id = m_player;
+  insert into _probe_result values ('m4_pro_sees_taras_change', (not m_before)::text, coalesce(v, '-'));
+  -- The same on today's list (the sql-auditor): someone on today's.
+  select r.player_id, p.is_member into m_player, m_before from public.pro_today() w
+    join public.registrations r on r.id = w.registration_id
+    join public.players p on p.id = r.player_id
+   order by r.id limit 1;
+  insert into _probe_result values ('m5a_someone_is_on_today', 'true', (m_player is not null)::text);
+  perform pg_temp.as_user(null);
+  update public.players set is_member = not m_before where id = m_player;
+  perform pg_temp.as_user(CASEY);
+  select string_agg(distinct w.is_member::text, ',') into v from public.pro_today() w
+    join public.registrations r on r.id = w.registration_id where r.player_id = m_player;
+  insert into _probe_result values ('m5_today_follows_too', (not m_before)::text, coalesce(v, '-'));
   perform pg_temp.as_user(MARIA);
   insert into _probe_result values ('p5_player_cannot_read_pro_week', 'not_authorized',
     pg_temp.try('select * from public.pro_week()'));
