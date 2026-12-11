@@ -681,6 +681,73 @@ final class AdminFlowUITests: XCTestCase {
                       "The profile does not say Approved to attend: Ladies 3.0+")
     }
 
+    // MARK: - K2. a drop-in request on her phone (decision 0063)
+
+    /// A parent asked for a child to drop in to one session class; Tara sees
+    /// it in Action Needed on her phone, as on her laptop, and approves it
+    /// there. Dana's child and the session are made as service_role and
+    /// removed after.
+    func testAdminK2_ApprovesADropInFromThePhone() throws {
+        guard let key = ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"], !key.isEmpty else {
+            throw XCTSkip("Needs the local stack's service key (TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY)")
+        }
+        let stack = ServiceRest(base: ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321", key: key)
+        let dana = "66666666-6666-6666-6666-666666666666"
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let f = DateFormatter()
+        f.calendar = cal; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        let classDate = f.string(from: cal.date(byAdding: .day, value: 14, to: Date())!)
+        let born = "\(cal.component(.year, from: Date()) - 5)-03-03"
+        let clean: () -> Void = {
+            for s in (try? stack.ids("junior_sessions?title=eq.UI%20drop-in%20session")) ?? [] {
+                try? stack.delete("junior_dropins?session_id=eq.\(s)")
+            }
+            try? stack.delete("junior_sessions?title=eq.UI%20drop-in%20session")
+            for k in (try? stack.ids("players?account_id=eq.\(dana)&first_name=eq.Uidrop")) ?? [] {
+                try? stack.delete("notifications?entity_id=eq.\(k)")
+                try? stack.delete("players?id=eq.\(k)")
+            }
+            try? stack.patch("accounts?id=eq.\(dana)", ["account_type": "adult"])
+        }
+        clean()
+        addTeardownBlock(clean)
+        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Red%20Dot").first, "No Red Dot program")
+        let session = try stack.insert("junior_sessions", [
+            "program_id": program, "title": "UI drop-in session", "first_date": classDate, "last_date": classDate,
+            "start_time": "16:00", "end_time": "17:00", "capacity": 8,
+            "member_price_cents": 16000, "nonmember_price_cents": 18000,
+            "dropin_member_price_cents": 2000, "dropin_nonmember_price_cents": 2500,
+            "member_opens_at": "2026-01-01T13:00:00Z", "public_opens_at": "2026-01-02T17:00:00Z",
+            "status": "published", "published_at": "2026-01-01T13:00:00Z"])
+        try stack.patch("accounts?id=eq.\(dana)", ["account_type": "both"])
+        let kid = try stack.insert("players", ["account_id": dana, "kind": "junior", "first_name": "Uidrop",
+                                               "last_name": "Okonkwo", "date_of_birth": born])
+        _ = try stack.insert("junior_dropins", ["session_id": session, "player_id": kid, "account_id": dana,
+                                                "class_date": classDate, "status": "requested", "was_member": true,
+                                                "price_cents": 2000])
+
+        app.launch()
+        signIn(as: admin)
+        let approve = app.buttons["admin.dropin.approve"].firstMatch
+        app.buttons["Manage"].tap()
+        if !approve.waitForExistence(timeout: 5) {
+            app.buttons["Manage"].tap()
+        }
+        XCTAssertTrue(approve.waitForExistence(timeout: 20), "Dana's drop-in request is not in Action Needed")
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@",
+                      "Uidrop Okonkwo (5) asked to drop in to Red Dot on ")).firstMatch.exists,
+                      "The row does not name the child, the age and the program")
+        XCTAssertTrue(app.staticTexts["Parent: Dana Okonkwo"].exists, "The row does not name the parent")
+        keepScreenshot("1 Action Needed, a drop-in request")
+        XCTAssertTrue(scrollUntilHittable(approve), "Could not reach Approve")
+        approve.tap()
+        XCTAssertTrue(approve.waitForNonExistence(timeout: 15), "The request stayed after Approve")
+        keepScreenshot("2 after Approve")
+        XCTAssertEqual(try stack.count("junior_dropins?player_id=eq.\(kid)&status=eq.approved"), 1,
+                       "the database agrees: Tara's Approve from her phone")
+    }
+
     // MARK: - L. private clinics (decision 0062)
 
     /// Tara, 2026-11-23: "private events/clinics and allow me to privately
@@ -778,6 +845,15 @@ final class AdminFlowUITests: XCTestCase {
     }
 
     // MARK: - helpers (mirrors PlayerFlowUITests; kept local so each file reads alone)
+
+    /// A screenshot kept in the result bundle even when the test passes, as
+    /// ProFlowUITests keeps them, so each step can be looked at afterwards.
+    private func keepScreenshot(_ name: String) {
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 
     private func signIn(as email: String) {
         let emailField = app.textFields["auth.email"]

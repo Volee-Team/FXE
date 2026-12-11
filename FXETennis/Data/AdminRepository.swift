@@ -1085,3 +1085,58 @@ extension AdminRepository {
             .execute()
     }
 }
+
+/// A parent asking Tara to let a child drop in to one class of a session
+/// (decision 0063), as `admin_junior_dropins` returns it. Her laptop's
+/// Action Needed has had these since 2026-12-03; her phone shows the waiting
+/// ones there too, with the same Approve and Decline.
+struct AdminDropinRequest: Decodable, Identifiable, Hashable, Sendable {
+    let dropinId: UUID
+    let programName: String
+    /// The class date, "2027-01-11", New York's calendar.
+    let classDate: String
+    let childFirstName: String
+    let childLastName: String
+    let age: Int?
+    let parentFirstName: String?
+    let parentLastName: String?
+    let status: String
+
+    var id: UUID { dropinId }
+    var isRequest: Bool { status == "requested" }
+    /// "Quinn Brown (5) asked to drop in to Red Dot on Mon, Jan 11", her
+    /// laptop's words with the age as the program requests show it.
+    var line: String {
+        "\(childFirstName) \(childLastName)\(age.map { " (\($0))" } ?? "") asked to drop in to \(programName) on \(JuniorSessionWords.classDay(classDate))"
+    }
+    var parentName: String? {
+        let n = [parentFirstName, parentLastName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
+        return n.isEmpty ? nil : n
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case age, status
+        case dropinId = "dropin_id"
+        case programName = "program_name"
+        case classDate = "class_date"
+        case childFirstName = "child_first_name"
+        case childLastName = "child_last_name"
+        case parentFirstName = "parent_first_name"
+        case parentLastName = "parent_last_name"
+    }
+}
+
+extension AdminRepository {
+    static func dropinRequests() async throws -> [AdminDropinRequest] {
+        try await supabase.rpc("admin_junior_dropins").execute().value
+    }
+
+    /// Approve or Decline a waiting drop-in. Refuses dropin_not_open when it
+    /// was answered or canceled meanwhile.
+    static func decideDropin(_ dropin: UUID, approve: Bool) async throws {
+        struct P: Encodable { let p_dropin: UUID; let p_approve: Bool }
+        try await supabase
+            .rpc("admin_decide_dropin", params: P(p_dropin: dropin, p_approve: approve))
+            .execute()
+    }
+}

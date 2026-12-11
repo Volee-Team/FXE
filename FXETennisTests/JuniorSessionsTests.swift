@@ -444,4 +444,30 @@ final class JuniorSessionsTests: XCTestCase {
                        "Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged.")
         XCTAssertNotEqual(CardPolicy.clinics.line, CardPolicy.juniors.line)
     }
+
+    // Tara's phone, Action Needed (decision 0063): a waiting drop-in as
+    // admin_junior_dropins returns it (20261203000003's columns, extra ones
+    // ignored), in her laptop's words with the age. 2027-01-11 is a Monday.
+    func testTarasDropinRequestDecodesAndReads() throws {
+        let json = """
+        [{"dropin_id":"00000000-0000-0000-0000-0000000000d1","session_id":"00000000-0000-0000-0000-0000000000a1",
+          "program_name":"Red Dot","class_date":"2027-01-11","starts_at":"2027-01-11T21:00:00+00:00",
+          "child_id":"00000000-0000-0000-0000-0000000000c1","child_first_name":"Quinn","child_last_name":"Brown","age":5,
+          "parent_account_id":"00000000-0000-0000-0000-0000000000b1","parent_first_name":"Sarah","parent_last_name":"Brown",
+          "parent_phone":"704-555-0102","status":"requested","was_member":true,"price_cents":2000,"price_set_by_admin":false,
+          "no_show":false,"fee_state":"not_charged","payment_id":null,"failure_code":null,
+          "requested_at":"2027-01-05T15:00:00+00:00","decided_at":null},
+         {"dropin_id":"00000000-0000-0000-0000-0000000000d2","program_name":"Orange","class_date":"2027-01-12",
+          "child_first_name":"Ava","child_last_name":"Lee","age":null,"parent_first_name":null,"parent_last_name":"",
+          "status":"approved"}]
+        """
+        let rows = try JSONDecoder().decode([AdminDropinRequest].self, from: Data(json.utf8))
+        XCTAssertEqual(rows.count, 2)
+        XCTAssertEqual(rows[0].line, "Quinn Brown (5) asked to drop in to Red Dot on Mon, Jan 11")
+        XCTAssertEqual(rows[0].parentName, "Sarah Brown")
+        XCTAssertTrue(rows[0].isRequest)
+        XCTAssertEqual(rows[1].line, "Ava Lee asked to drop in to Orange on Tue, Jan 12")
+        XCTAssertNil(rows[1].parentName)
+        XCTAssertFalse(rows[1].isRequest)
+    }
 }
