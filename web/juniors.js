@@ -63,6 +63,7 @@ export function approvalWords(rows, esc) {
 
 export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlayers }) {
   let programs = [];
+  let approvals = [];
   let editing = null;
   let seq = 0;
 
@@ -117,6 +118,7 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
     if (a.error || g.error) return note($("jr-msg"), programLine(a.error || g.error, friendly));
     note($("jr-msg"), "");
     programs = g.data || [];
+    approvals = a.rows;
     drawApprovals(a.rows);
     drawPrograms();
     searchChildren();
@@ -132,13 +134,17 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
     if (gen !== childSeq) return;
     if (error) return note($("jr-pre-msg"), friendly(error));
     const kids = (data || []).filter(p => p.kind === "junior");
-    $("jr-results").innerHTML = kids.length ? kids.map(k => `<div class="row" data-child-result="${esc(k.id)}">
+    // A child already approved for the chosen program says so instead of Approve.
+    const approved = (k) => approvals.find(r => r.player_id === k.id && r.program_id === $("jr-program").value && r.status === "approved");
+    $("jr-results").innerHTML = kids.length ? kids.map(k => { const done = approved(k); return `<div class="row" data-child-result="${esc(k.id)}">
         <span class="grow"><span class="name">${esc(k.first_name + " " + k.last_name)}</span> <span class="muted">(age ${esc(k.age)})</span></span>
-        <button class="small primary" data-progpre="${esc(k.id)}">Approve</button>
-      </div>`).join("") : `<p class="muted">No child by that name.</p>`;
+        ${done ? `<span class="muted">${done.source === "tara" ? "Approved by you" : "Approved"}</span>`
+               : `<button class="small primary" data-progpre="${esc(k.id)}">Approve</button>`}
+      </div>`; }).join("") : `<p class="muted">No child by that name.</p>`;
   }
   $("jr-query").addEventListener("input", () => { clearTimeout(childTimer); childTimer = setTimeout(searchChildren, 250); });
   $("jr-show-archived").addEventListener("change", drawPrograms);
+  $("jr-program").addEventListener("change", searchChildren);
 
   function openProgram(g) {
     editing = g ? g.id : null;
