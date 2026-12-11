@@ -60,7 +60,7 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 119 migrations on `main` (`ls supabase/migrations`), the newest `20261210000002_adult_waiver_on_late_and_accept.sql`; every one but the three newest on hosted on 2026-12-09, `20261209000001` pushed with J8, `20261210000001` with decision 0068 and `20261210000002` with decision 0069. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 120 migrations on `main` (`ls supabase/migrations`), the newest `20261210000002_adult_waiver_on_late_and_accept.sql`; every one but the three newest on hosted on 2026-12-09, `20261209000001` pushed with J8, `20261210000001` with decision 0068 and `20261210000002` with decision 0069. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
 | Probe suite: 84 SQL probes and 29 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
@@ -642,6 +642,7 @@ and by a pro in the week; `clinic_rounds` is the read (decision 0054).
 | `request_program_approval` (third argument `p_note`), `admin_program_approvals` (`request_note`), `pro_today`, `pro_week` (`adult_rating`) | Decision 0066 (20261207000002). Programs listed in Tara's order by the internal `junior_program_rank` (the ball in the name) and `junior_program_day` (the weekday in the name). A parent's note with a request for approval, read by Tara only, cleared by the trigger `clear_request_notes_on_delete` when the account is deleted; the 1.1.0 app's two-argument call still works. A pro sees each adult's NTRP rating on Today and the week. |
 | `pro_today`, `pro_week` (`is_member`) | Tara, 2026-12-10 (20261210000004): "Pros should see if players are members or nonmembers (along with rating)." The player's member status now, not the sign-up snapshot; the app shows Member or Non-member after the rating. |
 | `pro_today`, `pro_week`, the 105 rounds, courts and Came / No-show (children) | Launch checklist J10 (20261211000001): a child on an Elite day (a juniors clinic) is on a pro's screens as an adult is, and a pro seats, courts and marks them. The five guards of decision 0061 moved together; `pro_role` r10 pins all of them. No age or phone: those stay on the session rows. |
+| `admin_junior_session_roster` (`no_shows`) | Launch checklist J11 (20261211000002): Tara's session roster lists the class dates a pro marked a child No-show, beside Can't Attend; a date set back to Came is not listed (the row is kept). Shown on her laptop as "No-show: Jan 11."; probe `pros_juniors_week` w7. |
 | `level_check_enabled` | 20261106000002: the level check's on/off switch (`app_settings.level_check_enabled`). Off on hosted from 2026-11-06 (Tara: *"Turn off now!"*, the store app could not ask); while off, `guard_clinic_level` lets everything through and both clinic views show `min_rating` as null. The seed turns it on locally and in CI so the gate stays tested. |
 | `double_105_rule_enabled` | 20261125000001: the double-105 rule's on/off switch (`app_settings.double_105_rule_enabled`), asked only by `register_for_clinic`, no client EXECUTE. Off on hosted from 2026-11-25 (Tara: *"let's allow them to register for both 105's"*); a missing row means on. The seed turns it on locally and in CI so the rule stays tested. |
 | `apply_default_clinic_close`, `apply_default_clinic_pricing` | Trigger functions on `clinics`: fill `closes_at` (3 hours before start) and the two prices (`default_price_cents`; non-member 90 minutes was $30 from 2026-11-05 to 11-07, 20261105000001, and is $28 again, 20261107000001) when a clinic is written without them. |
@@ -1085,7 +1086,7 @@ Supabase project was decided against on 2026-09-18 (`docs/launch-checklist.md`
 §F). They run on a Mac through `scripts/run-ui-tests.sh` on iOS 18 and 26 (17 too until 2026-10-30, when it stopped being downloadable),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 130 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 131 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the

@@ -21,6 +21,9 @@
 --       canceled sign-ups, days off, and a canceled drop-in hidden once the
 --       child is back on that class.
 --   w5  A parent cannot mark; nobody reads the no-show table directly.
+--   w7  Tara's session roster lists the dates a pro marked a child No-show,
+--       and drops a date the pro set back to Came (launch checklist J11,
+--       20261211000002).
 
 begin;
 create temporary table _probe_result (check_name text, expected text, actual text) on commit drop;
@@ -216,9 +219,22 @@ begin
   perform public.pro_set_junior_no_show(sg_ava, null, today, true);
   select count(*) into n from public.junior_session_no_shows where signup_id = sg_ava;
   insert into _probe_result values ('w3d_twice_still_one', '1', n::text);
+  perform pg_temp.as_user(TARA);
+  select array_to_string(r.no_shows, ',') into v
+    from public.admin_junior_session_roster(s_now) r where r.signup_id = sg_ava;
+  insert into _probe_result values ('w7a_tara_sees_the_no_show', today::text, v);
+  select count(*) into n
+    from public.admin_junior_session_roster(s_now) r where r.signup_id <> sg_ava and cardinality(r.no_shows) > 0;
+  insert into _probe_result values ('w7b_nobody_else_marked', '0', n::text);
+  perform pg_temp.as_user(CASEY);
   perform public.pro_set_junior_no_show(sg_ava, null, today, false);
   select count(*) || ':' || bool_or(no_show) into v from public.junior_session_no_shows where signup_id = sg_ava;
   insert into _probe_result values ('w3e_came_again_row_kept', '1:false', v);
+  perform pg_temp.as_user(TARA);
+  select coalesce(array_to_string(r.no_shows, ','), 'null') into v
+    from public.admin_junior_session_roster(s_now) r where r.signup_id = sg_ava;
+  insert into _probe_result values ('w7c_came_again_off_her_roster', '', v);
+  perform pg_temp.as_user(CASEY);
   insert into _probe_result values ('w3f_next_week_not_today', 'not_today',
     pg_temp.try(format('select public.pro_set_junior_no_show(%L, null, %L, true)', sg_ava, today + 7)));
   insert into _probe_result values ('w3g_not_a_class_date', 'not_today',

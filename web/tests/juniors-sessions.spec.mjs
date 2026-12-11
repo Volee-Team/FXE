@@ -98,6 +98,7 @@ async function cleanUp(db) {
     if (sg) await db.del(`payments?junior_signup_id=in.(${sg})`);
     if (dr) await db.del(`payments?junior_dropin_id=in.(${dr})`);
     if (sg) await db.del(`junior_session_absences?signup_id=in.(${sg})`);
+    if (sg) await db.del(`junior_session_no_shows?signup_id=in.(${sg})`);
     await db.del(`junior_walkins?session_id=in.(${ids})`);
     await db.del(`junior_dropins?session_id=in.(${ids})`);
     await db.del(`junior_session_signups?session_id=in.(${ids})`);
@@ -319,6 +320,26 @@ test.describe("a session's roster", () => {
     await page.getByLabel("Search children to add").fill("Youngkid");
     await page.locator(`[data-add-child="${kid.id}"]`).getByRole("button", { name: "Add" }).click();
     await expect(page.locator("#js-detail [data-signup]")).toHaveCount(1, { timeout: 15_000 });
+  });
+
+  test("a pro's No-show on a session child shows on her roster, and a date set back to Came does not", async ({ page, request }) => {
+    // Launch checklist J11 (20261211000002): the roster lists the dates a pro
+    // marked No-show, as it lists Can't Attend, by month and day.
+    const db = service(request);
+    const s = await session(db);
+    const kid = await childOfDana(db, "Markedkid");
+    const signup = await db.insert("junior_session_signups", { session_id: s.id, player_id: kid.id, account_id: DANA.account,
+      status: "in", source: "tara", was_member: true, price_cents: 20000 });
+    const second = addDays(s.first_date, 7);
+    await db.insert("junior_session_no_shows", { signup_id: signup.id, class_date: s.first_date, no_show: true });
+    await db.insert("junior_session_no_shows", { signup_id: signup.id, class_date: second, no_show: false });
+    const md = (iso) => new Date(iso + "T12:00:00Z").toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+    await signInAdmin(page);
+    await juniorsTab(page);
+    await openSession(page, s);
+    const row = page.locator(`#js-detail [data-signup="${signup.id}"]`);
+    await expect(row).toContainText(`No-show: ${md(s.first_date)}.`, { timeout: 15_000 });
+    await expect(row).not.toContainText(md(second));
   });
 
   test("adds a child at the family's price, sets one price, charges with her tap, and removes", async ({ page, request }) => {
