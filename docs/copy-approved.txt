@@ -373,7 +373,9 @@ Remove from clinic
 Remove guest
 Reply to Tara
 Request Approval
+Request Approval for \(c.programName)
 Request Approval for \(program.name)
+Request Approval for \(s.programName)
 Request Drop-In
 Request sent. Tara will let you know.
 Resolved

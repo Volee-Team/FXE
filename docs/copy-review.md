@@ -1448,3 +1448,9 @@ Decision 0066. Plain chrome, so John's standing default applies.
 | ☐ | Message the group / Message / Send / Yes, send / To the {Winter Mondays} group ({14} people): | Tara's laptop, a session's page | Option 1 of two put to John; the read-back is Message everyone's |
 | ☐ | That session isn't published anymore. | Tara's laptop, Message the group | The session was canceled while the dialog was open |
 
+
+## Request Approval on a child's session and clinic cards (2026-12-11), issue 203 ask 3
+
+| ☐ | Words | Where | When |
+|---|---|---|---|
+| ☑ | Request Approval (VoiceOver: Request Approval for {Elite}) | app, a child's session or clinic card, under "Ask Tara for approval first." | The Programs card's button and sheet, reused; only while the child never asked for that program |

@@ -110,6 +110,43 @@ final class JuniorsTests: XCTestCase {
         XCTAssertEqual(ProgramApprovalState.state(program: p, child: child, approvals: rows), .canRequest)
     }
 
+    // MARK: - Request Approval on a session or clinic card (issue 203 ask 3)
+
+    /// A card whose program needs Tara's yes and was never asked opens that
+    /// program's Request Approval; anything else offers no button.
+    func testACardOffersRequestOnlyWhenNeverAsked() {
+        let p = program(needsApproval: true)
+        XCTAssertEqual(ProgramApprovalState.requestable(programId: p.id, child: child, programs: [p], approvals: [])?.id, p.id)
+        for status in [ProgramApprovalStatus.requested, .approved, .declined] {
+            let rows = [ProgramApproval(playerId: child, programId: p.id, status: status)]
+            XCTAssertNil(ProgramApprovalState.requestable(programId: p.id, child: child, programs: [p], approvals: rows), "\(status)")
+        }
+        // A sibling's request is not this child's.
+        let sibling = [ProgramApproval(playerId: other, programId: p.id, status: .requested)]
+        XCTAssertEqual(ProgramApprovalState.requestable(programId: p.id, child: child, programs: [p], approvals: sibling)?.id, p.id)
+    }
+
+    func testACardOffersNothingWithoutItsProgram() {
+        let p = program(needsApproval: true)
+        XCTAssertNil(ProgramApprovalState.requestable(programId: nil, child: child, programs: [p], approvals: []))
+        XCTAssertNil(ProgramApprovalState.requestable(programId: UUID(), child: child, programs: [p], approvals: []))
+        let open = program(needsApproval: false)
+        XCTAssertNil(ProgramApprovalState.requestable(programId: open.id, child: child, programs: [open], approvals: []))
+    }
+
+    /// The session row names its program, so the card can open the right one.
+    func testASessionRowCarriesItsProgram() throws {
+        let pid = UUID()
+        let json = """
+        {"session_id":"\(UUID())","program_id":"\(pid)","program_name":"Elite","title":"Winter","weekday":1,
+         "first_date":"2027-01-04","last_date":"2027-03-01","start_time":"16:00:00","end_time":"17:30:00",
+         "class_dates":[],"days_off":[],"price_cents":20000,"dropin_price_cents":2500,"signup_open":true,
+         "signup_opens_at":null,"needs_approval":true,"approval_status":null,"my_signup_id":null,"my_signup_status":null}
+        """
+        let s = try JSONDecoder().decode(JuniorSession.self, from: Data(json.utf8))
+        XCTAssertEqual(s.programId, pid)
+    }
+
     // MARK: - refusals: every code the juniors RPCs raise reaches its own line
 
     func testEveryRefusalHasItsOwnLine() {
