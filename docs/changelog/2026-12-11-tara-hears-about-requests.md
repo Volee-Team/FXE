@@ -41,3 +41,9 @@ each admin once, for a program approval and a drop-in (red with a check
 before the insert: each admin told twice). The words are ours, as all
 admin-facing words are (`docs/notifications.md`); question 196 offers them
 to Tara.
+
+The re-audit, fixed: the 24-hour window is pinned (notices 23 hours old
+still count, 25 hours old do not; red with the window removed or cut to an
+hour), and the cap is exact under concurrency: each parent's count waits on
+an advisory lock (`request_notify_race.sh`: 5 requests at once from 9 give
+exactly 10; 14 without the lock).

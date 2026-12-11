@@ -289,6 +289,27 @@ begin
   insert into _probe_result values ('c1f_a_program_request_after_drop_ins_silent', TARA || ':10,' || DANA || ':10',
     pg_temp.told_parent(PRIYA));
 
+  -- The window is 24 hours: Ken's ten, 23 hours old, still count; 25 hours
+  -- old, they do not.
+  perform pg_temp.as_user(null);
+  update public.notifications nt set created_at = now() - interval '23 hours'
+    from public.players p
+   where p.id = nt.entity_id and p.account_id = KEN and nt.type in ('program_request', 'dropin_request');
+  perform pg_temp.as_user(KEN);
+  select id into kid from public.add_my_child('Late1', 'Probe', dob);
+  perform public.request_program_approval(kid, elite);
+  insert into _probe_result values ('c1h_23_hours_old_still_counts', TARA || ':10,' || DANA || ':10',
+    pg_temp.told_parent(KEN));
+  perform pg_temp.as_user(null);
+  update public.notifications nt set created_at = now() - interval '25 hours'
+    from public.players p
+   where p.id = nt.entity_id and p.account_id = KEN and nt.type in ('program_request', 'dropin_request');
+  perform pg_temp.as_user(KEN);
+  select id into kid from public.add_my_child('Late2', 'Probe', dob);
+  perform public.request_program_approval(kid, elite);
+  insert into _probe_result values ('c1i_25_hours_old_no_longer_counts', TARA || ':11,' || DANA || ':11',
+    pg_temp.told_parent(KEN));
+
   -- Lena: her own cap, untouched by Ken's and Priya's.
   perform pg_temp.as_user(null);
   insert into public.players (account_id, kind, first_name, last_name, date_of_birth) values

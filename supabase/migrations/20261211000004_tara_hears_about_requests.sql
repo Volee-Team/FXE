@@ -34,14 +34,19 @@
 -- included. A call tells each admin once, so the number of calls is the most
 -- any one admin was told: counting per call this way stays right when two
 -- calls share a timestamp (one transaction) and when the admins change.
+-- The parent's own advisory lock, held to the end of the caller's
+-- transaction, makes two requests at once count one after the other, so the
+-- cap is exact (request_notify_race.sh). Volatile, so the count after the
+-- wait reads what the other request committed.
 create or replace function public.junior_request_alert_allowed()
 returns boolean
-language plpgsql stable security definer set search_path = public, pg_temp
+language plpgsql volatile security definer set search_path = public, pg_temp
 as $$
 declare
   v_cap constant integer := 10;   -- notices per parent per rolling 24 hours
   v_told integer;
 begin
+  perform pg_advisory_xact_lock(hashtextextended('junior_request_alert:' || auth.uid()::text, 0));
   select coalesce(max(x.n), 0) into v_told
     from (select count(*) as n
             from public.notifications nt
