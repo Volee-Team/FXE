@@ -61,6 +61,8 @@ async function cleanUp(db) {
     await db.del(`program_approvals?player_id=eq.${k.id}`);
     await db.del(`junior_waiver_acceptances?player_id=eq.${k.id}`);
     await db.del(`player_notes?player_id=eq.${k.id}`);
+    // Tara's request alert (issue 203) names the child; the sibling specs do the same.
+    await db.del(`notifications?entity_id=eq.${k.id}`);
     await db.del(`players?id=eq.${k.id}`);
   }
   await db.patch(`accounts?id=eq.${DANA.account}`, { account_type: "adult" });
