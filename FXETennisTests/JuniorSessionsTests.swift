@@ -463,11 +463,18 @@ final class JuniorSessionsTests: XCTestCase {
         """
         let rows = try JSONDecoder().decode([AdminDropinRequest].self, from: Data(json.utf8))
         XCTAssertEqual(rows.count, 2)
-        XCTAssertEqual(rows[0].line, "Quinn Brown (5) asked to drop in to Red Dot on Mon, Jan 11")
+        // 21:00 UTC on Jan 11 is 4:00 PM in Charlotte (EST).
+        XCTAssertEqual(rows[0].line, "Quinn Brown (5) asked to drop in to Red Dot on Mon, Jan 11, 4:00 PM")
         XCTAssertEqual(rows[0].parentName, "Sarah Brown")
         XCTAssertTrue(rows[0].isRequest)
+        // No starts_at: the class date alone.
         XCTAssertEqual(rows[1].line, "Ava Lee asked to drop in to Orange on Tue, Jan 12")
         XCTAssertNil(rows[1].parentName)
         XCTAssertFalse(rows[1].isRequest)
+        // Open until the class starts, not after (spec 02).
+        let start = try XCTUnwrap(JuniorClock.moment("2027-01-11T21:00:00+00:00"))
+        XCTAssertTrue(rows[0].isOpen(now: start.addingTimeInterval(-60)))
+        XCTAssertFalse(rows[0].isOpen(now: start))
+        XCTAssertFalse(rows[1].isOpen(now: start.addingTimeInterval(-86_400 * 30)), "an approved one is not a request")
     }
 }

@@ -43,6 +43,8 @@ final class AdminClinicsModel {
     var programRequests: [AdminProgramApproval] = []
     /// Parents asking to drop a child in to one session class (decision 0063).
     var dropinRequests: [AdminDropinRequest] = []
+    /// Drop-ins with an answer on its way, so a second tap cannot send another.
+    var answeringDropins: Set<UUID> = []
 
     /// Clinics that ended with someone who still owes a fee.
     /// Only while payments are on: the tap is the resolving action.
@@ -76,7 +78,8 @@ final class AdminClinicsModel {
             held = (try? await AdminRepository.heldCharges()) ?? []
             levelRequests = ((try? await AdminRepository.levelApprovals()) ?? []).filter(\.isRequest)
             programRequests = ((try? await AdminRepository.programApprovals()) ?? []).filter(\.isRequest)
-            dropinRequests = ((try? await AdminRepository.dropinRequests()) ?? []).filter(\.isRequest)
+            let now = Date()
+            dropinRequests = ((try? await AdminRepository.dropinRequests()) ?? []).filter { $0.isOpen(now: now) }
             error = nil
             await loadCounts()
         } catch {
@@ -134,6 +137,9 @@ final class AdminClinicsModel {
     /// Approve or Decline on a drop-in request, one tap as on her laptop.
     /// Answered or canceled meanwhile: the list reloads and says so.
     func answer(_ request: AdminDropinRequest, approve: Bool) async {
+        guard !answeringDropins.contains(request.dropinId) else { return }
+        answeringDropins.insert(request.dropinId)
+        defer { answeringDropins.remove(request.dropinId) }
         var line: String?
         do {
             try await AdminRepository.decideDropin(request.dropinId, approve: approve)
@@ -536,6 +542,7 @@ struct AdminClinicsView: View {
                 .frame(minHeight: Brand.Layout.minTapTarget)
         }
         .buttonStyle(.plain)
+        .disabled(model.answeringDropins.contains(r.dropinId))
         .accessibilityIdentifier("admin.dropin.\(approve ? "approve" : "decline")")
     }
 

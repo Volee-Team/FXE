@@ -730,11 +730,16 @@ begin
   -- A late cancel stays Tara's: it takes the child off and bills the family.
   insert into _probe_result values ('r10_a_pro_cannot_late_cancel_the_child', 'not_today',
     pg_temp.try(format('select public.pro_mark_late_cancel(%L, null)', r_kid)));
-  -- What a pro reads of the child: no rating, the family's member status.
+  -- What a pro reads of the child is what is stored, as for an adult: a
+  -- rating Tara set, and the family's member status (kept on the child by
+  -- trigger since 20261203000002).
+  perform pg_temp.as_owner();
+  update public.players set adult_rating = 3.5 where id = v_kid;
+  perform pg_temp.act_as(CASEY);
   select string_agg(coalesce(w.adult_rating::text, 'none') || ':' || w.is_member::text, ',') into v
     from public.pro_today() w where w.registration_id = r_kid;
   perform pg_temp.as_owner();
-  insert into _probe_result values ('r10_child_has_no_rating_and_the_familys_membership', 'none:' || public.family_is_member(MARIA)::text, v);
+  insert into _probe_result values ('r10_child_rating_and_membership_as_stored', '3.5:' || public.family_is_member(MARIA)::text, v);
   perform pg_temp.act_as(CASEY);
   perform pg_temp.as_owner();
   select (select count(*) from public.clinic_round_spots where clinic_id = c_jr105 and round_number = 2)::text

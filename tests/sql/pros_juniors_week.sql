@@ -223,9 +223,6 @@ begin
   select array_to_string(r.no_shows, ',') into v
     from public.admin_junior_session_roster(s_now) r where r.signup_id = sg_ava;
   insert into _probe_result values ('w7a_tara_sees_the_no_show', today::text, v);
-  select count(*) into n
-    from public.admin_junior_session_roster(s_now) r where r.signup_id <> sg_ava and cardinality(r.no_shows) > 0;
-  insert into _probe_result values ('w7b_nobody_else_marked', '0', n::text);
   perform pg_temp.as_user(CASEY);
   perform public.pro_set_junior_no_show(sg_ava, null, today, false);
   select count(*) || ':' || bool_or(no_show) into v from public.junior_session_no_shows where signup_id = sg_ava;

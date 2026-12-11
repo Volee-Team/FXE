@@ -1095,6 +1095,8 @@ struct AdminDropinRequest: Decodable, Identifiable, Hashable, Sendable {
     let programName: String
     /// The class date, "2027-01-11", New York's calendar.
     let classDate: String
+    /// When the class starts, as the server sends it.
+    let startsAt: String?
     let childFirstName: String
     let childLastName: String
     let age: Int?
@@ -1104,10 +1106,26 @@ struct AdminDropinRequest: Decodable, Identifiable, Hashable, Sendable {
 
     var id: UUID { dropinId }
     var isRequest: Bool { status == "requested" }
-    /// "Quinn Brown (5) asked to drop in to Red Dot on Mon, Jan 11", her
-    /// laptop's words with the age as the program requests show it.
+    /// A request waits for her until the class starts (spec 02: "Requests
+    /// remain open until the class starts"); after that it is not hers to
+    /// answer on the phone.
+    func isOpen(now: Date) -> Bool {
+        guard isRequest else { return false }
+        guard let start = JuniorClock.moment(startsAt) else { return true }
+        return start > now
+    }
+    /// "Quinn Brown (5) asked to drop in to Red Dot on Mon, Jan 11, 4:00 PM",
+    /// her laptop's words and time, with the age as the program requests show it.
     var line: String {
-        "\(childFirstName) \(childLastName)\(age.map { " (\($0))" } ?? "") asked to drop in to \(programName) on \(JuniorSessionWords.classDay(classDate))"
+        "\(childFirstName) \(childLastName)\(age.map { " (\($0))" } ?? "") asked to drop in to \(programName) on \(when)"
+    }
+    private var when: String {
+        guard let start = JuniorClock.moment(startsAt) else { return JuniorSessionWords.classDay(classDate) }
+        let f = DateFormatter()
+        f.locale = Locale(identifier: "en_US_POSIX")
+        f.timeZone = TimeZone(identifier: "America/New_York")
+        f.dateFormat = "EEE, MMM d, h:mm a"
+        return f.string(from: start)
     }
     var parentName: String? {
         let n = [parentFirstName, parentLastName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
@@ -1119,6 +1137,7 @@ struct AdminDropinRequest: Decodable, Identifiable, Hashable, Sendable {
         case dropinId = "dropin_id"
         case programName = "program_name"
         case classDate = "class_date"
+        case startsAt = "starts_at"
         case childFirstName = "child_first_name"
         case childLastName = "child_last_name"
         case parentFirstName = "parent_first_name"
