@@ -165,7 +165,7 @@ That exercise is what exposed a defect in the probe harness itself: the pass con
 
 6. **Never revert or remove existing functionality without asking.** If something looks unused, it may be load-bearing for someone's in-flight work. Ask.
 
-7. **Templates snapshot, never reference.** `create_clinic_from_template` copies values in. Editing a template must never rewrite already-published clinics.
+7. **Templates snapshot, never reference.** A clinic made from a template copies its values in (the laptop's New clinic, through `admin_upsert_clinic`; `create_clinic_from_template` did the same until it was dropped unused on 2026-11-17, decision 0059). Editing a template must never rewrite already-published clinics.
 
 8. **A privilege column is never writable by the role it grants privilege to.** `accounts.role` decides whether `is_admin()` is true, and `is_admin()` is what the entire information-hiding model rests on. Anything of that shape gets three layers: column-level grants (revoke the table-level UPDATE *first*, or the column grant does nothing), `WITH CHECK` on the RLS policy, and a trigger backstop for future code paths that arrive with different grants. The same applies to `players.account_id`, which decides who owns a person.
 

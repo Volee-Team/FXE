@@ -5,7 +5,6 @@ admin_account_ids	{}
 admin_add_guest	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_first":"x","p_last":"x"}
 admin_add_session_skip	{"p_date":"2026-01-01","p_note":"x","p_session":"00000000-0000-0000-0000-000000000000"}
 admin_add_to_session	{"p_child":"00000000-0000-0000-0000-000000000000","p_session":"00000000-0000-0000-0000-000000000000"}
-admin_app_diagnostics	{"p_limit":1}
 admin_app_link_visits	{}
 admin_app_versions	{}
 admin_archive_message_template	{"p_id":"00000000-0000-0000-0000-000000000000"}
@@ -24,7 +23,6 @@ admin_copy_week	{"p_week_start":"2026-01-01"}
 admin_create_review_link	{"p_label":"x"}
 admin_decide_dropin	{"p_approve":false,"p_dropin":"00000000-0000-0000-0000-000000000000"}
 admin_decide_program_approval	{"p_approve":false,"p_child":"00000000-0000-0000-0000-000000000000","p_program":"00000000-0000-0000-0000-000000000000"}
-admin_delete_template	{"p_id":"00000000-0000-0000-0000-000000000000"}
 admin_everyone_count	{"p_audience":"x"}
 admin_fees_due	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 admin_invite_player	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}
@@ -109,7 +107,6 @@ clinic_rounds	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 clinic_taken	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 courtesy_available	{"p_player":"00000000-0000-0000-0000-000000000000"}
 courtesy_cancel_days	{}
-create_clinic_from_template	{"p_ends_at":"2026-01-01T00:00:00Z","p_starts_at":"2026-01-01T00:00:00Z","p_template":"00000000-0000-0000-0000-000000000000"}
 create_my_account	{"p_adult_rating":1,"p_first_name":"x","p_is_member":false,"p_last_name":"x","p_level_note":"x","p_phone":"x"}
 current_junior_waiver	{}
 current_waiver	{}
@@ -158,13 +155,11 @@ level_approval_label	{"p_gender":"x","p_level":1}
 level_check_enabled	{}
 level_ok	{"p_min_rating":1,"p_player":"00000000-0000-0000-0000-000000000000"}
 list_junior_programs	{}
-mark_news_read	{"p_news":"00000000-0000-0000-0000-000000000000"}
 member_opens_at	{"p_starts_at":"2026-01-01T00:00:00Z"}
 money_rows	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 my_calendar_feed_token	{}
 my_card_consent	{}
 my_children	{}
-my_courtesy_available	{"p_player":"00000000-0000-0000-0000-000000000000"}
 my_junior_bookings	{}
 my_program_approvals	{}
 my_waiver_accepted	{}
@@ -193,7 +188,6 @@ pro_walkin_children	{"p_query":"x"}
 pro_week	{}
 public_opens_at	{"p_starts_at":"2026-01-01T00:00:00Z"}
 publish_clinic	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
-publish_news	{"p_news":"00000000-0000-0000-0000-000000000000"}
 purge_app_diagnostics	{}
 purge_expired_card_consents	{}
 record_app_link_visit	{"p_via":"x"}
