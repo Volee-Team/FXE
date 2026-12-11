@@ -2,7 +2,7 @@
 
 **Status:** the plan is John's, 2026-11-16 (*"lets get court reservatiosn up
 asap."*). The defaults are ours until Tara answers questions 197 to 206.
-Built in `supabase/migrations/20261116000001_court_reservations.sql`. It
+Built in `supabase/migrations/20261211000005_court_reservations.sql`. It
 changes her "Correct." to question 42 (courts stay on reservemycourt.com)
 once she picks a switch date (205). Plan: `docs/courts/plan.md`.
 
@@ -115,7 +115,7 @@ stay.
 
 John: *"Every permission alex and tara have, I should have."* On the live
 server that is Tara's `role = 'admin'` (Alex has no admin account there;
-Stripe is outside the database). `20261116000002_john_admin.sql` sets it on
+Stripe is outside the database). `20261211000006_john_admin.sql` sets it on
 John's own account, by id only, a no-op wherever that id does not exist. It
 switches `guard_account_privilege_columns` off for that one statement and on
 again in the same transaction, because the guard (rightly) refuses every

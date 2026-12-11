@@ -279,7 +279,7 @@ where p.prokind = 'f'
 --    20261210000005, the drop-in a known child's walk-in rides on;
 --    junior_session_recipients, 20261211000003, who Message the group
 --    reaches; court_setting, court_taken_ranges, court_require_member,
---    court_write_lock and court_day_opens, 20261116000001, the court
+--    court_write_lock and court_day_opens, 20261211000005, the court
 --    reservations' shared rules, decision 0058.)
 insert into _probe_result
 select 'internal_helpers_not_callable_by_clients', '',

@@ -1,6 +1,6 @@
 -- court_reservations.sql
 --
--- Court reservations, step 1: the server (20261116000001, decision 0058).
+-- Court reservations, step 1: the server (20261211000005, decision 0058).
 -- Written from the plan (docs/courts/plan.md) and John's words, 2026-11-16,
 -- "lets get court reservatiosn up asap", before the migration existed. Every
 -- default is Tara's to change (questions 197 to 206).

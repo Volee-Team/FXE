@@ -62,8 +62,8 @@ How this file works, so it can be trusted:
   `20261210000002` (the adult waiver on a late request and Accept, decision
   0069), after `20261209000001` (Elite days, J8) and `20261210000001` (pros
   see the juniors, decision 0068) (`supabase migration list --linked`,
-  2026-12-10); each later one goes live as it merges, `20261116000001`
-  (court reservations, decision 0058) and `20261116000002` (John an admin)
+  2026-12-10); each later one goes live as it merges, `20261211000005`
+  (court reservations, decision 0058) and `20261211000006` (John an admin)
   when draft PR #148 does. Juniors phase 2 is
   on hosted. **Payments live** since 2026-10-14: 719 charges succeeded, 3
   refunds, 1 failed, none stuck at Processing; 432 member accounts, 318 with

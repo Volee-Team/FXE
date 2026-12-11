@@ -33,7 +33,7 @@ SECRET=$(echo "$ENV" | sed -n 's/^JWT_SECRET="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')
 [ -n "$API" ] && [ -n "$ANON" ] && [ -n "$SECRET" ] || { echo "No local API settings from supabase status"; exit 2; }
 
 WAS_LIVE=$(psql -tAc "select value from public.app_settings where key = 'courts_live';" | tr -d '[:space:]')
-[ -n "$WAS_LIVE" ] || { echo "FAIL: no courts_live setting (is 20261116000001 applied?)"; exit 1; }
+[ -n "$WAS_LIVE" ] || { echo "FAIL: no courts_live setting (is 20261211000005 applied?)"; exit 1; }
 TMP=""
 cleanup() {
   psql -q -c "delete from public.court_bookings b using public.accounts a where a.id = b.account_id and a.email like 'courter%@probe.test';" >/dev/null 2>&1

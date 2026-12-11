@@ -259,7 +259,7 @@ begin
    where p.proname = 'calendar_feed_events' and a.mode = 't';
   insert into _probe_result values ('calendar_feed_carries_nothing_hidden', '0 of 5', v);
 
-  -- 17. Court reservations (20261116000001, decision 0058) are player-facing.
+  -- 17. Court reservations (20261211000005, decision 0058) are player-facing.
   --     my_court_bookings returns the caller's own bookings: no column may
   --     name a person, a capacity, a count or money. court_day returns jsonb,
   --     so its keys are pinned in court_reservations.sql (v1 to v4: taken or
