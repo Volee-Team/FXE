@@ -333,6 +333,55 @@ test.describe("Elite approvals, parent to Tara and back", () => {
     await expect(row(approved).getByRole("button", { name: "Approve" })).toHaveCount(1);
     await expect(row(approved)).not.toContainText("Approved");
   });
+
+  // Issue 203 ask 2, John's pick of 2026-12-11: a child whose parent asked for
+  // the chosen program says "Asked", with Approve and Decline that decide it.
+  test("the search says Asked for a child whose parent asked, and decides it there", async ({ page, request }) => {
+    const db = service(request);
+    const junior = await program(db, "Junior Elite");
+    const yes = await childOfDana(db, "Pickyes");
+    const no = await childOfDana(db, "Pickno");
+    const fresh = await childOfDana(db, "Picknew");
+    const declined = await childOfDana(db, "Pickdeclined");
+    for (const kid of [yes, no]) {
+      await db.insert("program_approvals", { player_id: kid.id, program_id: junior.id, status: "requested",
+        source: "parent", requested_at: new Date().toISOString() });
+    }
+    await db.insert("program_approvals", { player_id: declined.id, program_id: junior.id, status: "declined",
+      source: "parent", requested_at: new Date().toISOString(), decided_at: new Date().toISOString() });
+    await signInAdmin(page);
+    await page.getByRole("tab", { name: "Juniors" }).click();
+    await page.getByLabel("Program", { exact: true }).selectOption({ label: "Junior Elite" });
+    await page.getByLabel("Search children by name").fill("Pick");
+    const row = (kid) => page.locator(`#jr-results [data-child-result="${kid.id}"]`);
+    for (const kid of [yes, no]) {
+      await expect(row(kid).locator(".muted").last()).toHaveText("Asked");
+      await expect(row(kid).getByRole("button", { name: "Approve" })).toHaveCount(1);
+      await expect(row(kid).getByRole("button", { name: "Decline" })).toHaveCount(1);
+    }
+    for (const kid of [fresh, declined]) {
+      await expect(row(kid).getByRole("button", { name: "Approve" })).toHaveCount(1);
+      await expect(row(kid).getByRole("button", { name: "Decline" })).toHaveCount(0);
+      await expect(row(kid)).not.toContainText("Asked");
+    }
+
+    // Asked for Junior Elite is not asked for Elite.
+    await page.getByLabel("Program", { exact: true }).selectOption({ label: "Elite" });
+    await expect(row(yes)).not.toContainText("Asked");
+    await expect(row(yes).getByRole("button", { name: "Decline" })).toHaveCount(0);
+    await page.getByLabel("Program", { exact: true }).selectOption({ label: "Junior Elite" });
+
+    await row(yes).getByRole("button", { name: "Approve" }).click();
+    await expect(row(yes).locator(".muted").last()).toHaveText("Approved");
+    await row(no).getByRole("button", { name: "Decline" }).click();
+    await expect(row(no).getByRole("button", { name: "Decline" })).toHaveCount(0);
+    await expect(row(no)).not.toContainText("Asked");
+    await expect(row(no).getByRole("button", { name: "Approve" })).toHaveCount(1);
+    const status = async (kid) => (await db.get(
+      `program_approvals?player_id=eq.${kid.id}&program_id=eq.${junior.id}&select=status`))[0].status;
+    expect(await status(yes)).toBe("approved");
+    expect(await status(no)).toBe("declined");
+  });
 });
 
 test.describe("Tara's programs", () => {

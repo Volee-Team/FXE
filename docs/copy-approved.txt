@@ -296,7 +296,6 @@ Note
 Note (optional)
 Note for Tara (optional)
 Notifications
-Number parents text
 On your laptop, with your real account. Whatever you set up here is real: it is your schedule.
 One player
 Only Tara can change this child's name or birthday now.
@@ -562,6 +561,7 @@ Your coach may add photos to a clinic's messages, which can show you or other pl
 Your full legal name
 Your next FXE Tennis clinic and your status in it.
 Your tennis rating
+Your texting number
 asking to get in
 please put me on court with my friend Jane
 rated \(LevelGate.number(rating))

@@ -349,7 +349,7 @@ test.describe("a session's roster", () => {
     try {
       await signInAdmin(page);
       await juniorsTab(page);
-      const box = page.getByLabel("Number parents text");
+      const box = page.getByLabel("Your texting number");
       await box.fill("555-0199");
       await page.locator("#tara-phone-save").click();
       await expect(page.locator("#tara-phone-msg")).toHaveText("Enter a 10-digit phone number.");
@@ -361,8 +361,8 @@ test.describe("a session's roster", () => {
       expect(await db.get("app_settings?key=eq.tara_text_phone&select=value")).toEqual([{ value: "7045550199" }]);
       await page.reload();
       await juniorsTab(page);
-      await expect(page.getByLabel("Number parents text")).toHaveValue("7045550199");
-      await page.getByLabel("Number parents text").fill("");
+      await expect(page.getByLabel("Your texting number")).toHaveValue("7045550199");
+      await page.getByLabel("Your texting number").fill("");
       await page.locator("#tara-phone-save").click();
       await expect(page.locator("#tara-phone-msg")).toHaveText("Saved.");
       expect(await db.get("app_settings?key=eq.tara_text_phone&select=value")).toEqual([{ value: "" }]);
