@@ -370,6 +370,8 @@ test.describe("Elite approvals, parent to Tara and back", () => {
     await expect(row(yes)).not.toContainText("Asked");
     await expect(row(yes).getByRole("button", { name: "Decline" })).toHaveCount(0);
     await page.getByLabel("Program", { exact: true }).selectOption({ label: "Junior Elite" });
+    // Wait for the redraw, so Approve is the request's, not the plain one.
+    await expect(row(yes).locator(".muted").last()).toHaveText("Asked");
 
     await row(yes).getByRole("button", { name: "Approve" }).click();
     await expect(row(yes).locator(".muted").last()).toHaveText("Approved");
