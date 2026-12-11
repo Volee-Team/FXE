@@ -5,11 +5,11 @@ twice: the dream list of 2026-09-12 (relayed by Alex) and the group text of
 2026-11-05, *"maybe we should also have the court reservation system within
 the app as well. Don't wanna rush anything."* In September she answered
 question 42, "Courts stay on reservemycourt.com for now", with "Correct." This
-plan replaces that answer once she agrees to a switch date (question 204).
+plan replaces that answer once she agrees to a switch date (question 205).
 
 This file is a plan, not a status. Rows that get built move to
-`docs/architecture.md`. Open questions are 196 to 205 in
-`docs/questions-for-tara.md` (section AH), each with the default we build
+`docs/architecture.md`. Open questions are 197 to 206 in
+`docs/questions-for-tara.md` (section AQ), each with the default we build
 until she answers.
 
 ## What the club uses today
@@ -42,33 +42,31 @@ until we are 100% sure tis good"*. Decision 0058 has the mechanism.
 |---|---|---|
 | **1. Server** | Courts, hours, bookings and blocks; the booking and cancel functions; the testers list (`court_testers`, `courts_available_for_me`); probes written red first | No. Goes live as soon as it is green. Old apps see nothing new (new tables only) |
 | **2. Tara's laptop** | The day grid of all five courts; block a court or a time; book or cancel for anyone; set the hours and rules; choose the testers | No. Built 2026-11-16 |
-| **3. The app, testers only** | Book a Court on Home, My Courts on Profile, a reminder notification. Shown only on a TestFlight install that `courts_available_for_me()` allows | Yes: **1.0.6** on TestFlight. Not 1.0.5: John, 2026-11-17, *"yes leave courts out of 1.0.5"*, so juniors' winter sign-ups (2026-12-15) are not held up |
-| **4. Everyone** | A migration John approves turns `courts_live` on (Tara's laptop cannot: it is locked) after her answers to 196 to 205, 205 above all; then the members' site (`web/play/`) gets Book a Court and My Courts, and the App Store app shows it | The switch is the server's; the App Store build must carry the screen |
+| **3. The app, testers only** | Book a Court on Home, My Courts on Profile, a reminder notification. Shown only on a TestFlight install that `courts_available_for_me()` allows | Yes: the first TestFlight build after 1.1.2. Courts stayed out of the juniors releases (John, 2026-11-17, *"yes leave courts out of 1.0.5"*) so juniors' winter sign-ups (2026-12-15) were not held up |
+| **4. Everyone** | A migration John approves turns `courts_live` on (Tara's laptop cannot: it is locked) after her answers to 197 to 206, 206 above all; then the members' site (`web/play/`) gets Book a Court and My Courts, and the App Store app shows it | The switch is the server's; the App Store build must carry the screen |
 
 The members' website does not book while courts are off: it is not a
 TestFlight install, so the testers phase is the app only. The server and
-the laptop can be live within about a week; the app's tester build follows
-in 1.0.6, after juniors' 1.0.5 (submitted about 2026-12-08).
-
-**Juniors timing:** juniors comes first. Winter sign-ups open 2026-12-15
-(decision 0060 on the juniors branch), so 1.0.5 carries juniors only.
+the laptop go live when step 1 merges; the app's tester build is the first
+TestFlight build after 1.1.2 (John, 2026-12-11: "get the court reservation
+system working").
 
 ## Rules we build until she answers (each a setting she can change)
 
 | Rule | Default | Question |
 |---|---|---|
-| Who can book | Members only (`is_member`, which Tara sets). Non-members see nothing, in line with hard rule 10 | 196 |
-| Courts | 1 to 5, the same numbers as `court_number` | 197 |
-| Hours | 7:00 AM to 9:00 PM every day | 197 |
-| Length | 60 or 90 minutes, starting on the hour or half hour | 198 |
-| How far ahead | 7 days, opening at 7:00 AM | 198 |
-| Limits | Each account holds at most 1 booking per day and 2 upcoming | 199 |
-| Price | Free; no card involved | 200 |
-| Who is playing | The booker only; an optional "Playing with" note | 201 |
-| Cancel | Any time before the start, from the app or the site | 202 |
-| What others see | Taken or free, never who booked it | 203 |
-| Clinics | A published clinic holds courts from its start to its end. How many and which courts: question 205. Until then, the courts she assigns, else ceil(capacity / 4) courts counted from court 5 down | 205 |
-| Switch date | Not live for members until she picks a date; TestFlight testers only until then (John, 2026-11-16) | 204 |
+| Who can book | Members only (`is_member`, which Tara sets). Non-members see nothing, in line with hard rule 10 | 197 |
+| Courts | 1 to 5, the same numbers as `court_number` | 198 |
+| Hours | 7:00 AM to 9:00 PM every day | 198 |
+| Length | 60 or 90 minutes, starting on the hour or half hour | 199 |
+| How far ahead | 7 days, opening at 7:00 AM | 199 |
+| Limits | Each account holds at most 1 booking per day and 2 upcoming | 200 |
+| Price | Free; no card involved | 201 |
+| Who is playing | The booker only; an optional "Playing with" note | 202 |
+| Cancel | Any time before the start, from the app or the site | 203 |
+| What others see | Taken or free, never who booked it | 204 |
+| Clinics | A published clinic holds courts from its start to its end. How many and which courts: question 206. Until then, the courts she assigns, else ceil(capacity / 4) courts counted from court 5 down | 206 |
+| Switch date | Not live for members until she picks a date; TestFlight testers only until then (John, 2026-11-16) | 205 |
 
 ## Data model
 
@@ -110,4 +108,4 @@ in 1.0.6, after juniors' 1.0.5 (submitted about 2026-12-08).
   - no booker's name reaches a member.
 - **A 50-way race** on one slot through the API: exactly 1 booking.
 - **Playwright** for the members' site and the laptop.
-- **A UI test** for the app flow in 1.0.6.
+- **A UI test** for the app flow in the tester build.

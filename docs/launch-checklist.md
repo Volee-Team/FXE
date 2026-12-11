@@ -79,7 +79,7 @@ How this file works, so it can be trusted:
   PR that touches the app (section F).
 - **Waiting on others:** Tara: the open questions in
   `docs/questions-for-tara.md` (adult ones from 101 to 172; juniors 166, 168
-  to 170, 173, 174, 177 to 179, 181, 184, 187; courts 196 to 205). John: tell Tara by about
+  to 170, 173, 174, 177 to 179, 181, 184, 187; courts 197 to 206). John: tell Tara by about
   2026-12-10 whether juniors sign-ups open 2026-12-15 (fallback 2027-02-01,
   `docs/juniors/plan.md`). Alex and Tara: the terms behind courts and the
   pool (J6).

@@ -3,7 +3,7 @@
 -- Court reservations, step 1: the server (20261116000001, decision 0058).
 -- Written from the plan (docs/courts/plan.md) and John's words, 2026-11-16,
 -- "lets get court reservatiosn up asap", before the migration existed. Every
--- default is Tara's to change (questions 196 to 205).
+-- default is Tara's to change (questions 197 to 206).
 --
 -- THE RULE, as checked below:
 --   d   The defaults: not live; 60 or 90 minutes on :00 or :30; 7 days ahead,
@@ -39,7 +39,7 @@
 --   v   court_day: what a member reads. Taken or free, never who, never why
 --       (a clinic, a block and a booking look the same); the member's own
 --       booking is marked. Hidden fact 5 (other players' names). Whether a
---       clinic's hold is shown at all is question 205 (decision 0058, Open):
+--       clinic's hold is shown at all is question 206 (decision 0058, Open):
 --       v4 pins only that a hold, if shown, is anonymous.
 --   y   my_court_bookings: the caller's bookings that have not ended. A
 --       note Tara types when she books for someone is hers alone.
@@ -533,7 +533,7 @@ begin
      where (c ->> 'number')::int = 1 and (t ->> 'starts_at')::timestamptz = %L$q$,
      v, ((d0 + 2) + time '10:00') at time zone NY));
   insert into _probe_result values ('v3_someone_elses_is_just_taken', 'false null', got);
-  -- PENDING question 205 (decision 0058, Open): whether a member sees a
+  -- PENDING question 206 (decision 0058, Open): whether a member sees a
   -- clinic's hold on particular courts at all. Not pinned either way. What
   -- is pinned: a hold on the clinic's time, if shown, names no one and is
   -- not the caller's.

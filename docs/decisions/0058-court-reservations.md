@@ -1,10 +1,10 @@
 # 0058. Court reservations in the app, step 1: the server (2026-11-16)
 
 **Status:** the plan is John's, 2026-11-16 (*"lets get court reservatiosn up
-asap."*). The defaults are ours until Tara answers questions 196 to 205.
+asap."*). The defaults are ours until Tara answers questions 197 to 206.
 Built in `supabase/migrations/20261116000001_court_reservations.sql`. It
 changes her "Correct." to question 42 (courts stay on reservemycourt.com)
-once she picks a switch date (204). Plan: `docs/courts/plan.md`.
+once she picks a switch date (205). Plan: `docs/courts/plan.md`.
 
 ## The problem
 
@@ -53,21 +53,21 @@ a TestFlight install, so the testers phase is the app only.
 `courts_live_locked`, alone or beside other rules, and changes nothing. Her
 Court rules show it as words ("Off for members. Court booking is in testing
 with the testers below."), not a control. **Only a later migration that John
-approves turns it on**, after Tara's answers to 196 to 205 (205 above all)
+approves turns it on**, after Tara's answers to 197 to 206 (206 above all)
 and John being sure from TestFlight.
 
 **The rules are settings, each checked when Tara changes it:**
 
 | Rule | Default | Her question |
 |---|---|---|
-| Who books | members only | 196 |
-| Courts and hours | 1 to 5, 7:00 AM to 9:00 PM every day | 197 |
-| Length and start | 60 or 90 minutes, on :00 or :30 | 198 |
-| How far ahead | 7 days, a day opening at 7:00 AM New York | 198 |
-| Limits | 1 a day, 2 upcoming, per account | 199 |
-| Price | free | 200 |
-| Cancel | any time before the start | 202 |
-| What members see | taken or free, never who | 203 |
+| Who books | members only | 197 |
+| Courts and hours | 1 to 5, 7:00 AM to 9:00 PM every day | 198 |
+| Length and start | 60 or 90 minutes, on :00 or :30 | 199 |
+| How far ahead | 7 days, a day opening at 7:00 AM New York | 199 |
+| Limits | 1 a day, 2 upcoming, per account | 200 |
+| Price | free | 201 |
+| Cancel | any time before the start | 203 |
+| What members see | taken or free, never who | 204 |
 
 **One booking per court and time,** enforced by an exclusion constraint while
 booked. Every court write also takes one advisory lock, so the overlap with
@@ -84,7 +84,7 @@ clinic holds, from its start to its end, the union of:
 The union because Tara and the pros assign one row at a time: when the hold
 was "the assigned courts, else the counted-down ones", her first assignment
 freed every other court of the clinic for booking, and a 105's rounds were
-not seen at all (sql-auditor, 2026-11-16). Question 205 may change how many.
+not seen at all (sql-auditor, 2026-11-16). Question 206 may change how many.
 
 **Tara's side:**
 
@@ -132,7 +132,7 @@ hers.
 ## Open, for John and Tara
 
 **BLOCKING `courts_live`: what "taken" tells a member about a clinic.**
-`courts_live` stays false until Tara answers question 205, because what
+`courts_live` stays false until Tara answers question 206, because what
 follows is shipped as code today and the sql-auditor ranked it high. A member's day shows a
 clinic's courts as taken, the same as any booking. It shows no name and no
 reason. Still, someone who knows the clinic's time can read off:
@@ -148,13 +148,13 @@ Options:
   booking;
 - hide the per-court grid around clinic times.
 
-Asked as part of 205. Related: a Ladies or Men clinic is hidden from the
+Asked as part of 206. Related: a Ladies or Men clinic is hidden from the
 other gender's clinic list (decision 0044), but its courts still read as
-taken to everyone, so its time shows (no name). Settled with 205.
+taken to everyone, so its time shows (no name). Settled with 206.
 
 `court_reservations.sql` row v4 pins only that a hold, if shown, names no one
 and is not the caller's. Whether it is shown at all is left unpinned until
-205.
+206.
 
 **Not checked against bookings:**
 
