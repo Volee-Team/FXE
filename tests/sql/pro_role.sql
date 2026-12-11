@@ -426,7 +426,11 @@ begin
                              -- Who reads a clinic photo: Tara, or whoever sees
                              -- the message on their board (20261202000001);
                              -- clinic_photos.sql checks the pro sees none.
-                             'can_read_clinic_photo')
+                             'can_read_clinic_photo',
+                             -- A pro or Tara adds a walk-in and searches the
+                             -- children (20261210000005); junior_walkins.sql
+                             -- checks a parent is refused both.
+                             'pro_add_walkin', 'pro_walkin_children')
        and has_function_privilege('authenticated', p.oid, 'EXECUTE')
      order by p.proname
   loop
@@ -503,7 +507,11 @@ begin
                              -- The pros' board and its photos (20261202000001):
                              -- read only, what a pro is already told of;
                              -- clinic_photos.sql checks both ways.
-                             'pro_board_messages', 'pro_clinic_messages', 'can_read_clinic_photo')
+                             'pro_board_messages', 'pro_clinic_messages', 'can_read_clinic_photo',
+                             -- Walk-ins at a junior class (20261210000005):
+                             -- the pro adds one to their own class today;
+                             -- junior_walkins.sql checks both ways.
+                             'pro_add_walkin', 'pro_walkin_children')
     union all
     select 'policy ' || pol.tablename || '.' || pol.policyname
       from pg_policies pol
