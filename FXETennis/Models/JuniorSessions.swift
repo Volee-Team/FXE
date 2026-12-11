@@ -420,6 +420,8 @@ enum JuniorSessionWords {
     static func classDay(_ ymd: String) -> String { dateOnly(ymd, "EEE, MMM d") }
     /// "Jan 11".
     static func monthDay(_ ymd: String) -> String { dateOnly(ymd, "MMM d") }
+    /// "Mon Jan 11", as the drop-in notices write it.
+    static func shortDay(_ ymd: String) -> String { dateOnly(ymd, "EEE MMM d") }
 
     /// "4:00 PM", the wall clock as stored.
     static func wallTime(_ hms: String) -> String {
@@ -482,6 +484,40 @@ enum JuniorSessionCopy {
     // Tara's, 2026-12-01 (question 176), and the model's line under it.
     static let dropinSpaceLine = "Drop-ins are only when there is space."
     static let dropinConfirmLine = "Tara will confirm each date."
+
+    // Text Tara for Faster Approval (Tara's spec of 2026-11-07, section 02;
+    // the button and the text John approved 2026-12-11, B1). It opens the
+    // parent's own Messages with the text written; the parent presses Send.
+    // It confirms nothing and asks for nothing new.
+    static let textTaraButton = "Text Tara for Faster Approval"
+
+    /// "Hi Tara, I asked for Quinn to drop in to Red Dot on Mon Jan 11 at
+    /// 4:00 PM." Several dates: "Mon Jan 11 and Mon Jan 18", or "Mon Jan 11,
+    /// Mon Jan 18 and Mon Jan 25".
+    static func textTaraBody(child: String, program: String, dates: [String], startTime: String) -> String {
+        let days = dates.sorted().map { JuniorSessionWords.shortDay($0) }
+        let joined: String
+        switch days.count {
+        case 0: joined = ""
+        case 1: joined = days[0]
+        default: joined = days.dropLast().joined(separator: ", ") + " and " + days[days.count - 1]
+        }
+        return "Hi Tara, I asked for \(child) to drop in to \(program) on \(joined) at \(JuniorSessionWords.wallTime(startTime))."
+    }
+
+    /// The Messages link: To Tara's number (a US number, +1), the text
+    /// written. Nil for a number that is not 10 digits, or 11 starting 1.
+    static func textTaraURL(phone: String, body: String) -> URL? {
+        let digits = phone.filter(\.isNumber)
+        let e164: String
+        if digits.count == 10 { e164 = "+1" + digits }
+        else if digits.count == 11, digits.first == "1" { e164 = "+" + digits }
+        else { return nil }
+        var allowed = CharacterSet.urlQueryAllowed
+        allowed.remove(charactersIn: "&+=?#")
+        guard let text = body.addingPercentEncoding(withAllowedCharacters: allowed) else { return nil }
+        return URL(string: "sms:\(e164)&body=\(text)")
+    }
 
     static let closedLine = "Registration has closed for this session."
     static let askApprovalLine = "Ask Tara for approval first."

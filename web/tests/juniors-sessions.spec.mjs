@@ -342,6 +342,64 @@ test.describe("a session's roster", () => {
     await expect(row).not.toContainText(md(second));
   });
 
+  test("her texting number: a short one is refused in words, a real one is kept as digits, empty clears it", async ({ page, request }) => {
+    // John's A1 (2026-12-11): the number parents text, typed once here.
+    const db = service(request);
+    await db.del("app_settings?key=eq.tara_text_phone");
+    try {
+      await signInAdmin(page);
+      await juniorsTab(page);
+      const box = page.getByLabel("Number parents text");
+      await box.fill("555-0199");
+      await page.locator("#tara-phone-save").click();
+      await expect(page.locator("#tara-phone-msg")).toHaveText("Enter a 10-digit phone number.");
+      expect(await db.get("app_settings?key=eq.tara_text_phone&select=value")).toEqual([]);
+      await box.fill("(704) 555-0199");
+      await page.locator("#tara-phone-save").click();
+      await expect(page.locator("#tara-phone-msg")).toHaveText("Saved.");
+      await expect(box).toHaveValue("7045550199");
+      expect(await db.get("app_settings?key=eq.tara_text_phone&select=value")).toEqual([{ value: "7045550199" }]);
+      await page.reload();
+      await juniorsTab(page);
+      await expect(page.getByLabel("Number parents text")).toHaveValue("7045550199");
+      await page.getByLabel("Number parents text").fill("");
+      await page.locator("#tara-phone-save").click();
+      await expect(page.locator("#tara-phone-msg")).toHaveText("Saved.");
+      expect(await db.get("app_settings?key=eq.tara_text_phone&select=value")).toEqual([{ value: "" }]);
+    } finally {
+      await db.del("app_settings?key=eq.tara_text_phone");
+    }
+  });
+
+  test("Message the group reads back who it reaches, then tells the signed-up parent and the pro once each", async ({ page, request }) => {
+    // John's C1 (2026-12-11): parents with a child signed up or an approved
+    // drop-in still to come, and every pro. The seed's one pro is Casey; the
+    // one family here is Dana's, so 2 people.
+    const db = service(request);
+    const s = await session(db);
+    const kid = await childOfDana(db, "Groupkid");
+    await db.insert("junior_session_signups", { session_id: s.id, player_id: kid.id, account_id: DANA.account,
+      status: "in", source: "tara", was_member: true, price_cents: 20000 });
+    const words = "Spec rained out. Makeup is Saturday at 9.";
+    try {
+      await signInAdmin(page);
+      await juniorsTab(page);
+      await openSession(page, s);
+      await page.locator("#js-detail").getByRole("button", { name: "Message the group" }).click();
+      await page.locator("#sm-body").fill(words);
+      await page.locator("#sessionmessage-send").click();
+      await expect(page.locator("#sessionmessage-recap")).toContainText("To the Spec Session group (2 people):");
+      expect(await db.get(`notifications?body=eq.${encodeURIComponent(words)}&select=id`)).toEqual([]);
+      await page.locator("#sessionmessage-send").click();
+      await expect(page.locator("#sessionmessage")).not.toBeVisible();
+      const told = await db.get(`notifications?body=eq.${encodeURIComponent(words)}&select=account_id,type`);
+      expect(told.map(x => x.account_id).sort()).toEqual([DANA.account, "77777777-7777-7777-7777-777777777777"].sort());
+      expect(told.every(x => x.type === "clinic_message")).toBe(true);
+    } finally {
+      await db.del(`notifications?body=eq.${encodeURIComponent(words)}`);
+    }
+  });
+
   test("adds a child at the family's price, sets one price, charges with her tap, and removes", async ({ page, request }) => {
     const db = service(request);
     const s = await session(db);

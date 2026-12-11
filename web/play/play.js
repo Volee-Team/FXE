@@ -1229,7 +1229,9 @@ async function renderChild(id, error = "", flash = null) {
     const [k, g, a, s, b, j] = await Promise.all([
       readChildren(), sb.rpc("junior_programs_for_child", { p_child: id }), sb.rpc("my_program_approvals"),
       sb.rpc("junior_sessions_for_child", { p_child: id }), readBookings(),
-      sb.rpc("junior_clinics_for_child", { p_child: id })]);
+      sb.rpc("junior_clinics_for_child", { p_child: id }),
+      // Leniently: without it there is just no Text Tara button.
+      sb.rpc("tara_text_phone").then((r) => { taraPhone = r.error ? null : r.data; })]);
     if (j.error && !raw(j.error).includes("not_your_child")) throw j.error;
     days = j.data || [];
     // Before 20261207000001 is live the function does not exist (PGRST202):
@@ -1401,6 +1403,23 @@ const ymdWords = (ymd, opts) => {
 };
 const classDay = (ymd) => ymdWords(ymd, { weekday: "short", month: "short", day: "numeric" });
 const classMonthDay = (ymd) => ymdWords(ymd, { month: "short", day: "numeric" });
+
+// Text Tara for Faster Approval (Tara's spec of 2026-11-07, section 02; the
+// button and the text John approved 2026-12-11, B1): the parent's own texting
+// app opens with the text written, and the parent presses Send. It confirms
+// nothing. Shown while a date is still asking and Tara has set her number.
+let taraPhone = null;
+const shortDay = (ymd) => classDay(ymd).replace(",", "");
+function textTaraBody(child, program, dates, startTime) {
+  const days = [...dates].sort().map(shortDay);
+  const joined = days.length < 2 ? (days[0] || "") : `${days.slice(0, -1).join(", ")} and ${days[days.length - 1]}`;
+  return `Hi Tara, I asked for ${child} to drop in to ${program} on ${joined} at ${wallTime(startTime).replace(/\s/g, " ")}.`;
+}
+function textTaraHref(phone, body) {
+  const d = String(phone || "").replace(/\D/g, "");
+  const to = d.length === 10 ? `+1${d}` : d.length === 11 && d[0] === "1" ? `+${d}` : "";
+  return to ? `sms:${to}&body=${encodeURIComponent(body)}` : "";
+}
 const wallTime = (hms) => {
   const [h, mi] = String(hms).split(":").map(Number);
   return new Intl.DateTimeFormat("en-US", { timeZone: "UTC", hour: "numeric", minute: "2-digit" })
@@ -1462,6 +1481,12 @@ function dropinsByDate(rows) {
   return [...best.values()].sort((a, b) => a.class_date.localeCompare(b.class_date));
 }
 
+function textTara(s, k, drops) {
+  const asking = drops.filter((x) => x.status === "requested").map((x) => x.class_date);
+  const href = asking.length ? textTaraHref(taraPhone, textTaraBody(k.first_name, s.program_name, asking, s.start_time)) : "";
+  return href ? `<a class="btn secondary" href="${esc(href)}" data-text-tara="${esc(s.session_id)}">Text Tara for Faster Approval</a>` : "";
+}
+
 // One session on the child's page: when, the child's two prices, and the one
 // thing the parent can do. Nothing here is a cap, a count or another child.
 function sessionCard(s, k, bookings, notice) {
@@ -1507,6 +1532,7 @@ function sessionCard(s, k, bookings, notice) {
           `<button type="button" class="pill" data-dropin-date="${esc(d)}" aria-pressed="false">${esc(classDay(d))}</button>`).join("")}</div>
           <button class="btn secondary" data-request-dropins="${sid}" disabled>Request Drop-In</button>` : ""}
         ${rows ? `<div>${rows}</div>` : ""}
+        ${textTara(s, k, drops)}
       </div>`;
   }
 

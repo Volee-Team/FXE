@@ -141,6 +141,12 @@ enum JuniorsRepository {
             .execute()
     }
 
+    /// The number parents text Tara at (Text Tara for Faster Approval), digits
+    /// only, or nil until she sets one on her laptop (20261211000003).
+    static func taraTextPhone() async throws -> String? {
+        try await supabase.rpc("tara_text_phone").execute().value
+    }
+
     /// Cancels one drop-in, asked for or approved, before the class starts.
     /// Refuses not_your_child, class_started, dropin_not_open.
     static func cancelDropin(_ id: UUID) async throws {

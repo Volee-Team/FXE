@@ -287,10 +287,34 @@ struct ChildSessionsSection: View {
                     .accessibilityIdentifier("session.requestDropins")
                 }
                 ForEach(rows) { row in dropinRow(s, row) }
+                textTara(s, asking: rows.filter { $0.status == .requested }.map(\.date))
             }
             .padding(.top, Brand.Spacing.sm)
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("session.dropins")
+        }
+    }
+
+    /// Text Tara for Faster Approval, while a date is still asking and Tara
+    /// has set her number (spec 02, John's B1 of 2026-12-11).
+    @ViewBuilder
+    private func textTara(_ s: JuniorSession, asking: [String]) -> some View {
+        if !asking.isEmpty, let phone = model.taraTextPhone,
+           let url = JuniorSessionCopy.textTaraURL(
+               phone: phone,
+               body: JuniorSessionCopy.textTaraBody(child: child.firstName, program: s.programName,
+                                                    dates: asking, startTime: s.startTime)) {
+            Link(destination: url) {
+                Text(JuniorSessionCopy.textTaraButton)
+                    .brandFont(.button)
+                    .frame(maxWidth: .infinity)
+                    .frame(minHeight: Brand.Layout.minTapTarget)
+                    .foregroundStyle(Brand.navy)
+                    .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md)
+                        .stroke(Brand.navy, lineWidth: Brand.Layout.borderWidth))
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("session.textTara")
         }
     }
 

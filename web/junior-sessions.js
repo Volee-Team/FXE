@@ -184,6 +184,7 @@ export function wireJuniorSessions(sb, d) {
 
     box.classList.remove("hide");
     box.innerHTML = `<div class="row"><span class="grow name" id="js-detail-title">${esc(s.title || s.program_name)}</span>
+        ${s.status === "published" ? `<button class="small" data-jsmessage="${esc(s.id)}" data-title="${esc(s.title || s.program_name)}">Message the group</button>` : ""}
         <button class="small" data-jsclose="1">Close</button></div>
       <p class="name" style="margin:14px 0 4px">Classes</p>${dayRows}${offRows}
       <p class="name" style="margin:14px 0 4px">Signed up</p>${signupRows}

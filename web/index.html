@@ -253,6 +253,15 @@ table.signups th { font-weight: 600; color: #6E6552; }
         <button class="small primary" id="js-new">New session</button>
       </div>
       <div id="js-list" style="margin-top:10px"><p class="muted">Loading…</p></div>
+      <!-- Text Tara for Faster Approval (spec 02; John's A1, 2026-12-11):
+           the number a parent's text goes to, typed once here
+           (admin_set_tara_text_phone). Empty: parents see no button. -->
+      <div class="row" style="margin-top:14px">
+        <label for="tara-phone" style="margin:0;white-space:nowrap">Number parents text</label>
+        <input id="tara-phone" class="grow" type="tel" autocomplete="off">
+        <button class="small" id="tara-phone-save">Save</button>
+      </div>
+      <div id="tara-phone-msg"></div>
     </div>
     <!-- Outside the card, so a folded Sessions never hides an error from an
          open session below it (review, 2026-12-10). -->
@@ -706,6 +715,24 @@ table.signups th { font-weight: 600; color: #6E6552; }
     <span class="grow"></span>
     <button type="button" id="messageeveryone-cancel">Cancel</button>
     <button type="button" class="primary" id="messageeveryone-send">Send</button>
+  </div>
+</dialog>
+
+<!-- Message the group (spec 02: "Tara messages the entire group with the
+     makeup date"; John's C1, 2026-12-11): every parent with a child signed
+     up or an approved drop-in still to come, and every pro
+     (admin_message_junior_session). The first Send reads it back with how
+     many it reaches. -->
+<dialog id="sessionmessage">
+  <h3 style="margin-top:0">Message the group</h3>
+  <label for="sm-body">Message</label>
+  <textarea id="sm-body" rows="5"></textarea>
+  <div id="sessionmessage-recap" class="recap hide" aria-live="polite"></div>
+  <div id="sessionmessage-msg"></div>
+  <div class="row" style="margin-top:14px">
+    <span class="grow"></span>
+    <button type="button" id="sessionmessage-cancel">Cancel</button>
+    <button type="button" class="primary" id="sessionmessage-send">Send</button>
   </div>
 </dialog>
 
@@ -1786,7 +1813,58 @@ const juniors = wireJuniors(sb, { $, esc, friendly, note, reloadWeek: () => load
 const jrSessions = wireJuniorSessions(sb, { $, esc, friendly, note, money, toCents, toDollars, declineLabel, settleLedger,
   paymentsOn: () => paymentsOn, reloadWeek: () => loadClinics(),
   showJuniors: () => { showTab("juniors"); juniors.load(); } });
-const loadJuniorsTab = () => { juniors.load(); jrSessions.load(); };
+// A late read never writes over what she has started typing.
+$("tara-phone").addEventListener("input", () => { $("tara-phone").dataset.typed = "1"; });
+async function loadTaraPhone() {
+  const { data, error } = await sb.rpc("tara_text_phone");
+  if (!error && $("tara-phone").dataset.typed !== "1") $("tara-phone").value = data || "";
+}
+const loadJuniorsTab = () => { juniors.load(); jrSessions.load(); loadTaraPhone(); };
+$("tara-phone-save").onclick = async () => {
+  const btn = $("tara-phone-save");
+  btn.disabled = true;
+  try {
+    const { data, error } = await sb.rpc("admin_set_tara_text_phone", { p_phone: $("tara-phone").value });
+    if (error) throw error;
+    $("tara-phone").value = data || "";
+    $("tara-phone").dataset.typed = "";
+    note($("tara-phone-msg"), "Saved.", true);
+  } catch (err) {
+    note($("tara-phone-msg"), String(err?.message || err).includes("invalid_phone") ? "Enter a 10-digit phone number." : friendly(err));
+  } finally { btn.disabled = false; }
+};
+// Message the group, from a session's own page.
+let groupSession = null;
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-jsmessage]"); if (!b) return;
+  groupSession = { id: b.dataset.jsmessage, title: b.dataset.title };
+  $("sm-body").value = "";
+  note($("sessionmessage-msg"), ""); unrecap("sessionmessage");
+  $("sessionmessage").showModal();
+});
+$("sessionmessage-cancel").onclick = () => $("sessionmessage").close();
+$("sm-body").addEventListener("input", () => unrecap("sessionmessage"));
+$("sessionmessage-send").onclick = async () => {
+  const btn = $("sessionmessage-send");
+  const body = $("sm-body").value.trim();
+  btn.disabled = true;
+  try {
+    if (!body) throw new Error("Write a message first.");
+    if (btn.dataset.recapped !== "1") {
+      const { data, error } = await sb.rpc("admin_junior_session_message_count", { p_session: groupSession.id });
+      const who = `the ${groupSession.title} group`;
+      recapFirst("sessionmessage", error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`, body);
+      return;
+    }
+    const { error } = await sb.rpc("admin_message_junior_session", { p_session: groupSession.id, p_body: body });
+    if (error) throw error;
+    unrecap("sessionmessage");
+    $("sessionmessage").close();
+  } catch (err) {
+    note($("sessionmessage-msg"), friendly(err));
+  }
+  finally { btn.disabled = false; }
+};
 // Tara, 2026-12-10: "allow user to minimize the box. So if I don't want to
 // see the 20 kids I approved, I have the option to just minimize." Each
 // Juniors heading folds the card under it; this laptop remembers the fold.

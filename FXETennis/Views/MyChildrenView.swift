@@ -34,6 +34,8 @@ final class JuniorsModel {
     var childPrograms: [UUID: [JuniorProgram]] = [:]
     /// The last sessions load for a child failed; what is on screen may be old.
     var sessionsError: [UUID: String] = [:]
+    /// Tara's texting number, nil until she sets one: no Text Tara button then.
+    var taraTextPhone: String?
     var loading = false
     var loaded = false
     /// The last load failed; what is on screen may be old.
@@ -49,7 +51,10 @@ final class JuniorsModel {
             // Leniently, as the members' site: the Bookings list is extra,
             // and a failure keeps the children on screen.
             async let books: [JuniorBooking]? = try? JuniorsRepository.myBookings()
+            // Leniently too: without it there is just no Text Tara button.
+            async let phone: String? = try? JuniorsRepository.taraTextPhone()
             let (k, p, a) = try await (kids, progs, asks)
+            taraTextPhone = await phone
             children = k
             programs = p
             approvals = a

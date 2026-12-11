@@ -173,6 +173,74 @@ final class JuniorsFlowUITests: XCTestCase {
                        "removed means archived, not deleted")
     }
 
+    /// Text Tara for Faster Approval (spec 02; John's B1, 2026-12-11): while
+    /// a drop-in is still asking and Tara has set her number, the session
+    /// card offers it, and nothing when she has not. The tap leaves the app
+    /// for Messages, so the button is found, not tapped; its link is pinned
+    /// in JuniorSessionsTests.
+    func testParentSeesTextTaraWhileADropInIsAsking() throws {
+        let stack = try fixture(publishWaiver: true)
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let f = DateFormatter()
+        f.calendar = cal; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        let classDate = f.string(from: cal.date(byAdding: .day, value: 14, to: Date())!)
+        let clean: () -> Void = {
+            for sid in (try? stack.ids("junior_sessions?title=eq.UI%20text%20Tara")) ?? [] {
+                try? stack.delete("junior_dropins?session_id=eq.\(sid)")
+            }
+            try? stack.delete("junior_sessions?title=eq.UI%20text%20Tara")
+            try? stack.delete("app_settings?key=eq.tara_text_phone")
+            try? stack.patch("accounts?id=eq.\(self.parentAccount)", ["account_type": "adult"])
+        }
+        clean()
+        addTeardownBlock(clean)
+        try stack.patch("accounts?id=eq.\(parentAccount)", ["account_type": "both"])
+        let kid = try stack.insert("players", ["account_id": parentAccount, "kind": "junior", "first_name": "Tex",
+                                               "last_name": "Tester", "date_of_birth": "\(cal.component(.year, from: Date()) - 5)-03-03"])
+        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Red%20Dot").first, "No Red Dot program")
+        let session = try stack.insert("junior_sessions", [
+            "program_id": program, "title": "UI text Tara", "first_date": classDate, "last_date": classDate,
+            "start_time": "16:00", "end_time": "17:00", "capacity": 8,
+            "member_price_cents": 16000, "nonmember_price_cents": 18000,
+            "dropin_member_price_cents": 2000, "dropin_nonmember_price_cents": 2500,
+            "member_opens_at": "2026-01-01T13:00:00Z", "public_opens_at": "2026-01-02T17:00:00Z",
+            "status": "published", "published_at": "2026-01-01T13:00:00Z"])
+        _ = try stack.insert("junior_dropins", ["session_id": session, "player_id": kid, "account_id": parentAccount,
+                                                "class_date": classDate, "status": "requested", "was_member": true,
+                                                "price_cents": 2000])
+
+        // No number yet: nothing to text.
+        app.launch()
+        signIn()
+        openMyChildren()
+        let row = app.buttons.matching(identifier: "children.row").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "Tex is not listed")
+        row.tap()
+        let dropins = app.descendants(matching: .any)["session.dropins"]
+        XCTAssertTrue(dropins.waitForExistence(timeout: 20), "The session's drop-ins are not on Tex's page")
+        scrollTo(dropins)
+        XCTAssertFalse(app.buttons["session.textTara"].exists, "Text Tara with no number set")
+
+        // Tara sets her number: the next load offers it.
+        let base = ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321"
+        try RawRest(base: base, key: ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"] ?? "")
+            .post("app_settings", ["key": "tara_text_phone", "value": "7045550199"])
+        app.terminate()
+        app.launch()
+        signIn()
+        openMyChildren()
+        XCTAssertTrue(row.waitForExistence(timeout: 15), "Tex is not listed")
+        row.tap()
+        let text = app.buttons["session.textTara"]
+        XCTAssertTrue(text.waitForExistence(timeout: 20), "No Text Tara while a date is asking")
+        scrollTo(text)
+        XCTAssertEqual(text.label, "Text Tara for Faster Approval")
+        let shot = XCTAttachment(screenshot: app.screenshot())
+        shot.name = "Text Tara on the session card"; shot.lifetime = .keepAlways
+        add(shot)
+    }
+
     // MARK: - fixture
 
     /// Clears Priya's children, and publishes the fixture junior waiver or

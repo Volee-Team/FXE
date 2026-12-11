@@ -477,4 +477,30 @@ final class JuniorSessionsTests: XCTestCase {
         XCTAssertFalse(rows[0].isOpen(now: start))
         XCTAssertFalse(rows[1].isOpen(now: start.addingTimeInterval(-86_400 * 30)), "an approved one is not a request")
     }
+
+    // Text Tara for Faster Approval (spec 02; John's B1, 2026-12-11): the
+    // words as approved, worked out by hand. 2027-01-11 and 2027-01-18 and
+    // 2027-01-25 are Mondays; 16:00 is 4:00 PM.
+    func testTextTaraWordsForOneAndSeveralDates() {
+        XCTAssertEqual(JuniorSessionCopy.textTaraButton, "Text Tara for Faster Approval")
+        XCTAssertEqual(JuniorSessionCopy.textTaraBody(child: "Quinn", program: "Red Dot",
+                                                      dates: ["2027-01-11"], startTime: "16:00:00"),
+                       "Hi Tara, I asked for Quinn to drop in to Red Dot on Mon Jan 11 at 4:00 PM.")
+        XCTAssertEqual(JuniorSessionCopy.textTaraBody(child: "Quinn", program: "Red Dot",
+                                                      dates: ["2027-01-18", "2027-01-11"], startTime: "16:00:00"),
+                       "Hi Tara, I asked for Quinn to drop in to Red Dot on Mon Jan 11 and Mon Jan 18 at 4:00 PM.")
+        XCTAssertEqual(JuniorSessionCopy.textTaraBody(child: "Quinn", program: "Red Dot",
+                                                      dates: ["2027-01-25", "2027-01-11", "2027-01-18"], startTime: "09:30:00"),
+                       "Hi Tara, I asked for Quinn to drop in to Red Dot on Mon Jan 11, Mon Jan 18 and Mon Jan 25 at 9:30 AM.")
+    }
+
+    // The Messages link: To +1 and the number, the text percent-encoded so
+    // an "&" in a program name cannot end the body early.
+    func testTextTaraLinkGoesToHerNumberWithTheText() throws {
+        let url = try XCTUnwrap(JuniorSessionCopy.textTaraURL(phone: "7045550199", body: "Hi Tara, A & B at 4:00 PM."))
+        XCTAssertEqual(url.absoluteString, "sms:+17045550199&body=Hi%20Tara,%20A%20%26%20B%20at%204:00%20PM.")
+        XCTAssertEqual(JuniorSessionCopy.textTaraURL(phone: "17045550199", body: "x")?.absoluteString, "sms:+17045550199&body=x")
+        XCTAssertNil(JuniorSessionCopy.textTaraURL(phone: "5550199", body: "x"), "not a US number")
+        XCTAssertNil(JuniorSessionCopy.textTaraURL(phone: "27045550199", body: "x"), "eleven digits not starting 1")
+    }
 }
