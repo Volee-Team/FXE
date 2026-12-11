@@ -295,7 +295,7 @@ test.describe("Elite approvals, parent to Tara and back", () => {
     await expect(page.locator(`#jr-approvals [data-program-decided="${kid.id}"]`)).toContainText("Approved by you");
     expect(await db.get(`program_approvals?player_id=eq.${kid.id}&select=program_id,status,source`))
       .toEqual([{ program_id: junior.id, status: "approved", source: "tara" }]);
-    await expect(hit).toContainText("Approved by you");
+    await expect(hit.locator(".muted").last()).toHaveText("Approved by you");
     await expect(hit.getByRole("button", { name: "Approve" })).toHaveCount(0);
   });
 
@@ -308,19 +308,25 @@ test.describe("Elite approvals, parent to Tara and back", () => {
     const approved = await childOfDana(db, "Searchapproved");
     const asked = await childOfDana(db, "Searchasked");
     const fresh = await childOfDana(db, "Searchnew");
+    const declined = await childOfDana(db, "Searchdeclined");
     await db.insert("program_approvals", { player_id: approved.id, program_id: junior.id, status: "approved",
       source: "parent", requested_at: new Date().toISOString(), decided_at: new Date().toISOString() });
     await db.insert("program_approvals", { player_id: asked.id, program_id: junior.id, status: "requested",
       source: "parent", requested_at: new Date().toISOString() });
+    await db.insert("program_approvals", { player_id: declined.id, program_id: junior.id, status: "declined",
+      source: "parent", requested_at: new Date().toISOString(), decided_at: new Date().toISOString() });
     await signInAdmin(page);
     await page.getByRole("tab", { name: "Juniors" }).click();
     await page.getByLabel("Program", { exact: true }).selectOption({ label: "Junior Elite" });
     await page.getByLabel("Search children by name").fill("Search");
     const row = (kid) => page.locator(`#jr-results [data-child-result="${kid.id}"]`);
-    await expect(row(approved)).toContainText("Approved");
+    // The parent asked and Tara approved from the request: "Approved", not "by you".
+    await expect(row(approved).locator(".muted").last()).toHaveText("Approved");
     await expect(row(approved).getByRole("button", { name: "Approve" })).toHaveCount(0);
-    await expect(row(asked).getByRole("button", { name: "Approve" })).toHaveCount(1);
-    await expect(row(fresh).getByRole("button", { name: "Approve" })).toHaveCount(1);
+    for (const kid of [asked, fresh, declined]) {
+      await expect(row(kid).getByRole("button", { name: "Approve" })).toHaveCount(1);
+      await expect(row(kid)).not.toContainText("Approved");
+    }
 
     // Approved for Junior Elite is not approved for Elite.
     await page.getByLabel("Program", { exact: true }).selectOption({ label: "Elite" });
