@@ -951,11 +951,12 @@ plus 30 shell probes that race transactions or call the API. `tests/run-probes.s
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
 FAIL or ERROR row in output bigger than a pipe buffer.
-On the shared local database some rows are red for old reasons
+On the shared local database some lines are red for old reasons
 (`scripts/probe-known-local-failures.txt`); `scripts/probe-new-failures.sh
-<run output>` names every other red row, by probe and check, so a new one
-inside a probe already failing is not read as the old one (2026-12-11;
-`tests/probe-new-failures-selftest.sh`, in CI).
+<saved run>` names every other red line, whole, actual values included, so
+a new row inside a probe already failing, or a new leak inside a grants row
+already red, is not read as the old one; it refuses an unfinished run
+(2026-12-11; `tests/probe-new-failures-selftest.sh`, in CI).
 Every migration that adds a rule adds a probe that is **red first**.
 
 | Probe | Asserts |
