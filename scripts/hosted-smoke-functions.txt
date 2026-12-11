@@ -160,6 +160,7 @@ junior_program_approved	{"p_child":"00000000-0000-0000-0000-000000000000","p_pro
 junior_program_day	{"p_name":"x"}
 junior_program_rank	{"p_name":"x"}
 junior_programs_for_child	{"p_child":"00000000-0000-0000-0000-000000000000"}
+junior_request_alert_allowed	{}
 junior_request_dropins	{"p_child":"00000000-0000-0000-0000-000000000000","p_dates":[],"p_session":"00000000-0000-0000-0000-000000000000"}
 junior_require_card	{"p_account":"00000000-0000-0000-0000-000000000000"}
 junior_require_waiver	{"p_child":"00000000-0000-0000-0000-000000000000"}

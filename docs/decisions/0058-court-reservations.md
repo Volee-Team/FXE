@@ -99,7 +99,7 @@ not seen at all (sql-auditor, 2026-11-16). Question 206 may change how many.
 - Blocks are removed, never deleted. Bookings are canceled, never deleted
   (hard rule 4).
 - **Her cancel tells the member** (John, 2026-11-16, yes to *"Your court
-  booking on Thu at 8:00 AM was canceled by FXE."*). Notification 16 in
+  booking on Thu at 8:00 AM was canceled by FXE."*). Notification 18 in
   `docs/notifications.md`, with the date after the weekday (on John's
   sign-off list, `docs/courts/copy-for-john.md`). Only the booker, only for
   a booking that has not started, never when she cancels her own. Entity

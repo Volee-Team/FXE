@@ -11,7 +11,7 @@ not read them: the push is built in SQL, and the laptop's confirm boxes and
 error messages are inside JavaScript lists and templates. Those rows are
 marked "not gated".
 
-## The push a member gets (notification 16)
+## The push a member gets (notification 18)
 
 | Where it shows | Text | Keep / Change |
 |---|---|---|

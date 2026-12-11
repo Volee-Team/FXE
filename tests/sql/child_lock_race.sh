@@ -75,6 +75,9 @@ race "rename, then Tara approves" "$MARIA" "select public.update_my_child('$KID'
      "$TARA" "select public.admin_decide_program_approval('$KID', '$ELITE', true); select 'done';" "RenamedC|approved"
 
 psql -q <<SQL >/dev/null
+-- Each request tells Tara (20261211000004); the notice goes with the child.
+delete from public.notifications where type = 'program_request'
+   and entity_id in (select id from public.players where account_id = '$MARIA' and last_name = 'Lockrace');
 delete from public.program_approvals where player_id in (select id from public.players where account_id = '$MARIA' and last_name = 'Lockrace');
 delete from public.players where account_id = '$MARIA' and last_name = 'Lockrace';
 update public.accounts set account_type = 'adult' where id = '$MARIA'

@@ -19,3 +19,4 @@ Moved out of one laptop's private memory folder on 2026-10-21 (Alex: "hell yes")
 - [Alex's texting style](feedback-alex-texting-style.md) — 2026-10-16: every drafted text must read like his: casual, dash list, lowercase items, defaults in (parens), no greeting/exclamations
 - [Team coordination](project-team-coordination.md) — 2026-12-05: teammate PR list at start, overlap warning on edits, no db push before merge, diary in docs/changelog/
 - [Model routing](feedback-model-routing.md) — 2026-12-06: Fable for costly-if-wrong work and every pre-merge review (deep-reviewer, deep-researcher, sql-auditor), Opus for building; decide it yourself
+- [Read failing rows, not probe names](feedback-read-failing-rows-not-probe-names.md) — 2026-12-11: a known-failing local probe hid a new red row twice; run scripts/probe-new-failures.sh on the saved run
