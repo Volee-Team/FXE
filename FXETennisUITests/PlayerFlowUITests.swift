@@ -314,6 +314,10 @@ final class PlayerFlowUITests: XCTestCase {
         dismissSavePasswordSheetIfPresent()
         XCTAssertTrue(app.descendants(matching: .any)["waiver.screen"].waitForExistence(timeout: 20),
                       "Signing in again did not ask for the waiver")
+        // iOS 26 can raise Save Password late, over the waiver, after the
+        // check above has given up (CI, 2026-12-11: agree "not hittable"
+        // under the sheet, twice in one run). Look again before touching it.
+        dismissSavePasswordSheetIfPresent()
         swipes = 0
         while !agree.exists && swipes < 15 { app.swipeUp(); swipes += 1 }
         XCTAssertTrue(agree.waitForExistence(timeout: 5), "The waiver's agree box was not at its end the second time")
