@@ -862,6 +862,44 @@ Two places where the call differs from her 2026-11-07 document. Elite on the cal
 
 **174. A full session: is the card charged the moment a parent registers, or when you tap Charge, as with clinics today? On the call you said "I charge their card".**
 *Default: when the parent registers, as your document says ("charge the full session amount upon confirmed registration"). Status: answered 2026-12-09: "Let me charge it. So no not automatically" (decision 0069). As built since decision 0063: her tap charges.*
+## AQ. Court reservations (added 2026-11-16)
+
+John, 2026-11-16: *"lets get court reservatiosn up asap."* Supersedes her "Correct." to question 42 once she picks a date (205). The plan is `docs/courts/plan.md`; every default below is a setting she can change later.
+
+**197. Who can book a court: members only, or non-members too?**
+*Default: members only (the member switch you already set on each player). Non-members see nothing.*
+
+**198. Which courts can be booked, and what hours, by day of the week? Are there lights for evenings?**
+*Default: courts 1 to 5, 7:00 AM to 9:00 PM every day.*
+
+**199. How long can a booking be, and how far ahead can people book?**
+*Default: 60 or 90 minutes, starting on the hour or half hour; up to 7 days ahead, opening at 7:00 AM.*
+
+**200. Limits per person: how many bookings a day, and how many upcoming at once?**
+*Default: 1 a day and 2 upcoming per account.*
+
+**201. Is there a charge: a court fee, a guest fee, or a fee for a no-show or late cancel?**
+*Default: free, no card involved.*
+
+**202. Does the person booking name who they are playing with?**
+*Default: no; an optional "Playing with" note only you can read.*
+
+**203. Cancelling: any time before the start, or a cutoff?**
+*Default: any time before it starts.*
+
+**204. Can members see who booked a court, or only that it is taken?**
+*Default: only that it is taken. You see names.*
+
+**205. When should the club switch from reservemycourt.com, and what about bookings already made there?**
+*Default: you pick the date; until then only you and the test accounts see it. Bookings already on reservemycourt.com are re-entered by you (or by the members) on the switch date.*
+
+**206. Clinics: how many courts does each clinic use, and which ones?**
+Clinics will hold their courts automatically so nobody can book over them.
+*Default: one court per 4 spots counted down from court 5, plus any court you put someone on in the roster.*
+
+**207. Junior sessions: how many courts does each one use, and which ones?** (added 2026-12-11, sql-auditor)
+Junior sessions don't hold courts yet, so someone could book a court during one.
+*Default: none held until you answer; members can't book courts until then anyway.*
 
 ### How 52 to 57 are being sent
 

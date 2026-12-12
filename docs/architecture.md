@@ -60,10 +60,10 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 122 migrations on `main` (`ls supabase/migrations`), the newest `20261211000004_tara_hears_about_requests.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 124 migrations on `main` (`ls supabase/migrations`), the newest `20261211000006_john_admin.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 86 SQL probes and 31 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
+| Probe suite: 87 SQL probes and 32 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every push (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -564,6 +564,10 @@ future code path can demote Tara or promote anyone to admin
 | `review_links` | One row per link to Tara's review page (`web/review.html?t=<token>`, 20260921000010). The token is the credential: 24 random bytes, URL-safe, minted by `admin_create_review_link`; `revoked_at` retires a link without deleting what it collected. No client role holds anything on it. |
 | `reset_links_issued` | One row per password-reset link Tara makes for a member (decision 0017): whose account, who made it, when. Written by the `admin-reset-link` edge function as `service_role` before the link exists; no client privilege. Audit only: a reset link signs whoever opens it in as the member |
 | `review_responses` | Her answers, one jsonb blob per (link, page version), replaced on every save; `updated_at` stamped by trigger with `clock_timestamp()`. Written only by the `review-submit` edge function as `service_role`, read back by `admin_review_responses`. |
+| `courts`, `court_hours` | Decision 0058 (20261211000005): courts 1 to 5 (the numbers `registrations.court_number` uses) and the bookable hours per New York weekday, 7:00 AM to 9:00 PM until Tara sets her own (questions 197 to 207). No client grant; read through `court_day` and `admin_court_day`. |
+| `court_testers` | Decision 0058 (20261211000005): who may use the member side of court booking while `courts_live` is off (John, 2026-11-16: TestFlight testers only until he is sure). Tara's choice, never in code; a removed tester keeps the row with `removed_at`, and deleting an account takes it off. No client grant; through `admin_set_court_tester`, `admin_court_testers` and `courts_available_for_me`. |
+| `court_bookings` | A member's (or Tara's, `made_by_admin`) booking of one court: account, start and end, `booked` or `canceled` with who and when, an optional "Playing with". **No double booking:** an exclusion constraint on (court, time range) while booked. No client grant; deleting an account cancels its upcoming bookings by trigger. |
+| `court_blocks` | Tara's holds on one court or every court (null), with a reason; removed, never deleted (`removed_at`). No client grant. |
 
 Enums: `account_type`, `account_role` (`member` / `admin` / `pro`), `player_kind`, `clinic_audience`
 (`juniors` kept, not offered), `clinic_status`, `registration_status`
@@ -672,6 +676,8 @@ and by a pro in the week; `clinic_rounds` is the read (decision 0054).
 | `stripe_cutover_to_live` | Not a client RPC: postgres and `service_role` only (20260927200001). Run once at the sandbox-to-live key swap: clears every account's Stripe customer and card summary, cancels ledger rows still pending or processing (`live_cutover`), marks rows with no recorded mode as test mode, records `app_settings.stripe_live_since`; refuses a second run (`already_live`) and refuses once a live payment exists (`live_payments_exist`). |
 | `admin_board_report`, `admin_board_report_clinics` | The board report (Tara, 2026-09-26; 20260926000010): for New York dates `p_from..p_to` inclusive, attendances and distinct players by the `was_member` snapshot (You're In!, not a no-show, clinic ended and not canceled), clinics, fees due at the snapshot prices, card income net of refunds and, since 20260928200001, of lost disputes (clinic, late-cancel and no-show fees), and Foxcroft's share of each at `board_share_percent()` (10 until Tara changes it, question 101), rounded half up; the second returns the same per clinic, adding up to the first. `invalid_period` for a null or backwards range. The base is question 73 (answered). |
 | `admin_create_review_link`, `admin_review_responses` | Tara's review page (section 8): mint a link token with a label; list every saved response newest first, revoked links included (archive, never delete). |
+
+**Courts** (decision 0058, 20261211000005; the rules are settings in `app_settings`, `court_*` and `courts_live`): a member reads `court_day(date)` (hours, and per court the taken times; never who or why, a clinic or a block looks like any booking, only the caller's own is marked with its id), books with `book_court` (members only, 60 or 90 minutes on :00 or :30, inside the hours, up to 7 days ahead with a day opening at 7:00 AM New York, 1 a day and 2 upcoming, never over a booking, a block or a clinic's courts), cancels their own before it starts with `cancel_court_booking`, and lists theirs with `my_court_bookings`. All refuse `courts_not_live` until `courts_live` is on, which Tara cannot do: `admin_set_court_settings` refuses the key (`courts_live_locked`), so only a migration John approves turns it on. The exception is a tester: an account on `court_testers` that is a member or an admin uses the member side before the switch (John, 2026-11-16, TestFlight testers only until he is sure). `courts_available_for_me` says whether the member side would answer the caller; the app shows Book a Court only on a TestFlight install when it is true. Tara keeps the list with `admin_set_court_tester` (taking someone off stamps `removed_at`) and reads it with `admin_court_testers`. A published clinic holds one court per 4 spots counted down from court 5 plus every court anyone is on (its You're In! rows and its 105 rounds). A day opens at `court_day_opens(day)`, an internal helper. Tara: `admin_court_day` (names, reasons, clinics, her own `admin_note`), `admin_block_courts` (lists the bookings under a block, cancels none), `admin_remove_court_block`, `admin_book_court` (for anyone, outside the member rules, never over another hold or on a court out of use; her note is `admin_note`, never read back to the member), `admin_cancel_court_booking`, `admin_set_court_settings` and `admin_set_court_hours` (each value checked, court settings only). Every court write takes one advisory lock (`court_write_lock`), so overlaps and limits are decided in turn.
 
 **Internal** (`notify_account`, `admin_account_ids`, and since 20260927100001 `registration_has_live_fee` and `player_has_live_fee`, the live-fee test, and since 20260927100003 `money_rows`, the Money tab's one definition, and since 20260927300001 `payments_enabled_at` and `payment_is_real`, and since 20261011000001 `clean_player_note`, the note's one rule (trimmed, blank is none, more than 300 characters `note_too_long`); and the trigger functions, among them since 20260928700001 `payments_card_decline` and `accounts_card_decline`) is executable by no
 client role. Helper functions used by defaults and views (`service_week_start`,
@@ -804,14 +810,18 @@ the one link the code says, forwarding to the install link in `web/app/target.js
 `web/qr.html`, Tara's printable card; `web/app-qr.svg` and `web/app-qr.png`, drawn and
 decode-checked by `scripts/make-qr.swift`; `web/gator.png`, the mark on navy, and `web/gator-tile.png`, on light pages, both written with the app icon and the in-app mark by `scripts/make-logo-assets.py` from `docs/brand/gator-2026-09-29.webp`, decision 0032), `web/sheet.html`
 (a clinic's court sheet to print, decision 0027 §3), `play/` (the members' website, decision 0043), `support.html`, `vercel.json` (redirects: `fxeclinics.com` and `/play` to `/play/`, `/app` to `/app/`), `config.js` (which picks local vs hosted by hostname), `tokens.css`,
-five small modules the admin page imports (`week.js`: the service week and which
+six small modules the admin page imports (`week.js`: the service week and which
 clinics This week lists; `read.js`: reads that page past PostgREST's 1000-row
 cap; `saved-messages.js`: Tara's saved messages in the Message dialog;
 `juniors.js`: the Juniors tab, its Program requests row in Action Needed and
 the programs a child holds on the Players tab, decision 0061;
 `junior-sessions.js`: the tab's Sessions, one session's classes, roster and
 drop-ins, and the Drop-in requests and Junior fees cards in Action Needed,
-decision 0063), and `vendor/supabase-js.js`, plus the Playwright tooling (`package.json`,
+decision 0063; `courts.js`: the Courts tab, decision 0058: a day of the five
+courts from `admin_court_day`, Book a court, Block courts listing the bookings
+under a block, a warning for every booking a clinic or block overlaps, and
+Court rules with the members switch shown locked, the hours and the TestFlight
+testers), and `vendor/supabase-js.js`, plus the Playwright tooling (`package.json`,
 `playwright.config.mjs`, `tests/`). **supabase-js is vendored**, never loaded
 from a CDN (MVP audit 2026-09-27, item 17; it came from esm.sh at a floating
 `@2` until then): the npm package's own browser bundle at the exact version
@@ -947,8 +957,8 @@ revealing the same summary text the page's Copy my answers produces.
 
 ## 9. Testing and CI
 
-**SQL probes** in `tests/sql/`, 86 SQL probes, each printing PASS/FAIL rows,
-plus 31 shell probes that race transactions or call the API. `tests/run-probes.sh` prints its
+**SQL probes** in `tests/sql/`, 87 SQL probes, each printing PASS/FAIL rows,
+plus 32 shell probes that race transactions or call the API. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
 FAIL or ERROR row in output bigger than a pipe buffer.
@@ -1019,6 +1029,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `junior_walkins` | 20261210000005, from Tara's spec 05 and question 194: a known child's walk-in is one approved drop-in at the family's drop-in price (member $20, not $25), never two on a second tap; a child signed up for the session gets none; a drop-in already asked for that day is approved, not doubled. A new child shows on the pro's class as a walk-in with the names and phone typed; the same name twice, no parent, no name, another day or a session with no class today are refused. Tara sees only the new child; her link makes it the child's drop-in once, never twice, and reuses a drop-in the child already has; her removal keeps the row and refuses a linked one. A pro finds a child by two letters or more, never reads her list or links; a parent can do neither; no price argument; no client reads the table; anon executes nothing. Since the sql-auditor (2026-12-10): a pro cannot overrule Tara's decline for that date or add a child outside the program's ages, two children with one name each get a walk-in, and a typed walk-in is not linked to a child already on the class. 35 checks; six single-rule mutations each red |
 | `junior_notices` | 20261210000006, from the words John approved 2026-12-10 (question 186): a parent's own sign-up and Tara's add each send the parent "Quinn is in Notice Dot, Mondays at 4:00 PM, starting Jan 4.", a program named by its weekday says it once, Tara is not told, a deleted account is told nothing, a parent joining a session under way is told the next class, not a first one already past; the expected dates are built from arrays, never `to_char`. The decline's words are pinned in `junior_dropins` d6i. 6 checks; five single-rule mutations each red |
 | `pro_rounds` | Decision 0056 (20261111000002), from Tara's words: a pro sets a court of a 105's round in the week and the rounds read it back to the pro and to Tara, a move is a move; a 105 eight days out, a draft and an id that is no clinic are each `not_this_week` with nothing written; a player is refused with nothing written; Tara still sets rounds, past the week too, and a non-105 is `not_105` for her and a pro; `clinic_round_people` lists You're In! and live guests by last name (not the Waitlist, not a removed guest) with the ids a court takes, to Tara and a pro in the week only, a player refused; names only; anon executes neither |
+| `court_reservations` | Decision 0058 (20261211000005), written red first from the plan: the defaults; nothing for a member until `courts_live`, Tara either way; non-members refused with nothing written; no double booking, back to back fine; length, start minute, hours, the 7-day window and the 7:00 AM opening, the past; 1 a day and 2 upcoming, freed by a cancel; a member cancels only their own and only before it starts; a published clinic holds its counted-down courts plus every court anyone is on (You're In! rows and 105 rounds), a draft or canceled one nothing; blocks hold one court or all, list the bookings under them and cancel none, are archived on removal; `court_day` says taken or free and never who or why; `my_court_bookings` is the caller's and never carries Tara's note; nothing on a member's side answers while not live, except for a tester who is a member or an admin (books, reads, lists, cancels; a non-member tester, a non-tester and a removed tester refused; only Tara changes the list; `courts_available_for_me` true and false; deleting an account takes a tester off); the exclusion constraint alone (23P01); when a day opens, exact across both DST changes; Tara's side refuses a member and an inactive court; settings and hours validated; deleting an account cancels its upcoming bookings; anon calls nothing, RLS on, no client grant. 86 of the first 88 red before the migration, the 24 added after the sql-auditor red against the first version or a named mutation, the 29 tester rows red before the testers change or under a named mutation; each rule removed alone turns its rows red |
 | `membership_reprice` | 20261111000001: Tara changing a membership moves the player's registrations not yet charged to the new price (You're In!, Waitlist, a late cancel, the rain half), and leaves Paid, charged, a plain cancel and a canceled clinic alone; a typed price keeps its amount; both ways; a player is refused and the helper is internal |
 | `move_in_cancel_race` | Tara's Move In racing her own cancel of the clinic: the player does not end in You're In! and no "You're all set" is written. Red with the clinic's FOR SHARE removed |
 | `remove_child_race` | 20261118000002 (decision 0061): a parent's Remove and a booking for the same child from two sessions, each order: Register, Accept of Tara's invitation, and a late request. The child is read `FOR KEY SHARE`, removal takes `FOR UPDATE`, so whoever goes first wins and an archived child never holds a spot or a pending request. Asserted on the rows; red with `register_for_clinic`'s lock taken out (an archived child left in the Waitlist) |
@@ -1059,6 +1070,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `junior_session_message_race.sh` | Message the group (20261211000003) and an account deletion, each held open three seconds while the other starts, in both orders, with a throwaway pro on a throwaway session: no notification on the deleted account. Red in order 1 with the `deleted_at` re-check taken out of the locking query (the sql-auditor, 2026-12-11). |
 | `capacity_race.sh` | Two racing registrations; invite-vs-accept; since 2026-09-28 every racer's notification matches the status they ended with (#1 in, #5 pooled; red on the old `register_for_clinic`, which wrote none) |
 | `rush_via_api.sh` | The Thursday 8:00 rush the way phones make it: 200 signed-in members call `register_for_clinic` through PostgREST at once against a clinic of 8; every answer 200, exactly 8 in, 192 pooled, one row and one notification each, and the slowest answer printed (2026-10-01: 0.52 s; red with the row lock removed, 10 in) |
+| `court_booking_race.sh` | Decision 0058 through PostgREST: 50 members book one court and time at once (exactly 1 booking, 49 `court_taken`, no 5xx), then one member books five courts at the same time (exactly 1, the rest `day_limit` or `court_taken`). Red with the advisory lock removed (5 bookings for one member in a day), and with the lock and the exclusion constraint removed (2 on one slot) |
 | `place_player_race.sh` | 20260928000001's two locks in `place_player`, raced with held transactions: a double tap on Put in clinic sends one #1 (red without the clinic `FOR UPDATE`: two), and Tara's placement while the player's Accept is in flight sends none on top of #3 (red without the registration `FOR UPDATE`: #3 and #1) |
 | `private_register_race.sh` | `20261130000003`: Tara's removal of a player from a private clinic held open while the player registers again; the player's call reads them still on it, gets `already_registered`, and no live row is left (the "on it, so let them through" guard would wait on `registrations_one_live` and then put them back) |
 | `late_request_cancel_race.sh` | `20261125000002`'s clinic lock in `request_late_spot`, raced: Rob's late request held open, Tara's `cancel_clinic` a second later waits for it, then tells him and closes it; and the other way round, his request waits for her cancel and is refused, leaving none (red without the lock: `requests=pending`, no notice) |
@@ -1100,7 +1112,7 @@ Supabase project was decided against on 2026-09-18 (`docs/launch-checklist.md`
 §F). They run on a Mac through `scripts/run-ui-tests.sh` on iOS 18 and 26 (17 too until 2026-10-30, when it stopped being downloadable),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 138 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 145 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the
@@ -1113,7 +1125,12 @@ three laptop time zones, the This week split, a read past a 1000-row cap, and
 a past clinic kept off the tab until Show earlier (`week.spec.mjs`); Copy to
 next week making drafts once and then nothing, the court sheet by court with
 No court yet last and a member reading nothing there, and the history line on
-a Pool row and the Players tab (`tools.spec.mjs`); and the members' site
+a Pool row and the Players tab (`tools.spec.mjs`); the Courts tab (`courts.spec.mjs`):
+the day with a seed clinic holding its courts, a booking for a member with her
+note then canceled, a block listing the booking under it and canceling nobody,
+a clinic published over a booking warned, and the court rules with the members switch
+locked (words, not a control) refusing a bad value then saving, and a TestFlight tester added,
+listed and taken off (kept as removed); and the members' site
 (`play.spec.mjs`, since 2026-10-25): a fresh browser signed out with only
 this site's scripts, its own sign-in apart from the admin's, Register with a
 note, the Player Pool when full, Accept and Decline, the 3-hour late cancel
