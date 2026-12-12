@@ -30,6 +30,9 @@ struct ChildSessionsSection: View {
     let child: Child
     /// The waiver refusal opens the child's waiver page.
     let openWaiver: () -> Void
+    /// Request Approval for a program, or nil when there is nothing to ask
+    /// (issue 203 ask 3: the same sheet as the Programs card).
+    let requestApproval: (UUID?, String?) -> (() -> Void)?
 
     @Environment(SessionStore.self) private var session
 
@@ -185,6 +188,20 @@ struct ChildSessionsSection: View {
             muted(JuniorSessionCopy.closedLine, id: "session.closed")
         case .askApproval:
             muted(JuniorSessionCopy.askApprovalLine, id: "session.askApproval")
+            if let ask = requestApproval(s.programId, s.approvalStatus) {
+                Button(action: ask) {
+                    Text("Request Approval")
+                        .brandFont(.button)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: Brand.Layout.comfortableTapTarget)
+                        .foregroundStyle(Brand.textOnNavy)
+                        .background(Brand.navy, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
+                }
+                .buttonStyle(.plain)
+                .disabled(working)
+                .accessibilityLabel("Request Approval for \(s.programName)")
+                .accessibilityIdentifier("session.requestApproval")
+            }
         case .register:
             Button { pending = .register(s) } label: {
                 Text("Register for Session")

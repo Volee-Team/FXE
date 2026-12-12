@@ -42,8 +42,10 @@ struct ChildDetailView: View {
                         header(child)
                         detailsCard(child)
                         waiverCard(child)
-                        ChildSessionsSection(model: model, child: child, openWaiver: { signing = true })
-                        ChildClinicsSection(model: model, child: child, openWaiver: { signing = true })
+                        ChildSessionsSection(model: model, child: child, openWaiver: { signing = true },
+                                             requestApproval: { askAction($0, $1, child: child) })
+                        ChildClinicsSection(model: model, child: child, openWaiver: { signing = true },
+                                            requestApproval: { askAction($0, $1, child: child) })
                         programsSection(child)
                         removeButton(child)
                     } else if model.loaded {
@@ -157,6 +159,17 @@ struct ChildDetailView: View {
             .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.lg))
             .overlay(RoundedRectangle(cornerRadius: Brand.Radius.lg).stroke(Brand.hairline))
         }
+    }
+
+    /// A session or clinic card's Request Approval: the Programs card's sheet,
+    /// only while this child may ask and never has (issue 203 ask 3).
+    private func askAction(_ programId: UUID?, _ rowStatus: String?, child: Child) -> (() -> Void)? {
+        guard requesting == nil,
+              let program = ProgramApprovalState.requestable(programId: programId, rowStatus: rowStatus, child: child.id,
+                                                             programs: model.childPrograms[child.id] ?? [],
+                                                             approvals: model.approvals)
+        else { return nil }
+        return { asking = program }
     }
 
     private func programsSection(_ child: Child) -> some View {

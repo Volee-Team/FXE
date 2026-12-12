@@ -1454,3 +1454,9 @@ Decision 0066. Plain chrome, so John's standing default applies.
 | ☐ | Words | Where | When |
 |---|---|---|---|
 | ☑ | Asked / Approve / Decline | Tara's laptop, Juniors, Approve a child | John's pick of 2026-12-11 ("Asked", not "Waiting for you"); a child whose parent asked for the program in the picker |
+
+## Request Approval on a child's session and clinic cards (2026-12-11), issue 203 ask 3
+
+| ☐ | Words | Where | When |
+|---|---|---|---|
+| ☑ | Request Approval (VoiceOver: Request Approval for {Elite}) | app, a child's session or clinic card, under "Ask Tara for approval first." | The Programs card's button and sheet, reused; only while the child never asked for that program |

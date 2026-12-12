@@ -146,6 +146,16 @@ enum ProgramApprovalState: Equatable {
     case approved
     case declined
 
+    /// The program a session or clinic card's Request Approval opens: only
+    /// one this child may ask for and never has (issue 203 ask 3). `rowStatus`
+    /// is the card's own approval_status, fresher than `approvals`.
+    static func requestable(programId: UUID?, rowStatus: String? = nil, child: UUID, programs: [JuniorProgram],
+                            approvals: [ProgramApproval]) -> JuniorProgram? {
+        guard rowStatus == nil, let programId,
+              let program = programs.first(where: { $0.id == programId }) else { return nil }
+        return state(program: program, child: child, approvals: approvals) == .canRequest ? program : nil
+    }
+
     static func state(program: JuniorProgram, child: UUID, approvals: [ProgramApproval]) -> ProgramApprovalState {
         guard program.needsApproval else { return .notNeeded }
         guard let row = approvals.first(where: { $0.playerId == child && $0.programId == program.id }) else {
