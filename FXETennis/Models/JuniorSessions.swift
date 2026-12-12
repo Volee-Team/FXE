@@ -53,6 +53,8 @@ struct JuniorSession: Decodable, Identifiable, Hashable, Sendable {
     let approvalStatus: String?
     let mySignupId: UUID?
     let mySignupStatus: String?
+    /// The session's program, so its card can open Request Approval (issue 203).
+    let programId: UUID?
 
     var id: UUID { sessionId }
     var isSignedUp: Bool { mySignupStatus == "in" }
@@ -75,11 +77,13 @@ struct JuniorSession: Decodable, Identifiable, Hashable, Sendable {
         case approvalStatus = "approval_status"
         case mySignupId = "my_signup_id"
         case mySignupStatus = "my_signup_status"
+        case programId = "program_id"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         sessionId = try c.decode(UUID.self, forKey: .sessionId)
+        programId = try c.decodeIfPresent(UUID.self, forKey: .programId)
         programName = try c.decodeIfPresent(String.self, forKey: .programName) ?? ""
         title = try c.decodeIfPresent(String.self, forKey: .title) ?? ""
         weekday = try c.decodeIfPresent(Int.self, forKey: .weekday) ?? -1
