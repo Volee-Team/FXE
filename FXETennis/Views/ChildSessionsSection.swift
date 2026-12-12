@@ -32,7 +32,7 @@ struct ChildSessionsSection: View {
     let openWaiver: () -> Void
     /// Request Approval for a program, or nil when there is nothing to ask
     /// (issue 203 ask 3: the same sheet as the Programs card).
-    let requestApproval: (UUID?) -> (() -> Void)?
+    let requestApproval: (UUID?, String?) -> (() -> Void)?
 
     @Environment(SessionStore.self) private var session
 
@@ -188,7 +188,7 @@ struct ChildSessionsSection: View {
             muted(JuniorSessionCopy.closedLine, id: "session.closed")
         case .askApproval:
             muted(JuniorSessionCopy.askApprovalLine, id: "session.askApproval")
-            if let ask = requestApproval(s.programId) {
+            if let ask = requestApproval(s.programId, s.approvalStatus) {
                 Button(action: ask) {
                     Text("Request Approval")
                         .brandFont(.button)

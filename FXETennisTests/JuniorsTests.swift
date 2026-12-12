@@ -126,6 +126,18 @@ final class JuniorsTests: XCTestCase {
         XCTAssertEqual(ProgramApprovalState.requestable(programId: p.id, child: child, programs: [p], approvals: sibling)?.id, p.id)
     }
 
+    /// The card's own row is fresher than the page's approval list: a request
+    /// made on the site, or Tara's decision, hides the button (review, 2026-12-11).
+    func testACardsOwnStatusHidesTheButton() {
+        let p = program(needsApproval: true)
+        for status in ["requested", "approved", "declined"] {
+            XCTAssertNil(ProgramApprovalState.requestable(programId: p.id, rowStatus: status, child: child,
+                                                          programs: [p], approvals: []), status)
+        }
+        XCTAssertEqual(ProgramApprovalState.requestable(programId: p.id, rowStatus: nil, child: child,
+                                                        programs: [p], approvals: [])?.id, p.id)
+    }
+
     func testACardOffersNothingWithoutItsProgram() {
         let p = program(needsApproval: true)
         XCTAssertNil(ProgramApprovalState.requestable(programId: nil, child: child, programs: [p], approvals: []))

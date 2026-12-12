@@ -23,7 +23,7 @@ struct ChildClinicsSection: View {
     let child: Child
     let openWaiver: () -> Void
     /// Request Approval for a program, or nil when there is nothing to ask (issue 203 ask 3).
-    let requestApproval: (UUID?) -> (() -> Void)?
+    let requestApproval: (UUID?, String?) -> (() -> Void)?
 
     @Environment(SessionStore.self) private var session
 
@@ -190,7 +190,7 @@ struct ChildClinicsSection: View {
             }
         case .askApproval:
             muted(JuniorSessionCopy.askApprovalLine, id: "jclinic.askApproval")
-            if let ask = requestApproval(c.programId) {
+            if let ask = requestApproval(c.programId, c.approvalStatus) {
                 button("Request Approval", primary: true, id: "jclinic.requestApproval", ask)
                     .accessibilityLabel("Request Approval for \(c.programName)")
             }
