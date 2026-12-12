@@ -1448,7 +1448,13 @@ Decision 0066. Plain chrome, so John's standing default applies.
 |---|---|---|---|
 | ☑ | Text Tara for Faster Approval | app and members' site, a child's session card | **Tara's words** (spec of 2026-11-07, section 02), John's B1; while a drop-in date is still asking and she has set her number |
 | ☑ | Hi Tara, I asked for {Quinn} to drop in to {Red Dot} on {Mon Jan 11} at {4:00 PM}. | the parent's texting app, written for them | John's B1 (2026-12-11); several dates "Mon Jan 11 and Mon Jan 18", or "Mon Jan 11, Mon Jan 18 and Mon Jan 25" |
-| ☐ | Number parents text / Save / Saved. / Enter a 10-digit phone number. | Tara's laptop, Juniors, Sessions | Option 1 of two put to John; her number for Text Tara |
-| ☐ | Message the group / Message / Send / Yes, send / To the {Winter Mondays} group ({14} people): | Tara's laptop, a session's page | Option 1 of two put to John; the read-back is Message everyone's |
+| ☑ | Your texting number / Save / Saved. / Enter a 10-digit phone number. | Tara's laptop, Juniors, Sessions | John's pick of 2026-12-11 (option 2, was "Number parents text"); her number for Text Tara |
+| ☑ | Message the group / Message / Send / Yes, send / To the {Winter Mondays} group ({14} people): | Tara's laptop, a session's page | John's pick of 2026-12-11 (option 1); the read-back is Message everyone's |
 | ☐ | That session isn't published anymore. | Tara's laptop, Message the group | The session was canceled while the dialog was open |
 
+
+## Approve a child search says Asked (2026-12-11), issue 203 ask 2
+
+| ☐ | Words | Where | When |
+|---|---|---|---|
+| ☑ | Asked / Approve / Decline | Tara's laptop, Juniors, Approve a child | John's pick of 2026-12-11 ("Asked", not "Waiting for you"); a child whose parent asked for the program in the picker |
