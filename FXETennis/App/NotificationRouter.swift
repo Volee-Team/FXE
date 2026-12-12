@@ -16,6 +16,7 @@
 //
 //    a player  registration -> my_registrations -> clinics_public -> ClinicDetailView
 //    Tara      registration -> registrations_admin -> clinics_admin -> AdminClinicDetailView
+//    Tara      a parent's program or drop-in request -> AdminClinicsView, Action Needed
 //
 //  Tara's rows are about other people (a cancellation, an accept, a decline,
 //  a late request), so they open her page for that clinic, where she acts on
@@ -95,20 +96,28 @@ enum NotificationDestination: Identifiable, Hashable {
     case adminClinic(ClinicAdmin, focus: AdminClinicFocus? = nil)
     /// Tara's page for one player, where a level request is approved.
     case adminPlayer(PlayerSearchResult)
+    /// Tara's Action Needed, where a parent's program or drop-in request is
+    /// approved or declined (issue #203).
+    case actionNeeded
 
     var id: UUID {
         switch self {
         case .playerClinic(let clinic): return clinic.id
         case .adminClinic(let clinic, _): return clinic.id
         case .adminPlayer(let player): return player.id
+        case .actionNeeded: return Self.actionNeededId
         }
     }
+
+    /// Action Needed is one screen, about no single row.
+    private static let actionNeededId = UUID()
 
     private var side: Int {
         switch self {
         case .playerClinic: return 0
         case .adminClinic: return 1
         case .adminPlayer: return 2
+        case .actionNeeded: return 3
         }
     }
 
@@ -136,6 +145,11 @@ struct NotificationResolver: Sendable {
     /// `type` is the notification's type: it picks the spot on Tara's page.
     func destination(for target: NotificationTarget, isAdmin: Bool, type: String? = nil) async -> NotificationDestination? {
         switch target {
+        // A parent's request about a child: answered in Action Needed, not
+        // on the child's page, which holds only level requests.
+        case .player where type == "program_request" || type == "dropin_request":
+            return isAdmin ? .actionNeeded : nil
+
         case .player(let id):
             // A level request opens the player's page, where she approves
             // or declines it. A player's own message from Tara is a note.
@@ -331,6 +345,9 @@ struct NotificationDestinationView: View {
         case .adminPlayer(let player):
             PlayerAdminDetailView(player: player,
                                   onChange: { NotificationRouter.shared.requestReload() })
+        case .actionNeeded:
+            AdminClinicsView(inTab: false)
+                .onDisappear { NotificationRouter.shared.requestReload() }
         }
     }
 }
