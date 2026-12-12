@@ -260,7 +260,7 @@ struct AdminClinicsView: View {
         .reloadOnForeground { await model.load() }
         // A push landed, or a request was answered on this page opened from
         // its alert: the tab behind it would still show the request.
-        .onChange(of: NotificationRouter.shared.reloads) { if inTab { Task { await model.load() } } }
+        .onChange(of: NotificationRouter.shared.reloads) { Task { await model.load() } }
         .sheet(isPresented: $showNotices, onDismiss: { Task { await model.load() } }) {
             NotificationsView()
         }
@@ -526,10 +526,16 @@ struct AdminClinicsView: View {
         }
     }
 
+    /// Once the server has answered: the tab behind an alert's page reloads,
+    /// even when she closed that page before the answer came back.
+    private func answered() {
+        if !inTab { NotificationRouter.shared.requestReload() }
+    }
+
     /// One of her two answers on a held charge, confirmed with "Really?".
     private func levelAnswer(_ r: AdminLevelApproval, label: String, approve: Bool) -> some View {
         Button {
-            Task { await model.answer(r, approve: approve) }
+            Task { await model.answer(r, approve: approve); answered() }
         } label: {
             Text(label)
                 .brandFont(.chip)
@@ -542,7 +548,7 @@ struct AdminClinicsView: View {
 
     private func programAnswer(_ r: AdminProgramApproval, label: String, approve: Bool) -> some View {
         Button {
-            Task { await model.answer(r, approve: approve) }
+            Task { await model.answer(r, approve: approve); answered() }
         } label: {
             Text(label)
                 .brandFont(.chip)
@@ -555,7 +561,7 @@ struct AdminClinicsView: View {
 
     private func dropinAnswer(_ r: AdminDropinRequest, label: String, approve: Bool) -> some View {
         Button {
-            Task { await model.answer(r, approve: approve) }
+            Task { await model.answer(r, approve: approve); answered() }
         } label: {
             Text(label)
                 .brandFont(.chip)

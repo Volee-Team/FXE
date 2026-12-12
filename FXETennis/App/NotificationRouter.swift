@@ -36,8 +36,9 @@ import UserNotifications
 enum NotificationTarget: Equatable, Sendable {
     case clinic(UUID)
     case registration(UUID)
-    /// A player: Tara's level requests (decision 0048), and her own message
-    /// to a player from the Players tab. Only Tara's side opens anything.
+    /// A player: Tara's level requests (decision 0048), a parent's program
+    /// and drop-in requests (issue #203), and her own message to a player
+    /// from the Players tab. Only Tara's side opens anything.
     case player(UUID)
 
     init?(entityType: String?, entityId: UUID?) {
@@ -262,7 +263,7 @@ final class NotificationRouter {
     var signedIn = false
     /// Moves when a push lands while the app is open, when a tapped push
     /// changes what is unread, and when someone answers from a notification's
-    /// screen. Home and the bell reload on it.
+    /// screen. Home, the bell and Manage reload on it.
     private(set) var reloads = 0
     /// The bell's list is on screen. It opens taps itself then, because a
     /// second sheet cannot be presented over it.
