@@ -89,6 +89,10 @@ for rt, devs in json.load(sys.stdin)["devices"].items():
             best = (ver, d["udid"])
 print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$device" "$major")
   if [ -z "$udid" ]; then echo "::error::No simulator \"$device\" on iOS $major on this runner."; return 1; fi
+  # Start the phone and wait until it is ready. A phone made moments before
+  # and booted by the first test failed that test's launch twice on iOS 27
+  # ("does not have a process ID", 2026-12-12), and a later test's once.
+  xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || { echo "::error::The $device on iOS $os did not start."; return 1; }
   # The seed's pro clinic is dated the New York day of the reset, so a run
   # that resets before midnight and tests after it finds the pro's Today
   # empty (2026-11-28: reset 23:57, four pro tests red on iOS 18). From
