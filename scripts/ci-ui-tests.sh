@@ -59,20 +59,28 @@ status=0
 # Duo, and creating an iPhone 17 Pro on it fails ("Incompatible device",
 # 2026-12-12). The images ship neither phone by these names, so make it.
 ensure_phone() {
-  local major=$1 device=$2 rt
-  rt=$(xcrun simctl list runtimes available -j | python3 -c '
+  local major=$1 device=$2 rt rts
+  rts=$(xcrun simctl list runtimes available -j | python3 -c '
 import json, sys
 major, device = sys.argv[1], sys.argv[2]
 rts = [r for r in json.load(sys.stdin)["runtimes"]
        if r["identifier"].split(".")[-1].startswith("iOS-" + major + "-")
        and any(t["name"] == device for t in r.get("supportedDeviceTypes", []))]
-print(max(rts, key=lambda r: [int(n) for n in r["version"].split(".")])["identifier"] if rts else "")' "$major" "$device")
-  if [ -z "$rt" ]; then echo "::error::No iOS $major on this machine runs the $device."; return 1; fi
-  xcrun simctl list devices available -j | python3 -c '
+for r in sorted(rts, key=lambda r: [int(n) for n in r["version"].split(".")], reverse=True):
+    print(r["identifier"])' "$major" "$device")
+  if [ -z "$rts" ]; then echo "::error::No iOS $major on this machine runs the $device."; return 1; fi
+  # Newest first; if two runtimes share an identifier and the phone cannot be
+  # made on the one simctl picks, the next version of that major is tried.
+  for rt in $rts; do
+    if xcrun simctl list devices available -j | python3 -c '
 import json, sys
-sys.exit(0 if any(d["name"] == sys.argv[2] for d in json.load(sys.stdin)["devices"].get(sys.argv[1], [])) else 1)' "$rt" "$device" \
-    || xcrun simctl create "$device" "$device" "$rt" >/dev/null \
-    || { echo "::error::Could not make a $device on $rt."; return 1; }
+sys.exit(0 if any(d["name"] == sys.argv[2] for d in json.load(sys.stdin)["devices"].get(sys.argv[1], [])) else 1)' "$rt" "$device"; then
+      return 0
+    fi
+    xcrun simctl create "$device" "$device" "$rt" >/dev/null && return 0
+    echo "::warning::Could not make a $device on $rt; trying the next iOS $major."
+  done
+  echo "::error::Could not make a $device on any iOS $major."; return 1
 }
 run_one() {
   local major=$1 device=$2 udid os log
@@ -92,7 +100,10 @@ print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$devic
   # Start the phone and wait until it is ready. A phone made moments before
   # and booted by the first test failed that test's launch twice on iOS 27
   # ("does not have a process ID", 2026-12-12), and a later test's once.
-  xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 || { echo "::error::The $device on iOS $os did not start."; return 1; }
+  # At most 15 minutes: a stuck boot would otherwise hold the fxe-ci queue for
+  # the job's whole timeout (perl's alarm, as macOS has no timeout command).
+  perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 \
+    || { echo "::error::The $device on iOS $os did not start within 15 minutes."; return 1; }
   # The seed's pro clinic is dated the New York day of the reset, so a run
   # that resets before midnight and tests after it finds the pro's Today
   # empty (2026-11-28: reset 23:57, four pro tests red on iOS 18). From

@@ -13,3 +13,14 @@ Both UI jobs now queue on the one `fxe-ci` project with `queue: max`, so a
 third PR waits instead of cancelling the one waiting.
 
 The app still installs on iOS 17 and up. Nothing tests it there any more.
+
+The review of the two-job version found a hole in the merge gate: the iOS 27
+check waits for the iOS 26 job, so GitHub creates it only once iOS 26 ends,
+and until then the only check by that name was the push run's "skipped" copy,
+which a required check accepts. The UI jobs and the record check now live in
+`.github/workflows/ui-tests.yml`, which runs on pull requests only, so a check
+not yet created reads "Expected" and blocks the merge.
+
+The first iOS 27 run also found one test that looked for Text Tara as a
+button: iOS 27 reads that Link as a link. It now matches any element.
+

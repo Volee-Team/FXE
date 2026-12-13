@@ -222,7 +222,7 @@ final class JuniorsFlowUITests: XCTestCase {
         scrollTo(dropins)
         // Any element type: iOS 27 reads this Link as a link, iOS 26 as a button
         // (2026-12-12, the first iOS 27 run), so app.buttons missed it on 27.
-        XCTAssertFalse(app.descendants(matching: .any)["session.textTara"].exists, "Text Tara with no number set")
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "session.textTara").firstMatch.exists, "Text Tara with no number set")
 
         // Tara sets her number: the next load offers it.
         let base = ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321"
@@ -234,7 +234,7 @@ final class JuniorsFlowUITests: XCTestCase {
         openMyChildren()
         XCTAssertTrue(row.waitForExistence(timeout: 15), "Tex is not listed")
         row.tap()
-        let text = app.descendants(matching: .any)["session.textTara"]
+        let text = app.descendants(matching: .any).matching(identifier: "session.textTara").firstMatch
         XCTAssertTrue(text.waitForExistence(timeout: 20), "No Text Tara while a date is asking")
         scrollTo(text)
         XCTAssertEqual(text.label, "Text Tara for Faster Approval")
