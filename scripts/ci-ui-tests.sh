@@ -65,6 +65,7 @@ print(max(rts, key=lambda r: [int(n) for n in r["version"].split(".")])["identif
     echo "Adding iOS $version to this machine..."
     xcodebuild -downloadPlatform iOS -buildVersion "$version" >/tmp/ios-download.log 2>&1 || { tail -5 /tmp/ios-download.log; echo "::error::Could not download iOS $version from Apple."; return 1; }
     rt=$(runtime)
+    [ -n "$rt" ] || { echo "::error::iOS $version downloaded but no iOS $major simulator is available."; return 1; }
   fi
   xcrun simctl list devices available -j | python3 -c '
 import json, sys
