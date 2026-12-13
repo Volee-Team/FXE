@@ -232,6 +232,23 @@ final class NotificationRoutingTests: XCTestCase {
         XCTAssertEqual(NotificationTarget(entityType: "player", entityId: p.id), .player(p.id))
     }
 
+    /// Issue #203: a parent's program or drop-in request is answered in
+    /// Action Needed, so its alert opens that. It never looks the child up:
+    /// a child who also has a level request would open the wrong page.
+    func testAParentsRequestOpensActionNeededForTaraOnly() async {
+        let p = player()
+        var asked = 0
+        var withPlayer = resolver(mine: nil, roster: nil, reads: Reads())
+        withPlayer.adminPlayer = { _ in asked += 1; return p }
+        for type in ["program_request", "dropin_request"] {
+            let tara = await withPlayer.destination(for: .player(p.id), isAdmin: true, type: type)
+            XCTAssertEqual(tara, .actionNeeded, type)
+            let parent = await withPlayer.destination(for: .player(p.id), isAdmin: false, type: type)
+            XCTAssertNil(parent, "\(type): only Tara has Action Needed")
+        }
+        XCTAssertEqual(asked, 0, "A request looked up the child's player page")
+    }
+
     func testATappedPushCarriesItsType() {
         let tap = PushTap(userInfo: ["type": "LATE_REQUEST", "entity_type": "clinic",
                                      "entity_id": clinicId.uuidString.lowercased()])

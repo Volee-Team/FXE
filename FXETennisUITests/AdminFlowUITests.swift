@@ -726,10 +726,30 @@ final class AdminFlowUITests: XCTestCase {
         _ = try stack.insert("junior_dropins", ["session_id": session, "player_id": kid, "account_id": dana,
                                                 "class_date": classDate, "status": "requested", "was_member": true,
                                                 "price_cents": 2000])
+        // The alert the request sends her (junior_request_dropins).
+        let tara = try XCTUnwrap(try stack.ids("accounts?email=eq.\(admin)").first, "No admin account")
+        _ = try stack.insert("notifications", ["account_id": tara, "type": "dropin_request", "entity_type": "player",
+                                               "entity_id": kid, "body": "Dana Okonkwo asked to drop Uidrop into Red Dot."])
 
         app.launch()
         signIn(as: admin)
         let approve = app.buttons["admin.dropin.approve"].firstMatch
+
+        // Issue #203: the alert in her bell opens Action Needed, where
+        // Approve and Decline are.
+        let bell = app.buttons["home.bell"]
+        XCTAssertTrue(bell.waitForExistence(timeout: 20), "Home bell never appeared")
+        bell.tap()
+        let alert = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
+                                                     "notifications.row", "asked to drop Uidrop")).firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 20), "The drop-in request is not in Tara's bell")
+        alert.tap()
+        XCTAssertTrue(approve.waitForExistence(timeout: 20), "The alert did not open Action Needed")
+        keepScreenshot("0 Action Needed, from the alert")
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["notifications.done"].waitForExistence(timeout: 10), "Back did not return to the bell")
+        app.buttons["notifications.done"].tap()
+
         app.buttons["Manage"].tap()
         if !approve.waitForExistence(timeout: 5) {
             app.buttons["Manage"].tap()

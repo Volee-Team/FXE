@@ -197,6 +197,9 @@ private struct PendingHeldAnswer {
 }
 
 struct AdminClinicsView: View {
+    /// False when a tapped request opens this page in the bell's stack or an
+    /// alert's sheet (NotificationRouter), which brings its own navigation.
+    var inTab = true
     @State private var model = AdminClinicsModel()
     @State private var pendingHeldAnswer: PendingHeldAnswer?
     @State private var showNotices = false
@@ -235,42 +238,36 @@ struct AdminClinicsView: View {
     private var past: [ClinicAdmin] { past(listed) }
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                CourtBackdrop()
-
-                ScrollView {
-                    VStack(alignment: .leading, spacing: Brand.Spacing.lg) {
-                        if let error = model.error {
-                            Text(error)
-                                .brandFont(.subheadline)
-                                .foregroundStyle(Brand.Status.canceled.ink)
-                        }
-
-                        // Action Needed first, always. The guide's dashboard
-                        // principle: "The app should surface work. Tara should
-                        // not have to remember that somebody canceled, that
-                        // invitations are unanswered, or that players remain
-                        // unpaid."
-                        actionNeeded
-
-                        section("Today", today, empty: "No clinics today.")
-                        section("Upcoming", upcoming, empty: "Nothing scheduled yet.")
-                        if !past.isEmpty {
-                            section("Past", past, empty: "")
-                        }
-                        if hiddenCanceled > 0 {
-                            Toggle("Show canceled", isOn: $showCanceled)
-                                .brandFont(.subheadline)
-                                .foregroundStyle(Brand.textSecondary)
-                                .tint(Brand.navy)
-                                .accessibilityIdentifier("admin.showCanceled")
-                        }
-                    }
-                    .padding(Brand.Spacing.pageMargin)
-                }
-                .refreshable { await model.load() }
+        Group {
+            if inTab {
+                NavigationStack { tabPage }
+            } else {
+                page
+                    .crispTopEdge()
+                    .navyTitle("Clinics")
             }
+        }
+        .task { await model.load() }
+        .confirmationDialog(pendingHeldAnswer?.label ?? "",
+                            isPresented: .init(get: { pendingHeldAnswer != nil }, set: { if !$0 { pendingHeldAnswer = nil } }),
+                            titleVisibility: .visible) {
+            if let p = pendingHeldAnswer {
+                Button("Really?") { Task { await model.resolve(p.charge, outcome: p.outcome) } }
+            }
+        }
+        // A late request or a reply that came in while the app slept shows
+        // when Tara comes back to it (MVP audit item 8).
+        .reloadOnForeground { await model.load() }
+        // A push landed, or a request was answered on this page opened from
+        // its alert: the tab behind it would still show the request.
+        .onChange(of: NotificationRouter.shared.reloads) { Task { await model.load() } }
+        .sheet(isPresented: $showNotices, onDismiss: { Task { await model.load() } }) {
+            NotificationsView()
+        }
+    }
+
+    private var tabPage: some View {
+        page
             .crispTopEdge()
             .bannerTitle("Clinics")
             .toolbar {
@@ -304,20 +301,43 @@ struct AdminClinicsView: View {
                 }
                 .onNavy()
             }
-        }
-        .task { await model.load() }
-        .confirmationDialog(pendingHeldAnswer?.label ?? "",
-                            isPresented: .init(get: { pendingHeldAnswer != nil }, set: { if !$0 { pendingHeldAnswer = nil } }),
-                            titleVisibility: .visible) {
-            if let p = pendingHeldAnswer {
-                Button("Really?") { Task { await model.resolve(p.charge, outcome: p.outcome) } }
+    }
+
+    private var page: some View {
+        ZStack {
+            CourtBackdrop()
+
+            ScrollView {
+                VStack(alignment: .leading, spacing: Brand.Spacing.lg) {
+                    if let error = model.error {
+                        Text(error)
+                            .brandFont(.subheadline)
+                            .foregroundStyle(Brand.Status.canceled.ink)
+                    }
+
+                    // Action Needed first, always. The guide's dashboard
+                    // principle: "The app should surface work. Tara should
+                    // not have to remember that somebody canceled, that
+                    // invitations are unanswered, or that players remain
+                    // unpaid."
+                    actionNeeded
+
+                    section("Today", today, empty: "No clinics today.")
+                    section("Upcoming", upcoming, empty: "Nothing scheduled yet.")
+                    if !past.isEmpty {
+                        section("Past", past, empty: "")
+                    }
+                    if hiddenCanceled > 0 {
+                        Toggle("Show canceled", isOn: $showCanceled)
+                            .brandFont(.subheadline)
+                            .foregroundStyle(Brand.textSecondary)
+                            .tint(Brand.navy)
+                            .accessibilityIdentifier("admin.showCanceled")
+                    }
+                }
+                .padding(Brand.Spacing.pageMargin)
             }
-        }
-        // A late request or a reply that came in while the app slept shows
-        // when Tara comes back to it (MVP audit item 8).
-        .reloadOnForeground { await model.load() }
-        .sheet(isPresented: $showNotices, onDismiss: { Task { await model.load() } }) {
-            NotificationsView()
+            .refreshable { await model.load() }
         }
     }
 
@@ -332,7 +352,8 @@ struct AdminClinicsView: View {
         let pool = perClinic(openOnly: true) { model.rosterCounts[$0]?.pool ?? 0 }.reduce(0) { $0 + $1.count }
 
         let asks = perClinic(openOnly: true) { id in model.lateRequests.filter { $0.clinicId == id }.count }.reduce(0) { $0 + $1.count }
-        let news = model.notices.count
+        // Opened from the bell, this row would open the bell again.
+        let news = inTab ? model.notices.count : 0
         let money = !model.uncharged.isEmpty || !model.declines.isEmpty || !model.disputes.isEmpty || !model.held.isEmpty
         let levels = model.levelRequests.count + model.programRequests.count + model.dropinRequests.count
 
@@ -505,10 +526,16 @@ struct AdminClinicsView: View {
         }
     }
 
+    /// Once the server has answered: the tab behind an alert's page reloads,
+    /// even when she closed that page before the answer came back.
+    private func answered() {
+        if !inTab { NotificationRouter.shared.requestReload() }
+    }
+
     /// One of her two answers on a held charge, confirmed with "Really?".
     private func levelAnswer(_ r: AdminLevelApproval, label: String, approve: Bool) -> some View {
         Button {
-            Task { await model.answer(r, approve: approve) }
+            Task { await model.answer(r, approve: approve); answered() }
         } label: {
             Text(label)
                 .brandFont(.chip)
@@ -521,7 +548,7 @@ struct AdminClinicsView: View {
 
     private func programAnswer(_ r: AdminProgramApproval, label: String, approve: Bool) -> some View {
         Button {
-            Task { await model.answer(r, approve: approve) }
+            Task { await model.answer(r, approve: approve); answered() }
         } label: {
             Text(label)
                 .brandFont(.chip)
@@ -534,7 +561,7 @@ struct AdminClinicsView: View {
 
     private func dropinAnswer(_ r: AdminDropinRequest, label: String, approve: Bool) -> some View {
         Button {
-            Task { await model.answer(r, approve: approve) }
+            Task { await model.answer(r, approve: approve); answered() }
         } label: {
             Text(label)
                 .brandFont(.chip)
