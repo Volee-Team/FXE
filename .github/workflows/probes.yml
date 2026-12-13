@@ -442,8 +442,11 @@ jobs:
     name: Build iOS app + unit tests
     needs: ios-changes
     if: needs.ios-changes.outputs.ios == 'true'
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 30
+    env:
+      # The Xcode the app ships from (the old machine's default was 16.4).
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
 
     steps:
       - uses: actions/checkout@v7
@@ -456,7 +459,7 @@ jobs:
           brew install xcodegen
           xcodegen generate
 
-      # A fixed device name is a coin flip: the macos-15 image ships with a
+      # A fixed device name is a coin flip: GitHub's image ships with a
       # different simulator set from run to run, and on 2026-09-01 "iPhone 17
       # Pro" simply was not there ("Unable to find a device matching the
       # provided destination specifier"). Pick whatever iPhone exists.
@@ -529,10 +532,10 @@ jobs:
     # Live since 2026-11-21: the fxe-ci project (Volee org, its own database,
     # fake seed data only) holds CI_SUPABASE_DB_URL / _ANON_KEY / _SERVICE_KEY
     # and vars.CI_SUPABASE_URL. scripts/ci-ui-tests.sh runs the whole suite on
-    # iOS 26 (iPhone 17 Pro) then iOS 18 (iPhone SE), resetting before each;
+    # iOS 27 (iPhone 17 Pro) then iOS 26 (iPhone SE), resetting before each;
     # a pass here is this PR's UI test record (ui-test-record below).
     if: github.event_name == 'pull_request' && needs.ios-changes.outputs.ios == 'true'
-    runs-on: macos-15
+    runs-on: xcode-27
     timeout-minutes: 210   # two runs of about 45 min, plus up to an hour waiting out midnight (ci-ui-tests.sh)
     outputs:
       passed: ${{ steps.run.outputs.passed }}
@@ -545,8 +548,9 @@ jobs:
       group: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.fork) && format('no-ci-secrets-{0}', github.run_id) || 'fxe-ci-supabase' }}
       cancel-in-progress: false
     env:
-      # Xcode 26 for the iOS 26 simulators; it runs the iOS 18.6 ones too.
-      DEVELOPER_DIR: /Applications/Xcode_26.3.app/Contents/Developer
+      # The Xcode the app ships from. The machine has iOS 27 only, so
+      # ci-ui-tests.sh adds iOS 26 (since 2026-12-12; iOS 26 and 18 before).
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
@@ -575,7 +579,7 @@ jobs:
         run: brew install xcodegen
 
       - id: run
-        name: Whole suite on iOS 26 and iOS 18
+        name: Whole suite on iOS 27 and iOS 26
         if: steps.cfg.outputs.configured == 'true'
         env:
           DB_URL: ${{ secrets.CI_SUPABASE_DB_URL }}

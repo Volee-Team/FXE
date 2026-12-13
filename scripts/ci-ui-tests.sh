@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # ci-ui-tests.sh (CI): the whole unit and UI suite on GitHub's Mac, against the
 # throwaway fxe-ci Supabase project, on the two iOS versions
-# check-ui-test-record.sh requires: iOS 26 on an iPhone 17 Pro and iOS 18 on
+# check-ui-test-record.sh requires: iOS 27 on an iPhone 17 Pro and iOS 26 on
 # the iPhone SE (3rd generation), the same pair run-ui-tests.sh runs on a Mac.
 # One job runs both, one after the other, because both reset the one project.
 #
@@ -52,6 +52,25 @@ unset pw
 fp=$(bash scripts/app-fingerprint.sh)
 xcodegen generate -q
 status=0
+# GitHub's Xcode 27 machine comes with iOS 27 only, and without these two
+# phones: add the iOS version from Apple if it is missing, then make the phone.
+ensure_phone() {
+  local major=$1 device=$2 version=$3 rt
+  runtime() { xcrun simctl list runtimes available -j | python3 -c '
+import json, sys
+rts = [r for r in json.load(sys.stdin)["runtimes"] if r["identifier"].split(".")[-1].startswith("iOS-" + sys.argv[1] + "-")]
+print(max(rts, key=lambda r: [int(n) for n in r["version"].split(".")])["identifier"] if rts else "")' "$major"; }
+  rt=$(runtime)
+  if [ -z "$rt" ]; then
+    echo "Adding iOS $version to this machine..."
+    xcodebuild -downloadPlatform iOS -buildVersion "$version" >/tmp/ios-download.log 2>&1 || { tail -5 /tmp/ios-download.log; echo "::error::Could not download iOS $version from Apple."; return 1; }
+    rt=$(runtime)
+  fi
+  xcrun simctl list devices available -j | python3 -c '
+import json, sys
+sys.exit(0 if any(d["name"] == sys.argv[2] for d in json.load(sys.stdin)["devices"].get(sys.argv[1], [])) else 1)' "$rt" "$device" \
+    || xcrun simctl create "$device" "$device" "$rt" >/dev/null
+}
 run_one() {
   local major=$1 device=$2 udid os log
   read -r udid os < <(xcrun simctl list devices available -j | python3 -c '
@@ -98,6 +117,6 @@ print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$devic
   echo "GREEN: $fp on $device, iOS $os"
   echo "- $fp PASS $device iOS $os" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
-run_one 26 "iPhone 17 Pro" || status=1
-run_one 18 "iPhone SE (3rd generation)" || status=1
+{ ensure_phone 27 "iPhone 17 Pro" 27.2 && run_one 27 "iPhone 17 Pro"; } || status=1
+{ ensure_phone 26 "iPhone SE (3rd generation)" 26.5 && run_one 26 "iPhone SE (3rd generation)"; } || status=1
 exit $status

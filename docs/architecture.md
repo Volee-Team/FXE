@@ -1095,10 +1095,9 @@ so and Remove child archives them), and 4 juniors session flows (`JuniorSessions
 decision 0063: Register for Session showing the price and never the cap, drop-ins asked,
 approved and canceled, Can't Attend, and no card opening the card step with Tara's junior
 sentence). The UI tests run against the
-local stack and are order-dependent on a fresh seed. **They do not run in
-CI**: the macOS runner has no Docker for the stack, and a separate CI
-Supabase project was decided against on 2026-09-18 (`docs/launch-checklist.md`
-§F). They run on a Mac through `scripts/run-ui-tests.sh` on iOS 18 and 26 (17 too until 2026-10-30, when it stopped being downloadable),
+local stack and are order-dependent on a fresh seed. In CI they run against
+the `fxe-ci` Supabase project (`scripts/ci-ui-tests.sh`, `docs/launch-checklist.md`
+§F); on a Mac, through `scripts/run-ui-tests.sh`. Both use iOS 27 and 26 (18 until 2026-12-12 and 17 until 2026-10-30),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
 **Web admin**: 138 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
