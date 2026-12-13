@@ -443,7 +443,7 @@ jobs:
     needs: ios-changes
     if: needs.ios-changes.outputs.ios == 'true'
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 45   # 30 ran out on its first run there (2026-12-12): the first boot of a new simulator is slow
     env:
       # The Xcode the app ships from (the old machine's default was 16.4).
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -513,44 +513,38 @@ jobs:
   # references to 15 files that had been renamed or never existed, one of them
   # in an agent definition that told the model to read a folder that is not
   # there. Cheapest rot to detect, most expensive to obey.
-  # The XCUITests walk the app the way a member and Tara do. The macOS
-  # runner has no Docker, so it cannot host the local stack; instead the Debug
-  # app is pointed at a throwaway hosted project (never production: CLAUDE.md,
-  # "no test fixtures in hosted") that this job resets to the seed first.
-  # Until that project exists (it needs a paid slot or another owner: see
-  # docs/launch-checklist.md §F) the secrets are unset and every step below
-  # the check is skipped, so the job stays green and says why.
-  ios-ui-tests:
-    name: iOS UI tests on a CI project
+  # The XCUITests walk the app the way a member and Tara do, against the
+  # throwaway fxe-ci project (never production: CLAUDE.md, "no test fixtures
+  # in hosted"), which scripts/ci-ui-tests.sh resets to the seed before each
+  # run. Pull requests only: a push run's jobs are "skipped", which a required
+  # check accepts (two pushes cancelled a PR's run on 2026-10-13). Live since
+  # 2026-11-21; the project's secrets are CI_SUPABASE_DB_URL / _ANON_KEY /
+  # _SERVICE_KEY and vars.CI_SUPABASE_URL. A pass of both jobs is this PR's UI
+  # test record (ui-test-record below).
+  #
+  # Since 2026-12-12, iOS 27 and 26 (iOS 26 and 18 before). Each on a GitHub
+  # Mac that ships it: iOS 26 on macos-26 (the iPhone SE, the smallest
+  # screen), then iOS 27 on xcode-27 with the Xcode the app ships from. One
+  # machine adding iOS 26 by download worked once and failed once to boot it.
+  ios-ui-tests-26:
+    name: iOS 26 UI tests on a CI project
     needs: ios-changes
-    # Pull requests only. The concurrency group below keeps one job running
-    # and ONE waiting; a third arrival cancels the waiting one rather than
-    # queueing behind it. With a push run and a PR run per commit, two quick
-    # pushes cancelled a PR's run on 2026-10-13 and the required check blocked
-    # the merge with every other check green. One run per commit fixes it;
-    # the push event gets "skipped", which a required check accepts.
-    # Live since 2026-11-21: the fxe-ci project (Volee org, its own database,
-    # fake seed data only) holds CI_SUPABASE_DB_URL / _ANON_KEY / _SERVICE_KEY
-    # and vars.CI_SUPABASE_URL. scripts/ci-ui-tests.sh runs the whole suite on
-    # iOS 27 (iPhone 17 Pro) then iOS 26 (iPhone SE), resetting before each;
-    # a pass here is this PR's UI test record (ui-test-record below).
     if: github.event_name == 'pull_request' && needs.ios-changes.outputs.ios == 'true'
-    runs-on: xcode-27
-    timeout-minutes: 210   # two runs of about 45 min, plus up to an hour waiting out midnight (ci-ui-tests.sh)
+    runs-on: macos-26
+    timeout-minutes: 150   # about 45 min, plus up to an hour waiting out midnight (ci-ui-tests.sh)
     outputs:
       passed: ${{ steps.run.outputs.passed }}
     # One project, one seed: two PRs resetting it at once would corrupt each
-    # other's run. Queue, never cancel. A Dependabot or fork PR gets no
-    # secrets, so it never touches fxe-ci; it takes its own group, because
-    # GitHub keeps only ONE waiting job per group and three update PRs at
-    # once cancelled each other's (empty) runs on 2026-11-22.
+    # other's run. Queue, never cancel: queue: max keeps up to 100 waiting
+    # (2026-12-12; before, GitHub kept ONE waiting job per group and a third
+    # arrival cancelled it). A Dependabot or fork PR gets no secrets, so it
+    # never touches fxe-ci and takes its own group.
     concurrency:
       group: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.fork) && format('no-ci-secrets-{0}', github.run_id) || 'fxe-ci-supabase' }}
       cancel-in-progress: false
+      queue: max
     env:
-      # The Xcode the app ships from. The machine has iOS 27 only, so
-      # ci-ui-tests.sh adds iOS 26 (since 2026-12-12; iOS 26 and 18 before).
-      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
     steps:
       - uses: actions/checkout@v7
 
@@ -579,7 +573,7 @@ jobs:
         run: brew install xcodegen
 
       - id: run
-        name: Whole suite on iOS 27 and iOS 26
+        name: Whole suite on iOS 26
         if: steps.cfg.outputs.configured == 'true'
         env:
           DB_URL: ${{ secrets.CI_SUPABASE_DB_URL }}
@@ -588,14 +582,97 @@ jobs:
           FXE_ANON_KEY: ${{ secrets.CI_SUPABASE_ANON_KEY }}
           FXE_SERVICE_KEY: ${{ secrets.CI_SUPABASE_SERVICE_KEY }}
         run: |
-          bash scripts/ci-ui-tests.sh
+          bash scripts/ci-ui-tests.sh 26 "iPhone SE (3rd generation)"
           echo "passed=true" >> "$GITHUB_OUTPUT"
 
       - name: Keep the result bundles on failure
         if: failure() && steps.cfg.outputs.configured == 'true'
         uses: actions/upload-artifact@v7
         with:
-          name: xcuitest-results
+          name: xcuitest-results-ios26
+          path: /tmp/ui-*.xcresult
+          if-no-files-found: ignore
+          retention-days: 7
+
+  # The required check. It runs after iOS 26, even when iOS 26 failed, so
+  # that it fails too.
+  ios-ui-tests:
+    name: iOS UI tests on a CI project
+    needs: [ios-changes, ios-ui-tests-26]
+    if: always() && github.event_name == 'pull_request' && needs.ios-changes.outputs.ios == 'true'
+    runs-on: xcode-27
+    timeout-minutes: 150
+    outputs:
+      passed: ${{ steps.run.outputs.passed }}
+    # One project, one seed: two PRs resetting it at once would corrupt each
+    # other's run. Queue, never cancel: queue: max keeps up to 100 waiting
+    # (2026-12-12; before, GitHub kept ONE waiting job per group and a third
+    # arrival cancelled it). A Dependabot or fork PR gets no secrets, so it
+    # never touches fxe-ci and takes its own group.
+    concurrency:
+      group: ${{ (github.actor == 'dependabot[bot]' || github.event.pull_request.head.repo.fork) && format('no-ci-secrets-{0}', github.run_id) || 'fxe-ci-supabase' }}
+      cancel-in-progress: false
+      queue: max
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: cfg
+        name: Is the CI project configured?
+        env:
+          DB_URL: ${{ secrets.CI_SUPABASE_DB_URL }}
+          ANON: ${{ secrets.CI_SUPABASE_ANON_KEY }}
+          SERVICE: ${{ secrets.CI_SUPABASE_SERVICE_KEY }}
+        run: |
+          if [ -n "$DB_URL" ] && [ -n "$ANON" ] && [ -n "$SERVICE" ]; then
+            echo "configured=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "configured=false" >> "$GITHUB_OUTPUT"
+            echo "::notice::The fxe-ci secrets are not available to this run (a fork or Dependabot PR); the UI test record falls back to docs/ui-test-runs.log."
+          fi
+
+      # iOS 26 ran first, in the job above. If it did not pass, this check
+      # fails rather than showing "skipped", which a required check accepts.
+      - name: iOS 26 passed first
+        if: steps.cfg.outputs.configured == 'true'
+        env:
+          RESULT_26: ${{ needs.ios-ui-tests-26.result }}
+          PASSED_26: ${{ needs.ios-ui-tests-26.outputs.passed }}
+        run: |
+          if [ "$RESULT_26" != success ] || [ "$PASSED_26" != true ]; then
+            echo "::error::The iOS 26 UI tests did not pass ($RESULT_26), so this PR has no green run on iOS 26."
+            exit 1
+          fi
+
+      - name: Install Supabase CLI
+        if: steps.cfg.outputs.configured == 'true'
+        uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
+        with:
+          version: 2.115.0
+
+      - name: Install XcodeGen
+        if: steps.cfg.outputs.configured == 'true'
+        run: brew install xcodegen
+
+      - id: run
+        name: Whole suite on iOS 27
+        if: steps.cfg.outputs.configured == 'true'
+        env:
+          DB_URL: ${{ secrets.CI_SUPABASE_DB_URL }}
+          POOLER_HOST: ${{ vars.CI_SUPABASE_POOLER_HOST }}
+          FXE_URL: ${{ vars.CI_SUPABASE_URL }}
+          FXE_ANON_KEY: ${{ secrets.CI_SUPABASE_ANON_KEY }}
+          FXE_SERVICE_KEY: ${{ secrets.CI_SUPABASE_SERVICE_KEY }}
+        run: |
+          bash scripts/ci-ui-tests.sh 27 "iPhone 17 Pro"
+          echo "passed=true" >> "$GITHUB_OUTPUT"
+
+      - name: Keep the result bundles on failure
+        if: failure() && steps.cfg.outputs.configured == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: xcuitest-results-ios27
           path: /tmp/ui-*.xcresult
           if-no-files-found: ignore
           retention-days: 7

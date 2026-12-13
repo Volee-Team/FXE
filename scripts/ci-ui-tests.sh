@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # ci-ui-tests.sh (CI): the whole unit and UI suite on GitHub's Mac, against the
 # throwaway fxe-ci Supabase project, on the two iOS versions
-# check-ui-test-record.sh requires: iOS 27 on an iPhone 17 Pro and iOS 26 on
-# the iPhone SE (3rd generation), the same pair run-ui-tests.sh runs on a Mac.
-# One job runs both, one after the other, because both reset the one project.
+# check-ui-test-record.sh requires, one per call: iOS 27 on an iPhone 17 Pro
+# and iOS 26 on the iPhone SE (3rd generation), the same pair run-ui-tests.sh
+# runs on a Mac. Two jobs, one after the other, because both reset the one
+# project.
+#   bash scripts/ci-ui-tests.sh 26 "iPhone SE (3rd generation)"
 #
 # Same rules as run-ui-tests.sh: a fresh database before each run (reset to
 # every migration plus the seed), the service key passed and never printed,
@@ -17,7 +19,7 @@
 # the reset drops every table.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-: "${DB_URL:?}" "${FXE_URL:?}" "${FXE_ANON_KEY:?}" "${FXE_SERVICE_KEY:?}"
+: "${1:?iOS major version}" "${2:?simulator name}" "${DB_URL:?}" "${FXE_URL:?}" "${FXE_ANON_KEY:?}" "${FXE_SERVICE_KEY:?}"
 case "$FXE_URL" in
   *amnaxvznkadkgzdxzegw*) echo "::error::FXE_URL is the live FXE project; refusing to reset it."; exit 1 ;;
 esac
@@ -52,25 +54,25 @@ unset pw
 fp=$(bash scripts/app-fingerprint.sh)
 xcodegen generate -q
 status=0
-# GitHub's Xcode 27 machine comes with iOS 27 only, and without these two
-# phones: add the iOS version from Apple if it is missing, then make the phone.
+# The phone on the newest installed iOS of that major version that can run
+# it: GitHub's xcode-27 image also has an iOS 27.2 made only for the iPhone
+# Duo, and creating an iPhone 17 Pro on it fails ("Incompatible device",
+# 2026-12-12). The images ship neither phone by these names, so make it.
 ensure_phone() {
-  local major=$1 device=$2 version=$3 rt
-  runtime() { xcrun simctl list runtimes available -j | python3 -c '
+  local major=$1 device=$2 rt
+  rt=$(xcrun simctl list runtimes available -j | python3 -c '
 import json, sys
-rts = [r for r in json.load(sys.stdin)["runtimes"] if r["identifier"].split(".")[-1].startswith("iOS-" + sys.argv[1] + "-")]
-print(max(rts, key=lambda r: [int(n) for n in r["version"].split(".")])["identifier"] if rts else "")' "$major"; }
-  rt=$(runtime)
-  if [ -z "$rt" ]; then
-    echo "Adding iOS $version to this machine..."
-    xcodebuild -downloadPlatform iOS -buildVersion "$version" >/tmp/ios-download.log 2>&1 || { tail -5 /tmp/ios-download.log; echo "::error::Could not download iOS $version from Apple."; return 1; }
-    rt=$(runtime)
-    [ -n "$rt" ] || { echo "::error::iOS $version downloaded but no iOS $major simulator is available."; return 1; }
-  fi
+major, device = sys.argv[1], sys.argv[2]
+rts = [r for r in json.load(sys.stdin)["runtimes"]
+       if r["identifier"].split(".")[-1].startswith("iOS-" + major + "-")
+       and any(t["name"] == device for t in r.get("supportedDeviceTypes", []))]
+print(max(rts, key=lambda r: [int(n) for n in r["version"].split(".")])["identifier"] if rts else "")' "$major" "$device")
+  if [ -z "$rt" ]; then echo "::error::No iOS $major on this machine runs the $device."; return 1; fi
   xcrun simctl list devices available -j | python3 -c '
 import json, sys
 sys.exit(0 if any(d["name"] == sys.argv[2] for d in json.load(sys.stdin)["devices"].get(sys.argv[1], [])) else 1)' "$rt" "$device" \
-    || xcrun simctl create "$device" "$device" "$rt" >/dev/null
+    || xcrun simctl create "$device" "$device" "$rt" >/dev/null \
+    || { echo "::error::Could not make a $device on $rt."; return 1; }
 }
 run_one() {
   local major=$1 device=$2 udid os log
@@ -118,6 +120,5 @@ print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$devic
   echo "GREEN: $fp on $device, iOS $os"
   echo "- $fp PASS $device iOS $os" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
-{ ensure_phone 27 "iPhone 17 Pro" 27.2 && run_one 27 "iPhone 17 Pro"; } || status=1
-{ ensure_phone 26 "iPhone SE (3rd generation)" 26.5 && run_one 26 "iPhone SE (3rd generation)"; } || status=1
+{ ensure_phone "$1" "$2" && run_one "$1" "$2"; } || status=1
 exit $status
