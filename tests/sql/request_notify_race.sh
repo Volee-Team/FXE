@@ -2,12 +2,20 @@
 # request_notify_race.sh
 #
 # 20261211000004 (issue #203, ask 1): a parent's new program approval
-# request, or a drop-in call that creates a date, tells every admin once.
-# "New" is decided by the insert itself: request_program_approval asks the
-# inserted row (xmax = 0) and junior_request_dropins collects the dates its
-# insert returned, so two taps at once cannot both see "nothing yet" and
-# both tell Tara. A check before the insert would: the second tap's check
-# runs while the first tap's row is still uncommitted.
+# request, or a drop-in call that creates a date waiting for Tara, tells
+# every admin once. "New" is decided by the insert itself:
+# request_program_approval asks the inserted row (xmax = 0) and
+# junior_request_dropins collects the dates its insert returned, so two taps
+# at once cannot both see "nothing yet" and both tell Tara. A check before
+# the insert would: the second tap's check runs while the first tap's row is
+# still uncommitted.
+#
+# Since 20261213000001 (decision 0070) junior_request_dropins holds the
+# session row FOR UPDATE, so two drop-in taps on one session run one after
+# the other whatever decides "new": the drop-in half now pins the outcome
+# (each admin told once), and the program approval half still pins the
+# insert's own answer. The session's program needs approval, so its dates
+# wait for Tara (in one that does not, an open date tells nobody).
 #
 #   The parent's first tap holds its transaction open for three seconds; a
 #   second, identical tap starts one second in. Once for a program approval,
@@ -35,7 +43,7 @@ on conflict (key) do update set value = excluded.value;
 SQL
 
 # A fresh parent with a card, a signed child, a program Tara approves, and a
-# published session next week.
+# published session of it next week.
 psql -q <<SQL
 do \$\$
 declare uid uuid := gen_random_uuid(); kid uuid; prog uuid; d date;

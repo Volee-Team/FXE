@@ -6,8 +6,9 @@
 --
 --   a1  A program that does not need approval, a date with space: the date
 --       is approved when asked (decided at that moment, by nobody), the
---       parent's answer says approved, Tara is told nothing and the parent
---       is told nothing.
+--       parent's answer says approved, Tara is told nothing, and the
+--       parent gets Tara's approval words once (dropin_approved, as her
+--       own approval sends), nobody else anything.
 --   a2  The same program, a full date: requested, and Tara is told, naming
 --       that date.
 --   a3  One call with a full date and an open one: one requested, one
@@ -22,6 +23,17 @@
 --       that turns the other way when the rule is broken).
 --   a6  A date approved this way is charged after class by Tara's tap
 --       exactly as one she approved (admin_charge_junior_dropin).
+--   a7  One account, two children, one open class: the first is approved,
+--       the second asks Tara (else a parent reads the cap off the answers);
+--       Tara is told once, naming only the second.
+--   a8  Before this family could register for a session with sign-up
+--       open, every date asks Tara: a member before the member opening, a
+--       non-member before the public one. A member after the member
+--       opening is approved; a drop-in-only session has no window.
+--   a9  A second tap on a waiting date after a place opens changes nothing:
+--       still requested, undecided, Tara told once.
+--   a5 also: a Can't Attend frees no place when the same child came anyway
+--       (a live walk-in linked to them), C8.
 --
 -- Two parents taking the last place at once: junior_dropin_space_race.sh.
 
@@ -52,6 +64,7 @@ declare
   dot uuid; elite uuid;
   s_open uuid; s_full uuid; s_cap uuid; s_elite uuid;
   ava uuid; bo uuid; cy uuid; dee uuid; fay uuid; eve uuid; k1 uuid; k2 uuid; k3 uuid;
+  s_fam uuid; s_early uuid; s_mid uuid; s_dronly uuid; gil uuid; hal uuid; ida uuid; jo uuid;
   sg1 uuid; sg2 uuid; sg3 uuid; d_ava uuid; d_link uuid;
   first date; dob date; v text; n int;
 begin
@@ -90,7 +103,7 @@ begin
   insert into public.junior_sessions (program_id, title, first_date, last_date, start_time, end_time, capacity,
       member_price_cents, nonmember_price_cents, dropin_member_price_cents, dropin_nonmember_price_cents,
       member_opens_at, public_opens_at, status, published_at)
-  values (dot, 'Follow Cap', first, first + 42, '15:00', '16:00', 3, 16000, 18000, 2000, 2500,
+  values (dot, 'Follow Cap', first, first + 49, '15:00', '16:00', 3, 16000, 18000, 2000, 2500,
           now() - interval '2 days', now() - interval '1 day', 'published', now() - interval '2 days')
   returning id into s_cap;
   insert into public.junior_sessions (program_id, title, first_date, last_date, start_time, end_time, capacity,
@@ -140,10 +153,15 @@ begin
     from public.junior_dropins d where d.player_id = ava;
   insert into _probe_result values ('a1b_stored_approved_decided_by_nobody', 'approved|true|nobody', coalesce(v, 'no row'));
   insert into _probe_result values ('a1c_tara_told_nothing', '0', pg_temp.told('dropin_request', ava));
-  select count(*) into n from public.notifications nt where nt.account_id = MARIA and nt.entity_id = ava;
-  insert into _probe_result values ('a1d_parent_told_nothing', '0', n::text);
+  -- Tara's words for an approval (question 186), written out by hand: the
+  -- class is at 16:00 on first, a week from today.
+  select string_agg(nt.type || '|' || nt.body, ' || ') into v
+    from public.notifications nt where nt.account_id = MARIA and nt.entity_id = ava;
+  insert into _probe_result values ('a1d_parent_told_once_in_taras_words',
+    'dropin_approved|We have space on ' || trim(to_char(first, 'Day')) || ', ' || trim(to_char(first, 'Month'))
+      || ' ' || extract(day from first)::int || ' at 4pm! See you then', coalesce(v, 'none'));
   select count(*) into n from public.notifications nt where nt.entity_id = ava;
-  insert into _probe_result values ('a1e_nobody_told_anything', '0', n::text);
+  insert into _probe_result values ('a1e_nobody_else_told_anything', '1', n::text);
 
   -- ---------------------------------------------------------------- a2
   perform pg_temp.as_user(MARIA);
@@ -211,40 +229,120 @@ begin
   --                   linked walk-in (she is signed up)  3-2-0-0 = 1  approved
   --   C7 first + 42   Kim (canceled) can't attend,
   --                   Eve approved                       3-2-1-0 = 0  requested
+  --   C8 first + 49   Kay can't attend but came (her
+  --                   linked walk-in), Eve approved      3-2-1-0 = 0  requested
   -- Counting a canceled sign-up turns C1 (and every date); ignoring
   -- absences, C2; ignoring approved drop-ins, C3 (and C7); counting
   -- requested drop-ins, C4; ignoring walk-ins, C5; counting removed or
-  -- linked walk-ins, C6; counting a canceled sign-up's absence, C7.
+  -- linked walk-ins, C6; counting a canceled sign-up's absence, C7;
+  -- freeing a place for a child who came anyway, C8.
   perform pg_temp.as_user(null);
-  insert into public.junior_session_absences (signup_id, class_date) values (sg1, first + 7), (sg3, first + 42);
+  insert into public.junior_session_absences (signup_id, class_date) values
+    (sg1, first + 7), (sg3, first + 42), (sg1, first + 49);
   insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents, decided_at) values
     (s_cap, eve, KEN, first + 7,  'approved',  true, 2000, now()),
     (s_cap, eve, KEN, first + 14, 'approved',  true, 2000, now()),
     (s_cap, eve, KEN, first + 21, 'requested', true, 2000, null),
     (s_cap, k3,  KEN, first + 21, 'canceled',  true, 2000, now()),
     (s_cap, ava, MARIA, first + 21, 'declined', true, 2000, now()),
-    (s_cap, eve, KEN, first + 42, 'approved',  true, 2000, now());
+    (s_cap, eve, KEN, first + 42, 'approved',  true, 2000, now()),
+    (s_cap, eve, KEN, first + 49, 'approved',  true, 2000, now());
   insert into public.junior_walkins (session_id, class_date, child_first_name, child_last_name, parent_name, parent_phone)
   values (s_cap, first + 28, 'Walk', 'In', 'Probe Parent', '555-0100');
   insert into public.junior_walkins (session_id, class_date, child_first_name, child_last_name, parent_name, parent_phone,
                                      removed_at)
   values (s_cap, first + 35, 'Gone', 'Away', 'Probe Parent', '555-0100', now());
   insert into public.junior_walkins (session_id, class_date, player_id, child_first_name, child_last_name, linked_at)
-  values (s_cap, first + 35, k1, 'Kay', 'Follow', now());
+  values (s_cap, first + 35, k1, 'Kay', 'Follow', now()), (s_cap, first + 49, k1, 'Kay', 'Follow', now());
   perform pg_temp.as_user(MARIA);
   select string_agg(r.status, ',' order by r.class_date) into v
     from public.junior_request_dropins(s_cap, dee,
-           array[first, first + 7, first + 14, first + 21, first + 28, first + 35, first + 42]) r;
+           array[first, first + 7, first + 14, first + 21, first + 28, first + 35, first + 42, first + 49]) r;
   insert into _probe_result values ('a5a_space_per_date',
-    'approved,approved,requested,approved,requested,approved,requested', coalesce(v, 'null'));
+    'approved,approved,requested,approved,requested,approved,requested,requested', coalesce(v, 'null'));
   perform pg_temp.as_user(null);
   select string_agg(nt.body, ' | ') into v from public.notifications nt
    where nt.type = 'dropin_request' and nt.entity_id = dee and nt.account_id = TARA;
-  insert into _probe_result values ('a5b_her_words_the_three_full_dates',
+  insert into _probe_result values ('a5b_her_words_the_four_full_dates',
     'Maria Alvarez asked to drop Dee into Follow Probe Dot on '
       || to_char(first + 14, 'Dy Mon FMDD') || ', ' || to_char(first + 28, 'Dy Mon FMDD')
-      || ' and ' || to_char(first + 42, 'Dy Mon FMDD') || '.',
+      || ', ' || to_char(first + 42, 'Dy Mon FMDD')
+      || ' and ' || to_char(first + 49, 'Dy Mon FMDD') || '.',
     coalesce(v, 'no row'));
+
+  -- ---------------------------------------------------------------- a7
+  -- s_fam: cap 8, nobody on it. Rob's Gil then Hal, the same date.
+  perform pg_temp.as_user(null);
+  insert into public.junior_sessions (program_id, title, first_date, last_date, start_time, end_time, capacity,
+      member_price_cents, nonmember_price_cents, dropin_member_price_cents, dropin_nonmember_price_cents,
+      member_opens_at, public_opens_at, status, published_at)
+  values (dot, 'Follow Family', first, first + 21, '12:00', '13:00', 8, 16000, 18000, 2000, 2500,
+          now() - interval '2 days', now() - interval '1 day', 'published', now() - interval '2 days')
+  returning id into s_fam;
+  perform pg_temp.as_user(ROB);
+  select id into gil from public.add_my_child('Gil', 'Follow', dob);
+  select id into hal from public.add_my_child('Hal', 'Follow', dob);
+  perform public.accept_child_waiver(x, 'p-follow', 'Rob Delgado') from unnest(array[gil, hal]) x;
+  select string_agg(r.status, ',') into v from public.junior_request_dropins(s_fam, gil, array[first]) r;
+  insert into _probe_result values ('a7a_first_child_approved', 'approved', coalesce(v, 'null'));
+  select string_agg(r.status, ',') into v from public.junior_request_dropins(s_fam, hal, array[first]) r;
+  insert into _probe_result values ('a7b_second_child_same_class_asks_tara', 'requested', coalesce(v, 'null'));
+  insert into _probe_result values ('a7c_tara_not_told_about_the_first', '0', pg_temp.told('dropin_request', gil));
+  perform pg_temp.as_user(null);
+  select count(*) || '|' || string_agg(nt.body, ' | ') into v from public.notifications nt
+   where nt.type = 'dropin_request' and nt.entity_id = hal and nt.account_id = TARA;
+  insert into _probe_result values ('a7d_tara_told_once_naming_the_second',
+    '1|Rob Delgado asked to drop Hal into Follow Probe Dot on ' || to_char(first, 'Dy Mon FMDD') || '.', coalesce(v, 'none'));
+  -- Another date of the same session is its own class: Hal is approved there.
+  perform pg_temp.as_user(ROB);
+  select string_agg(r.status, ',') into v from public.junior_request_dropins(s_fam, hal, array[first + 7]) r;
+  insert into _probe_result values ('a7e_another_class_approved', 'approved', coalesce(v, 'null'));
+
+  -- ---------------------------------------------------------------- a8
+  -- Maria is a member, Rob is not. Cap 8, nobody on any of them.
+  --   s_early  sign-up open, members tomorrow, everyone the day after
+  --   s_mid    sign-up open, members since yesterday, everyone tomorrow
+  --   s_dronly drop-in only, both openings tomorrow (no sign-up, no window)
+  perform pg_temp.as_user(null);
+  insert into public.junior_sessions (program_id, title, first_date, last_date, start_time, end_time, capacity,
+      member_price_cents, nonmember_price_cents, dropin_member_price_cents, dropin_nonmember_price_cents,
+      member_opens_at, public_opens_at, signup_open, status, published_at) values
+    (dot, 'Follow Early', first, first + 21, '09:00', '10:00', 8, 16000, 18000, 2000, 2500,
+     now() + interval '1 day', now() + interval '2 days', true, 'published', now()),
+    (dot, 'Follow Mid', first, first + 21, '10:00', '11:00', 8, 16000, 18000, 2000, 2500,
+     now() - interval '1 day', now() + interval '1 day', true, 'published', now()),
+    (dot, 'Follow Drop Only', first, first + 21, '11:00', '12:00', 8, 16000, 18000, 2000, 2500,
+     now() + interval '1 day', now() + interval '2 days', false, 'published', now());
+  select id into s_early  from public.junior_sessions where title = 'Follow Early';
+  select id into s_mid    from public.junior_sessions where title = 'Follow Mid';
+  select id into s_dronly from public.junior_sessions where title = 'Follow Drop Only';
+  perform pg_temp.as_user(MARIA);
+  select id into ida from public.add_my_child('Ida', 'Follow', dob);
+  perform public.accept_child_waiver(ida, 'p-follow', 'Maria Alvarez');
+  select string_agg(r.status, ',') into v from public.junior_request_dropins(s_early, ida, array[first]) r;
+  insert into _probe_result values ('a8a_member_before_member_opening_asks', 'requested', coalesce(v, 'null'));
+  select string_agg(r.status, ',') into v from public.junior_request_dropins(s_mid, ida, array[first]) r;
+  insert into _probe_result values ('a8b_member_after_member_opening_approved', 'approved', coalesce(v, 'null'));
+  perform pg_temp.as_user(ROB);
+  select id into jo from public.add_my_child('Jo', 'Follow', dob);
+  perform public.accept_child_waiver(jo, 'p-follow', 'Rob Delgado');
+  select string_agg(r.status, ',') into v from public.junior_request_dropins(s_mid, jo, array[first]) r;
+  insert into _probe_result values ('a8c_nonmember_before_public_opening_asks', 'requested', coalesce(v, 'null'));
+  select string_agg(r.status, ',') into v from public.junior_request_dropins(s_dronly, jo, array[first]) r;
+  insert into _probe_result values ('a8d_drop_in_only_has_no_window', 'approved', coalesce(v, 'null'));
+
+  -- ---------------------------------------------------------------- a9
+  -- Bo's date on s_full waits for Tara (a2). A place opens (data: the cap
+  -- raised); Maria taps the same date again.
+  perform pg_temp.as_user(null);
+  update public.junior_sessions set capacity = 8 where id = s_full;
+  perform pg_temp.as_user(MARIA);
+  select string_agg(r.status, ',') into v from public.junior_request_dropins(s_full, bo, array[first + 7]) r;
+  insert into _probe_result values ('a9a_second_tap_still_requested', 'requested', coalesce(v, 'null'));
+  perform pg_temp.as_user(null);
+  select count(*) || '|' || bool_and(d.decided_at is null) into v from public.junior_dropins d where d.player_id = bo;
+  insert into _probe_result values ('a9b_one_row_undecided', '1|true', coalesce(v, 'none'));
+  insert into _probe_result values ('a9c_tara_still_told_once', '1', pg_temp.told('dropin_request', bo));
 
   -- ---------------------------------------------------------------- a6
   -- Ava's approved date, moved two weeks back so its class is over (data

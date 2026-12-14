@@ -316,6 +316,14 @@ enum JuniorSessionPlan {
         }
     }
 
+    /// "Tara will confirm each date." under a session card (decision 0070):
+    /// the program needs her approval, or one of the child's dates shown
+    /// there still waits for her.
+    static func showsDropinConfirmLine(_ s: JuniorSession, rows: [JuniorDropinRow]) -> Bool {
+        JuniorSessionCopy.showsDropinConfirmLine(needsApproval: s.needsApproval,
+                                                 waiting: rows.contains { $0.status == .requested })
+    }
+
     /// The live sign-up's row: the one my_signup_id names.
     /// The dates Text Tara asks about: still requested, and the class not
     /// started (spec 02: a request is open until then; Tara's queue hides it
@@ -500,14 +508,16 @@ enum JuniorSessionCopy {
     // Decision 0070 (Tara, 2026-12-13: "The only players that need approval
     // is junior elite and elite. Not red dot."): in a program that does not
     // need her approval a date with space is approved when asked, so the
-    // button says Drop In and the confirm line is not shown. John approved
-    // the words 2026-12-13.
+    // button says Drop In. The confirm line shows where she still confirms:
+    // a program that needs approval, or a date of the child's that waits for
+    // her there (a full day, or asked before the family's opening). John
+    // approved the words 2026-12-13.
     static let requestDropinButton = "Request Drop-In"
     static let dropInButton = "Drop In"
     static func dropinButton(needsApproval: Bool) -> String {
         needsApproval ? requestDropinButton : dropInButton
     }
-    static func showsDropinConfirmLine(needsApproval: Bool) -> Bool { needsApproval }
+    static func showsDropinConfirmLine(needsApproval: Bool, waiting: Bool) -> Bool { needsApproval || waiting }
 
     // Text Tara for Faster Approval (Tara's spec of 2026-11-07, section 02;
     // the button and the text John approved 2026-12-11, B1). It opens the

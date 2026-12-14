@@ -7,11 +7,13 @@
 --       not, sign-up open or not. All dates or none. A second tap changes
 --       nothing. The price is the drop-in price for the family's membership.
 --   d2  A saved card, the junior waiver, the parent's own child.
---   d3  Same access for members and non-members, any time once the session
---       is published (Tara, 2026-12-01, question 176: "Drop ins anytime").
---       Her approval is the gate where the program asks for it; Orange Dot
---       does not, so a date with space is approved at once (decision 0070,
---       pinned in junior_dropins_follow_approval.sql).
+--   d3  Same access for members and non-members to ask, any time once the
+--       session is published (Tara, 2026-12-01, question 176: "Drop ins
+--       anytime"). Orange Dot needs no approval, so a date with space is
+--       approved at once, but only once this family could register for the
+--       session (its member or public opening); before that it waits for
+--       Tara. A drop-in-only session has no opening (decision 0070, pinned
+--       in junior_dropins_follow_approval.sql).
 --   d4  No program approval asked: a Junior Elite drop-in is Tara's call,
 --       date by date.
 --   d5  A child already signed up for the session does not also drop in.
@@ -59,7 +61,7 @@ declare
   orange uuid; jre uuid;
   ava uuid; bea uuid; eli uuid; cal uuid; dee uuid;
   mon date; today date;
-  s_full uuid; s_drop uuid; s_jre uuid; s_soon uuid; s_now uuid;
+  s_full uuid; s_drop uuid; s_jre uuid; s_soon uuid; s_now uuid; s_closed uuid; s_dronly uuid;
   d1 uuid; d2 uuid; dnow uuid; n int; v text;
 begin
   mon := current_date + ((8 - extract(isodow from current_date)::int) % 7) + 7;
@@ -151,16 +153,31 @@ begin
   insert into _probe_result values ('d2f_and_nothing_written', '0', n::text);
 
   -- ------------------------------------------------------------ d3
-  -- s_soon opens to everyone tomorrow; drop-ins do not wait for that.
+  -- s_soon opened to members yesterday and opens to everyone tomorrow:
+  -- Maria (a member) could register, so hers is approved at once; Rob
+  -- could not yet, so his waits for Tara (decision 0070).
   -- mon + 21 so no later lookup by (child, mon) finds two rows.
   perform pg_temp.as_user(MARIA);
   v := pg_temp.val(format('select string_agg(x.status, '','') from public.junior_request_dropins(%L, %L, %L::date[]) x', s_soon, ava, array[mon + 21]));
   insert into _probe_result values ('d3a_member_asks_before_public_open', 'approved', v);
   perform pg_temp.as_user(ROB);
   v := pg_temp.val(format('select string_agg(x.status, '','') from public.junior_request_dropins(%L, %L, %L::date[]) x', s_soon, cal, array[mon + 21]));
-  insert into _probe_result values ('d3b_nonmember_asks_before_public_open', 'approved', v);
+  insert into _probe_result values ('d3b_nonmember_asks_before_public_open', 'requested', v);
   select count(*) into n from public.junior_dropins where session_id = s_soon;
   insert into _probe_result values ('d3c_two_rows_written', '2', n::text);
+  -- Opening to members tomorrow: even a member asks Tara. Drop-in only,
+  -- opening fields tomorrow too: no sign-up, so no window, approved.
+  perform pg_temp.as_user(TARA);
+  select id into s_closed from public.admin_save_junior_session(null, orange, 'Members tomorrow', mon, mon + 21, '18:00', '19:00',
+      8, 16000, 18000, 2000, 2500, now() + interval '1 day', now() + interval '2 days', true);
+  select id into s_dronly from public.admin_save_junior_session(null, orange, 'Drop-in tomorrow', mon, mon + 21, '19:00', '20:00',
+      8, 16000, 18000, 2000, 2500, now() + interval '1 day', now() + interval '2 days', false);
+  perform public.admin_publish_junior_session(s) from unnest(array[s_closed, s_dronly]) s;
+  perform pg_temp.as_user(MARIA);
+  v := pg_temp.val(format('select string_agg(x.status, '','') from public.junior_request_dropins(%L, %L, %L::date[]) x', s_closed, ava, array[mon + 21]));
+  insert into _probe_result values ('d3d_member_asks_before_member_open', 'requested', v);
+  v := pg_temp.val(format('select string_agg(x.status, '','') from public.junior_request_dropins(%L, %L, %L::date[]) x', s_dronly, eli, array[mon + 21]));
+  insert into _probe_result values ('d3e_drop_in_only_before_any_opening', 'approved', v);
 
   -- ------------------------------------------------------------ d4
   perform pg_temp.as_user(ROB);
@@ -288,9 +305,10 @@ begin
   insert into _probe_result values ('d12b_rob_sees_only_his', '0', n::text);
   perform pg_temp.as_user(TARA);
   select count(*) into n from public.admin_junior_dropins(null) x where x.status = 'requested';
-  -- Only Cal's Junior Elite date still asks: s_drop's and s_soon's had
-  -- space and were approved at once (decision 0070).
-  insert into _probe_result values ('d12c_tara_sees_requests', '1', n::text);
+  -- Still asking: Cal's Junior Elite date, Cal's s_soon date (before his
+  -- opening) and Ava's s_closed date (before hers). s_drop's, Ava's s_soon
+  -- and Eli's s_dronly were approved at once (decision 0070).
+  insert into _probe_result values ('d12c_tara_sees_requests', '3', n::text);
 end $$;
 
 select check_name, expected, actual,

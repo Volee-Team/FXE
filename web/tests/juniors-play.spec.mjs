@@ -346,8 +346,9 @@ test.describe("drop-ins", () => {
   // Decision 0070 (Tara, 2026-12-13): "The only players that need approval
   // is junior elite and elite. Not red dot." Red Dot needs no approval: the
   // button is Drop In, there is no "Tara will confirm each date.", and a
-  // date with space (cap 93, nobody on it) is Approved at once with nothing
-  // sent to Tara. Words John approved 2026-12-13.
+  // date with space (cap 93, nobody on it) is Approved at once: nothing to
+  // Tara, and the parent gets her approval words as a record. Words John
+  // approved 2026-12-13.
   test("Red Dot says Drop In without Tara's confirm line, and an open date is Approved at once", async ({ page, request }) => {
     const db = service(request);
     const kid = await child(db, DANA, "Specava");
@@ -363,9 +364,34 @@ test.describe("drop-ins", () => {
     await c.locator(`[data-dropin-date="${d1}"]`).click();
     await c.getByRole("button", { name: "Drop In", exact: true }).click();
     await expect(c.locator(`[data-dropin-row="${d1}"]`)).toContainText("Approved");
+    await expect(c).not.toContainText("Tara will confirm each date.");
     const rows = await db.get(`junior_dropins?session_id=eq.${s.id}&select=class_date,status,price_cents`);
     expect(rows).toEqual([{ class_date: d1, status: "approved", price_cents: 2500 }]);
-    expect(await db.get(`notifications?entity_id=eq.${kid.id}&select=type`)).toEqual([]);
+    expect(await db.get(`notifications?entity_id=eq.${kid.id}&select=type,account_id`))
+      .toEqual([{ type: "dropin_approved", account_id: DANA.account }]);
+  });
+
+  // A full Red Dot day still goes to Tara: Requested, and her confirm line
+  // comes back on that card while it waits (decision 0070).
+  test("a full Red Dot day under Drop In comes back Requested and shows Tara's confirm line", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specava");
+    await giveCard(db, DANA);
+    const other = await child(db, ROB, "Specben");
+    const s = await session(db, { capacity: 1 });
+    await db.insert("junior_session_signups", { session_id: s.id, player_id: other.id, account_id: ROB.account,
+      status: "in", source: "parent", was_member: false, price_cents: 24000 });
+    const d1 = s.first_date;
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    const c = card(page, s);
+    await expect(c).not.toContainText("Tara will confirm each date.");
+    await c.locator(`[data-dropin-date="${d1}"]`).click();
+    await c.getByRole("button", { name: "Drop In", exact: true }).click();
+    await expect(c.locator(`[data-dropin-row="${d1}"]`)).toContainText("Requested");
+    await expect(c.locator("[data-dropin-confirm]")).toHaveText("Tara will confirm each date.");
+    expect(await db.get(`junior_dropins?session_id=eq.${s.id}&player_id=eq.${kid.id}&select=status`))
+      .toEqual([{ status: "requested" }]);
   });
 
   test("Junior Elite, which needs approval, keeps Request Drop-In and Tara's confirm line", async ({ page, request }) => {

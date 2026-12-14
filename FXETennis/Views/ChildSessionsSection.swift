@@ -279,11 +279,12 @@ struct ChildSessionsSection: View {
                     .foregroundStyle(Brand.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("session.dropinSpace")
-                if JuniorSessionCopy.showsDropinConfirmLine(needsApproval: s.needsApproval) {
+                if JuniorSessionPlan.showsDropinConfirmLine(s, rows: rows) {
                     Text(JuniorSessionCopy.dropinConfirmLine)
                         .brandFont(.caption)
                         .foregroundStyle(Brand.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("session.dropinConfirm")
                 }
                 if !offered.isEmpty {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: Brand.Spacing.xs)],

@@ -12,9 +12,9 @@ her. App and members' site alike; the words are John's of 2026-12-13.
 
 **What Tara sees.** A date approved at once sends her nothing; it is on her
 roster with the rest. A full date still comes to her as a request, and her
-alert names only the dates waiting for her. The parent gets no notice for a
-date approved at once (they are looking at it). She charges an approved
-date after class exactly as before.
+alert names only the dates waiting for her. She charges an approved date
+after class exactly as before. (The parent's notice: see the review fixes
+below.)
 
 **Space on a date** is the cap, less the children signed up who did not say
 Can't Attend for that date, less the approved drop-ins on it, less the
@@ -63,3 +63,56 @@ never have been seen.
 
 On hosted, a Red Dot or Orange Dot date asked for before this ships stays
 requested until Tara answers it.
+
+## Review fixes (same day, second commit)
+
+Two independent reviews came back "fix first"; John: "make assumptions for
+everything". All in the same migration, `20261213000001`:
+
+- **Before the family's opening a date waits for Tara**, as
+  `junior_sign_up` decides the window (a member family from the member
+  opening, any other from the public one; a drop-in-only session has no
+  window).
+- **No cap read off the answers.** A second child of the same account on a
+  class the first already holds is requested.
+- **The condition is closed**: approved only when the program needs no
+  approval, the family could register, no sibling holds the class and the
+  date has space; anything unknown is requested.
+- **The parent gets Tara's approval words** (`dropin_approved`) for each date
+  approved at once, a record and the answer for apps 1.1.0 to 1.1.2, which
+  still say "Tara will confirm each date.". No cap on it: it is the
+  parent's own.
+- **Tara's Approve takes the session lock** before its update
+  (`admin_decide_dropin`, re-created from `20261210000006` with marked
+  lines), so her approval and a parent's date approved at once never both
+  take the last place.
+- **A Can't Attend frees no place** when the same child came anyway as a
+  linked walk-in.
+- **"Tara will confirm each date." comes back** under Drop In while one of
+  the child's dates there waits for her (app and members' site).
+- Accepted for now and asked as question 208: a class can go over the cap
+  when sign-ups come after drop-ins were approved, and Tara cannot take
+  back a date approved at once.
+
+Tests, on the throwaway Postgres again: `junior_dropins_follow_approval.sql`
+grew to 32 checks (a1 now expects the parent's notice; a5's C8; a7 the
+second child; a8 the window; a9 a second tap after a place opens), each new
+rule broken once and its rows red (no window: a8a, a8c and three
+`junior_dropins` rows; no drop-in-only exception: a8d; membership ignored:
+a8b; no sibling check: a7b, a7d; sibling check by session not date: a7e,
+a3a, a3c; the walk-in clause gone: a5a, a5b; no parent notice: a1d, a1e;
+the old open condition: a7b, a7d, a8a, a8c; a second tap that approves:
+a9a, a9b). `junior_dropins.sql`: d3a approved (a member, her opening
+passed), d3b requested (a non-member before the public opening), new d3d (a
+member before the member opening, requested) and d3e (drop-in only,
+approved), Tara's queue 3. `junior_review.sql` m2b adds a waiting date as
+data, so Tara's add still cancels one (0/2). `junior_dropin_space_race.sh`
+checks the answers as well as the rows, cleans up on any exit, and races
+Tara's Approve against a parent (red with no session lock in
+`admin_decide_dropin`: the parent approved too). `request_notify_race.sh`'s
+header says what it still proves. The unit test reads the decoded session
+and bookings through `dropinRows`, as the view does (red with a waiting date
+ignored, and with an approved one counted as waiting); a new UI test
+`testRedDotDropInIsApprovedAtOnce` on the fixture's Red Dot session (cap 93,
+nobody on it) and the confirm line's identifier on the Junior Elite flow,
+compiled, not run; a browser test for a full Red Dot day.

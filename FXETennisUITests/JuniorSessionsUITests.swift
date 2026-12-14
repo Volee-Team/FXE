@@ -4,7 +4,8 @@
 //
 //  Juniors phase 2 for parents (decision 0063), driven as a parent drives it:
 //  Profile → My Children → the child → Sessions. Register for Session, ask
-//  for drop-in dates (Tara approves one, the parent cancels the other), Can't
+//  for drop-in dates on Junior Elite (Tara approves one, the parent cancels
+//  the other), a Red Dot Drop In approved at once (decision 0070), Can't
 //  Attend, and the card step with Tara's junior sentence. The cap (93) must
 //  never appear on screen (hard rule 1).
 //
@@ -185,6 +186,7 @@ final class JuniorSessionsUITests: XCTestCase {
         let request = card.buttons["session.requestDropins"]
         XCTAssertTrue(scrollTo(request))
         XCTAssertEqual(request.label, "Request Drop-In")
+        XCTAssertTrue(card.staticTexts["session.dropinConfirm"].exists, "Junior Elite lost \"Tara will confirm each date.\"")
         request.tap()
         let rows = app.descendants(matching: .any).matching(identifier: "session.dropinRow")
         let appeared = waitForCount(rows, 2, timeout: 15)
@@ -209,6 +211,34 @@ final class JuniorSessionsUITests: XCTestCase {
         yes.tap()
         XCTAssertTrue(waitForLabel(chips.element(boundBy: 1), contains: "Canceled", timeout: 30), "The second date was not canceled")
         XCTAssertEqual(try fx.stack.ids("junior_dropins?session_id=eq.\(fx.session)&status=eq.canceled").count, 1)
+    }
+
+    /// Decision 0070 (Tara, 2026-12-13): Red Dot needs no approval. The
+    /// fixture's Red Dot session (cap 93, nobody on it) says Drop In with no
+    /// "Tara will confirm each date.", and a date picked comes back Approved
+    /// at once, in the app and in the database.
+    func testRedDotDropInIsApprovedAtOnce() throws {
+        let fx = try fixture()
+        openChild()
+        let card = sessionCard()
+        XCTAssertTrue(scrollTo(card.staticTexts["session.dropinSpace"]), "Tara's space line is missing")
+        XCTAssertFalse(card.staticTexts["session.dropinConfirm"].exists, "Red Dot shows Tara's confirm line")
+        let dates = card.buttons.matching(identifier: "session.dropinDate")
+        XCTAssertTrue(dates.firstMatch.waitForExistence(timeout: 10), "No dates to pick")
+        XCTAssertTrue(scrollTo(dates.element(boundBy: 0))); dates.element(boundBy: 0).tap()
+        let dropIn = card.buttons["session.requestDropins"]
+        XCTAssertTrue(scrollTo(dropIn))
+        XCTAssertEqual(dropIn.label, "Drop In")
+        dropIn.tap()
+        let chips = app.descendants(matching: .any).matching(identifier: "dropin.status")
+        let appeared = waitForCount(chips, 1, timeout: 15)
+        snap("after Drop In")
+        XCTAssertTrue(appeared, "The date did not appear")
+        XCTAssertTrue(waitForLabel(chips.element(boundBy: 0), contains: "Approved", timeout: 15),
+                      "The date is not Approved: '\(chips.element(boundBy: 0).label)'")
+        XCTAssertFalse(card.staticTexts["session.dropinConfirm"].exists, "The confirm line came with an approved date")
+        XCTAssertEqual(try fx.stack.ids("junior_dropins?session_id=eq.\(fx.session)&status=eq.approved").count, 1,
+                       "the database agrees: approved when asked")
     }
 
     func testCantAttendIsRecorded() throws {

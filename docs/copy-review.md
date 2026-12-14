@@ -1465,4 +1465,4 @@ Decision 0066. Plain chrome, so John's standing default applies.
 
 | ☐ | Words | Where | When |
 |---|---|---|---|
-| ☑ | Drop In | app and members' site, a child's session card, under the dates to pick | John's approval of 2026-12-13; a session whose program needs no approval (Red Dot, Orange Dot, Recreational Yellow today). "Tara will confirm each date." is not shown there; "Drop-ins are only when there is space." stays. A program that needs approval (Elite, Junior Elite) keeps "Request Drop-In" and "Tara will confirm each date." |
+| ☑ | Drop In | app and members' site, a child's session card, under the dates to pick | John's approval of 2026-12-13; a session whose program needs no approval (Red Dot, Orange Dot, Recreational Yellow today). "Tara will confirm each date." shows there only while one of the child's dates waits for her (a full day, or asked before the family's opening); "Drop-ins are only when there is space." stays. A date approved when asked sends the parent Tara's own approval words (question 186), nothing new. A program that needs approval (Elite, Junior Elite) keeps "Request Drop-In" and "Tara will confirm each date." |

@@ -132,10 +132,15 @@ begin
   insert into _probe_result values ('m2a_sign_up_covers_drop_ins_to_come', 'approved,canceled', v);
   perform pg_temp.as_user(MARIA);
   perform public.junior_request_dropins(s1, eli, array[mon + 14]);
+  -- That one is approved when asked (decision 0070); a date still waiting
+  -- for Tara is covered too, so one is added as data (a full day's request).
+  perform pg_temp.as_user(null);
+  insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents)
+  values (s1, eli, MARIA, mon + 21, 'requested', true, 2000);
   perform pg_temp.as_user(TARA);
   perform pg_temp.try(format('select public.admin_add_to_session(%L, %L)', s1, eli));
   select count(*) filter (where status <> 'canceled') || '/' || count(*) into v from public.junior_dropins where player_id = eli;
-  insert into _probe_result values ('m2b_taras_add_covers_them_too', '0/1', v);
+  insert into _probe_result values ('m2b_taras_add_covers_them_too', '0/2', v);
 
   -- ------------------------------------------------------------ l2
   perform public.admin_cancel_junior_session(s_past);
