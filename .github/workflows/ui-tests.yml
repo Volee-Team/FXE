@@ -7,10 +7,20 @@ name: ui-tests
 # iOS 27 check waited on iOS 26, the push run's skipped copies were the only
 # checks by those names for the whole iOS 26 run, and a PR could merge with
 # no UI run at all. Pull requests only here, so a missing check reads
-# "Expected" and blocks the merge.
+# "Expected" and blocks the merge. The two required jobs were renamed the same
+# day ("iOS UI tests on a CI project" and "UI tests passed on this exact
+# code" before): a branch cut before this file still carries the old
+# probes.yml, whose push run makes skipped checks under the old names, and
+# those no longer count. scripts/check-required-checks.sh keeps it that way.
 
 on:
   pull_request:
+
+# A new push to the same PR cancels its older run, so the newest commit is
+# not queued behind two hours of runs on code nobody will merge.
+concurrency:
+  group: ui-tests-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
@@ -119,7 +129,7 @@ jobs:
   # The required check. It runs after iOS 26, even when iOS 26 failed, so
   # that it fails too.
   ios-ui-tests:
-    name: iOS UI tests on a CI project
+    name: iOS 27 UI tests on a CI project
     needs: [ios-changes, ios-ui-tests-26]
     if: always() && github.event_name == 'pull_request' && needs.ios-changes.outputs.ios == 'true'
     runs-on: xcode-27
@@ -204,7 +214,7 @@ jobs:
   # fxe-ci secrets) a Mac's runs recorded by scripts/run-ui-tests.sh in
   # docs/ui-test-runs.log (2026-10-01; the CI jobs since 2026-11-21).
   ui-test-record:
-    name: UI tests passed on this exact code
+    name: UI tests passed on this pull request
     # Pull requests only (2026-11-21): a merge to main is gated here first.
     # Passes when the CI project ran the whole suite green on this commit,
     # when the app code is unchanged from the base branch (already gated),

@@ -24,3 +24,14 @@ not yet created reads "Expected" and blocks the merge.
 The first iOS 27 run also found one test that looked for Text Tara as a
 button: iOS 27 reads that Link as a link. It now matches any element.
 
+A second review (2026-12-13) found the same hole still open for a branch cut
+before this change: its push run uses its own old `probes.yml` and still
+makes skipped copies under the old names. The two required checks are renamed,
+"iOS 27 UI tests on a CI project" and "UI tests passed on this pull request",
+and branch protection names them instead, so only this workflow can satisfy
+them. "No edits to existing migrations" had the same shape (skipped on push)
+and now runs on every event, comparing a pushed branch with main.
+`scripts/check-required-checks.sh` fails "Docs are consistent" when a
+required check is made by no job or by a job a push run skips; put back, each
+of the three bugs turned it red. A new push to a PR now cancels that PR's
+older UI run, and a phone that fails to start prints why.

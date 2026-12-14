@@ -1,0 +1,18 @@
+# The status checks main's branch protection requires, one per line. Keep this
+# equal to: gh api repos/Volee-Team/FXE/branches/main/protection/required_status_checks -q '.contexts[]'
+# scripts/check-required-checks.sh reads it.
+Build iOS app + unit tests
+SQL probes + concurrency
+Calendar feed
+Did Swift change?
+Docs are consistent
+Hosted is closed to a signed-out caller
+No edits to existing migrations
+No unapproved copy
+Push pipeline (mocked)
+Reset link
+Secret scan
+Stripe pipeline (mocked)
+UI tests passed on this pull request
+Web admin browser tests
+iOS 27 UI tests on a CI project

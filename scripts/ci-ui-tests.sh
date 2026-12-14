@@ -102,8 +102,9 @@ print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$devic
   # ("does not have a process ID", 2026-12-12), and a later test's once.
   # At most 15 minutes: a stuck boot would otherwise hold the fxe-ci queue for
   # the job's whole timeout (perl's alarm, as macOS has no timeout command).
-  perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$udid" -b >/dev/null 2>&1 \
-    || { echo "::error::The $device on iOS $os did not start within 15 minutes."; return 1; }
+  local boot_log; boot_log=$(mktemp)
+  perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$udid" -b >"$boot_log" 2>&1 \
+    || { echo "::error::The $device on iOS $os did not start (15-minute limit). Its last lines:"; tail -20 "$boot_log"; return 1; }
   # The seed's pro clinic is dated the New York day of the reset, so a run
   # that resets before midnight and tests after it finds the pro's Today
   # empty (2026-11-28: reset 23:57, four pro tests red on iOS 18). From

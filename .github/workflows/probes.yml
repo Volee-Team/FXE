@@ -543,6 +543,10 @@ jobs:
       # days, failure at 45). 2026-09-13; the last two checks 2026-10-12.
       - name: Counts, index, question statuses, audit age
         run: bash scripts/check-doc-claims.sh
+      # A required check must never come from a job a push run skips: GitHub
+      # counts a skipped check as passing (2026-12-12, PR 210).
+      - name: No required check can be skipped into passing
+        run: bash scripts/check-required-checks.sh
       # The launch checklist is the one list Alex trusts (2026-09-27): every
       # row has an owner and a status word, a DONE has its date, the steps
       # file points only at real rows, the list was re-derived within 21
@@ -620,7 +624,9 @@ jobs:
   migration-immutability:
     name: No edits to existing migrations
     runs-on: ubuntu-latest
-    if: github.event_name == 'pull_request'
+    # Every event, never skipped (2026-12-13): a skipped copy from the push
+    # run is a passing check by the same name as the PR's. On a push the base
+    # is main; a push to main compares main with itself and passes.
     steps:
       - uses: actions/checkout@v7
         with:
@@ -628,7 +634,7 @@ jobs:
 
       - name: Fail if a committed migration was modified
         run: |
-          BASE="origin/${{ github.base_ref }}"
+          BASE="origin/${{ github.base_ref || 'main' }}"
           CHANGED=$(git diff --name-only --diff-filter=M "$BASE"...HEAD -- supabase/migrations/ || true)
           if [ -n "$CHANGED" ]; then
             echo "::error::These migrations were modified rather than superseded:"
