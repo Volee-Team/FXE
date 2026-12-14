@@ -47,8 +47,28 @@ fi
 #      named its files one by one and left that one out, the checks passed on
 #      the tree and CI failed on the commit. So a push with uncommitted
 #      changes to tracked files is refused: what is checked must be what goes.
+# The folder a command runs in: the last `cd` before $1 in the command, else
+# the session's cwd from the hook input, else this hook's own folder. A
+# PreToolUse hook runs in the project's main checkout, so from a worktree
+# session `git rev-parse` here named the main checkout's tree, not the one
+# being pushed (2026-12-13: the push of issue #211's branch was refused for
+# a checklist row fixed in its worktree and stale only in the main checkout).
+cmd_root() {
+  local dir
+  dir=$(printf '%s' "$input" | python3 -c '
+import json, re, sys
+d = json.load(sys.stdin)
+cmd = d.get("tool_input", {}).get("command", "")
+at = cmd.find(sys.argv[1])
+head = cmd[:at] if at >= 0 else cmd
+cds = re.findall(r"(?:^|&&|;|\|\||\()\s*cd\s+(\"[^\"]+\"|\x27[^\x27]+\x27|[^\s;&|)]+)", head)
+print(cds[-1].strip("\"\x27") if cds else d.get("cwd", ""))' "$1" 2>/dev/null)
+  [ -n "$dir" ] && [ -d "$dir" ] || dir=.
+  (cd "$dir" && git rev-parse --show-toplevel 2>/dev/null)
+}
+
 if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git push'; then
-  root=$(git rev-parse --show-toplevel 2>/dev/null)
+  root=$(cmd_root 'git push')
   # Hooks run on every prompt and reply, and a shell-quoting slip (an
   # apostrophe inside a python -c '...' block) breaks one silently: it
   # happened 2026-10-04 and again 2026-12-06. Refuse a push while any hook
@@ -87,7 +107,7 @@ fi
 #      merge the PR the same day.
 if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*([A-Z_]+=[^ ]+ )*supabase db push'; then
   case "$cmd" in *FXE_PUSH_BEFORE_MERGE=1*) ;; *)
-    root=$(git rev-parse --show-toplevel 2>/dev/null)
+    root=$(cmd_root 'supabase db push')
     if [ -n "$root" ]; then
       (cd "$root" && git fetch -q origin main 2>/dev/null)
       unmerged=$(cd "$root" && for f in supabase/migrations/*.sql; do git cat-file -e "origin/main:$f" 2>/dev/null || echo "$f"; done)
