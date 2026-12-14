@@ -116,3 +116,16 @@ ignored, and with an approved one counted as waiting); a new UI test
 `testRedDotDropInIsApprovedAtOnce` on the fixture's Red Dot session (cap 93,
 nobody on it) and the confirm line's identifier on the Junior Elite flow,
 compiled, not run; a browser test for a full Red Dot day.
+
+## After the re-audit (same day, third commit)
+
+The re-audit said ship, with four small follow-ups, done:
+`junior_dropin_space_race.sh` checks each answer in order (the first
+approved, the second requested), starts the second only once the first is
+seen holding its transaction, and checks the second waited (red under
+`FOR SHARE`: both approved, the second waited 0s). `a2e` pins that a waiting
+date sends the parent no approval words (red with a notice for every new
+date). `junior_dropins.sql` d6h counts exactly one approval notice about Ava
+for that Monday (red with Tara's Approve sending it twice, which the old
+substring check let pass). Decision 0070 records that each date approved at
+once sends its own notice.

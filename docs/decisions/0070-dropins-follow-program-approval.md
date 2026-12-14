@@ -54,6 +54,9 @@ an approved Elite child").
    her Approve sends): a record, and apps 1.1.0 to 1.1.2 still say "Tara
    will confirm each date." under every session. Not under the 24-hour cap,
    which limits what a parent puts on Tara's phone; this goes to the parent.
+   Each date approved at once sends its own notice, so a parent who taps
+   several dates at once gets several. Accepted: a drop-in is usually one
+   or two dates, and each notice names its own day, as her Approve does.
 6. **The last place, taken twice at once.** The space is counted under the
    session row's `FOR UPDATE` lock (was `FOR SHARE`), as `junior_sign_up`
    counts the cap, so a second parent's date waits for Tara.

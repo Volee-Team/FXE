@@ -12,14 +12,16 @@
 # would count the place free.
 #
 #   1. Two parents: a cap-1 session with nobody on it. The first parent's
-#      call holds its transaction open for three seconds; the second asks
-#      for the same date one second in. The answers they were given and the
-#      stored rows: one approved, one requested; Tara told once, about the
-#      child who waits.
+#      call returns and holds its transaction open for three seconds; once
+#      it is seen holding, the second asks for the same date. The first is
+#      told approved and the second requested (in that order), the second
+#      waited for the first, the stored rows agree, and Tara is told once,
+#      about the child who waits.
 #   2. Tara and a parent: another cap-1 session where the first parent's
 #      date waits for her (data). Tara's Approve holds its transaction open
-#      for three seconds; the second parent asks for that date one second
-#      in and must be told requested (the place is Tara's approval's).
+#      for three seconds; once it is seen holding, the second parent asks
+#      for that date and must be told requested (the place is Tara's
+#      approval's).
 #
 # Asserted on the rows (hard rule 9).
 #
@@ -113,14 +115,28 @@ commit;
 SQL
 }
 answer() { grep -oE 'ERROR: +[a-z_]+|approved|requested' "$1" | head -1; }
+# The first call has returned and its transaction is still open (asleep,
+# holding what it locked): only then does the second start, so the order is
+# fixed and the two overlap. A second that waits on no lock ends at once.
+first_holds() {
+  for _ in $(seq 1 100); do
+    [ "$(psql -tAc "select count(*) from pg_stat_activity where state = 'active' and query like '%pg_sleep(3)%'
+                     and pid <> pg_backend_pid();" | tr -d '[:space:]')" = "1" ] && return 0
+    sleep 0.1
+  done
+  echo "FAIL: the first call never reached its hold"; FAIL=1
+}
+U1=$(uid_of 1); K1=$(kid_of 1); U2=$(uid_of 2); K2=$(kid_of 2)
 
 # ---- 1. two parents
-as "$(uid_of 1)" "select status from public.junior_request_dropins('$SESSION', '$(kid_of 1)', array['$DAY'::date]);" 3 > "$TMP/a" &
+as "$U1" "select status from public.junior_request_dropins('$SESSION', '$K1', array['$DAY'::date]);" 3 > "$TMP/a" &
 A=$!
-sleep 1
-as "$(uid_of 2)" "select status from public.junior_request_dropins('$SESSION', '$(kid_of 2)', array['$DAY'::date]);" 0 > "$TMP/b"
+first_holds
+START=$(date +%s)
+as "$U2" "select status from public.junior_request_dropins('$SESSION', '$K2', array['$DAY'::date]);" 0 > "$TMP/b"
+WAITED=$(( $(date +%s) - START ))
 wait $A
-SAID=$(printf '%s\n%s\n' "$(answer "$TMP/a")" "$(answer "$TMP/b")" | sort | paste -sd, -)
+SAID="$(answer "$TMP/a"),$(answer "$TMP/b")"
 GOT=$(psql -tAc "select coalesce(string_agg(status, ',' order by status), '') from public.junior_dropins
                   where session_id = '$SESSION' and class_date = '$DAY';" | tr -d '[:space:]')
 TOLD=$(psql -tAc "select count(*) from public.notifications nt
@@ -130,9 +146,10 @@ ADMINS=$(psql -tAc "select count(*) from public.accounts where role = 'admin';" 
 TOLD_ALL=$(psql -tAc "select count(*) from public.notifications nt
                        join public.junior_dropins d on d.player_id = nt.entity_id
                       where nt.type = 'dropin_request' and d.session_id = '$SESSION';" | tr -d '[:space:]')
-printf '  two parents: told %s, stored %s (want approved,requested both); admins told about the waiting child %s, in all %s (want %s and %s)\n' \
-  "$SAID" "$GOT" "$TOLD" "$TOLD_ALL" "$ADMINS" "$ADMINS"
-[ "$SAID" = "approved,requested" ] || { echo "FAIL: two parents: the answers were $SAID, expected approved,requested"; FAIL=1; }
+printf '  two parents: first and second told %s (want approved,requested); the second waited %ss (want 1 or more); stored %s (want approved,requested); admins told about the waiting child %s, in all %s (want %s and %s)\n' \
+  "$SAID" "$WAITED" "$GOT" "$TOLD" "$TOLD_ALL" "$ADMINS" "$ADMINS"
+[ "$SAID" = "approved,requested" ] || { echo "FAIL: two parents: first then second answered $SAID, expected approved,requested"; FAIL=1; }
+[ "$WAITED" -ge 1 ] || { echo "FAIL: two parents: the second call waited ${WAITED}s: it did not wait for the first"; FAIL=1; }
 [ "$GOT" = "approved,requested" ] || { echo "FAIL: two parents: rows $GOT, expected approved,requested"; FAIL=1; }
 [ "$TOLD" = "$ADMINS" ] && [ "$TOLD_ALL" = "$ADMINS" ] \
   || { echo "FAIL: two parents: admins told $TOLD about the waiting child and $TOLD_ALL in all, expected $ADMINS each"; FAIL=1; }
@@ -142,8 +159,8 @@ WAIT_ID=$(psql -tAc "insert into public.junior_dropins (session_id, player_id, a
                       values ('$SESSION2', '$(kid_of 1)', '$(uid_of 1)', '$DAY', 'requested', false, 2500) returning id;" | head -1 | tr -d '[:space:]')
 as "$TARA" "select status from public.admin_decide_dropin('$WAIT_ID', true);" 3 > "$TMP/t" &
 T=$!
-sleep 1
-as "$(uid_of 2)" "select status from public.junior_request_dropins('$SESSION2', '$(kid_of 2)', array['$DAY'::date]);" 0 > "$TMP/p"
+first_holds
+as "$U2" "select status from public.junior_request_dropins('$SESSION2', '$K2', array['$DAY'::date]);" 0 > "$TMP/p"
 wait $T
 GOT2=$(psql -tAc "select string_agg(d.status, ',' order by d.player_id = '$(kid_of 1)' desc)
                    from public.junior_dropins d where d.session_id = '$SESSION2' and d.class_date = '$DAY';" | tr -d '[:space:]')

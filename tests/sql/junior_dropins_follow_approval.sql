@@ -10,7 +10,7 @@
 --       parent gets Tara's approval words once (dropin_approved, as her
 --       own approval sends), nobody else anything.
 --   a2  The same program, a full date: requested, and Tara is told, naming
---       that date.
+--       that date; the parent gets no approval words.
 --   a3  One call with a full date and an open one: one requested, one
 --       approved; Tara's words name only the full date.
 --   a4  A program that needs approval: every date requested and Tara told,
@@ -171,6 +171,8 @@ begin
   select d.status || '|' || (d.decided_at is null) into v from public.junior_dropins d where d.player_id = bo;
   insert into _probe_result values ('a2b_stored_requested_undecided', 'requested|true', coalesce(v, 'no row'));
   insert into _probe_result values ('a2c_tara_told_once', '1', pg_temp.told('dropin_request', bo));
+  -- A waiting date sends the parent nothing: no approval words yet.
+  insert into _probe_result values ('a2e_parent_not_told_approved', '0', pg_temp.told('dropin_approved', bo));
   select string_agg(nt.body, ' | ') into v from public.notifications nt
    where nt.type = 'dropin_request' and nt.entity_id = bo and nt.account_id = TARA;
   insert into _probe_result values ('a2d_her_words_name_the_date',

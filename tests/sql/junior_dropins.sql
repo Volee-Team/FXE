@@ -209,11 +209,15 @@ begin
   -- Approving tells the parent in Tara's words (question 186); declining
   -- tells them in the words John approved 2026-12-10 (20261210000006).
   -- d1 is s_full's 16:00 class on mon, a Monday; d2 the Monday two weeks on.
-  select string_agg(type || '|' || entity_type || '|' || (entity_id = ava) || '|' || body, ',') into v
-    from public.notifications where account_id = MARIA and type = 'dropin_approved';
-  insert into _probe_result values ('d6h_approval_tells_the_parent',
-    'dropin_approved|player|true|We have space on Monday, ' || trim(to_char(mon, 'Month')) || ' '
-      || extract(day from mon)::int || ' at 4pm! See you then', coalesce(v, 'NONE'));
+  -- Exactly one notice about Ava with mon's words: Maria also holds the
+  -- approval words of the dates approved when asked (decision 0070), so
+  -- the check counts, about this child and this date only.
+  select count(*) into n
+    from public.notifications where account_id = MARIA and type = 'dropin_approved'
+     and entity_type = 'player' and entity_id = ava
+     and body = 'We have space on Monday, ' || trim(to_char(mon, 'Month')) || ' '
+                || extract(day from mon)::int || ' at 4pm! See you then';
+  insert into _probe_result values ('d6h_approval_tells_the_parent', '1', n::text);
   select string_agg(type || '|' || entity_type || '|' || (entity_id = ava) || '|' || body, ',') into v
     from public.notifications where account_id = MARIA and type = 'dropin_declined';
   insert into _probe_result values ('d6i_decline_tells_the_parent',
