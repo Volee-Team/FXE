@@ -47,8 +47,10 @@ begin
   insert into public.accounts (id, first_name, last_name, email, role, stripe_customer_id, card_last4)
   values (uid, 'Notify', 'Racer', '$EMAIL', 'member', 'cus_notify_race', '4242');
   insert into public.junior_programs (name, age_guidance, needs_approval, sort_order)
-  values ('Notify Race Elite', '', true, 95), ('Notify Race Dot', '', false, 96);
-  select id into prog from public.junior_programs where name = 'Notify Race Dot';
+  values ('Notify Race Elite', '', true, 95);
+  -- A program that asks Tara for every drop-in date: one that does not
+  -- approves a date with space at once and tells nobody (decision 0070).
+  select id into prog from public.junior_programs where name = 'Notify Race Elite';
   d := public.new_york_date(now()) + 7;
   insert into public.junior_sessions (program_id, title, first_date, last_date, start_time, end_time, capacity,
       member_price_cents, nonmember_price_cents, dropin_member_price_cents, dropin_nonmember_price_cents,
@@ -148,7 +150,7 @@ delete from public.notifications nt using public.players p where p.id = nt.entit
 delete from public.junior_dropins where player_id = '$KID';
 delete from public.program_approvals a using public.players p where p.id = a.player_id and p.account_id = '$UID_';
 delete from public.junior_sessions where id = '$SESSION';
-delete from public.junior_programs where name in ('Notify Race Elite', 'Notify Race Dot');
+delete from public.junior_programs where name = 'Notify Race Elite';
 delete from public.junior_waiver_acceptances where player_id = '$KID';
 delete from public.players where account_id = '$UID_';
 delete from auth.users where email = '$EMAIL';

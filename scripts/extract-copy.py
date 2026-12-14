@@ -48,6 +48,11 @@ SWIFT = [
     r'shortTitle:\s*"([^"]{2,})"',
     r'"([^"]*\\\(\.applicationName\)[^"]*)"',   # App Shortcut phrases
     r'static let \w*Line\s*=\s*"([^"]{2,})"',     # sentences kept as constants
+    # Button labels kept as constants. Invisible until 2026-12-13, when
+    # "Request Drop-In" moved from Text("...") into JuniorSessionCopy beside
+    # the new "Drop In" (decision 0070) and the gate saw one label removed
+    # and the new one not at all.
+    r'static let \w*Button\s*=\s*"([^"]{2,})"',
     # A box's placeholder and a refusal's line are read by players too. Both
     # were invisible until 2026-10-11, when Tara's own example sentence for
     # the note box ("please put me on court with my friend Jane") and its

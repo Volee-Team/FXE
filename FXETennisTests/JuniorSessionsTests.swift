@@ -312,6 +312,22 @@ final class JuniorSessionsTests: XCTestCase {
         XCTAssertEqual(JuniorDropinStatus.canceled.label, "Canceled")
     }
 
+    /// Decision 0070 (Tara, 2026-12-13): only a program that needs her
+    /// approval asks her for a drop-in date. Its session keeps "Request
+    /// Drop-In" and "Tara will confirm each date."; any other says "Drop In"
+    /// with no confirm line. The space line stays on both. Words John
+    /// approved 2026-12-13, read from the decoded row's needs_approval.
+    func testDropinButtonFollowsTheProgramsApproval() throws {
+        let asks = try session(sessionJSON(needsApproval: true))
+        let open = try session(sessionJSON(needsApproval: false))
+        XCTAssertEqual(JuniorSessionCopy.dropinButton(needsApproval: asks.needsApproval), "Request Drop-In")
+        XCTAssertTrue(JuniorSessionCopy.showsDropinConfirmLine(needsApproval: asks.needsApproval))
+        XCTAssertEqual(JuniorSessionCopy.dropinButton(needsApproval: open.needsApproval), "Drop In")
+        XCTAssertFalse(JuniorSessionCopy.showsDropinConfirmLine(needsApproval: open.needsApproval))
+        XCTAssertEqual(JuniorSessionCopy.dropinConfirmLine, "Tara will confirm each date.")
+        XCTAssertEqual(JuniorSessionCopy.dropinSpaceLine, "Drop-ins are only when there is space.")
+    }
+
     // MARK: - Can't Attend
 
     func testCantAttendDates() throws {

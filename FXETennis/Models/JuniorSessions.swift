@@ -497,6 +497,18 @@ enum JuniorSessionCopy {
     static let dropinSpaceLine = "Drop-ins are only when there is space."
     static let dropinConfirmLine = "Tara will confirm each date."
 
+    // Decision 0070 (Tara, 2026-12-13: "The only players that need approval
+    // is junior elite and elite. Not red dot."): in a program that does not
+    // need her approval a date with space is approved when asked, so the
+    // button says Drop In and the confirm line is not shown. John approved
+    // the words 2026-12-13.
+    static let requestDropinButton = "Request Drop-In"
+    static let dropInButton = "Drop In"
+    static func dropinButton(needsApproval: Bool) -> String {
+        needsApproval ? requestDropinButton : dropInButton
+    }
+    static func showsDropinConfirmLine(needsApproval: Bool) -> Bool { needsApproval }
+
     // Text Tara for Faster Approval (Tara's spec of 2026-11-07, section 02;
     // the button and the text John approved 2026-12-11, B1). It opens the
     // parent's own Messages with the text written; the parent presses Send.

@@ -125,9 +125,8 @@ begin
   -- ------------------------------------------------------------ m2
   perform pg_temp.as_user(ROB);
   select x.dropin_id into d_future from public.junior_request_dropins(s1, cal, array[mon + 7]) x;
-  perform pg_temp.as_user(TARA);
-  perform public.admin_decide_dropin(d_future, true);
-  perform pg_temp.as_user(ROB);
+  -- Approved when asked: Orange Dot needs no approval and the date has
+  -- space (decision 0070).
   perform pg_temp.try(format('select public.junior_sign_up(%L, %L)', s1, cal));
   select string_agg(status, ',' order by class_date) into v from public.junior_dropins where id in (d_played, d_future);
   insert into _probe_result values ('m2a_sign_up_covers_drop_ins_to_come', 'approved,canceled', v);

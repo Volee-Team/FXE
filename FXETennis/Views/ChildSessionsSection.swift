@@ -19,8 +19,9 @@
 //
 //  "Register for Session", "Request Drop-In" and "Can't Attend" are Tara's
 //  labels (spec of 2026-11-07); "Drop-ins are only when there is space." is
-//  her 2026-12-01 text. Every other word is the site's chrome
-//  (docs/copy-review.md).
+//  her 2026-12-01 text. "Drop In", for a program that needs no approval
+//  (decision 0070), is John's of 2026-12-13. Every other word is the site's
+//  chrome (docs/copy-review.md).
 //
 
 import SwiftUI
@@ -263,7 +264,8 @@ struct ChildSessionsSection: View {
         }
     }
 
-    /// Request Drop-In, and each date already asked for. Any session the
+    /// Request Drop-In (Drop In where the program needs no approval,
+    /// decision 0070), and each date already asked for. Any session the
     /// child is not signed up for, full or not (decision 0063 §3).
     @ViewBuilder
     private func dropins(_ s: JuniorSession, now: Date) -> some View {
@@ -277,10 +279,12 @@ struct ChildSessionsSection: View {
                     .foregroundStyle(Brand.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("session.dropinSpace")
-                Text(JuniorSessionCopy.dropinConfirmLine)
-                    .brandFont(.caption)
-                    .foregroundStyle(Brand.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if JuniorSessionCopy.showsDropinConfirmLine(needsApproval: s.needsApproval) {
+                    Text(JuniorSessionCopy.dropinConfirmLine)
+                        .brandFont(.caption)
+                        .foregroundStyle(Brand.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
                 if !offered.isEmpty {
                     LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: Brand.Spacing.xs)],
                               alignment: .leading, spacing: Brand.Spacing.xs) {
@@ -291,7 +295,7 @@ struct ChildSessionsSection: View {
                     Button {
                         Task { await requestDropins(s, dates: offered.filter(chosen.contains)) }
                     } label: {
-                        Text("Request Drop-In")
+                        Text(JuniorSessionCopy.dropinButton(needsApproval: s.needsApproval))
                             .brandFont(.button)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: Brand.Layout.minTapTarget)

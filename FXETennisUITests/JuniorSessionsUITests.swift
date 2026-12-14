@@ -55,7 +55,8 @@ final class JuniorSessionsUITests: XCTestCase {
         return (f.string(from: d), d)
     }
 
-    private func fixture(signedUp: Bool = false, paymentsOn: Bool = false, card: Bool = true) throws -> Fixture {
+    private func fixture(signedUp: Bool = false, paymentsOn: Bool = false, card: Bool = true,
+                         program programName: String = "Red Dot") throws -> Fixture {
         guard let key = ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"], !key.isEmpty else {
             throw XCTSkip("Needs the local stack's service key (TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY)")
         }
@@ -92,7 +93,8 @@ final class JuniorSessionsUITests: XCTestCase {
                                                            "version": fixtureVersion, "legal_name": "Priya Raman",
                                                            "email": parentEmail, "child_first_name": childFirst,
                                                            "child_last_name": "Raman", "child_date_of_birth": redDotBirthday])
-        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Red%20Dot").first, "No Red Dot program")
+        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.\(programName.replacingOccurrences(of: " ", with: "%20"))").first,
+                                    "No \(programName) program")
         let (first, firstDate) = nyDay(14), (last, _) = nyDay(35)
         let session = try stack.insert("junior_sessions", [
             "program_id": program, "title": "UI test session", "first_date": first, "last_date": last,
@@ -166,7 +168,10 @@ final class JuniorSessionsUITests: XCTestCase {
     }
 
     func testDropinsAskedApprovedAndCanceled() throws {
-        let fx = try fixture()
+        // Junior Elite needs Tara's approval, so both dates wait for her
+        // (decision 0070: Red Dot's would be approved at once). Its ages are
+        // blank, so the child sees it.
+        let fx = try fixture(program: "Junior Elite")
         openChild()
         let card = sessionCard()
         XCTAssertTrue(scrollTo(card.staticTexts["session.dropinSpace"]), "Tara's space line is missing")
@@ -178,7 +183,9 @@ final class JuniorSessionsUITests: XCTestCase {
         XCTAssertTrue(scrollTo(dates.element(boundBy: 0))); dates.element(boundBy: 0).tap()
         XCTAssertTrue(scrollTo(dates.element(boundBy: 1))); dates.element(boundBy: 1).tap()
         let request = card.buttons["session.requestDropins"]
-        XCTAssertTrue(scrollTo(request)); request.tap()
+        XCTAssertTrue(scrollTo(request))
+        XCTAssertEqual(request.label, "Request Drop-In")
+        request.tap()
         let rows = app.descendants(matching: .any).matching(identifier: "session.dropinRow")
         let appeared = waitForCount(rows, 2, timeout: 15)
         snap("after Request Drop-In")
