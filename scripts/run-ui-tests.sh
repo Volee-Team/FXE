@@ -16,16 +16,15 @@
 #     no green line, because UI tests cannot run in CI (no CI database,
 #     launch checklist F) and "I ran them" is otherwise only a claim.
 #
-# CI requires a green record on iOS 26 and 18 for the same code
-# (check-ui-test-record.sh; iOS 17 dropped 2026-10-30, no longer
-# downloadable), so a change to the app means both, and 17 where a Mac has it:
-#   bash scripts/run-ui-tests.sh                                       # iOS 26
-#   RUNTIME=18 DEVICE="iPhone SE (3rd generation)" bash scripts/run-ui-tests.sh
-#   RUNTIME=17 DEVICE="iPhone 15" bash scripts/run-ui-tests.sh
+# CI requires a green record on iOS 27 and 26 for the same code
+# (check-ui-test-record.sh, which says why 18 and 17 were dropped), so a
+# change to the app means both:
+#   bash scripts/run-ui-tests.sh                                       # iOS 27
+#   RUNTIME=26 DEVICE="iPhone SE (3rd generation)" bash scripts/run-ui-tests.sh
 #
 #   bash scripts/run-ui-tests.sh                      # everything, iPhone 17 Pro
 #   DEVICE="iPhone 16e" bash scripts/run-ui-tests.sh   # another simulator
-#   RUNTIME=18 DEVICE="iPhone 16" bash scripts/run-ui-tests.sh   # iOS 18
+#   RUNTIME=26 DEVICE="iPhone 16" bash scripts/run-ui-tests.sh   # iOS 26
 #   bash scripts/run-ui-tests.sh -only-testing:FXETennisUITests/PlayerFlowUITests
 #
 # A run with -only-testing arguments is never recorded: the record means the
@@ -47,10 +46,10 @@ RUNTIME="${RUNTIME:-}"
 DD="${DERIVED_DATA:-/tmp/fxe-ui-dd}"
 # One log per device and iOS version: with one shared file, the iOS 18 run
 # overwrote the iOS 26 run's failure before anyone read it (2026-10-04).
-LOG="${LOG:-/tmp/fxe-ui-tests-${RUNTIME:-26}-$(echo "$DEVICE" | tr -c 'A-Za-z0-9' '-').log}"
+LOG="${LOG:-/tmp/fxe-ui-tests-${RUNTIME:-27}-$(echo "$DEVICE" | tr -c 'A-Za-z0-9' '-').log}"
 
 # The simulator by name, on the newest runtime unless RUNTIME picks a major
-# version ("18" -> the newest iOS 18.x runtime installed).
+# version ("26" -> the newest iOS 26.x runtime installed).
 UDID=$(xcrun simctl list devices available -j | python3 -c '
 import json, sys, re
 want, major = sys.argv[1], sys.argv[2]

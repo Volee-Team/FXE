@@ -34,7 +34,7 @@ for f in $(sql "select p.proname from pg_proc p join pg_namespace n on n.oid=p.p
 for d in supabase/functions/*/; do n=$(basename "$d"); [ "$n" = "_shared" ] && continue; need "edge function" "$n"; done
 # Probes are cited by name without the extension ("information_hiding").
 for p in tests/sql/*.sql tests/sql/*.sh; do b=$(basename "$p"); need probe "${b%.*}"; done
-for job in $(grep -E '^  [a-z-]+:$' .github/workflows/probes.yml | tr -d ' :'); do need "CI job" "$job"; done
+for job in $(grep -hE '^  [a-z0-9-]+:$' .github/workflows/probes.yml .github/workflows/ui-tests.yml | tr -d ' :'); do need "CI job" "$job"; done
 for s in FXETennis/Views/*.swift FXETennis/Data/*.swift FXETennis/Models/*.swift FXETennis/App/*.swift; do need "Swift file" "$(basename "$s")"; done
 
 # scripts/hosted-smoke-functions.txt must equal what the schema says now, and
