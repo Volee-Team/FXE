@@ -1,9 +1,11 @@
 #!/usr/bin/env bash
 # ci-ui-tests.sh (CI): the whole unit and UI suite on GitHub's Mac, against the
 # throwaway fxe-ci Supabase project, on the two iOS versions
-# check-ui-test-record.sh requires: iOS 26 on an iPhone 17 Pro and iOS 18 on
-# the iPhone SE (3rd generation), the same pair run-ui-tests.sh runs on a Mac.
-# One job runs both, one after the other, because both reset the one project.
+# check-ui-test-record.sh requires, one per call: iOS 27 on an iPhone 17 Pro
+# and iOS 26 on the iPhone SE (3rd generation), the same pair run-ui-tests.sh
+# runs on a Mac. Two jobs, one after the other, because both reset the one
+# project.
+#   bash scripts/ci-ui-tests.sh 26 "iPhone SE (3rd generation)"
 #
 # Same rules as run-ui-tests.sh: a fresh database before each run (reset to
 # every migration plus the seed), the service key passed and never printed,
@@ -17,7 +19,7 @@
 # the reset drops every table.
 set -uo pipefail
 cd "$(dirname "$0")/.."
-: "${DB_URL:?}" "${FXE_URL:?}" "${FXE_ANON_KEY:?}" "${FXE_SERVICE_KEY:?}"
+: "${1:?iOS major version}" "${2:?simulator name}" "${DB_URL:?}" "${FXE_URL:?}" "${FXE_ANON_KEY:?}" "${FXE_SERVICE_KEY:?}"
 case "$FXE_URL" in
   *amnaxvznkadkgzdxzegw*) echo "::error::FXE_URL is the live FXE project; refusing to reset it."; exit 1 ;;
 esac
@@ -52,6 +54,34 @@ unset pw
 fp=$(bash scripts/app-fingerprint.sh)
 xcodegen generate -q
 status=0
+# The phone on the newest installed iOS of that major version that can run
+# it: GitHub's xcode-27 image also has an iOS 27.2 made only for the iPhone
+# Duo, and creating an iPhone 17 Pro on it fails ("Incompatible device",
+# 2026-12-12). The images ship neither phone by these names, so make it.
+ensure_phone() {
+  local major=$1 device=$2 rt rts
+  rts=$(xcrun simctl list runtimes available -j | python3 -c '
+import json, sys
+major, device = sys.argv[1], sys.argv[2]
+rts = [r for r in json.load(sys.stdin)["runtimes"]
+       if r["identifier"].split(".")[-1].startswith("iOS-" + major + "-")
+       and any(t["name"] == device for t in r.get("supportedDeviceTypes", []))]
+for r in sorted(rts, key=lambda r: [int(n) for n in r["version"].split(".")], reverse=True):
+    print(r["identifier"])' "$major" "$device")
+  if [ -z "$rts" ]; then echo "::error::No iOS $major on this machine runs the $device."; return 1; fi
+  # Newest first; if two runtimes share an identifier and the phone cannot be
+  # made on the one simctl picks, the next version of that major is tried.
+  for rt in $rts; do
+    if xcrun simctl list devices available -j | python3 -c '
+import json, sys
+sys.exit(0 if any(d["name"] == sys.argv[2] for d in json.load(sys.stdin)["devices"].get(sys.argv[1], [])) else 1)' "$rt" "$device"; then
+      return 0
+    fi
+    xcrun simctl create "$device" "$device" "$rt" >/dev/null && return 0
+    echo "::warning::Could not make a $device on $rt; trying the next iOS $major."
+  done
+  echo "::error::Could not make a $device on any iOS $major."; return 1
+}
 run_one() {
   local major=$1 device=$2 udid os log
   read -r udid os < <(xcrun simctl list devices available -j | python3 -c '
@@ -67,6 +97,14 @@ for rt, devs in json.load(sys.stdin)["devices"].items():
             best = (ver, d["udid"])
 print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$device" "$major")
   if [ -z "$udid" ]; then echo "::error::No simulator \"$device\" on iOS $major on this runner."; return 1; fi
+  # Start the phone and wait until it is ready. A phone made moments before
+  # and booted by the first test failed that test's launch twice on iOS 27
+  # ("does not have a process ID", 2026-12-12), and a later test's once.
+  # At most 15 minutes: a stuck boot would otherwise hold the fxe-ci queue for
+  # the job's whole timeout (perl's alarm, as macOS has no timeout command).
+  local boot_log; boot_log=$(mktemp)
+  perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$udid" -b >"$boot_log" 2>&1 \
+    || { echo "::error::The $device on iOS $os did not start (15-minute limit). Its last lines:"; tail -20 "$boot_log"; return 1; }
   # The seed's pro clinic is dated the New York day of the reset, so a run
   # that resets before midnight and tests after it finds the pro's Today
   # empty (2026-11-28: reset 23:57, four pro tests red on iOS 18). From
@@ -98,6 +136,5 @@ print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$devic
   echo "GREEN: $fp on $device, iOS $os"
   echo "- $fp PASS $device iOS $os" >> "${GITHUB_STEP_SUMMARY:-/dev/null}"
 }
-run_one 26 "iPhone 17 Pro" || status=1
-run_one 18 "iPhone SE (3rd generation)" || status=1
+{ ensure_phone "$1" "$2" && run_one "$1" "$2"; } || status=1
 exit $status

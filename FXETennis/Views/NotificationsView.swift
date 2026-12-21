@@ -213,7 +213,16 @@ struct NotificationsView: View {
     /// row is marked read once the screen is set, not before.
     private func openTap(_ tap: PushTap) async {
         let shown = await router.resolve(tap, isAdmin: isAdmin)
-        if let shown { destination = shown }
+        if let shown {
+            // Already in a page opened from here, or deeper in it: setting a
+            // new one does not leave it (seen on the simulator, 2026-12-11).
+            // Back to the list first, then open the new one.
+            if destination != nil {
+                destination = nil
+                try? await Task.sleep(for: .milliseconds(700))
+            }
+            destination = shown
+        }
         await router.delivered(tap)
         await load()
         onChange()
