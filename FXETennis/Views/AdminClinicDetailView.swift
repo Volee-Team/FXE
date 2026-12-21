@@ -139,7 +139,7 @@ final class AdminClinicModel {
             }
             error = chargesLine ?? guestsLine
         } catch {
-            self.error = "Couldn't load the roster. Pull to refresh."
+            self.error = "Couldn't load the roster."
         }
     }
 

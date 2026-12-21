@@ -118,9 +118,8 @@ Couldn't load card payments.
 Couldn't load charges.
 Couldn't load children.
 Couldn't load clinics.
-Couldn't load clinics. Pull to refresh.
 Couldn't load guests.
-Couldn't load notifications. Pull to try again.
+Couldn't load notifications.
 Couldn't load payouts.
 Couldn't load programs.
 Couldn't load saved answers, still on this phone
@@ -128,7 +127,6 @@ Couldn't load the numbers.
 Couldn't load the phone number.
 Couldn't load the programs.
 Couldn't load the roster.
-Couldn't load the roster. Pull to refresh.
 Couldn't load the rounds.
 Couldn't load the waiver.
 Couldn't load this clinic.
@@ -657,7 +655,7 @@ Your coach may add photos to a clinic's messages, which can show you or other pl
 Your full legal name
 Your invitation has expired, but we hope to see you next time!
 Your next FXE Tennis clinic and your status in it.
-Your profile didn't save. Please try again.
+Your profile didn't save.
 Your tennis rating
 Your texting number
 asking to get in

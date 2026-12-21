@@ -942,7 +942,7 @@ async function renderNotifications(error = "") {
   const { data, error: e } = await sb.from("notifications")
     .select("id,type,entity_type,entity_id,body,created_at,read_at").order("created_at", { ascending: false }).limit(50);
   if (gen !== renderGen) return;
-  if (e) { view.innerHTML = `<p class="error">${esc(failureLine(e) || "Couldn't load notifications. Pull to try again.")}</p>`; return; }
+  if (e) { view.innerHTML = `<p class="error">${esc(failureLine(e) || "Couldn't load notifications.")}</p>`; return; }
   const items = data || [];
   if (!items.length) { view.innerHTML = `<p class="muted center">No notifications yet</p>`; return; }
   const unread = items.some((n) => !n.read_at);

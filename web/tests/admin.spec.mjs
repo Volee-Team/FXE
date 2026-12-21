@@ -1882,7 +1882,10 @@ test.describe("a double-click only arms a two-click button", () => {
       const dialog = page.locator("dialog#message");
       await expect(dialog).toBeVisible();
       await dialog.getByLabel("Message", { exact: true }).fill(stamp);
-      await dialog.getByRole("button", { name: "Send" }).dblclick();
+      // Two clicks on the button itself, not dblclick(): the recap opens above
+      // Send and moves it, so a mouse's second click lands beside the button and
+      // this test passed on the unguarded page (CI, 2026-12-21).
+      await dialog.locator("#message-send").evaluate((b) => { b.click(); b.click(); });
       await expect(dialog.locator("#message-recap")).toContainText(stamp);
       await expect(dialog.getByRole("button", { name: "Yes, send" })).toBeVisible();
       await page.waitForTimeout(700);   // deliberate, as in Cancel clinic

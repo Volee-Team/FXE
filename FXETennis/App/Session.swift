@@ -540,14 +540,14 @@ final class SessionStore {
             if case .failed(let failure) = load {
                 // Saved, most likely, but not read back. Continue again is
                 // safe: create_my_account is idempotent.
-                authError = failure.line ?? "Your profile didn't save. Please try again."
+                authError = failure.line ?? "Your profile didn't save."
                 return false
             }
             guard account != nil, activePlayer != nil else {
                 // The RPC returned without error but the rows are not readable.
                 // Report it rather than proceeding into a broken session: this
                 // silent-success case IS the bug being fixed.
-                authError = "Your profile didn't save. Please try again."
+                authError = "Your profile didn't save."
                 return false
             }
             phase = .signedIn

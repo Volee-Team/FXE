@@ -54,7 +54,7 @@ words appear, the first one being where the new rule caught them.
 | ☑ | Password should be at least 6 characters. | Session.swift:629, play.js:142 | Chrome |
 | ☑ | Something went wrong. | Session.swift:297, Session.swift:560, Session.swift:635, LoadFailedView.swift:34, index.html:1045, play.js:146, play.js:450, play.js:1749 | Chrome |
 | ☑ | Type your email above first. | Session.swift:573, index.html:3030 | Chrome |
-| ☒ | Your profile didn't save. Please try again. | Session.swift:525, Session.swift:532 | Chrome; "Please try again" is the filler CLAUDE.md's table rewrites; **reword to "Your profile didn't save."** (John, 2026-12-21), the change is in the backlog |
+| ☒ | Your profile didn't save. Please try again. | Session.swift:525, Session.swift:532 | Chrome; "Please try again" is the filler CLAUDE.md's table rewrites; **reword to "Your profile didn't save."** (John, 2026-12-21), done the same day |
 | ☑ | Just a reminder that \(clinic.name) (\(when)) hasn't been paid yet. \(paymentLine) Thanks! | AdminRepository.swift:603 | **Ours, not hers, with tone** ("Just a reminder", "Thanks!"). Her sentence is in `docs/notifications.md` #8. Behind `zelle_allowed`, off |
 | ☑ | You're In! | AdminRepository.swift:244, NotificationCopy.swift:282, NotificationCopy.swift:284, Brand.swift:194, index.html:756, play.js:35 | Chrome |
 | ☑ | Enter a first and last name. | ClinicExtrasRepository.swift:297, AdminClinicDetailView.swift:1285 | Chrome |
@@ -82,7 +82,7 @@ words appear, the first one being where the new rule caught them.
 | ☑ | Couldn't load charges. | AdminClinicDetailView.swift:138, index.html:1696 | Chrome |
 | ☑ | Couldn't load guests. | AdminClinicDetailView.swift:117 | Chrome |
 | ☑ | Couldn't load the roster. | AdminClinicDetailView.swift:142, RoundsSheet.swift:241 | Chrome |
-| ☒ | Couldn't load the roster. Pull to refresh. | AdminClinicDetailView.swift:142 | Chrome, but **breaks CLAUDE.md's rule** (pull to refresh); **reword to "Couldn't load the roster."** (John, 2026-12-21), the change is in the backlog |
+| ☒ | Couldn't load the roster. Pull to refresh. | AdminClinicDetailView.swift:142 | Chrome, but **breaks CLAUDE.md's rule** (pull to refresh); **reword to "Couldn't load the roster."** (John, 2026-12-21), done the same day |
 | ☑ | Keep the message under 500 characters. | AdminClinicDetailView.swift:389 | Chrome |
 | ☑ | Reminder sent to \(model.unpaidCount). | AdminClinicDetailView.swift:555 | Chrome |
 | ☑ | Send a payment reminder to \(model.unpaidCount) unpaid? | AdminClinicDetailView.swift:548 | Chrome (Tara's confirm dialog; Remind unpaid is off while `zelle_allowed` is false) |
@@ -90,7 +90,7 @@ words appear, the first one being where the new rule caught them.
 | ☑ | The message didn't send. Check your connection and try again. | AdminClinicDetailView.swift:1531, MessagePlayerSheet.swift:104, MessagePlayerSheet.swift:244 | Chrome |
 | ☑ | The reminder didn't send. Check your connection and try again. | AdminClinicDetailView.swift:557 | Chrome |
 | ☑ | Couldn't load clinics. | AdminClinicsView.swift:86, ClinicsView.swift:67, ProTodayView.swift:69, index.html:1683, play.js:595, play.js:618, play.js:917 | Chrome |
-| ☒ | Couldn't load clinics. Pull to refresh. | AdminClinicsView.swift:86 | Chrome, but **breaks CLAUDE.md's rule**: the text should not explain pull to refresh; **reword to "Couldn't load clinics."** (John, 2026-12-21), the change is in the backlog |
+| ☒ | Couldn't load clinics. Pull to refresh. | AdminClinicsView.swift:86 | Chrome, but **breaks CLAUDE.md's rule**: the text should not explain pull to refresh; **reword to "Couldn't load clinics."** (John, 2026-12-21), done the same day |
 | ☑ | No clinics today. | AdminClinicsView.swift:325, review.html:101 | Chrome |
 | ☑ | Nothing scheduled yet. | AdminClinicsView.swift:326 | Chrome |
 | ☑ | Saved. | CardOnFileView.swift:179, CardOnFileView.swift:183, CardOnFileView.swift:197, PlayersDirectoryView.swift:496, index.html:1486, index.html:1834, index.html:2126, index.html:2243, index.html:2393, index.html:2431, index.html:2444, play.js:856, play.js:859, play.js:864 | Chrome |
@@ -98,7 +98,7 @@ words appear, the first one being where the new rule caught them.
 | ☑ | Couldn't save your signature. | ChildWaiverView.swift:188, WaiverView.swift:212, play.js:548, play.js:1381 | Chrome |
 | ☑ | What is \(clinic.name)? | ClinicsView.swift:206 | Chrome |
 | ☑ | Couldn't search right now. Check your connection and try again. | InvitePlayerSheet.swift:141, PlayersDirectoryView.swift:169 | Chrome |
-| ☒ | Couldn't load notifications. Pull to try again. | NotificationsView.swift:189, play.js:945 | Chrome, but **breaks CLAUDE.md's rule** (pull to refresh); **reword to "Couldn't load notifications."** (John, 2026-12-21), the change is in the backlog |
+| ☒ | Couldn't load notifications. Pull to try again. | NotificationsView.swift:189, play.js:945 | Chrome, but **breaks CLAUDE.md's rule** (pull to refresh); **reword to "Couldn't load notifications."** (John, 2026-12-21), done the same day |
 | ☑ | Couldn't load children. | ProWalkInSheet.swift:127 | Chrome |
 | ☑ | Couldn't load the rounds. | RoundsSheet.swift:232 | Chrome |
 | ☑ | Are you sure you want to ${what}? Your clinic is full (${n}/${c.internal_capacity}). | index.html:821 | Chrome |
