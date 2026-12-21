@@ -35,6 +35,10 @@ read: sections A to D below, plus every "New since" block.
 > *"You're in the Player Pool. Tara picks from here."* in the walkthrough. Mine,
 > invented, one turn after the rule was written. The gate missed it because it
 > only scanned Swift and that string was in a web page. Now it scans everything.
+>
+> **Who signs off.** Since 2026-11-16 John signs off too. John: *"I will sign
+> off on new wording. Every permission alex and tara have, I should have."* A
+> section "awaiting Alex" is cleared by either of them.
 
 ---
 
@@ -1576,3 +1580,31 @@ Decision 0066. Plain chrome, so John's standing default applies.
 | ☐ | Words | Where | When |
 |---|---|---|---|
 | ☑ | Drop In | app and members' site, a child's session card, under the dates to pick | John's approval of 2026-12-13; a session whose program needs no approval (Red Dot, Orange Dot, Recreational Yellow today). "Tara will confirm each date." shows there only while one of the child's dates waits for her (a full day, or asked before the family's opening); "Drop-ins are only when there is space." stays. A date approved when asked sends the parent Tara's own approval words (question 186), nothing new. A program that needs approval (Elite, Junior Elite) keeps "Request Drop-In" and "Tara will confirm each date." |
+
+## Court messages the wording check used to miss (2026-12-21)
+
+On Tara's laptop Courts tab only, already in the courts branch. The check now reads messages it used to skip (this batch), so they appear here for the first time. Plain functional lines, under John's OK to all wording of 2026-12-21; listed to him that day.
+
+| OK | Words | Where |
+|---|---|---|
+| ☐ | A block needs a reason, and its end after its start. | web/courts.js |
+| ☐ | Block removed. | web/courts.js |
+| ☐ | Blocked. | web/courts.js |
+| ☐ | Booked for ${bookFor.name}. | web/courts.js |
+| ☐ | Booking canceled. | web/courts.js |
+| ☐ | Cancel ${btn.dataset.name}'s booking (${btn.dataset.when})? The app tells them it was canceled. | web/courts.js |
+| ☐ | Choose who the court is for. | web/courts.js |
+| ☐ | Closing has to be after opening. | web/courts.js |
+| ☐ | Couldn't find that player's account. | web/courts.js |
+| ☐ | Court booking for members can't be turned on from here yet. | web/courts.js |
+| ☐ | Court rules saved. | web/courts.js |
+| ☐ | On for members. | web/courts.js |
+| ☐ | One of the rules isn't one the server knows. | web/courts.js |
+| ☐ | One of the rules isn't valid. Check the numbers. | web/courts.js |
+| ☐ | Pick a day. | web/courts.js |
+| ☐ | Remove the block on ${unblock.dataset.when}? Members can book that time again. | web/courts.js |
+| ☐ | That block is already removed. | web/courts.js |
+| ☐ | That booking is already canceled. | web/courts.js |
+| ☐ | That court is closed or doesn't exist. | web/courts.js |
+| ☐ | That court is taken then. Pick another court or time. | web/courts.js |
+| ☐ | The end has to be after the start. | web/courts.js |
