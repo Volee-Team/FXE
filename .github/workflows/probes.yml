@@ -28,6 +28,10 @@ jobs:
       # locally is still named (pro_role, 2026-12-11).
       - name: New red rows are named
         run: bash tests/probe-new-failures-selftest.sh
+      # No simulator: a UI test that passed only on retry is named, with its
+      # first assertion line (2026-12-21, audit finding C2).
+      - name: Retried UI tests are named
+        run: bash tests/ui-test-retries-selftest.sh
 
       # Pinned to the SAME version as the laptop (2.115.0), which is the
       # whole point. This job was red for days while local was green, because
