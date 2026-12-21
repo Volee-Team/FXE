@@ -89,6 +89,12 @@ begin
       8, 16000, 18000, 2000, 2500, now() - interval '2 days', now() - interval '1 day', true);
   perform public.admin_publish_junior_session(s) from unnest(array[s_now, s_late, s_week, s_tom]) s;
 
+  -- This probe keeps pending requests apart from approved ones, so its
+  -- program asks Tara for every date (decision 0070); Ava, signed up
+  -- below, is approved for it. Rolled back with the rest.
+  update public.junior_programs set needs_approval = true where id = orange;
+  perform public.admin_preapprove_program(ava, orange);
+
   perform pg_temp.as_user(MARIA);
   select signup_id into sg_ava from public.junior_sign_up(s_now, ava);
   select signup_id into sg_late from public.junior_sign_up(s_late, ava);

@@ -1570,3 +1570,9 @@ Decision 0066. Plain chrome, so John's standing default applies.
 | ☐ | Words | Where | When |
 |---|---|---|---|
 | ☑ | Request Approval (VoiceOver: Request Approval for {Elite}) | app, a child's session or clinic card, under "Ask Tara for approval first." | The Programs card's button and sheet, reused; only while the child never asked for that program |
+
+## Drop In where no approval is needed (2026-12-13), decision 0070
+
+| ☐ | Words | Where | When |
+|---|---|---|---|
+| ☑ | Drop In | app and members' site, a child's session card, under the dates to pick | John's approval of 2026-12-13; a session whose program needs no approval (Red Dot, Orange Dot, Recreational Yellow today). "Tara will confirm each date." shows there only while one of the child's dates waits for her (a full day, or asked before the family's opening); "Drop-ins are only when there is space." stays. A date approved when asked sends the parent Tara's own approval words (question 186), nothing new. A program that needs approval (Elite, Junior Elite) keeps "Request Drop-In" and "Tara will confirm each date." |

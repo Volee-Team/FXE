@@ -127,6 +127,14 @@ async function session(db, over = {}, { dayOff = true } = {}) {
   return s;
 }
 
+// The same on Junior Elite, a program that needs Tara's approval: every
+// drop-in date waits for her (decision 0070). Its ages are blank, so any
+// child sees it.
+async function askingSession(db, over = {}, opts = {}) {
+  const je = await program(db, "Junior Elite");
+  return session(db, { program_id: je.id, ...over }, opts);
+}
+
 async function cleanUp(db) {
   const ss = await db.get("junior_sessions?title=like.Spec*&select=id");
   const ids = ss.map(s => s.id).join(",");
@@ -302,8 +310,8 @@ test.describe("a parent's sessions on the members' site", () => {
     await page.locator("#confirm-yes").click();
     await expect(card(page, s).locator(".notice")).toHaveText("That session is full now.");
     expect(await db.get(`junior_session_signups?session_id=eq.${s.id}&player_id=eq.${kid.id}&select=id`)).toEqual([]);
-    // Drop-ins are still offered.
-    await expect(card(page, s).getByRole("button", { name: "Request Drop-In" })).toBeVisible();
+    // Drop-ins are still offered: Drop In, as Red Dot needs no approval (decision 0070).
+    await expect(card(page, s).getByRole("button", { name: "Drop In" })).toBeVisible();
   });
 
   test("a session not open yet says when it opens, in New York time, and offers no Register", async ({ page, request }) => {
@@ -330,22 +338,89 @@ test.describe("a parent's sessions on the members' site", () => {
     await openChild(page, kid);
     await expect(card(page, s)).toContainText("Drop-in only");
     await expect(card(page, s).getByRole("button", { name: "Register for Session" })).toHaveCount(0);
-    await expect(card(page, s).getByRole("button", { name: "Request Drop-In" })).toBeVisible();
+    await expect(card(page, s).getByRole("button", { name: "Drop In" })).toBeVisible();
   });
 });
 
 test.describe("drop-ins", () => {
-  test("two dates asked for show Requested; Tara approves one, the parent cancels the other", async ({ page, request }) => {
+  // Decision 0070 (Tara, 2026-12-13): "The only players that need approval
+  // is junior elite and elite. Not red dot." Red Dot needs no approval: the
+  // button is Drop In, there is no "Tara will confirm each date.", and a
+  // date with space (cap 93, nobody on it) is Approved at once: nothing to
+  // Tara, and the parent gets her approval words as a record. Words John
+  // approved 2026-12-13.
+  test("Red Dot says Drop In without Tara's confirm line, and an open date is Approved at once", async ({ page, request }) => {
     const db = service(request);
     const kid = await child(db, DANA, "Specava");
     await giveCard(db, DANA);
     const s = await session(db);
+    const d1 = s.first_date;
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    const c = card(page, s);
+    await expect(c).toContainText("Drop-ins are only when there is space.");
+    await expect(c).not.toContainText("Tara will confirm each date.");
+    await expect(c.getByRole("button", { name: "Request Drop-In" })).toHaveCount(0);
+    await c.locator(`[data-dropin-date="${d1}"]`).click();
+    await c.getByRole("button", { name: "Drop In", exact: true }).click();
+    await expect(c.locator(`[data-dropin-row="${d1}"]`)).toContainText("Approved");
+    await expect(c).not.toContainText("Tara will confirm each date.");
+    const rows = await db.get(`junior_dropins?session_id=eq.${s.id}&select=class_date,status,price_cents`);
+    expect(rows).toEqual([{ class_date: d1, status: "approved", price_cents: 2500 }]);
+    expect(await db.get(`notifications?entity_id=eq.${kid.id}&select=type,account_id`))
+      .toEqual([{ type: "dropin_approved", account_id: DANA.account }]);
+  });
+
+  // A full Red Dot day still goes to Tara: Requested, and her confirm line
+  // comes back on that card while it waits (decision 0070).
+  test("a full Red Dot day under Drop In comes back Requested and shows Tara's confirm line", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specava");
+    await giveCard(db, DANA);
+    const other = await child(db, ROB, "Specben");
+    const s = await session(db, { capacity: 1 });
+    await db.insert("junior_session_signups", { session_id: s.id, player_id: other.id, account_id: ROB.account,
+      status: "in", source: "parent", was_member: false, price_cents: 24000 });
+    const d1 = s.first_date;
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    const c = card(page, s);
+    await expect(c).not.toContainText("Tara will confirm each date.");
+    await c.locator(`[data-dropin-date="${d1}"]`).click();
+    await c.getByRole("button", { name: "Drop In", exact: true }).click();
+    await expect(c.locator(`[data-dropin-row="${d1}"]`)).toContainText("Requested");
+    await expect(c.locator("[data-dropin-confirm]")).toHaveText("Tara will confirm each date.");
+    expect(await db.get(`junior_dropins?session_id=eq.${s.id}&player_id=eq.${kid.id}&select=status`))
+      .toEqual([{ status: "requested" }]);
+  });
+
+  test("Junior Elite, which needs approval, keeps Request Drop-In and Tara's confirm line", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specava");
+    const s = await askingSession(db);
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    const c = card(page, s);
+    await expect(c).toContainText("Drop-ins are only when there is space.");
+    await expect(c).toContainText("Tara will confirm each date.");
+    await expect(c.getByRole("button", { name: "Request Drop-In" })).toBeVisible();
+    await expect(c.getByRole("button", { name: "Drop In", exact: true })).toHaveCount(0);
+  });
+
+  test("two dates asked for show Requested; Tara approves one, the parent cancels the other", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specava");
+    await giveCard(db, DANA);
+    // Junior Elite needs Tara's approval: every date waits for her.
+    const s = await askingSession(db);
     const d1 = s.first_date, d3 = addDays(s.first_date, 14), off = addDays(s.first_date, 7);
     await signInPlay(page, DANA);
     await openChild(page, kid);
     const c = card(page, s);
-    // Tara's line (2026-12-01), beside the request.
+    // Tara's line (2026-12-01), beside the request, and that she confirms.
     await expect(c).toContainText("Drop-ins are only when there is space.");
+    await expect(c).toContainText("Tara will confirm each date.");
+    await expect(c.getByRole("button", { name: "Drop In", exact: true })).toHaveCount(0);
     // The day off is not a date to ask for.
     await expect(c.locator(`[data-dropin-date="${off}"]`)).toHaveCount(0);
     await c.locator(`[data-dropin-date="${d1}"]`).click();
@@ -385,7 +460,8 @@ test.describe("Text Tara for Faster Approval (spec 02, John's B1 of 2026-12-11)"
     const db = service(request);
     const kid = await child(db, DANA, "Specava");
     await giveCard(db, DANA);
-    const s = await session(db);
+    // A program that needs approval, so the dates wait for her (decision 0070).
+    const s = await askingSession(db);
     const d1 = s.first_date, d3 = addDays(s.first_date, 14);
     await signInPlay(page, DANA);
     await openChild(page, kid);
@@ -403,14 +479,14 @@ test.describe("Text Tara for Faster Approval (spec 02, John's B1 of 2026-12-11)"
     const short = (iso) => dayWords(iso).replace(",", "");
     const link = c.getByRole("link", { name: "Text Tara for Faster Approval" });
     await expect(link).toHaveAttribute("href", "sms:+17045550199&body=" + encodeURIComponent(
-      `Hi Tara, I asked for Specava to drop in to Red Dot on ${short(d1)} and ${short(d3)} at 4:00 PM.`));
+      `Hi Tara, I asked for Specava to drop in to Junior Elite on ${short(d1)} and ${short(d3)} at 4:00 PM.`));
 
     // Tara approves the first: the text names only the date still asking.
     const asked = await db.get(`junior_dropins?session_id=eq.${s.id}&select=id,class_date&order=class_date`);
     await asTara(request, "admin_decide_dropin", { p_dropin: asked[0].id, p_approve: true });
     await page.reload();
     await expect(link).toHaveAttribute("href", "sms:+17045550199&body=" + encodeURIComponent(
-      `Hi Tara, I asked for Specava to drop in to Red Dot on ${short(d3)} at 4:00 PM.`));
+      `Hi Tara, I asked for Specava to drop in to Junior Elite on ${short(d3)} at 4:00 PM.`));
     // And the second: nothing is asking, so no button.
     await asTara(request, "admin_decide_dropin", { p_dropin: asked[1].id, p_approve: true });
     await page.reload();
@@ -459,7 +535,7 @@ test.describe("Can't Attend", () => {
     const c = card(page, s);
     await expect(c).toContainText("You're In!");
     // A signed-up child does not also drop in (decision 0063 §3).
-    await expect(c.getByRole("button", { name: "Request Drop-In" })).toHaveCount(0);
+    await expect(c.locator("[data-request-dropins]")).toHaveCount(0);
     await c.getByLabel("Date").selectOption(d3);
     await c.getByRole("button", { name: "Can't Attend" }).click();
     await page.locator("#confirm-yes").click();
@@ -469,7 +545,7 @@ test.describe("Can't Attend", () => {
 });
 
 test.describe("no saved card", () => {
-  test("Register for Session and Request Drop-In both send the parent to the card step", async ({ page, request }) => {
+  test("Register for Session and Drop In both send the parent to the card step", async ({ page, request }) => {
     const db = service(request);
     const kid = await child(db, DANA, "Specava");
     const s = await session(db);
@@ -487,7 +563,7 @@ test.describe("no saved card", () => {
     await expect(page.locator("h2.display")).toHaveText("Specava Specfamily");
 
     await card(page, s).locator(`[data-dropin-date="${s.first_date}"]`).click();
-    await card(page, s).getByRole("button", { name: "Request Drop-In" }).click();
+    await card(page, s).getByRole("button", { name: "Drop In" }).click();
     await expect(page.locator("#bar-title")).toHaveText("Add a card");
     expect(await db.get(`junior_session_signups?session_id=eq.${s.id}&select=id`)).toEqual([]);
     expect(await db.get(`junior_dropins?session_id=eq.${s.id}&select=id`)).toEqual([]);

@@ -312,6 +312,36 @@ final class JuniorSessionsTests: XCTestCase {
         XCTAssertEqual(JuniorDropinStatus.canceled.label, "Canceled")
     }
 
+    /// Decision 0070 (Tara, 2026-12-13): only a program that needs her
+    /// approval asks her for every drop-in date. Its session keeps "Request
+    /// Drop-In" and "Tara will confirm each date."; any other says "Drop In",
+    /// and the confirm line shows there only while one of the child's dates
+    /// waits for her (a full day). The space line stays on all. Words John
+    /// approved 2026-12-13. Read as the view reads them: the decoded session
+    /// row and the child's decoded bookings through dropinRows.
+    func testDropinButtonFollowsTheProgramsApproval() throws {
+        let asks = try session(sessionJSON(needsApproval: true))
+        let open = try session(sessionJSON(needsApproval: false))
+        let now = utc("2027-01-05T12:00:00Z")
+        let none = try bookings([])
+        let approvedOnly = try bookings([booking(kind: "dropin", date: "2027-01-11", status: "approved")])
+        let oneWaiting = try bookings([booking(kind: "dropin", date: "2027-01-11", status: "approved"),
+                                       booking(kind: "dropin", date: "2027-01-25", status: "requested")])
+        let siblingWaiting = try bookings([booking(kind: "dropin", child: sibling, date: "2027-01-25", status: "requested")])
+        func line(_ s: JuniorSession, _ b: [JuniorBooking]) -> Bool {
+            JuniorSessionPlan.showsDropinConfirmLine(s, rows: JuniorSessionPlan.dropinRows(s, child: child, bookings: b, now: now))
+        }
+        XCTAssertEqual(JuniorSessionCopy.dropinButton(needsApproval: asks.needsApproval), "Request Drop-In")
+        XCTAssertTrue(line(asks, none), "a program that needs approval always says Tara confirms")
+        XCTAssertEqual(JuniorSessionCopy.dropinButton(needsApproval: open.needsApproval), "Drop In")
+        XCTAssertFalse(line(open, none), "no approval needed, nothing asked: no confirm line")
+        XCTAssertFalse(line(open, approvedOnly), "an approved date waits for nobody")
+        XCTAssertTrue(line(open, oneWaiting), "a date waiting for Tara under Drop In brings the line back")
+        XCTAssertFalse(line(open, siblingWaiting), "another child's waiting date is not this card's")
+        XCTAssertEqual(JuniorSessionCopy.dropinConfirmLine, "Tara will confirm each date.")
+        XCTAssertEqual(JuniorSessionCopy.dropinSpaceLine, "Drop-ins are only when there is space.")
+    }
+
     // MARK: - Can't Attend
 
     func testCantAttendDates() throws {
