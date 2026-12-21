@@ -1216,7 +1216,12 @@ every backtick-quoted repo path named in a Markdown file must exist, added
 detect and the most expensive to obey; and `scripts/check-doc-claims.sh`,
 added 2026-09-13: every probe, test and migration count in the current-state
 docs equals the derived number, every decision is indexed, every Tara question
-carries a status, and the human docs audit is not older than 45 days; since
+carries a status, and the human docs audit is not older than 45 days (the
+date rules here and in `scripts/check-launch-checklist.sh` only warn on a pull
+request or push since 2026-12-21, `DOC_DATES=warn`, audit finding E1; every
+other rule still fails, `tests/doc-dates-selftest.sh` proves both, and the daily
+`doc-dates.yml` job `dates` runs them strict and opens or updates one "Doc dates
+overdue" issue, commenting when it is clear); since
 2026-09-28 also `scripts/check-title-edge.sh`: every `.navigationTitle` has
 `.crispTopEdge()`, or iOS 26 shows scrolled text through the title, and since 2026-09-29 the navy banner, and every `ToolbarItem` `.onNavy()`, decision 0033); `scripts/check-migration-versions.sh`: no two migrations share a version, since Supabase records one by its version string; `scripts/fix-doc-counts.py` rewrites the counts that check flags, run by hand after a merge). The
 `sql-probes` job also runs `scripts/check-doc-inventory.sh`: every table,

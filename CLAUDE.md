@@ -746,7 +746,9 @@ Three of those questions are now machines (2026-09-13), and CI runs them:
 `scripts/check-doc-paths.sh` (every path a doc names exists),
 `scripts/check-doc-claims.sh` (counts, the decisions index, question statuses,
 no question a decision answered still open, and the age of the last human
-audit: warning at 21 days, red at 45), and
+audit: warning at 21 days, red at 45; on a pull request every date rule
+only warns since 2026-12-21, and the daily `doc-dates.yml` fails and keeps
+one "Doc dates overdue" issue), and
 `scripts/check-doc-inventory.sh` (every schema object, probe, job and Swift
 file is named in `docs/architecture.md`). Since 2026-10-12 also
 `scripts/check-doc-status.sh` (no build older than the last two on a line
