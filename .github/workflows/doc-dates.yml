@@ -39,8 +39,12 @@ jobs:
       - name: Collect overdue dates
         run: |
           set +e
-          { DOC_DATES=warn bash scripts/check-launch-checklist.sh
-            DOC_DATES=warn bash scripts/check-doc-claims.sh; } > "$RUNNER_TEMP/checks.txt" 2>&1
+          # In warn mode a failure is some other doc problem, or a checker that
+          # died before it named its dates: then no date line proves nothing.
+          bad=0
+          DOC_DATES=warn bash scripts/check-launch-checklist.sh > "$RUNNER_TEMP/checks.txt" 2>&1 || bad=1
+          DOC_DATES=warn bash scripts/check-doc-claims.sh >> "$RUNNER_TEMP/checks.txt" 2>&1 || bad=1
+          echo "CHECKS_BAD=$bad" >> "$GITHUB_ENV"
           cat "$RUNNER_TEMP/checks.txt"
           grep '^::warning title=Doc date overdue::' "$RUNNER_TEMP/checks.txt" \
             | sed 's/^::warning title=Doc date overdue::/- /' > "$RUNNER_TEMP/overdue.md"
@@ -54,6 +58,8 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           title="Doc dates overdue"
+          # The same overdue rows, whatever today's day count or line number.
+          norm() { grep '^- ' | sed -E 's/[0-9]+ days/N days/g; s/\.md:[0-9]+/.md/g'; }
           n=$(gh issue list --state open --limit 200 --json number,title \
                 --jq "[.[] | select(.title == \"$title\")][0].number // empty")
           # The newest text on the issue: its last comment, else its body.
@@ -69,11 +75,13 @@ jobs:
               echo "Run: $RUN_URL"; } > "$RUNNER_TEMP/body.md"
             if [ -z "$n" ]; then
               gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md"
-            elif [ "$(grep '^- ' <<< "$last")" = "$(cat "$RUNNER_TEMP/overdue.md")" ]; then
+            elif [ "$(norm <<< "$last")" = "$(norm < "$RUNNER_TEMP/overdue.md")" ]; then
               echo "Issue #$n already lists exactly these; not commenting again."
             else
               gh issue comment "$n" --body-file "$RUNNER_TEMP/body.md"
             fi
+          elif [ "$CHECKS_BAD" = 1 ]; then
+            echo "A doc check failed without naming a date; not saying clear. See the strict step."
           elif [ -n "$n" ]; then
             if grep -q '^Clear:' <<< "$last"; then
               echo "Issue #$n already says clear."

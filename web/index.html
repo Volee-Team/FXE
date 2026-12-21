@@ -1847,8 +1847,9 @@ document.addEventListener("click", (e) => {
 });
 $("sessionmessage-cancel").onclick = () => $("sessionmessage").close();
 $("sm-body").addEventListener("input", () => unrecap("sessionmessage"));
-$("sessionmessage-send").onclick = async () => {
+$("sessionmessage-send").onclick = async (e) => {
   const btn = $("sessionmessage-send");
+  if (btn.dataset.recapped === "1" && twoClick(btn, e, "recapped") === "wait") return;
   const body = $("sm-body").value.trim();
   btn.disabled = true;
   try {
@@ -2038,6 +2039,9 @@ document.addEventListener("click", async (e) => {
       try { await settleLedger(); } catch (err) { problem = err; }
     } catch (err) { problem = err; }
     await loadClinics();
+    // Still on screen only if the reload itself failed; the server refuses a
+    // second refund of the same payment.
+    if (b.isConnected) b.disabled = false;
     if (problem) note($("msg"), friendly(problem));
     return;
   }
@@ -3023,8 +3027,9 @@ $("open-messageeveryone").onclick = () => {
 $("messageeveryone-cancel").onclick = () => $("messageeveryone").close();
 $("me-body").addEventListener("input", () => unrecap("messageeveryone"));
 $("me-audience").addEventListener("change", () => unrecap("messageeveryone"));
-$("messageeveryone-send").onclick = async () => {
+$("messageeveryone-send").onclick = async (e) => {
   const btn = $("messageeveryone-send");
+  if (btn.dataset.recapped === "1" && twoClick(btn, e, "recapped") === "wait") return;
   const audience = $("me-audience").value;
   const body = $("me-body").value.trim();
   btn.disabled = true;

@@ -420,10 +420,15 @@ test.describe("a session's roster", () => {
       await openSession(page, s);
       await page.locator("#js-detail").getByRole("button", { name: "Message the group" }).click();
       await page.locator("#sm-body").fill(words);
-      await page.locator("#sessionmessage-send").click();
+      // The second click comes the moment the recap opens, so it sends nothing.
+      await page.locator("#sessionmessage-send").evaluate(async (b) => {
+        b.click();
+        while (b.dataset.recapped !== "1" || b.disabled) await new Promise((r) => setTimeout(r, 5));
+        b.click();
+      });
       await expect(page.locator("#sessionmessage-recap")).toContainText("To the Spec Session group (2 people):");
       expect(await db.get(`notifications?body=eq.${encodeURIComponent(words)}&select=id`)).toEqual([]);
-      await page.locator("#sessionmessage-send").click();
+      await confirmClick(page.locator("#sessionmessage-send"));
       await expect(page.locator("#sessionmessage")).not.toBeVisible();
       const told = await db.get(`notifications?body=eq.${encodeURIComponent(words)}&select=account_id,type`);
       expect(told.map(x => x.account_id).sort()).toEqual([DANA.account, "77777777-7777-7777-7777-777777777777"].sort());
@@ -445,7 +450,8 @@ test.describe("a session's roster", () => {
       await db.patch(`junior_sessions?id=eq.${s.id}`, { status: "canceled", canceled_at: new Date().toISOString() });
       await page.locator("#sm-body").fill(words);
       await page.locator("#sessionmessage-send").click();
-      await page.locator("#sessionmessage-send").click();
+      await expect(page.locator("#sessionmessage-recap")).toBeVisible();
+      await confirmClick(page.locator("#sessionmessage-send"));
       await expect(page.locator("#sessionmessage-msg")).toHaveText("That session isn't published anymore.");
       expect(await db.get(`notifications?body=eq.${encodeURIComponent(words)}&select=id`)).toEqual([]);
     } finally {

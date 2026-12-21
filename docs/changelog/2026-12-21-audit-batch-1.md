@@ -17,3 +17,9 @@ New here:
   one passed: the recap opens above Send and moves it, so the mouse's second
   click missed the button. The message Send was never exposed to a real
   double-click. The guard stays, and the test clicks the button itself twice.
+- **From the fresh review of the batch.** Message everyone and Message the
+  group have the same guard now: a click within 600 ms of the recap opening
+  sends nothing. A Refund button left on screen by a failed reload works
+  again. The daily doc-dates job compares overdue rows without their day
+  counts, so it does not comment every day, and never says "Clear" when a
+  checker failed.

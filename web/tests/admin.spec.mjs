@@ -1100,12 +1100,17 @@ test.describe("Tara's next update (2026-11-06)", () => {
       await to.selectOption({ label: "Members" });
       await expect(dialog.getByRole("button", { name: "Yes, send" })).toHaveCount(0);
       await expect(recap).toBeHidden();
-      await dialog.getByRole("button", { name: "Send" }).click();
+      // A second click the moment the recap opens is not her confirming it.
+      await dialog.locator("#messageeveryone-send").evaluate(async (b) => {
+        b.click();
+        while (b.dataset.recapped !== "1" || b.disabled) await new Promise((r) => setTimeout(r, 5));
+        b.click();
+      });
       await expect(recap).toContainText(new RegExp(`To members \\(\\d+ people\\):\\n\\n${stamp}`));
       const shown = Number((await recap.textContent()).match(/\((\d+) people\)/)[1]);
       // Nothing goes until she has read it back.
       expect(await db.get(`notifications?body=eq.${enc}&select=id`)).toEqual([]);
-      await dialog.getByRole("button", { name: "Yes, send" }).click();
+      await confirmClick(dialog.getByRole("button", { name: "Yes, send" }));
       await expect(dialog).toBeHidden({ timeout: 15_000 });
 
       const rows = await db.get(`notifications?body=eq.${enc}&select=account_id,type,entity_type,entity_id`);
