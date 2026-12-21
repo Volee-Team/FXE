@@ -58,7 +58,59 @@ SWIFT = [
     # until 2026-11-20, when "Show canceled" on Tara's clinic list went
     # through the gate as "unchanged", with three older toggles behind it.
     r'(?:Toggle|Picker)\(\s*"([^"]{2,})"',
+    # A SENTENCE held in a variable, returned, or passed along. Invisible
+    # until 2026-12-21: the structure review (finding P11) counted 34 such
+    # sentences in 20 files, among them "Couldn't load guests." assigned to
+    # guestsLine, "Keep the message under 500 characters." in a ternary, and
+    # "Your profile didn't save. Please try again." assigned to authError.
+    #
+    # The rule: a string literal that starts with a capital letter and ends
+    # with . ! or ?, at least four characters long, right after `return`, `=`,
+    # `?` (a ternary, or `??`), `:` (a ternary's other side, or a labelled
+    # argument), `,` or `(` (a plain argument, as in a confirmationDialog's
+    # title). Interpolations \(...) inside it are
+    # kept as written, one level of parentheses deep.
+    #
+    # What it leaves out, on purpose: identifiers, RPC names, keys, SF Symbol
+    # names and accessibility identifiers (lower case, so never start with a
+    # capital); error codes matched with .contains("name_too_long") (lower
+    # case); NSLog and other log formats (none ends in . ! or ?, and a log
+    # line that did would only add a line to the snapshot); date formats such as "EEEE, MMM d" (no end mark).
+    # A label with no end mark ("Waitlist", "Spot Available") is not a
+    # sentence and is not caught here either: see docs/changelog/2026-12-21-
+    # copy-gate-sees-more.md for that list.
+    r'(?:\breturn|=|\?|:|,|\()\s*"(?=[A-Z][^"\n]{3,}")([A-Z](?:[^"\\\n]|\\\((?:[^"()\n]|\([^"()\n]*\))*\))*[.!?])"',
 ]
+
+# Swift members that hold sentences nobody reads in the app. Each is cut out,
+# braces and all, before the patterns run, so a sentence in it never reaches
+# the snapshot. Name the member, never a string, so a new sentence elsewhere
+# in the same file is still seen.
+NOT_SHOWN = {
+    # `trigger` documents which event sends each notification, for review
+    # beside the copy; nothing displays it. `catalogueSamples` builds sample
+    # notifications for the unit tests ("Courts are wet. We start 15 minutes
+    # late." is a test body, not Tara's).
+    "NotificationCopy.swift": ("trigger", "catalogueSamples"),
+}
+
+def drop_members(text, names):
+    """Remove each `var NAME` / `func NAME` declaration through its closing brace."""
+    for name in names:
+        m = re.search(r'^[ \t]*(?:[\w@]+[ \t]+)*(?:var|func)[ \t]+' + re.escape(name) + r'\b', text, flags=re.M)
+        if not m:
+            continue
+        i = text.index("{", m.end())
+        depth = 0
+        for j in range(i, len(text)):
+            if text[j] == "{":
+                depth += 1
+            elif text[j] == "}":
+                depth -= 1
+                if depth == 0:
+                    text = text[:m.start()] + text[j + 1:]
+                    break
+    return text
 # Web: prose in HTML text nodes, plus strings that are clearly sentences in JS.
 WEB = [
     r'>([A-Z][^<>{}]{11,}?)<',                 # HTML text nodes
@@ -66,6 +118,14 @@ WEB = [
     r"(?:return|=|\()\s*'([A-Z][^']{11,})'",
     r'placeholder="([^"]{4,})"',
     r'aria-label="([^"]{4,})"',
+    # The same sentence rule as Swift's last pattern (2026-12-21), for all
+    # three JS quotes. The JS patterns above want 12 characters, so "Really
+    # refund?" and "Copied." slipped under them, and they never looked after
+    # a ternary's ? or :, after a comma, or inside a `template ${literal}`.
+    # A ${...} inside a template is kept as written.
+    r'(?:\breturn|=|\?|:|,|\(|\|\|)\s*"([A-Z][^"\n]{2,}?[.!?])"',
+    r"(?:\breturn|=|\?|:|,|\(|\|\|)\s*'([A-Z][^'\n]{2,}?[.!?])'",
+    r'(?:\breturn|=|\?|:|,|\(|\|\|)\s*`([A-Z][^`\n]{2,}?[.!?])`',
 ]
 
 # Identifiers, symbol names, CSS, interpolation fragments: not prose.
@@ -100,6 +160,7 @@ def extract():
                 text = open(path, encoding="utf-8", errors="replace").read()
                 # Comments explain code to developers; they are not user copy.
                 text = re.sub(r'^\s*(//|--|\*|/\*).*$', '', text, flags=re.M)
+                text = drop_members(text, NOT_SHOWN.get(f, ()))
                 for p in pats:
                     for m in re.finditer(p, text):
                         s = " ".join(m.group(1).split())

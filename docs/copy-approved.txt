@@ -16,6 +16,7 @@ Add a card on your Profile to register.
 Add a first and last name.
 Add a player
 Add guest
+Add the child's birthday.
 Add the child's first and last name.
 Add to Calendar
 Add your first and last name.
@@ -40,10 +41,14 @@ Approve
 Approve a child
 Approve for
 Approved
+Approved.
 Are you currently a Foxcroft East Racquet & Swim Club member?
 Are you currently a Foxcroft East Racquet &amp; Swim Club member?
+Are you sure you want to ${what}? Your clinic is full (${n}/${c.internal_capacity}).
+Are you sure you want to \(what)? Your clinic is full (\(inCount)/\(capacity)).
 Ask Tara for approval first.
 At least 6 characters.
+Awesome! Your spot is confirmed. See you soon!
 Back
 Birthday
 Board report
@@ -53,10 +58,12 @@ Can't Attend
 Cancel
 Cancel Invite
 Cancel Registration
+Cancel \(clinic.name)?
 Cancel clinic
 Cancel invite
 Cancel my spot
 Cancel session
+Cancel the drop-in on ${classDay(b.dataset.date)}?
 Cancel the invitation to \(entry.displayName)
 Canceled \(at.formatted(Self.canceledFormat))
 Canceled inside ${cutoffHours} hours
@@ -65,7 +72,13 @@ Cards aren't set up yet.
 Change price
 Charge \(due.amountCents.centsAsPrice)
 Charge \(entry.displayName) \(due.amountCents.centsAsPrice)
+Charge everyone who came half for ${name}? No-shows and late cancels still pay in full.
+Charge everyone who came half for \(clinic.name)? No-shows and late cancels still pay in full.
+Charge the full price again for ${name}?
+Charge the full price again for \(clinic.name)?
 Charged
+Charged 1 card.
+Charged \(paid) cards.
 Check the box to continue
 Check the dates, times and prices.
 Check this charge in Stripe.
@@ -77,6 +90,7 @@ Children's privacy
 Choose a new password
 Choose a player
 Choose a program
+Choose a program.
 Click on your child's name to register your player.
 Clinic updates come through the app. Keep notifications on so you don't miss them.
 Clinics
@@ -86,8 +100,13 @@ Completed
 Contact Tara
 Continue
 Cookies and tracking technologies
+Copied ${n} clinics to next week as drafts.
+Copied 1 clinic to next week as a draft.
+Copied 5 clinics to next week as drafts.
+Copied.
 Copy my answers
 Copy to next week
+Couldn't copy. Select the link and copy it.
 Couldn't delete your account.
 Couldn't find that account.
 Couldn't find that child.
@@ -96,17 +115,35 @@ Couldn't find that session.
 Couldn't find this child on your account.
 Couldn't find your account. Sign out and sign in again.
 Couldn't load card payments.
+Couldn't load charges.
+Couldn't load children.
+Couldn't load clinics.
+Couldn't load clinics. Pull to refresh.
+Couldn't load guests.
+Couldn't load notifications. Pull to try again.
+Couldn't load payouts.
+Couldn't load programs.
 Couldn't load saved answers, still on this phone
 Couldn't load the numbers.
 Couldn't load the phone number.
 Couldn't load the programs.
+Couldn't load the roster.
+Couldn't load the roster. Pull to refresh.
+Couldn't load the rounds.
+Couldn't load the waiver.
 Couldn't load this clinic.
 Couldn't load your calendar link.
 Couldn't load your children.
+Couldn't make a reset link.
 Couldn't reach Stripe. Try again.
 Couldn't reach the server. Check your connection.
+Couldn't remove this child.
 Couldn't save your note.
+Couldn't save your signature.
 Couldn't save, still on this phone
+Couldn't save. This clinic lost its program: choose Juniors and its program again.
+Couldn't search right now. Check your connection and try again.
+Couldn't send the request.
 Court
 Court ${court}, side ${i < 3 ? 1 : 2}, spot ${(i % 3) + 1}
 Court \(court)
@@ -134,10 +171,14 @@ Drop-ins are only when there is space.
 Edit
 Edit Child
 Edit details
+Edited ${fmtDate(data)}.
 Email
+Enter a 10-digit phone number.
 Enter a birthday that isn't in the future.
+Enter a first and last name.
 Enter a price above $0.
 Enter a price of $0 or more.
+Everyone else can't open before members.
 Everyone else opens
 Everyone not yet charged pays the new price.
 Everyone registered, waiting or asking to get in is told.
@@ -173,6 +214,8 @@ Gender not set
 Give the link a label.
 Guest
 Has a note
+Hi Tara, I asked for ${child} to drop in to ${program} on ${joined} at ${wallTime(startTime).replace(/\s/g, " ")}.
+Hi Tara, I asked for \(child) to drop in to \(program) on \(joined) at \(JuniorSessionWords.wallTime(startTime)).
 Home
 How we use your information
 I am not planning on playing myself
@@ -190,6 +233,7 @@ Invite a Player
 Invite a player
 Invite player
 Juniors program
+Just a reminder that \(clinic.name) (\(when)) hasn't been paid yet. \(paymentLine) Thanks!
 Just coming back from a back injury - probably a low 3.5
 Keep
 Keep editing
@@ -197,10 +241,13 @@ Keep it
 Keep my account
 Keep my spot
 Keep the clinic
+Keep the message under 500 characters.
+Keep the note under \(walkinNoteLimit) characters.
 Label
 Last name
 Last updated: December 7, 2026
 Late cancel
+Late cancel ${b.dataset.who}?
 Late cancel \(player.name)
 Late cancellation
 Leave Waitlist
@@ -215,6 +262,7 @@ Manage
 Manage payments in Stripe
 Mark all read
 Max children
+Max children must be at least 1.
 Max players must be at least 1.
 Member
 Member drop-in price
@@ -231,6 +279,7 @@ Message Players
 Message Tara
 Message \(player.firstName)
 Message everyone
+Message on any clinic: write one you send often, click Save this message. Next time, pick it from Saved.
 Message player
 Message players
 Message the group
@@ -241,6 +290,7 @@ My Clinics
 My next \(.applicationName) clinic
 New Elite day
 New password
+News from FXE!
 Next Clinic
 Next clinic in \(.applicationName)
 Next deposit
@@ -256,6 +306,7 @@ No clinics currently open for registration
 No clinics scheduled yet.
 No clinics this week or later. Use “New clinic” to add one.
 No clinics this week.
+No clinics today.
 No court
 No deposits yet.
 No description yet
@@ -277,8 +328,10 @@ No sessions yet.
 No templates yet.
 No upcoming clinics.
 Nobody by that name yet. They may need to sign up in the app first.
+Nobody has signed up yet.
 Nobody is in yet.
 Nobody is signed up yet.
+Nobody matches that.
 Non-member drop-in price
 Non-member price
 Non-member session price
@@ -295,11 +348,19 @@ Not signed yet
 Note
 Note (optional)
 Note for Tara (optional)
+Nothing new to copy.
+Nothing scheduled yet.
 Notifications
+On a clinic you have already charged, so a pro can't change who came. You didn't want this line on players' screens; is it OK for your pros?
+On your laptop, This week: click Copy to next week, then Publish each copy you want to keep (Cancel the ones you don't; nobody sees a copy you never published).
 On your laptop, with your real account. Whatever you set up here is real: it is your schedule.
+Once a pro has signed up in the app: Players tab, tick Pro beside their name. They get a Today screen next time they open the app.
+Once your deal is final: on your laptop, Money tab, Board report, type the share in Foxcroft share % (for example 8) and click Save. The report uses it from then on, and only you see it.
 One player
+Only Tara can add a child outside this program's ages.
 Only Tara can change this child's name or birthday now.
 Only Tara can change this child's name or birthday now. Contact Tara.
+Only Tara can change this.
 Only Tara sees this
 Only Tara sees this.
 Only a You're In! player can be a no-show.
@@ -316,8 +377,10 @@ Parent's phone
 Parents see each program's name, ages and description.
 Participant Acknowledgment
 Password
+Password should be at least 6 characters.
 Payment method
 Payments are switched off.
+Pick a From date on or before the To date.
 Pick a birthday in the past.
 Pick something you'll remember. At least 8 characters.
 Player
@@ -346,13 +409,16 @@ Rating
 Rating Guide
 Rating \(bucket.label)
 Rating not set
+Really cancel?
 Really cancel? Everyone is told.
+Really refund?
 Really remove?
 Really?
 Recent deposits
 Refresh
 Refunded
 Register
+Register ${k.first_name} for ${s.program_name}?
 Register for Session
 Registration has closed for this clinic.
 Registration has closed for this session.
@@ -362,12 +428,16 @@ Registration opens \(openMoment.formatted(.dateTime.month(.abbreviated).day()))
 Registration opens \(openMoment.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))
 Remind me
 Remind unpaid (\(model.unpaidCount))
+Reminder sent to ${b.dataset.n}.
+Reminder sent to \(model.unpaidCount).
 Reminder set
 Remove
+Remove ${k.first_name} from your account?
 Remove \(child.firstName) from your account?
 Remove \(entry.displayName)
 Remove \(entry.displayName) from the Waitlist
 Remove child
+Remove everyone from this clinic before changing it between juniors and adults.
 Remove from clinic
 Remove guest
 Reply to Tara
@@ -389,6 +459,7 @@ Save note
 Save password
 Save this message
 Saved
+Saved.
 Saved. It may take a moment to show here.
 Saved. You can sign in with it now, on your phone or here.
 Saving\u2026
@@ -402,11 +473,13 @@ Sections
 Security of data
 Selected. Press and hold to copy.
 Send
+Send a payment reminder to \(model.unpaidCount) unpaid?
 Send reminder
 Send this message?
 Session program
 Sessions
 Set \(entry.displayName)'s price
+Set courts on a clinic, then click Court sheet on it and Print. Is it what you'd hand out?
 Set price
 She will let you know as soon as possible if there is room in this clinic
 Show canceled
@@ -421,6 +494,7 @@ Sign the waiver first.
 Sign up from your child's page in My Children.
 Signs you out, you can finish later if needed
 Someone already handled that one.
+Something went wrong.
 Something went wrong. Please try again.
 Sorry, someone beat you to the punch. Here's the latest!
 Start from a template
@@ -430,6 +504,7 @@ Stripe, Inc. processes card payments. Your card details go to Stripe directly an
 Subscribe in Calendar
 Tara approval required
 Tara declined one of those dates.
+Tara declined this child's drop-in today.
 Tara declined this request.
 Tara didn't approve this request. Contact Tara.
 Tara has your message.
@@ -453,14 +528,19 @@ That clinic is already canceled.
 That clinic is canceled.
 That clinic is full now.
 That clinic is over.
+That clinic isn't in your week anymore.
 That date isn't a class in this session.
+That didn't go through. Check your connection and try again.
 That didn't save. Check your connection and try again.
 That didn't work. Check your connection and try again.
 That didn’t save. Try again.
 That email already has an account. Sign in instead.
 That email or password didn't work.
+That guest is already on this clinic.
 That is your own account.
 That just changed. Here's the latest.
+That just changed. Try again.
+That name is too long.
 That one is already charged.
 That one is already refunded.
 That player has no card on file.
@@ -470,17 +550,24 @@ That program isn't offered now.
 That session is already published.
 That session is canceled.
 That session is full now.
+That session isn't published anymore.
 That's outside this program's ages.
 The Services are intended to be used by U.S. residents. Personal information you provide to us will be maintained and processed on servers located in the United States.
 The Services are used by adults. A parent or guardian may add their child to their own account so the child can take part in FXE junior programs. Children do not have their own accounts and do not use the Services themselves. For a child, we collect only the name and date of birth the parent or guardian gives us, the record of the programs the child is signed up for, and any note the parent or guardian writes for Tara about the child's tennis background. A parent or guardian can edit or remove a child at any time. We do not otherwise knowingly collect personal information from anyone under the age of 18; if we learn that we have, we will delete it upon notice.
 The Services may contain links to websites operated and maintained by third parties, over which we have no control. Privacy policies on such linked websites may be different from our privacy policy. You access such linked websites at your own risk. You should always read the privacy policy of a linked website before disclosing any of your information on such website.
+The Waitlist is empty.
 The app does not use cookies or tracking technologies. The web page your coach uses to manage clinics keeps you signed in with a browser session.
 The class hasn't ended yet.
 The class hasn't started yet.
+The class must end after it starts.
 The clinic hasn't ended yet.
 The fee applies.
 The information collected is used solely for providing the Services: clinic registration, communication from your coach about clinics, charging for clinics you attend under the club's cancellation policy, and keeping your clinic history. We do not share or sell your personal information with external parties for marketing purposes.
+The last class can't be before the first.
+The last class must be on the same weekday as the first.
+The message didn't send. Check your connection and try again.
 The player's note at level entry; only you see it
+The reminder didn't send. Check your connection and try again.
 The waiver for children isn't available yet.
 The waiver isn't available yet.
 The waiver was updated. Read it again and sign.
@@ -512,14 +599,18 @@ To provide and maintain our Services, including to monitor the usage of our Serv
 Too many attempts. Try again in a minute.
 Too many reset emails. Try again later.
 Try again
+Turn off Charge half (rain) before changing the length.
 Turn on notifications
 Type at least two letters of a name.
 Type it again
+Type your email above first.
 Type your first and last name.
 USTA ${ratingLabel(r)}
 USTA \(level.label)
 Undo
+Unfortunately today's \(clinic.name) has been canceled due to \(reason).
 Update
+Use a number from 0 to 25, in steps of 0.1.
 Use the clinic's price
 View Open Clinics
 Waive
@@ -530,6 +621,7 @@ Waiver not available yet
 Waiver not signed
 Waiver signed
 Waiver signed, register here
+Walk-ins are for today's class.
 Walk-ins: payment follow-up needed
 We collect only the information necessary to provide and improve our Services. This includes your name, email address, phone number, your self-reported club membership status, your tennis rating, an optional note to your coach, and the record of the clinics you register for, attend, cancel, or miss. When you sign the waiver, we keep the name you type, your email address, when you signed and the app version you signed with. When you give permission for your card to be charged, we keep a record of that permission and when you gave it. If you leave a note for Tara when you register, it is kept with that registration and only Tara can read it. If you add a payment card, the card is collected and stored by our payment processor, Stripe; we store only the card's brand and last four digits. If you allow notifications, we store the device token that lets us send them. We do not collect your location. If you add a child to your account, we collect the child's first and last name and date of birth, which you give us as their parent or guardian, and the record of the programs you sign them up for. If you ask Tara to approve your child for a program, the note you write about your child's tennis background is kept with that request and only Tara can read it. When you sign the junior waiver for a child, we keep the child's name and date of birth, the name you type, your email address, when you signed and the app version you signed with.
 We have obtained your consent.
@@ -545,6 +637,7 @@ Went through
 What do the ratings mean?
 What happened? Anything odd?
 What is 105?
+What is \(clinic.name)?
 When we believe it is necessary to disclose personal information to investigate, prevent, or take action regarding illegal activities, suspected fraud, potential threats to anyone's physical safety, or as otherwise required by law.
 When's my next clinic in \(.applicationName)
 Write a message first.
@@ -553,6 +646,7 @@ Yes, cancel
 Yes, leave the waitlist
 You can add up to 10 children.
 You can still ask Tara to fit you in.
+You're In!
 You're not registered for any clinics this week
 Your answer
 Your answers as text
@@ -561,7 +655,9 @@ Your card will be charged on the first day of your scheduled clinic(s) you have 
 Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged.
 Your coach may add photos to a clinic's messages, which can show you or other players. Before a photo is stored, the app removes the information phones attach to it, such as where and when it was taken. A photo can be seen only by people on that clinic who can see the message it is attached to, and by FXE's coaches.
 Your full legal name
+Your invitation has expired, but we hope to see you next time!
 Your next FXE Tennis clinic and your status in it.
+Your profile didn't save. Please try again.
 Your tennis rating
 Your texting number
 asking to get in
