@@ -845,6 +845,11 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 **196. You now get a notification on your phone when a parent asks you to approve a child for a program, or asks for a drop-in. What should they say?**
 *Default: "Maria Alvarez asked to approve Quinn for Junior Elite." and "Maria Alvarez asked to drop Quinn into Orange Dot on Mon Jan 11 and Mon Jan 18." (one notification per request, never the parent's note; 20261211000004). Status: open.*
 
+## AQ. Drop-ins without your approval (added 2026-12-13, decision 0070)
+
+**208. You said only Elite and Junior Elite need your approval, so a Red Dot, Orange Dot or Yellow drop-in date with room is now confirmed the moment the parent taps it. Three things we decided for now; OK? (1) A full day still comes to you to approve or decline, as today. (2) If whole-session sign-ups come in after drop-ins were confirmed, the class can go over your cap that day, as when you approve past it today. (3) You can't take back a drop-in confirmed this way; you still decide whether to charge it.**
+*Default: all three as described (20261213000001). Status: open.*
+
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
 **171. Christmas week: registration for the week of Sunday 12-27 would open Thursday 12-24 at 8:00 AM (members) and Friday 12-25 at noon (everyone else). Keep those, or move them?**
