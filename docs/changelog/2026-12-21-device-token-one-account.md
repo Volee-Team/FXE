@@ -60,8 +60,29 @@ stub (`auth.uid()`, `accounts`, `devices`, its RLS policy and the grant
 defaults), the 20260902000003 migration, then this one, then both probes;
 deleted afterwards. The full suite and the push harness run in CI.
 
+## After the sql-auditor review
+
+- The cleanup and the constraint run in one DO block under an ACCESS
+  EXCLUSIVE lock on `devices`, so no registration can slip a second row in
+  between them.
+- New `tests/sql/device_token_dedupe.sh` runs the migration file over
+  planted duplicates in a rolled-back transaction: the newest row per token
+  kept, a tie to the higher account id, a single token untouched. Red with
+  the cleanup's `>` flipped to `<` (2 of 5 expectations missed), green with
+  the real file, on the same throwaway Postgres 14.
+- `push_devices.sql`'s `rob_left_no_rows` tested nothing once Rob stopped
+  registering; Rob now registers and unregisters his own `tok-rob-1`. Red
+  (actual 1) with his unregister removed.
+- Two gaps the audit found that this does not fix are open rows in
+  `docs/backlog.md`: a server-ended session with nobody signing in after
+  still leaves the token, and `register_device` ignores `deleted_at`.
+
 ## Before `supabase db push`
 
-Read only, on hosted: how many rows the cleanup will delete.
+1. Read only, on hosted: how many rows the cleanup will delete.
 
-    select count(*) - count(distinct apns_token) from public.devices;
+       select count(*) - count(distinct apns_token) from public.devices;
+
+2. If not 0, save those rows to a file outside the repo first (the query is
+   in the migration's header). Undo is re-inserting them after dropping the
+   constraint.

@@ -65,7 +65,11 @@ begin
   -- (Rob REGISTERING it would move it to him: a token is one phone and
   -- belongs to whoever registered it last, 20261221000001. That rule is
   -- pinned in device_token_exclusive.sql; this row tests unregister alone.)
+  -- Rob's own phone first, so rob_left_no_rows proves his own unregister
+  -- worked rather than counting an account that never had a row.
+  perform public.register_device('tok-rob-1');
   perform public.unregister_device('tok-maria-1');
+  perform public.unregister_device('tok-rob-1');
   perform set_config('role', 'postgres', true);
   select count(*) into n from public.devices where account_id = MARIA and apns_token = 'tok-maria-1';
   insert into _probe_result values ('unregister_cannot_touch_another_account', '1', n::text);

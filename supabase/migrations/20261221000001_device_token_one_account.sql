@@ -35,7 +35,11 @@
 -- The conflict target must be the token: kept on (account_id, apns_token),
 -- the second caller would get a unique_violation on the new constraint
 -- instead of taking the token. The primary key stays as it is (no rename,
--- nothing that reads it changes).
+-- nothing that reads it changes). One case still raises: two calls at once
+-- from the SAME account with the same new token can get 23505 on
+-- devices_pkey (both pass the arbiter check before either commits). The
+-- row that survives is still the right one, and the app registers again at
+-- its next launch, so the error costs nothing.
 --
 -- Why moving another account's row is safe in a SECURITY DEFINER function.
 -- The caller can only move a token by presenting it, and a token is never
@@ -56,22 +60,40 @@
 -- the newest row is the account that last opened the app on that phone:
 -- the one the rule says owns it. The deleted rows are push addresses that
 -- were delivering to the wrong person; nothing else references devices.
--- Undo: none is needed. One install holds one session, so at most one of a
--- token's accounts is really signed in on that phone; if the kept row is
--- not that one, its next launch registers the token again and takes it.
--- Before `supabase db push`, how many rows this deletes on hosted, read
--- only:  select count(*) - count(distinct apns_token) from public.devices;
+-- If the kept row is not the account really signed in on that phone, that
+-- account's next launch registers the token again and takes it.
+--
+-- Before `supabase db push`, the operator:
+--   1. Counts, read only, how many rows the cleanup will delete:
+--        select count(*) - count(distinct apns_token) from public.devices;
+--   2. If that is not 0, saves those rows to a file OUTSIDE the repo (they
+--      are push tokens: never commit them), e.g. with psql's \copy of:
+--        select d.* from public.devices d join public.devices newer
+--          on newer.apns_token = d.apns_token
+--         and (newer.updated_at, newer.account_id) > (d.updated_at, d.account_id);
+--      Undo is re-inserting those rows after dropping the constraint.
+--
+-- The delete and the constraint run in one DO block under an ACCESS
+-- EXCLUSIVE lock, so no register_device call can insert a second row for a
+-- token between the cleanup and the ALTER. tests/sql/device_token_dedupe.sh
+-- runs this file over planted duplicates.
 --
 -- register_device is the body from 20260902000003 with only the lines
 -- marked "-- one account" changed. Grants re-stated, hard rule 11.
 
-delete from public.devices d
- using public.devices newer
- where newer.apns_token = d.apns_token
-   and (newer.updated_at, newer.account_id) > (d.updated_at, d.account_id);
+do $$
+begin
+  lock table public.devices in access exclusive mode;
 
-alter table public.devices
-  add constraint devices_apns_token_key unique (apns_token);
+  delete from public.devices d
+   using public.devices newer
+   where newer.apns_token = d.apns_token
+     and (newer.updated_at, newer.account_id) > (d.updated_at, d.account_id);
+
+  alter table public.devices
+    add constraint devices_apns_token_key unique (apns_token);
+end
+$$;
 
 create or replace function public.register_device(p_token text, p_platform text default 'ios')
 returns void
