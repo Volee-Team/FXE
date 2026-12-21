@@ -571,6 +571,7 @@ jobs:
       - uses: actions/checkout@v7
       - name: Check user-visible strings against the approved snapshot
         run: bash scripts/check-copy.sh
+      - run: bash tests/extract-copy-selftest.sh
       # Decision 0034: no middle dots in text a person reads. The copy gate
       # cannot see lines built from data, so this greps the code.
       - name: No middle dots

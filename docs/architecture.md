@@ -413,11 +413,15 @@ Four ideas run through the client code:
 
 Copy rule (hard rule 13): every user-visible string is either Tara's verbatim
 or plain chrome checked by Alex. `scripts/extract-copy.py` snapshots every
-string the extractor can see (direct `Text` / `Button` / `Label` literals and
-HTML text nodes) into `docs/copy-approved.txt`; CI fails on one of those that
-is not in the snapshot; `docs/copy-review.md` is where new ones wait. Strings
-in ternaries, `return`s, assignments and JS template literals are invisible to
-it, which is a known gap (`docs/backlog.md`, 2026-09-12), not a guarantee.
+string the extractor can see (direct `Text` / `Button` / `Label` literals,
+HTML text nodes, and since 2026-12-21 any sentence that is returned,
+assigned, passed or in a ternary, JS template literals included) into
+`docs/copy-approved.txt`; CI fails on one of those that is not in the
+snapshot; `docs/copy-review.md` is where new ones wait;
+`tests/extract-copy-selftest.sh` (in the same CI job) pins what the
+extractor must and must not read. Labels with no end mark in a `return`,
+sentences joined with `+`, and short HTML labels are still invisible to it,
+a known gap (`docs/backlog.md`, 2026-09-12), not a guarantee.
 
 ---
 
