@@ -76,7 +76,7 @@ How this file works, so it can be trusted:
   active children, the junior waiver `junior-2026-12` published
   (`scripts/hosted-read.sh`, 2026-12-06). The double-105 rule and the level
   check are both off (`app_settings`, J3).
-- **Tests:** 89 SQL probes plus 34 shell probes, 462 unit tests, 45
+- **Tests:** 89 SQL probes plus 34 shell probes, 452 unit tests, 46
   XCUITests, 154 browser tests, 126 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-06). The UI suite runs on GitHub against `fxe-ci` on every
   PR that touches the app (section F).
