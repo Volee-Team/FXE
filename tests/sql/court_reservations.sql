@@ -624,11 +624,13 @@ begin
 
   -- ------------------------------------- n, Tara's cancel tells the member
   -- John, 2026-11-16, yes to "Your court booking on Thu at 8:00 AM was
-  -- canceled by FXE.", with the date after the weekday (on his sign-off
-  -- list). Ken's b_ken3 is court 1, day 3, 10:00 AM New York. The expected
-  -- sentence is built here from the booking's day and hour, not read back.
+  -- canceled by FXE.", with the date after the weekday, the day spelled out
+  -- as the clinic cancel notices spell it since 2026-12-10 ("Thursday,
+  -- Dec 11"), 2026-12-13. Ken's b_ken3 is court 1, day 3, 10:00 AM New York.
+  -- The expected sentence is built here from the booking's day and hour,
+  -- not read back.
   v := 'Your court booking on '
-       || (array['Sun','Mon','Tue','Wed','Thu','Fri','Sat'])[extract(dow from d0 + 3)::int + 1] || ', '
+       || (array['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'])[extract(dow from d0 + 3)::int + 1] || ', '
        || (array['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'])[extract(month from d0 + 3)::int] || ' '
        || extract(day from d0 + 3)::int::text
        || ' at 10:00 AM was canceled by FXE.';
