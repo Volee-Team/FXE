@@ -28,6 +28,10 @@ jobs:
       # locally is still named (pro_role, 2026-12-11).
       - name: New red rows are named
         run: bash tests/probe-new-failures-selftest.sh
+      # No simulator: a UI test that passed only on retry is named, with its
+      # first assertion line (2026-12-21, audit finding C2).
+      - name: Retried UI tests are named
+        run: bash tests/ui-test-retries-selftest.sh
 
       # Pinned to the SAME version as the laptop (2.115.0), which is the
       # whole point. This job was red for days while local was green, because
@@ -541,8 +545,14 @@ jobs:
       # every Tara question has a status, a question a decision answered is
       # not still open, and the human audit is not overdue (warning at 21
       # days, failure at 45). 2026-09-13; the last two checks 2026-10-12.
+      # On a pull request or push the date rules only warn (DOC_DATES=warn,
+      # 2026-12-21, audit finding E1): a passed date blocked every merge,
+      # urgent fixes included, and was cleared by editing the date. The daily
+      # doc-dates.yml runs them strict and keeps one issue current.
       - name: Counts, index, question statuses, audit age
         run: bash scripts/check-doc-claims.sh
+        env:
+          DOC_DATES: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 'warn' || 'strict' }}
       # A required check must never come from a job a push run skips: GitHub
       # counts a skipped check as passing (2026-12-12, PR 210).
       - name: No required check can be skipped into passing
@@ -553,6 +563,11 @@ jobs:
       # days, and no row is past its due date (2026-10-12).
       - name: Launch checklist is trustworthy
         run: bash scripts/check-launch-checklist.sh
+        env:
+          DOC_DATES: ${{ (github.event_name == 'pull_request' || github.event_name == 'push') && 'warn' || 'strict' }}
+      # Warn mode softens the date rules and nothing else (2026-12-21).
+      - name: Date checks warn, every other doc rule still fails
+        run: bash tests/doc-dates-selftest.sh
       - name: Every client function has a caller or a checklist row
         run: bash scripts/check-rpc-callers.sh
       # Every navigation title sits on a solid edge (crispTopEdge), or iOS 26

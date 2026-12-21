@@ -34,7 +34,10 @@ How this file works, so it can be trusted:
    C13, D1, D4, D6, D14, G2, G7, G8, H8, I2, I3, I9 and section E.
 5. **Machines keep it honest.** In CI: `scripts/check-launch-checklist.sh`
    (an owner and a status word on every row, a date on every DONE, no row
-   past its due date, `docs/for-alex.md` points only at real rows);
+   past its due date, `docs/for-alex.md` points only at real rows; the two
+   date rules only warn on a pull request since 2026-12-21 and fail in the
+   daily `.github/workflows/doc-dates.yml`, which keeps one "Doc dates
+   overdue" issue current);
    `scripts/check-doc-status.sh` (no old build, merged branch or forbidden
    instruction in a live doc); `scripts/check-doc-registry.sh` (every doc is
    registered in `CLAUDE.md` or archived with its banner);

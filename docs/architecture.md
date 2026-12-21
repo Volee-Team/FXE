@@ -1205,7 +1205,11 @@ that finishes it, `web/reset.html`, is the browser suite's "reset page" test.
 `ios-build-and-test` (XcodeGen, Debug and Release builds, unit tests, app-icon
 gate, simulator chosen at run time), `copy-gate` (with `scripts/check-no-dots.sh` since 2026-10-01, decision 0034), `ui-test-record` ("UI tests passed on this pull request" since 2026-12-13, "UI tests passed on this exact code" before, 2026-10-01, passing on the CI jobs' green run or: `scripts/check-ui-test-record.sh` fails unless `docs/ui-test-runs.log` holds a green run of the whole suite for the fingerprint `scripts/app-fingerprint.sh` computes over the app, its tests, `project.yml`, the migrations and the seed; the runs are made on a Mac by `scripts/run-ui-tests.sh`, which holds a lock so two runs never overlap, resets the database, passes the service key, refuses skipped tests and writes the record), `secret-scan` (`scripts/secret-scan.sh`, which fails on a check that cannot run as well as on a match, 2026-10-13), `hosted-smoke` (read-only, printing its own count of hosted targets: every function taken from `scripts/hosted-smoke-functions.txt`, which `scripts/gen-smoke-functions.sh` writes from the schema and `check-doc-inventory.sh` keeps honest; every table, view, RPC and function must refuse a signed-out caller with 401/403, and the four functions the web admin calls from a browser must answer a preflight from the admin site with a 2xx and its origin; `scripts/hosted-smoke.sh`; on a pull request a function created in a migration file the PR adds reads PENDING instead of failing, since hosted is pushed after the merge, and `tests/smoke/pending.sh` proves the rule stays off on `main`, 2026-12-10),
 `calendar-feed` (the calendar-feed harness against the served function), `migration-immutability`, `ios-ui-tests-26` and `ios-ui-tests` (the whole XCUITest suite on iOS 26
-then 27 against the throwaway `fxe-ci` project, reset to the seed first; in
+then 27 against the throwaway `fxe-ci` project, reset to the seed first; the
+job log keeps every assertion line, and since 2026-12-21 each test that failed
+and then passed on xcodebuild's one retry is named as a warning and in the step
+summary by `scripts/ui-test-retries.py`, without changing the verdict, pinned by
+`tests/ui-test-retries-selftest.sh` in `sql-probes`; in
 `ui-tests.yml` since 2026-12-12, pull requests only, with `ui-test-record`, so
 no push run leaves a skipped copy of a required check; the iOS 27 job's
 required check was renamed 2026-12-13 (every required name is in `.github/required-checks.txt`) so a stale
@@ -1218,7 +1222,12 @@ every backtick-quoted repo path named in a Markdown file must exist, added
 detect and the most expensive to obey; and `scripts/check-doc-claims.sh`,
 added 2026-09-13: every probe, test and migration count in the current-state
 docs equals the derived number, every decision is indexed, every Tara question
-carries a status, and the human docs audit is not older than 45 days; since
+carries a status, and the human docs audit is not older than 45 days (the
+date rules here and in `scripts/check-launch-checklist.sh` only warn on a pull
+request or push since 2026-12-21, `DOC_DATES=warn`, audit finding E1; every
+other rule still fails, `tests/doc-dates-selftest.sh` proves both, and the daily
+`doc-dates.yml` job `dates` runs them strict and opens or updates one "Doc dates
+overdue" issue, commenting when it is clear); since
 2026-09-28 also `scripts/check-title-edge.sh`: every `.navigationTitle` has
 `.crispTopEdge()`, or iOS 26 shows scrolled text through the title, and since 2026-09-29 the navy banner, and every `ToolbarItem` `.onNavy()`, decision 0033); `scripts/check-migration-versions.sh`: no two migrations share a version, since Supabase records one by its version string; `scripts/fix-doc-counts.py` rewrites the counts that check flags, run by hand after a merge). The
 `sql-probes` job also runs `scripts/check-doc-inventory.sh`: every table,
