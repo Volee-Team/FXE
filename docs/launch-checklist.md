@@ -72,7 +72,7 @@ How this file works, so it can be trusted:
   (`scripts/hosted-read.sh`, 2026-12-06). The double-105 rule and the level
   check are both off (`app_settings`, J3).
 - **Tests:** 87 SQL probes plus 31 shell probes, 443 unit tests, 45
-  XCUITests, 138 browser tests, 122 migrations (`scripts/check-doc-claims.sh`,
+  XCUITests, 138 browser tests, 123 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-06). The UI suite runs on GitHub against `fxe-ci` on every
   PR that touches the app (section F).
 - **Waiting on others:** Tara: the open questions in
