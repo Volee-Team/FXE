@@ -576,8 +576,8 @@ end; $$;
 -- Tara's cancel tells the member (John, 2026-11-16: yes to "Your court
 -- booking on Thu at 8:00 AM was canceled by FXE."). The date is added after
 -- the weekday, because Tara can cancel a booking more than a week out, where
--- "Thu" alone names two days; that addition is on John's sign-off list
--- (docs/courts/copy-for-john.md). Only the booker hears, only for a booking
+-- "Thu" alone names two days; the day is spelled out as the clinic cancel
+-- notices spell it ("Thursday, Nov 19", docs/courts/copy-for-john.md). Only the booker hears, only for a booking
 -- that has not started (cancelling a past one is a record fix, not news),
 -- and never when she cancels her own. No court number in the body. The row
 -- names entity 'court_booking': apps up to 1.1.2 show the body and open
@@ -602,7 +602,7 @@ begin
   if v_starts > now() and v_account is distinct from auth.uid() then
     perform public.notify_account(v_account, 'court_booking_canceled', 'court_booking', p_booking,
       'Your court booking on '
-      || to_char(v_starts at time zone 'America/New_York', 'Dy, Mon FMDD')
+      || to_char(v_starts at time zone 'America/New_York', 'FMDay, Mon FMDD')
       || ' at '
       || to_char(v_starts at time zone 'America/New_York', 'FMHH12:MI AM')
       || ' was canceled by FXE.');

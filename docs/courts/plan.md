@@ -90,7 +90,11 @@ system working").
 **Functions:**
 
 - `court_day(date)`: every court's free and taken times for a member, with no
-  names.
+  names. A clinic's courts read taken like any other, so a member could guess
+  a clinic's size from how many courts it holds. Accepted (John, 2026-12-13,
+  on "make assumptions for everything": members already see clinic times;
+  the other options were showing only a count of free courts, or hiding the
+  court view around clinics).
 - `courts_available_for_me()`: whether the member side would answer the
   caller (live, or a tester before the switch).
 - `book_court`, `cancel_court_booking` and `my_court_bookings`.
