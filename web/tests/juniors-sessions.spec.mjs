@@ -121,6 +121,14 @@ async function signInAdmin(page) {
   await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page.getByRole("tab", { name: "This week" })).toBeVisible({ timeout: 15_000 });
 }
+// A two-click guard's second click counts only as a click of its own: the
+// page ignores one within 600 ms of the arming click, which is what the
+// second half of a double-click is (audit C1, 2026-12-21). A person reads the
+// new label before confirming; this waits 700 ms, deliberately, the same way.
+async function confirmClick(locator) {
+  await locator.page().waitForTimeout(700);
+  await locator.click();
+}
 async function juniorsTab(page) {
   await page.getByRole("tab", { name: "Juniors" }).click();
   await expect(page.locator("#js-list")).not.toContainText("Loading", { timeout: 15_000 });
@@ -202,12 +210,37 @@ test.describe("Tara's sessions", () => {
     await row.getByRole("button", { name: "Cancel session" }).click();
     await expect(row.getByRole("button", { name: "Really cancel?" })).toBeVisible();
     expect((await db.get(`junior_sessions?id=eq.${made.id}&select=status`))[0].status).toBe("published");
-    await row.getByRole("button", { name: "Really cancel?" }).click();
+    await confirmClick(row.getByRole("button", { name: "Really cancel?" }));
     await expect(row).toBeHidden({ timeout: 15_000 });
     expect((await db.get(`junior_sessions?id=eq.${made.id}&select=status`))[0].status).toBe("canceled");
     await page.locator("#js-show-canceled").check();
     await expect(row).toContainText("Canceled");
     await expect(row.getByRole("button", { name: "Edit" })).toHaveCount(0);
+  });
+
+  // Audit C1, 2026-12-21: a double-click on Cancel session canceled it, and
+  // every family in it with it, because the second click of a double-click
+  // found the button already armed. Now it only arms; a click of its own,
+  // later, still cancels.
+  test("a double-click on Cancel session only asks", async ({ page, request }) => {
+    const db = service(request);
+    const s = await session(db, { title: "Spec Double" });
+    let calls = 0;
+    page.on("request", (r) => { if (r.url().includes("/rest/v1/rpc/admin_cancel_junior_session")) calls++; });
+    await signInAdmin(page);
+    await juniorsTab(page);
+    const row = page.locator(`[data-session-row="${s.id}"]`);
+    await row.getByRole("button", { name: "Cancel session" }).dblclick();
+    await expect(row.getByRole("button", { name: "Really cancel?" })).toBeVisible();
+    // Deliberate: past the 600 ms in which a stray second click is ignored,
+    // so the database below has had time to show a cancel if one was sent.
+    await page.waitForTimeout(700);
+    expect(calls).toBe(0);
+    expect((await db.get(`junior_sessions?id=eq.${s.id}&select=status`))[0].status).toBe("published");
+    await row.getByRole("button", { name: "Really cancel?" }).click();
+    await expect.poll(async () => (await db.get(`junior_sessions?id=eq.${s.id}&select=status`))[0].status,
+      { timeout: 15_000 }).toBe("canceled");
+    expect(calls).toBe(1);
   });
 
   test("takes a day off and puts it back, and a day with a drop-in on it is refused", async ({ page, request }) => {
@@ -472,7 +505,7 @@ test.describe("a session's roster", () => {
     // Remove: asks first, then cancels the sign-up and its unsent fee.
     await row.getByRole("button", { name: "Remove" }).click();
     expect((await db.get(`junior_session_signups?id=eq.${signups[0].id}&select=status`))[0].status).toBe("in");
-    await row.getByRole("button", { name: "Really remove?" }).click();
+    await confirmClick(row.getByRole("button", { name: "Really remove?" }));
     await expect(row).toContainText("Canceled", { timeout: 15_000 });
     await expect(row.getByRole("button", { name: "Remove" })).toHaveCount(0);
     expect((await db.get(`junior_session_signups?id=eq.${signups[0].id}&select=status`))[0].status).toBe("canceled");
@@ -602,7 +635,7 @@ test.describe("Action Needed on This week", () => {
     await remove.click();
     await expect(row2.getByRole("button", { name: "Really remove?" })).toBeVisible();
     expect((await db.get(`junior_walkins?id=eq.${w2.id}&select=removed_at`))[0].removed_at).toBeNull();
-    await row2.getByRole("button", { name: "Really remove?" }).click();
+    await confirmClick(row2.getByRole("button", { name: "Really remove?" }));
     await expect(card).toBeHidden({ timeout: 15_000 });
     expect((await db.get(`junior_walkins?id=eq.${w2.id}&select=removed_at`))[0].removed_at).toEqual(expect.any(String));
   });

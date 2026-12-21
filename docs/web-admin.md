@@ -55,7 +55,12 @@ while payments are on, Remove on a second click) and the drop-ins (Approve,
 Decline, Came or No-show once the class starts, Set price, Charge once it
 ends); and two Action Needed cards on This week, Drop-in requests (Approve,
 Decline) and Junior fees (held, declined, disputed or a refund held or failed,
-with Resolved or Went through / Did not go through and Open). Elite days
+with Resolved or Went through / Did not go through and Open). Every
+"click twice" button (Cancel clinic, Refund, Went through / Did not go
+through, Remove, Remove guest, the Message and Message one player recaps,
+Cancel session, Remove child, Remove walk-in) takes the second click only as a
+click of its own: the second half of a double-click, or any click within 600
+ms of the first, does nothing (`twoClick`, audit C1, 2026-12-21). Elite days
 (`admin_set_clinic_program`) have no laptop screen yet (launch checklist J8). **Message everyone** at the top of the Players tab
 (everyone, members or non-members, read back with how many before it goes;
 `admin_message_everyone`, 20261130000006). `docs/architecture.md` section 8 has the detail.

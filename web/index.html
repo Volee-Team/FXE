@@ -1950,6 +1950,20 @@ document.addEventListener("change", async (e) => {
   } catch (err) { note($("msg"), guestError(err)); sel.disabled = false; }
 });
 
+// Every "click twice" button here (Cancel clinic, Refund, the held-charge
+// answers, Remove, Remove guest, the message recaps) asks this first. A
+// double-click is two clicks about 100 ms apart, so until 2026-12-21 its
+// second click found the button armed and did the thing (audit C1): Cancel
+// clinic told every player, Refund sent money back. "arm" on the first click,
+// and the caller arms the button; "go" on a click of its own; "wait", which
+// does nothing, on the second half of a double-click (event.detail > 1) or
+// any click within 600 ms of arming.
+function twoClick(el, e, flag = "armed") {
+  if (el.dataset[flag] !== "1") { el.dataset[flag + "At"] = String(Date.now()); return "arm"; }
+  if ((e && e.detail > 1) || Date.now() - Number(el.dataset[flag + "At"] || 0) < 600) return "wait";
+  return "go";
+}
+
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const run = async (fn) => {
@@ -2004,17 +2018,29 @@ document.addEventListener("click", async (e) => {
   }
   // Refund and the held-charge answers move money or decide whether someone
   // can be charged again: two clicks, like Remove (review, 2026-10-04).
-  if ((b.dataset.refund || b.dataset.resolve) && b.dataset.armed !== "1") {
-    const label = b.textContent;
-    b.dataset.armed = "1"; b.textContent = b.dataset.refund ? "Really refund?" : "Really?"; b.classList.add("danger");
-    setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = label; b.classList.remove("danger"); } }, 5000);
+  if (b.dataset.refund || b.dataset.resolve) {
+    const step = twoClick(b, e);
+    if (step === "arm") {
+      const label = b.textContent;
+      b.dataset.armed = "1"; b.textContent = b.dataset.refund ? "Really refund?" : "Really?"; b.classList.add("danger");
+      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = label; b.classList.remove("danger"); } }, 5000);
+    }
+    if (step !== "go") return;
+  }
+  // A refund reloads whatever happened, then says any problem, as Charge
+  // does: until 2026-12-21 a refund queued while Stripe could not be reached
+  // skipped the reload and left Paid with a live Refund button (audit C5).
+  if (b.dataset.refund) {
+    b.disabled = true;
+    let problem = null;
+    try {
+      await call("admin_refund_payment", { p_payment: b.dataset.refund });
+      try { await settleLedger(); } catch (err) { problem = err; }
+    } catch (err) { problem = err; }
+    await loadClinics();
+    if (problem) note($("msg"), friendly(problem));
     return;
   }
-  if (b.dataset.refund)   return run(async () => {
-    await call("admin_refund_payment", { p_payment: b.dataset.refund });
-    await settleLedger();
-    await loadMoney();
-  });
   if (b.dataset.resolve)  return run(async () => {
     await call("admin_resolve_held_payment", { p_payment: b.dataset.resolve, p_outcome: b.dataset.outcome });
     await loadMoney();
@@ -2046,7 +2072,8 @@ document.addEventListener("click", async (e) => {
     // box for her own message (Tara, 2026-11-23: "when canceling, allow me to
     // send a message when I cancel"); while she is typing in it, or it holds
     // text, the button stays armed.
-    if (b.dataset.armed !== "1") {
+    const step = twoClick(b, e);
+    if (step === "arm") {
       b.dataset.armed = "1"; b.textContent = "Really cancel? Everyone is told."; b.classList.add("danger");
       const box = document.createElement("input");
       box.type = "text"; box.maxLength = 500; box.className = "cancel-message";
@@ -2061,6 +2088,7 @@ document.addEventListener("click", async (e) => {
       setTimeout(disarm, 5000);
       return;
     }
+    if (step === "wait") return;
     const box = b.nextElementSibling && b.nextElementSibling.classList.contains("cancel-message") ? b.nextElementSibling : null;
     const message = box ? box.value.trim() : "";
     // p_message only when she wrote one: the one-argument call keeps working
@@ -2075,21 +2103,23 @@ document.addEventListener("click", async (e) => {
     // #6 (decision 0022). Two clicks, like Cancel clinic: until 2026-09-28 the
     // laptop could not remove anyone at all. Not on a charged spot: the
     // server refuses it until the fee is refunded (charged_refund_first).
-    if (b.dataset.armed !== "1") {
+    const step = twoClick(b, e);
+    if (step === "arm") {
       b.dataset.armed = "1"; b.textContent = "Really remove?"; b.classList.add("danger");
       setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Remove"; b.classList.remove("danger"); } }, 5000);
-      return;
     }
+    if (step !== "go") return;
     return run(() => call("cancel_registration", { p_registration: b.dataset.remove }));
   }
   if (b.dataset.removeguest) {
     // Two clicks, like a player's Remove. Kept with removed_at, never deleted
     // (hard rule 4).
-    if (b.dataset.armed !== "1") {
+    const step = twoClick(b, e);
+    if (step === "arm") {
       b.dataset.armed = "1"; b.textContent = "Really remove?"; b.classList.add("danger");
       setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Remove"; b.classList.remove("danger"); } }, 5000);
-      return;
     }
+    if (step !== "go") return;
     b.disabled = true;
     try {
       const { error } = await sb.rpc("admin_remove_guest", { p_guest: b.dataset.removeguest });
@@ -2913,9 +2943,13 @@ $("m-audience").addEventListener("change", showOnePlayer);
 // message, and the button becomes "Yes, send"; the second click sends. Any
 // change to the message or to who gets it takes it back to Send. In the
 // dialog, not confirm(): a native dialog is not styleable and blocks tests.
-function recapFirst(dialog, to, body) {
+// The click, when given, goes through twoClick, so the second half of a
+// double-click on Send does not send unread (audit C1, 2026-12-21).
+function recapFirst(dialog, to, body, e) {
   const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
-  if (btn.dataset.recapped === "1") return true;
+  const step = twoClick(btn, e, "recapped");
+  if (step === "go") return true;
+  if (step === "wait") return false;
   box.innerHTML = `<strong>Send this message?</strong>\nTo ${esc(to)}:\n\n${esc(body)}`;
   box.classList.remove("hide");
   btn.dataset.recapped = "1"; btn.textContent = "Yes, send";
@@ -2931,14 +2965,14 @@ $("m-audience").addEventListener("change", () => unrecap("message"));
 $("m-player").addEventListener("change", () => unrecap("message"));
 $("mp-body").addEventListener("input", () => unrecap("messageplayer"));
 
-$("message-send").onclick = async () => {
+$("message-send").onclick = async (e) => {
   const btn = $("message-send");
   const toOne = $("m-audience").value === "player";
   if (toOne && !$("m-player").value) { $("m-player").focus(); return; }
   const body = $("m-body").value.trim();
   if (body) {
     const pick = toOne ? $("m-player") : $("m-audience");
-    if (!recapFirst("message", pick.options[pick.selectedIndex].text, body)) return;
+    if (!recapFirst("message", pick.options[pick.selectedIndex].text, body, e)) return;
   }
   btn.disabled = true;
   try {
@@ -2961,10 +2995,10 @@ $("message-send").onclick = async () => {
 };
 
 // The Players tab's message: a notification only, no clinic.
-$("messageplayer-send").onclick = async () => {
+$("messageplayer-send").onclick = async (e) => {
   const btn = $("messageplayer-send");
   const body = $("mp-body").value.trim();
-  if (body && !recapFirst("messageplayer", $("mp-to").textContent.replace(/^To /, ""), body)) return;
+  if (body && !recapFirst("messageplayer", $("mp-to").textContent.replace(/^To /, ""), body, e)) return;
   btn.disabled = true;
   try {
     if (!body) throw new Error("Write a message first.");
