@@ -35,7 +35,7 @@ the database layer as well. Do not add a count to a body string here.
 
 The catalogue below is what she wrote and what should fire. This table is what
 the database does: the newest definition, across `supabase/migrations/`, of
-every function that calls `notify_account`. There are twenty (re-derived
+every function that calls `notify_account`. There are twenty-one (re-derived
 2026-12-11 from the local database with 20261211000004 applied, `select
 proname from pg_proc where prosrc ~ 'notify_account\s*\('`): `cancel_clinic`,
 `cancel_invitation`, `cancel_registration`, `invite_from_pool`,
@@ -46,7 +46,9 @@ proname from pg_proc where prosrc ~ 'notify_account\s*\('`): `cancel_clinic`,
 `admin_message_everyone` (20261130000006), `admin_decide_dropin`
 (20261203000004), the trigger function `junior_signup_notice`
 (20261210000006), `admin_message_junior_session` (20261211000003), and
-`request_program_approval` and `junior_request_dropins` (20261211000004). `notification_targets.sql`
+`request_program_approval` and `junior_request_dropins` (20261211000004),
+and `admin_cancel_court_booking` (20261211000005, court reservations,
+decision 0058). `notification_targets.sql`
 names nine of them in `the_nine_known_producers_are_found`;
 `cancel_invitation` (20260928500001) is the one it does not name, though its
 enumerating checks cover it.
@@ -80,6 +82,7 @@ her yes before it reaches a real player.
 | `request_program_approval` | `program_request`, entity `player` (the child) | Every admin, only when the parent's tap creates the request: not a second tap, a note added to a waiting request, a request after Tara decided, or her own preapproval; at most 10 notices per parent in 24 hours, program and drop-in requests together, past which the request still saves (`20261211000004`, issue #203) | `{parent first} {parent last} asked to approve {child} for {program}.`; never the parent's note (ours; question 196 offers it to her) | 16 |
 | `junior_request_dropins` | `dropin_request`, entity `player` (the child) | Every admin, once per call that creates at least one new date; a repeat or a date already asked for tells nobody; the same cap of 10 in 24 hours (`20261211000004`, issue #203) | `{parent first} {parent last} asked to drop {child} into {program} on {dates}.`, the new dates only, as `Mon Jan 11`, `Mon Jan 11 and Mon Jan 18`, or `Mon Jan 11, Mon Jan 18 and Mon Jan 25` (ours; question 196 offers it to her) | 17 |
 | `junior_sign_up`, `admin_add_to_session` (trigger `junior_signup_notice`) | `session_signed_up` | The account that booked, about the child | `{child} is in {program}, {Weekday}s at {h:mm AM}, starting {Mon D}.`; no weekday after a program named by one (John approved 2026-12-10, 20261210000006) | 186 |
+| `admin_cancel_court_booking` | `court_booking_canceled` | The member whose court booking Tara cancels, only when it has not started and is not her own. A member's own cancel and a block send nothing (a block cancels nobody). Entity `court_booking`: 1.0.3 and 1.0.4 show the body and open nothing on a tap | John's, 2026-11-16 (decision 0058): `Your court booking on {Dy, Mon D} at {time} was canceled by FXE.` | 16 |
 
 `{day}` and `{time}` in #1 are built in SQL from the clinic's start in New
 York, `to_char(starts_at at time zone 'America/New_York', 'FMDay')` and
@@ -141,6 +144,18 @@ player travelling out of state must still read the court time.
 | 16 | Program Approval Requested | A parent asks Tara to approve a child for a program (`request_program_approval`), the first time only. Wired 2026-12-11 (issue #203). Our default words until she answers question 196. | Every admin account | `{parent} asked to approve {child} for {program}.` |
 | 17 | Drop-in Requested | A parent asks for one or more drop-in dates (`junior_request_dropins`), once per call that creates a new date, naming those dates. Wired 2026-12-11 (issue #203). Our default words until she answers question 196. | Every admin account | `{parent} asked to drop {child} into {program} on {dates}.` |
 
+### Court reservations (decision 0058)
+
+Not Tara's catalogue: John's words. On 2026-11-16 he said yes to `Your court
+booking on Thu at 8:00 AM was canceled by FXE.`; the date after the weekday is
+ours (Tara can cancel a booking more than a week out, where "Thu" alone names
+two days) and is on his sign-off list, `docs/courts/copy-for-john.md`. Pinned
+character for character by `tests/sql/court_reservations.sql` (n2).
+
+| # | Notification | Trigger event | Recipient | Exact copy |
+|---|---|---|---|---|
+| 18 | Court Booking Canceled | Tara cancels a member's court booking (`admin_cancel_court_booking`) before it starts | The booker's account | `Your court booking on {Dy, Mon D} at {time} was canceled by FXE.` e.g. `Your court booking on Thu, Nov 19 at 8:00 AM was canceled by FXE.` |
+
 ### Measured lengths
 
 Rendered with a realistic clinic name ("Ladies Cardio Tennis"). Budget is 140
@@ -165,6 +180,7 @@ before iOS truncates.
 | 15 | 42 | 1 |
 | 16 | 54 | 1 |
 | 17 | 64 (one date), 91 (three) | 1 |
+| 18 | 66 (longest, "Wed, Nov 25" at 10:30 AM) | 1 |
 
 Every one fits except #17 with many dates. #17 grows about 11 characters a
 date: 136 at seven dates, 148 at eight, and a parent may ask for up to 60 at

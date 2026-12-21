@@ -266,9 +266,12 @@ That exercise is what exposed a defect in the probe harness itself: the pass con
     In practice: run it, paste the output, then say what it means. "Tests pass"
     is not evidence. `Executed 23 tests, with 0 failures (0 unexpected)` is.
 
-13. **Never put a word in front of a player that Tara did not write or Alex did
-    not approve.** Copy is either hers, or plain functional chrome, and there is
-    no third category.
+13. **Never put a word in front of a player that Tara did not write or Alex
+    or John did not approve.** Copy is either hers, or plain functional chrome,
+    and there is no third category. John, 2026-11-16: *"I will sign off on new
+    wording. Every permission alex and tara have, I should have."* Either Alex
+    or John signs off; John's list for the courts work is
+    `docs/courts/copy-for-john.md`.
 
     Earned 2026-08-16. Alex: *"text should either come straight from tara or
     made by u and checked by me first"*, after finding cliche AI filler of the
@@ -290,7 +293,7 @@ That exercise is what exposed a defect in the probe harness itself: the pass con
     the change so a human sees the words in review. `docs/archive/copy-audit.md` is the
     2026-08-16 inventory of everything we wrote rather than her (its "34" predates
     her 2026-08-27 answers; §1 and §2's tone are settled), and
-    `docs/copy-review.md` is the live checklist Alex ticks.
+    `docs/copy-review.md` is the live checklist Alex or John ticks.
 
 14. **When a decision is Tara's, ask Tara before building, even at five percent
     doubt.** Anything that encodes how she runs her clinics — a price, a fee, a
@@ -705,6 +708,8 @@ does not name, and on any file in `docs/archive/` without its banner.
 | `docs/questions-for-tara.md` | Every question for Tara, numbered, with the default we would pick and the decision that answered it. **Status** |
 | `docs/decisions/` | One file per decision that would otherwise be re-litigated: what we chose, why, what we rejected, how we would know we were wrong. A record is a dated snapshot; a later one supersedes it with a forward line. The README's table is the decision **status** |
 | `docs/roadmap.md` | What is in v1, v1.1, v2, what is parked, what we are deliberately not doing. **Tara's new asks land here first**, never straight into code. Built rows point at the architecture, scheduled ones at a checklist row |
+| `docs/courts/plan.md` | The court reservations build plan (John, 2026-11-16): the steps (server, members' site, Tara's laptop, the app), the defaults until Tara answers 197 to 207, the data model and how it is tested. A plan, not a status |
+| `docs/courts/copy-for-john.md` | Every new sentence and label the courts branch puts in front of someone (the cancel push, Tara's Courts tab, its confirms and errors), for John to sign off (John, 2026-11-16: *"I will sign off on new wording"*). Rows the copy gate cannot read are marked |
 | `docs/onboarding.md` | How a new person or a new Claude gets set up and works here, and what the repo cannot tell them (2026-10-21, for John's Claude) |
 | `docs/architecture.md` | The system as built: surfaces, the security model, the schema, the RPCs, the tests. Every schema object, probe, job and Swift file is named (`scripts/check-doc-inventory.sh`) |
 | `docs/for-alex.md` | Click-by-click steps for Alex's checklist rows, each section naming its row |
