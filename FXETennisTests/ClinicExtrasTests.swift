@@ -169,4 +169,18 @@ final class ClinicExtrasTests: XCTestCase {
         XCTAssertFalse(Rounds.canEdit(editable: false, roundsLoaded: true, peopleLoaded: true))
         XCTAssertTrue(Rounds.canEdit(editable: true, roundsLoaded: true, peopleLoaded: true))
     }
+
+    /// A guest already on a court stays pickable when the guest list failed
+    /// to load, so the spot never looks open; someone who left does not.
+    func testSomeonePlacedStaysPickableWithoutTheList() {
+        func spot(_ id: UUID, _ first: String, slot: Int, gone: Bool) -> RoundSpot {
+            RoundSpot(roundNumber: 1, courtNumber: 1, side: 1, slot: slot, personId: id,
+                      firstName: first, lastName: "X", isGuest: true, gone: gone)
+        }
+        let ken = RoundPerson(id: UUID(), name: "Ken X", isGuest: false)
+        let guest = UUID()
+        let out = Rounds.pickable(from: [ken], placed: [
+            spot(ken.id, "Ken", slot: 1, gone: false), spot(guest, "Gia", slot: 2, gone: false), spot(UUID(), "Lou", slot: 3, gone: true)])
+        XCTAssertEqual(out, [ken, RoundPerson(id: guest, name: "Gia X", isGuest: true)])
+    }
 }

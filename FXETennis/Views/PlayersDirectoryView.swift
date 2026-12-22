@@ -340,6 +340,8 @@ struct PlayerAdminDetailView: View {
                                 .brandFont(.button)
                                 .foregroundStyle(Brand.navy)
                                 .frame(minHeight: Brand.Layout.minTapTarget)
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity)
                         }
                     }
 
@@ -365,8 +367,9 @@ struct PlayerAdminDetailView: View {
             }
             await loadLevels()
             history = (try? await AdminRepository.playerHistory(player: player.id)) ?? history
-            await loadNote()
         }
+        // On its own, so a slow history read never holds up the note.
+        .task { await loadNote() }
     }
 
     private func loadNote() async {

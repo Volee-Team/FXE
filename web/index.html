@@ -1658,6 +1658,8 @@ async function loadBoardRate() {
   if (!error && data != null) { boardRate = Number(data); $("br-rate").value = boardRate; }
 }
 $("br-rate-save").addEventListener("click", async () => {
+  // A box left blank by a failed read would save 0.
+  if ($("br-rate").value.trim() === "") return note($("br-msg"), "Use a number from 0 to 25, in steps of 0.1.");
   const v = Number($("br-rate").value);
   const { data, error } = await sb.rpc("admin_set_board_share_percent", { p_percent: v });
   if (error) return note($("br-msg"), (error.message || "").includes("percent_out_of_range")
@@ -1997,16 +1999,22 @@ const jrSessions = wireJuniorSessions(sb, { $, esc, friendly, note, money, toCen
   showJuniors: () => { showTab("juniors"); juniors.load(); } });
 // A read never writes over the box while she is in it, or over a save made
 // while it was on its way.
-let taraPhoneSaves = 0;
+let taraPhoneSaves = 0, taraPhoneRead = false;
 async function loadTaraPhone() {
   const saves = taraPhoneSaves;
   const { data, error } = await sb.rpc("tara_text_phone");
+  if (!error) taraPhoneRead = true;
   if (error || saves !== taraPhoneSaves || document.activeElement === $("tara-phone")) return;
   $("tara-phone").value = data || "";
 }
 const loadJuniorsTab = () => { juniors.load(); jrSessions.load(); loadTaraPhone(); };
 $("tara-phone-save").onclick = async () => {
   const btn = $("tara-phone-save");
+  // Blank clears the number. A box blank because the read failed must not.
+  if (!taraPhoneRead && !$("tara-phone").value.trim()) {
+    note($("tara-phone-msg"), "Couldn't load the phone number.");
+    return loadTaraPhone();
+  }
   btn.disabled = true;
   taraPhoneSaves++;
   try {
@@ -2519,7 +2527,9 @@ async function openEdit(id, { elite = false } = {}) {
   $("save-template-row").classList.toggle("hide", !!id);
   $("f-template").value = ""; $("f-save-template").checked = false;
   if (id) {
-    const { data: c } = await sb.from("clinics_admin").select("*").eq("id", id).single();
+    const { data: c, error } = await sb.from("clinics_admin").select("*").eq("id", id).single();
+    if (editingId !== id) return;   // she opened another one while this was on its way
+    if (error) { note($("msg"), friendly(error)); return; }
     editingWas = c;
     $("f-name").value = c.name; $("f-audience").value = c.audience;
     // datetime-local has no zone; it shows Charlotte's clock (decision 0038).
@@ -2531,6 +2541,7 @@ async function openEdit(id, { elite = false } = {}) {
     $("edit-form").reset(); $("f-duration").value = 60; $("f-capacity").value = 8;
   }
   await loadProgramChoices(id ? clinicProgram[id]?.id : null);
+  if (editingId !== (id || null)) return;
   if (elite) {
     $("f-audience").value = "juniors";
     $("f-program").value = juniorPrograms.find(g => g.name === "Elite")?.id || "";

@@ -83,10 +83,10 @@ struct RoundsSheet: View {
     /// The saved rounds were read at least once. Without them every spot
     /// shows Open, and Save would clear whoever is on a court she touches.
     @State private var roundsLoaded = false
-    /// loadPeople's answer; nil before it and after a failed read.
+    /// loadPeople's last good answer; nil before the first.
     @State private var loadedPeople: [RoundPerson]?
 
-    private var pickable: [RoundPerson] { loadedPeople ?? people }
+    private var pickable: [RoundPerson] { Rounds.pickable(from: loadedPeople ?? people, placed: spots) }
     private var canEdit: Bool {
         Rounds.canEdit(editable: editable, roundsLoaded: roundsLoaded,
                        peopleLoaded: loadPeople == nil || loadedPeople != nil)
@@ -227,14 +227,16 @@ struct RoundsSheet: View {
 
     // MARK: - Load and save
 
-    private func load() async {
+    /// `keepingPicks`: after a save that failed part-way, what she picked
+    /// stays on the screen, so Save sends the rest.
+    private func load(keepingPicks: Bool = false) async {
         loading = true
         defer { loading = false }
         do {
             spots = try await RoundsRepository.rounds(clinic: clinicId)
             roundsLoaded = true
             error = nil
-            fillDraft()
+            if !keepingPicks { fillDraft() }
         } catch {
             self.error = "Couldn't load the rounds."
         }
@@ -244,7 +246,7 @@ struct RoundsSheet: View {
             do {
                 loadedPeople = try await loadPeople()
             } catch {
-                loadedPeople = nil
+                // A list read before stays: losing it would close the editor.
                 if self.error == nil { self.error = "Couldn't load the roster." }
             }
         }
@@ -281,7 +283,7 @@ struct RoundsSheet: View {
                 // Reload first: load() clears the error line when the rounds
                 // read back, which used to wipe this one straight away.
                 let message = ClinicExtrasError.message(error)
-                await load()
+                await load(keepingPicks: true)
                 self.error = message
             }
             saving = false

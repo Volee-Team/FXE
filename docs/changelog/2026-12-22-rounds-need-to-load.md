@@ -8,3 +8,15 @@ read; until then it shows "Couldn't load the rounds." and Done. The laptop
 already opened its box only after a good read.
 
 Test: `ClinicExtrasTests.testRoundsThatDidNotLoadCannotBeEdited`.
+
+From the fresh review, same day:
+
+- A Rounds save that failed part-way threw away the picks, and the next Save
+  sent nothing and closed as if it had worked. The picks now stay.
+- A pro whose list failed on a second read lost the editor. The last good list
+  stays.
+- Someone already on a court stays pickable when the roster or the guests
+  failed to load, so the spot never looks open.
+- Laptop: "Your texting number" and the board percentage could be saved blank
+  after a failed read (no number, 0%). Both now refuse. Edit shows why it
+  could not open, and a slow Edit never fills another clinic's form.

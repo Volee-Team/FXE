@@ -105,6 +105,17 @@ enum Rounds {
         editable && roundsLoaded && peopleLoaded
     }
 
+    /// Who a spot can be given to: the list, plus anyone already placed who is
+    /// missing from it. When the roster or the guests failed to load, their
+    /// spots would otherwise look open and be given away.
+    static func pickable(from people: [RoundPerson], placed spots: [RoundSpot]) -> [RoundPerson] {
+        var out = people
+        for s in spots where !s.gone && !out.contains(where: { $0.id == s.personId }) {
+            out.append(RoundPerson(id: s.personId, name: s.displayName, isGuest: s.isGuest))
+        }
+        return out
+    }
+
     static let rounds = 1...3
     static let courts = 1...5
     static let perSide = 3
