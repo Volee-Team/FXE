@@ -110,6 +110,7 @@ Choose a new password
 Choose a player
 Choose a program
 Choose a program.
+Choose both times.
 Choose who the court is for.
 Click on your child's name to register your player.
 Clinic updates come through the app. Keep notifications on so you don't miss them.
@@ -297,6 +298,7 @@ Members can book courts.
 Members get 24-hour early access to all clinics
 Members on this list can book from the TestFlight app before court booking is on for everyone. Added and removed right away.
 Members open
+Members open ${opensAt(list[0].member_opens_at)}. Everyone else opens ${opensAt(list[0].public_opens_at)}.
 Members, 60 min
 Members, 90 min
 Message
@@ -538,6 +540,8 @@ Sign out
 Sign the waiver
 Sign the waiver first.
 Sign up from your child's page in My Children.
+Sign-up times
+Sign-up times differ by clinic.
 Signs you out, you can finish later if needed
 Someone already handled that one.
 Something went wrong.

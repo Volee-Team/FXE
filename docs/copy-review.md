@@ -1608,3 +1608,14 @@ On Tara's laptop Courts tab only, already in the courts branch. The check now re
 | ☐ | That court is closed or doesn't exist. | web/courts.js |
 | ☐ | That court is taken then. Pick another court or time. | web/courts.js |
 | ☐ | The end has to be after the start. | web/courts.js |
+
+## A week's sign-up times on the laptop (2026-12-22)
+
+Tara asked to open Christmas week early. Laptop only; the two field labels are the junior sessions form's own.
+
+| ☐ | Words | Where |
+|---|---|---|
+| ☐ | Sign-up times | the button on a later week's heading, and its box's title |
+| ☐ | Members open {Tue, Dec 22, 1:30 PM}. Everyone else opens {Wed, Dec 23, 8:00 AM}. / Sign-up times differ by clinic. | the line under that heading |
+| ☐ | {Next week}: {9} clinics / Members open / Everyone else opens | the box |
+| ☐ | Choose both times. / Everyone else can't open before members. | the box, when a time is missing or backwards |
