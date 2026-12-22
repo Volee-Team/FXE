@@ -146,6 +146,7 @@ Couldn't load notifications.
 Couldn't load payouts.
 Couldn't load programs.
 Couldn't load saved answers, still on this phone
+Couldn't load the note.
 Couldn't load the numbers.
 Couldn't load the phone number.
 Couldn't load the programs.

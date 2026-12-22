@@ -1619,3 +1619,9 @@ Tara asked to open Christmas week early. Laptop only; the two field labels are t
 | ☐ | Members open {Tue, Dec 22, 1:30 PM}. Everyone else opens {Wed, Dec 23, 8:00 AM}. / Sign-up times differ by clinic. | the line under that heading |
 | ☐ | {Next week}: {9} clinics / Members open / Everyone else opens | the box |
 | ☐ | Choose both times. / Everyone else can't open before members. | the box, when a time is missing or backwards |
+
+## A private note that did not load (2026-12-22)
+
+| ☐ | Words | Where |
+|---|---|---|
+| ☐ | Couldn't load the note. / Try again | Tara's phone, a player's page, where the note box would be. The box used to come up empty, and Save then deleted the note |

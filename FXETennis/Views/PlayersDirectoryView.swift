@@ -182,9 +182,8 @@ struct PlayerAdminDetailView: View {
 
     @State private var isMember: Bool
     @State private var isActive: Bool
-    @State private var note = ""
-    @State private var savedNote = ""
-    @State private var loadedNote = false
+    @State private var note = PrivateNoteDraft()
+    @State private var noteFailed = false
     @State private var busy = false
     @State private var message: String?
     /// Their history at a glance (decision 0027 §1), read each time the page
@@ -300,34 +299,48 @@ struct PlayerAdminDetailView: View {
                         Text("Only you can see this.")
                             .brandFont(.caption)
                             .foregroundStyle(Brand.textSecondary)
-                        TextEditor(text: $note)
-                            .brandFont(.body)
-                            .frame(minHeight: 120)
-                            .padding(Brand.Spacing.xs)
-                            .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.sm))
-                            .overlay(RoundedRectangle(cornerRadius: Brand.Radius.sm).stroke(Brand.border, lineWidth: Brand.Layout.borderWidth))
-                            .accessibilityIdentifier("admin.player.note")
-                            .accessibilityLabel("Private note")
+                        // Never an empty box for a note that did not load:
+                        // saving it empty deletes the note.
+                        if note.isLoaded {
+                            TextEditor(text: $note.text)
+                                .brandFont(.body)
+                                .frame(minHeight: 120)
+                                .padding(Brand.Spacing.xs)
+                                .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.sm))
+                                .overlay(RoundedRectangle(cornerRadius: Brand.Radius.sm).stroke(Brand.border, lineWidth: Brand.Layout.borderWidth))
+                                .accessibilityIdentifier("admin.player.note")
+                                .accessibilityLabel("Private note")
 
-                        Button {
-                            perform {
-                                try await AdminRepository.setPlayerNote(player.id, body: note)
-                                savedNote = note
+                            Button {
+                                perform {
+                                    let body = note.text
+                                    try await AdminRepository.setPlayerNote(player.id, body: body)
+                                    note.didSave(body)
+                                }
+                            } label: {
+                                Text("Save note")
+                                    .brandFont(.button)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(minHeight: Brand.Layout.comfortableTapTarget)
+                                    .foregroundStyle(Brand.textOnNavy)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: Brand.Radius.sm)
+                                            .fill(note.canSave && !busy ? Brand.navy : Brand.disabled)
+                                    )
                             }
-                        } label: {
-                            Text("Save note")
+                            .buttonStyle(.plain)
+                            .disabled(!note.canSave || busy)
+                            .accessibilityIdentifier("admin.player.saveNote")
+                        } else if noteFailed {
+                            Text("Couldn't load the note.")
+                                .brandFont(.subheadline)
+                                .foregroundStyle(Brand.Status.canceled.ink)
+                                .accessibilityIdentifier("admin.player.noteFailed")
+                            Button("Try again") { Task { await loadNote() } }
                                 .brandFont(.button)
-                                .frame(maxWidth: .infinity)
-                                .frame(minHeight: Brand.Layout.comfortableTapTarget)
-                                .foregroundStyle(Brand.textOnNavy)
-                                .background(
-                                    RoundedRectangle(cornerRadius: Brand.Radius.sm)
-                                        .fill(note != savedNote && !busy ? Brand.navy : Brand.disabled)
-                                )
+                                .foregroundStyle(Brand.navy)
+                                .frame(minHeight: Brand.Layout.minTapTarget)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(note == savedNote || busy)
-                        .accessibilityIdentifier("admin.player.saveNote")
                     }
 
                     if let message {
@@ -352,11 +365,14 @@ struct PlayerAdminDetailView: View {
             }
             await loadLevels()
             history = (try? await AdminRepository.playerHistory(player: player.id)) ?? history
-            guard !loadedNote else { return }
-            note = (try? await AdminRepository.playerNote(player.id)) ?? ""
-            savedNote = note
-            loadedNote = true
+            await loadNote()
         }
+    }
+
+    private func loadNote() async {
+        guard !note.isLoaded else { return }
+        do { note.loaded(try await AdminRepository.playerNote(player.id)); noteFailed = false }
+        catch { noteFailed = true }
     }
 
     /// "Phone 704-555-0101" with Text and Call, or "No phone number". Shown
