@@ -2447,7 +2447,12 @@ $("times-save").onclick = async () => {
     }
     $("times").close(); await loadClinics();
     note($("msg"), "Saved.", true);
-  } catch (err) { note($("times-msg"), friendly(err)); }
+  } catch (err) {
+    // Some clinics may already have the new times, so the page reads them
+    // again behind the box; Save sets them all.
+    await loadClinics().catch(() => {});
+    note($("times-msg"), friendly(err));
+  }
   finally { btn.disabled = false; }
 };
 $("price-cancel").onclick = () => $("price").close();
