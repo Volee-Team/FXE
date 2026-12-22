@@ -160,4 +160,13 @@ final class ClinicExtrasTests: XCTestCase {
         XCTAssertEqual(ClinicExtrasError.message(E(description: "offline")),
                        "That didn't go through. Check your connection and try again.")
     }
+
+    /// S5 (audit 2026-12-21): rounds that failed to load showed every spot
+    /// Open, and Save then replaced the court with what was picked.
+    func testRoundsThatDidNotLoadCannotBeEdited() {
+        XCTAssertFalse(Rounds.canEdit(editable: true, roundsLoaded: false, peopleLoaded: true))
+        XCTAssertFalse(Rounds.canEdit(editable: true, roundsLoaded: true, peopleLoaded: false))
+        XCTAssertFalse(Rounds.canEdit(editable: false, roundsLoaded: true, peopleLoaded: true))
+        XCTAssertTrue(Rounds.canEdit(editable: true, roundsLoaded: true, peopleLoaded: true))
+    }
 }

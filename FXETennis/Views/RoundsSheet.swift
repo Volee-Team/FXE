@@ -80,13 +80,17 @@ struct RoundsSheet: View {
     @State private var loading = true
     @State private var saving = false
     @State private var error: String?
+    /// The saved rounds were read at least once. Without them every spot
+    /// shows Open, and Save would clear whoever is on a court she touches.
+    @State private var roundsLoaded = false
     /// loadPeople's answer; nil before it and after a failed read.
     @State private var loadedPeople: [RoundPerson]?
 
     private var pickable: [RoundPerson] { loadedPeople ?? people }
-    /// Editing needs the list to pick from: with loadPeople, only once it
-    /// has answered.
-    private var canEdit: Bool { editable && (loadPeople == nil || loadedPeople != nil) }
+    private var canEdit: Bool {
+        Rounds.canEdit(editable: editable, roundsLoaded: roundsLoaded,
+                       peopleLoaded: loadPeople == nil || loadedPeople != nil)
+    }
 
     var body: some View {
         NavigationStack {
@@ -112,6 +116,8 @@ struct RoundsSheet: View {
                             ProgressView().frame(maxWidth: .infinity)
                         } else if canEdit {
                             ForEach(Array(Rounds.courts), id: \.self) { court in courtEditor(court) }
+                        } else if !roundsLoaded {
+                            EmptyView()   // the error line above says why
                         } else if spots.isEmpty {
                             Text("No rounds yet.")
                                 .brandFont(.body)
@@ -226,6 +232,7 @@ struct RoundsSheet: View {
         defer { loading = false }
         do {
             spots = try await RoundsRepository.rounds(clinic: clinicId)
+            roundsLoaded = true
             error = nil
             fillDraft()
         } catch {

@@ -98,6 +98,13 @@ struct RoundPersonRow: Decodable, Sendable, Equatable {
 /// The rounds' shape and the arithmetic on it, kept out of the views so it
 /// can be tested: up to 3 rounds, courts 1 to 5, two sides of up to 3.
 enum Rounds {
+    /// The sheet edits only on top of what was read: the saved rounds, and
+    /// the list to pick from. A save replaces a whole court, so rounds that
+    /// failed to load would be saved over (audit 2026-12-21, S5).
+    static func canEdit(editable: Bool, roundsLoaded: Bool, peopleLoaded: Bool) -> Bool {
+        editable && roundsLoaded && peopleLoaded
+    }
+
     static let rounds = 1...3
     static let courts = 1...5
     static let perSide = 3
