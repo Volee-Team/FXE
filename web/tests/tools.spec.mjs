@@ -230,3 +230,62 @@ test.describe("player history", () => {
     }
   });
 });
+
+// Tara, 2026-12-22: open Christmas week early. She types the two times once
+// for the week; every adult clinic in it takes them, draft or published.
+test.describe("a week's sign-up times", () => {
+  test("Save sets every adult clinic of that week, leaves the rest, and an edit keeps them", async ({ page, request }) => {
+    const db = service(request);
+    await signIn(page, TARA);
+    await expect(page.locator("#clinics .card").first()).toBeVisible();
+    // Four weeks on, a week of the test's own that the seed never fills.
+    const [week, member, everyone] = await page.evaluate(async () => {
+      const w = await import("/week.js");
+      const start = w.serviceWeekStart(new Date(Date.now() + 28 * 86_400_000));
+      const d = w.nyInputValue(start.toISOString()).slice(0, 10).split("-").map(Number);
+      // Tuesday 1:30 PM and Wednesday 8:00 AM of the week before.
+      return [start.getTime(), w.nyInstant(d[0], d[1], d[2] - 5, 13, 30).getTime(), w.nyInstant(d[0], d[1], d[2] - 4, 8, 0).getTime()];
+    });
+    const at = (name, days, extra = {}) => db.insert("clinics", { ...clinicAt(name, week + days * DAY + 10 * HOUR), ...extra });
+    const made = [];
+    try {
+      made.push(await at("Times Draft", 1, { status: "draft" }));
+      made.push(await at("Times Published", 3));
+      made.push(await at("Times Canceled", 2, { status: "canceled" }));
+      made.push(await at("Times Week After", 8));
+      const read = async (c) => (await db.get(`clinics?id=eq.${c.id}&select=member_opens_at,public_opens_at`))[0];
+      const opens = async (c) => { const r = await read(c); return [Date.parse(r.member_opens_at), Date.parse(r.public_opens_at)]; };
+      const before = await Promise.all(made.map(opens));
+      await page.reload();
+      await expect(page.locator(`[data-times-line="${week}"]`)).toHaveText("Sign-up times differ by clinic.");
+      await page.locator(`button[data-times="${week}"]`).click();
+      await expect(page.locator("#times-week")).toContainText("2 clinics");
+      const [m, p] = await page.evaluate(async ([a, b]) => {
+        const w = await import("/week.js");
+        return [w.nyInputValue(new Date(a).toISOString()), w.nyInputValue(new Date(b).toISOString())];
+      }, [member, everyone]);
+      // Backwards is refused and nothing is saved.
+      await page.locator("#ti-member").fill(p); await page.locator("#ti-public").fill(m);
+      await page.locator("#times-save").click();
+      await expect(page.locator("#times-msg")).toContainText("Everyone else can't open before members.");
+      expect(await opens(made[0])).toEqual(before[0]);
+      await page.locator("#ti-member").fill(m); await page.locator("#ti-public").fill(p);
+      await page.locator("#times-save").click();
+      await expect(page.locator("#msg")).toHaveText("Saved.", { timeout: 15_000 });
+      expect(await opens(made[0])).toEqual([member, everyone]);
+      expect(await opens(made[1])).toEqual([member, everyone]);
+      expect(await opens(made[2])).toEqual(before[2]);
+      expect(await opens(made[3])).toEqual(before[3]);
+      await expect(page.locator(`[data-times-line="${week}"]`)).toContainText("1:30 PM");
+      await expect(page.locator(`[data-times-line="${week}"]`)).toContainText("8:00 AM");
+      // Edit and Save the draft: the times she set stay.
+      await page.locator(`button[data-edit="${made[0].id}"]`).click();
+      await page.locator("#f-capacity").fill("9");
+      await page.locator("#edit-save").click();
+      await expect(page.locator("#edit")).toBeHidden({ timeout: 15_000 });
+      expect(await opens(made[0])).toEqual([member, everyone]);
+    } finally {
+      for (const c of made) await db.del(`clinics?id=eq.${c.id}`);
+    }
+  });
+});
