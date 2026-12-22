@@ -75,7 +75,12 @@ test.describe("copy to next week", () => {
     const weekStart = await page.evaluate(async () => (await import("/week.js")).serviceWeekStart().getTime());
     const source = await db.insert("clinics", clinicAt("Browser Copy Clinic", weekStart + 2 * DAY + 10 * HOUR));
     // Every draft made after the source (the database's clock, not this one's).
-    const drafts = () => db.get(`clinics?status=eq.draft&created_at=gte.${encodeURIComponent(source.created_at)}&select=id,name,starts_at`);
+    const drafts = () => db.get(`clinics?status=eq.draft&created_at=gte.${encodeURIComponent(source.created_at)}&select=id,name,starts_at,member_opens_at,public_opens_at`);
+    // Next week already has times Tara set, whatever the seed put in it: only
+    // the page's question about that week is answered here.
+    const set = { member_opens_at: iso(weekStart + 40 * HOUR), public_opens_at: iso(weekStart + 60 * HOUR) };
+    await page.route(/clinics_admin\?select=id%2Cstatus%2Cmember_opens_at/, route => route.fulfill({
+      json: [{ id: "00000000-0000-0000-0000-000000000000", status: "published", ...set }] }));
     try {
       await page.getByRole("button", { name: "Copy to next week" }).click();
       const msg = page.locator("#msg");
@@ -91,6 +96,9 @@ test.describe("copy to next week", () => {
       const days = (new Date(copy[0].starts_at) - new Date(source.starts_at)) / DAY;
       expect(days).toBeGreaterThan(6.9);
       expect(days).toBeLessThan(7.1);
+      // The copy opens when the rest of its week does.
+      expect([copy[0].member_opens_at, copy[0].public_opens_at].map(Date.parse))
+        .toEqual([set.member_opens_at, set.public_opens_at].map(Date.parse));
       // On the tab as a draft: it offers Publish, and the source does not. The
       // tab starts today (2026-11-07), so the source is on it only until its day
       // has passed (a Tuesday source is gone by Wednesday).
@@ -284,6 +292,29 @@ test.describe("a week's sign-up times", () => {
       await page.locator("#edit-save").click();
       await expect(page.locator("#edit")).toBeHidden({ timeout: 15_000 });
       expect(await opens(made[0])).toEqual([member, everyone]);
+      // A clinic moved into the week takes its times (2026-12-22: it got the
+      // normal ones, and members were locked out), and so does a new one.
+      const startsAt = (days) => page.evaluate(async (ms) =>
+        (await import("/week.js")).nyInputValue(new Date(ms).toISOString()), week + days * DAY + 11 * HOUR);
+      await page.locator(`button[data-edit="${made[3].id}"]`).click();
+      await expect(page.locator("#f-name")).toHaveValue(made[3].name);
+      await page.locator("#f-starts").fill(await startsAt(4));
+      await page.locator("#edit-save").click();
+      await expect(page.locator("#edit")).toBeHidden({ timeout: 15_000 });
+      expect(await opens(made[3])).toEqual([member, everyone]);
+      const added = async (days) => {
+        const name = `Times Added ${days} ${Date.now()}`;
+        await page.locator("#new-clinic").click();
+        await page.locator("#f-name").fill(name);
+        await page.locator("#f-starts").fill(await startsAt(days));
+        await page.locator("#edit-save").click();
+        await expect(page.locator("#edit")).toBeHidden({ timeout: 15_000 });
+        made.push((await db.get(`clinics?name=eq.${encodeURIComponent(name)}&select=id`))[0]);
+        return opens(made.at(-1));
+      };
+      expect(await added(5)).toEqual([member, everyone]);
+      // One added to a week she never set keeps the normal times.
+      expect(await added(15)).not.toEqual([member, everyone]);
     } finally {
       for (const c of made) await db.del(`clinics?id=eq.${c.id}`);
     }
