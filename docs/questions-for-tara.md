@@ -848,7 +848,7 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
 **171. Christmas week: registration for the week of Sunday 12-27 would open Thursday 12-24 at 8:00 AM (members) and Friday 12-25 at noon (everyone else). Keep those, or move them?**
-*Default: keep them; you can change any clinic's open times on the clinic form. Status: open.*
+*Tara, 2026-12-22, by text: members at 1:30 PM that day, everyone else 8:00 AM on 12-23, "a one-time thing just because Christmas is coming". Set with Sign-up times on her laptop (docs/changelog/2026-12-22-week-sign-up-times.md). Status: answered 2026-12-22.*
 
 **172. Your pros on a clinic's roster show as owing a fee after it. Do pros ever pay for a clinic?**
 *Default: no, pros never pay; we would then take them off the list of fees to charge (today the app still lists a pro on a roster as owing, backlog). Status: open, first asked 2026-10-21.*

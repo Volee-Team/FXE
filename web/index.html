@@ -601,6 +601,22 @@ table.signups th { font-weight: 600; color: #6E6552; }
   </div>
 </dialog>
 
+<!-- A week's sign-up times (Tara, 2026-12-22: open Christmas week early). -->
+<dialog id="times">
+  <h3 style="margin-top:0">Sign-up times</h3>
+  <p class="muted" style="margin-top:0" id="times-week"></p>
+  <div class="grid">
+    <div><label for="ti-member">Members open</label><input id="ti-member" type="datetime-local"></div>
+    <div><label for="ti-public">Everyone else opens</label><input id="ti-public" type="datetime-local"></div>
+  </div>
+  <div id="times-msg"></div>
+  <div class="row" style="margin-top:14px">
+    <span class="grow"></span>
+    <button type="button" id="times-cancel">Cancel</button>
+    <button type="button" class="primary" id="times-save">Save</button>
+  </div>
+</dialog>
+
 <dialog id="guest">
   <h3 style="margin-top:0">Add a guest</h3>
   <p class="muted" style="margin-top:0">For someone who isn't in the app. They get no messages and the app never charges them.</p>
@@ -922,6 +938,27 @@ const renderRounds = () => {
 };
 // Consecutive clinics (the list is in time order) folded under their service
 // week, so a published season reads in weeks the way the phone shows it.
+// A week's sign-up times (Tara, 2026-12-22, for Christmas week). The database
+// fills them in by the Thursday/Friday rule; Sign-up times on a week's heading
+// changes them on every adult clinic of that week at once. Juniors clinics
+// follow their own openings, and a canceled clinic is left alone.
+const adultClinicsOf = (weekMs) => Object.values(clinicIndex).filter(c =>
+  c.status !== "canceled" && c.audience !== "juniors"
+  && serviceWeekStart(new Date(c.starts_at)).getTime() === weekMs);
+const opensAt = (iso) => new Intl.DateTimeFormat("en-US", {
+  timeZone: "America/New_York", weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit",
+}).format(new Date(iso));
+const sameTimes = (list) => new Set(list.map(c =>
+  `${Date.parse(c.member_opens_at)} ${Date.parse(c.public_opens_at)}`)).size === 1;
+function weekHead(start, thisWeek) {
+  const label = weekLabel(start, thisWeek), list = adultClinicsOf(start.getTime());
+  if (!list.length) return `<h2 class="week-head">${label}</h2>`;
+  return `<div class="row"><h2 class="week-head grow">${label}</h2>
+    <button class="small" data-times="${start.getTime()}" data-label="${label}">Sign-up times</button></div>
+    <p class="muted" data-times-line="${start.getTime()}">${sameTimes(list)
+      ? `Members open ${opensAt(list[0].member_opens_at)}. Everyone else opens ${opensAt(list[0].public_opens_at)}.`
+      : "Sign-up times differ by clinic."}</p>`;
+}
 const byWeek = (clinics) => {
   const groups = [];
   for (const c of clinics) {
@@ -1052,6 +1089,7 @@ let juniorPrograms = [];
 // Whether the dialog opened as New clinic: Save as template follows it, not
 // whether a first Save has already created the clinic.
 let openedAsNew = false;
+let editingWas = null;   // the clinic as Edit opened it; null for a new one
 let messagingClinic = null;
 let walkupClinic = null;
 let invitingClinic = null;
@@ -1793,7 +1831,7 @@ async function loadClinics() {
 
   $("clinics").innerHTML = (hiddenCount && !showCanceled
     ? `<p class="muted">${hiddenCount} canceled ${hiddenCount === 1 ? "clinic" : "clinics"} hidden.</p>` : "")
-    + (visible.length ? byWeek(visible).map(g => (g.start.getTime() === weekStart.getTime() ? "" : `<h2 class="week-head">${weekLabel(g.start, weekStart)}</h2>`) + g.items.map(renderCard).join("")).join("")
+    + (visible.length ? byWeek(visible).map(g => (g.start.getTime() === weekStart.getTime() ? "" : weekHead(g.start, weekStart)) + g.items.map(renderCard).join("")).join("")
       : `<div class="card muted">No clinics this week or later. Use “New clinic” to add one.</div>`)
     + (showEarlier ? `<h2>Earlier</h2>` + (visibleEarlier.length ? visibleEarlier.map(renderCard).join("")
       : `<p class="muted">No earlier clinics.</p>`) : "");
@@ -2293,7 +2331,7 @@ async function showNoteEdited(playerId) {
 // with Juniors and the Elite program already chosen.
 async function openEdit(id, { elite = false } = {}) {
   editingId = id || null;
-  openedAsNew = !id;
+  openedAsNew = !id; editingWas = null;
   note($("edit-msg"), "");
   $("edit-title").textContent = id ? "Edit clinic" : elite ? "New Elite day" : "New clinic";
   // Templates only make sense when CREATING: prefilling over an existing
@@ -2303,6 +2341,7 @@ async function openEdit(id, { elite = false } = {}) {
   $("f-template").value = ""; $("f-save-template").checked = false;
   if (id) {
     const { data: c } = await sb.from("clinics_admin").select("*").eq("id", id).single();
+    editingWas = c;
     $("f-name").value = c.name; $("f-audience").value = c.audience;
     // datetime-local has no zone; it shows Charlotte's clock (decision 0038).
     $("f-starts").value = nyInputValue(c.starts_at);
@@ -2380,6 +2419,37 @@ $("message-cancel").onclick = () => $("message").close();
 $("walkup-cancel").onclick = () => $("walkup").close();
 $("inviteany-cancel").onclick = () => $("inviteany").close();
 $("guest-cancel").onclick = () => $("guest").close();
+let timesWeek = null;
+$("clinics").addEventListener("click", (e) => {
+  const b = e.target.closest("button[data-times]"); if (!b) return;
+  timesWeek = Number(b.dataset.times);
+  const list = adultClinicsOf(timesWeek), first = list[0];
+  $("times-week").textContent = `${b.dataset.label}: ${list.length} ${list.length === 1 ? "clinic" : "clinics"}`;
+  $("ti-member").value = nyInputValue(first.member_opens_at);
+  $("ti-public").value = nyInputValue(first.public_opens_at);
+  note($("times-msg"), "");
+  $("times").showModal();
+});
+$("times-cancel").onclick = () => $("times").close();
+$("times-save").onclick = async () => {
+  // Charlotte's clock, like every time on this page (decision 0038).
+  const member = nyFromInput($("ti-member").value), everyone = nyFromInput($("ti-public").value);
+  if (!member || !everyone) { note($("times-msg"), "Choose both times."); return; }
+  if (everyone < member) { note($("times-msg"), "Everyone else can't open before members."); return; }
+  const btn = $("times-save"); btn.disabled = true;
+  try {
+    // One clinic at a time through the same function as Edit. A second Save
+    // after a failure sets them all again, to the same times.
+    for (const c of adultClinicsOf(timesWeek)) {
+      const { error } = await sb.rpc("admin_upsert_clinic", {
+        p_id: c.id, p_member_opens_at: member.toISOString(), p_public_opens_at: everyone.toISOString() });
+      if (error) throw error;
+    }
+    $("times").close(); await loadClinics();
+    note($("msg"), "Saved.", true);
+  } catch (err) { note($("times-msg"), friendly(err)); }
+  finally { btn.disabled = false; }
+};
 $("price-cancel").onclick = () => $("price").close();
 $("regprice-cancel").onclick = () => $("regprice").close();
 const saveRegPrice = async (cents) => {
@@ -2842,6 +2912,13 @@ $("edit-save").onclick = async () => {
       p_internal_capacity: Number($("f-capacity").value),
       p_description: $("f-desc").value,
     };
+    // A new start time makes the server work the sign-up times out again, so
+    // an edit inside the same week sends back the ones Tara set for it.
+    const weekOf = (iso) => serviceWeekStart(new Date(iso)).getTime();
+    if (editingWas && weekOf(editingWas.starts_at) === weekOf(params.p_starts_at)) {
+      params.p_member_opens_at = editingWas.member_opens_at;
+      params.p_public_opens_at = editingWas.public_opens_at;
+    }
     const creating = openedAsNew;
     const juniors = params.p_audience === "juniors";
     const program = $("f-program").value || null;
