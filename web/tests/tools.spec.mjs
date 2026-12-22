@@ -313,8 +313,14 @@ test.describe("a week's sign-up times", () => {
         return opens(made.at(-1));
       };
       expect(await added(5)).toEqual([member, everyone]);
-      // One added to a week she never set keeps the normal times.
-      expect(await added(15)).not.toEqual([member, everyone]);
+      // One added to a week she never set (three weeks on, past the seed's
+      // last clinic) opens Thursday 8:00 AM and Friday noon.
+      const normal = await page.evaluate(async (ms) => {
+        const w = await import("/week.js");
+        const d = w.nyInputValue(new Date(ms).toISOString()).slice(0, 10).split("-").map(Number);
+        return [w.nyInstant(d[0], d[1], d[2] + 18, 8, 0).getTime(), w.nyInstant(d[0], d[1], d[2] + 19, 12, 0).getTime()];
+      }, week);
+      expect(await added(22)).toEqual(normal);
     } finally {
       for (const c of made) await db.del(`clinics?id=eq.${c.id}`);
     }
