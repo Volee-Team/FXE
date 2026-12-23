@@ -25,10 +25,15 @@ final class AdminModelTests: XCTestCase {
     }
 
     /// Counts calls, so the first load can answer unlike the second.
-    private actor Calls { private var n = 0; func next() -> Int { n += 1; return n } }
+    private actor Calls {
+        private var n = 0
+        func next() -> Int { n += 1; return n }
+        /// The first load's read is out, so the next call is the second's.
+        func first() async { while n == 0 { try? await Task.sleep(for: .milliseconds(5)) } }
+    }
 
     private func wait(_ what: String, _ done: () -> Bool) async {
-        for _ in 0..<200 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
+        for _ in 0..<1000 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
         XCTAssertTrue(done(), what)
     }
 
@@ -145,8 +150,7 @@ final class AdminModelTests: XCTestCase {
         reads.clinics = { if await calls.next() == 1 { await gate.pass(); return [old] }; return [new] }
         let model = AdminClinicsModel(reads: reads)
         let first = Task { await model.load(now: now) }
-        await wait("the first load is out") { model.clinics.isEmpty }
-        try? await Task.sleep(for: .milliseconds(50))
+        await calls.first()
         await model.load(now: now)
         XCTAssertEqual(model.clinics.map(\.id), [new.id])
         await gate.open()
@@ -161,7 +165,7 @@ final class AdminModelTests: XCTestCase {
         reads.clinics = { if await calls.next() == 1 { await gate.pass(); return [c] }; throw Down() }
         let model = AdminClinicsModel(reads: reads)
         let first = Task { await model.load(now: now) }
-        try? await Task.sleep(for: .milliseconds(50))
+        await calls.first()
         await model.load(now: now)
         XCTAssertEqual(model.loadLine, "Couldn't load clinics.")
         await gate.open()
@@ -222,7 +226,7 @@ final class AdminModelTests: XCTestCase {
         reads.roster = { _ in if await calls.next() == 1 { await gate.pass(); return [old] }; return [new] }
         let model = AdminClinicModel(clinic: c, reads: reads)
         let first = Task { await model.load() }
-        try? await Task.sleep(for: .milliseconds(50))
+        await calls.first()
         await model.load()
         await gate.open()
         await first.value
@@ -235,7 +239,7 @@ final class AdminModelTests: XCTestCase {
         reads.roster = { _ in if await calls.next() == 1 { await gate.pass(); return [ken] }; throw Down() }
         let model = AdminClinicModel(clinic: c, reads: reads)
         let first = Task { await model.load() }
-        try? await Task.sleep(for: .milliseconds(50))
+        await calls.first()
         await model.load()
         XCTAssertFalse(model.loaded)
         XCTAssertEqual(model.loadLine, "Couldn't load the roster.")
@@ -296,6 +300,7 @@ final class AdminModelTests: XCTestCase {
         let model = AdminClinicModel(clinic: c, reads: reads)
         let first = Task { await model.load() }
         await wait("the first roster is drawn") { model.loaded }
+        await calls.first()
         await model.load()
         await gate.open()
         await first.value
@@ -346,7 +351,7 @@ final class AdminModelTests: XCTestCase {
         reads.roster = { _ in if await rosters.next() == 1 { await gate.pass(); return [before] }; throw Down() }
         let model = AdminClinicModel(clinic: c, reads: reads)
         let first = Task { await model.load() }
-        try? await Task.sleep(for: .milliseconds(50))
+        await rosters.first()
         await model.perform(before.id) {}
         await gate.open()
         await first.value
@@ -592,7 +597,7 @@ final class AdminModelTests: XCTestCase {
         reads.week = { if await calls.next() == 1 { await late.pass(); return [row] }; throw Down() }
         let model = ProTodayModel(reads: reads)
         let first = Task { await model.load(now: now) }
-        try? await Task.sleep(for: .milliseconds(50))
+        await calls.first()
         await model.load(now: now)
         XCTAssertEqual(model.loadLine, "Couldn't load clinics.")
         await late.open()
