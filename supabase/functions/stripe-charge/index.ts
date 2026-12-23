@@ -75,7 +75,7 @@ async function handle(req: Request): Promise<Response> {
 async function sendBatch(results: Record<string, string>): Promise<boolean> {
   const { data: rows, error } = await admin
     .from("payments")
-    .select("id, kind, amount_cents, currency, account_id, registration_id, refunds_payment_id, created_at, first_attempted_at")
+    .select("id, kind, amount_cents, currency, account_id, registration_id, junior_signup_id, junior_dropin_id, refunds_payment_id, created_at, first_attempted_at")
     .eq("status", "pending")
     .order("created_at")
     .limit(BATCH);
@@ -106,7 +106,7 @@ async function sendBatch(results: Record<string, string>): Promise<boolean> {
     // A charge for a clinic canceled after it was queued is never sent.
     // cancel_clinic cancels the pending rows itself (20261013000001); this
     // covers a row claimed in the instant between (audit 2026-10-12).
-    if (row.kind !== "refund") {
+    if (row.kind !== "refund" && row.registration_id) {
       const { data: reg } = await admin.from("registrations")
         .select("clinic_id, clinics(status)").eq("id", row.registration_id).maybeSingle();
       const clinicStatus = (reg as { clinics?: { status?: string } } | null)?.clinics?.status;
@@ -119,6 +119,17 @@ async function sendBatch(results: Record<string, string>): Promise<boolean> {
     }
 
     try {
+      // The same for a child's sign-up or drop-in canceled since, by itself or
+      // with its session. One tried before may have been taken, so it is not
+      // sent again: Tara looks it up and says whether it went through.
+      const gone = row.kind === "refund" ? null : await juniorBookingCanceled(row);
+      if (gone) {
+        await admin.from("payments").update(row.first_attempted_at
+          ? { failure_reason: "retry_window_passed" }
+          : { status: "canceled", failure_reason: gone }).eq("id", row.id).eq("status", "processing");
+        results[row.id] = row.first_attempted_at ? "held" : "canceled";
+        continue;
+      }
       if (row.kind === "refund") {
         const { data: orig } = await admin.from("payments")
           .select("stripe_payment_intent_id, livemode").eq("id", row.refunds_payment_id).single();
@@ -180,7 +191,8 @@ async function sendBatch(results: Record<string, string>): Promise<boolean> {
           off_session: true,
           confirm: true,
           description: `FXE Tennis ${row.kind.replace("_", " ")}`,
-          metadata: { fxe_payment_id: row.id, fxe_registration_id: row.registration_id, kind: row.kind },
+          // A junior fee has no registration, and null would be sent as "".
+          metadata: { fxe_payment_id: row.id, ...(row.registration_id && { fxe_registration_id: row.registration_id }), kind: row.kind },
         }, { idempotencyKey: `fxe-pay-${row.id}` });
         // Stripe's own flag (20260927200001): test-mode money never counts.
         // If the webhook got here first it has already stored the same id.
@@ -216,6 +228,20 @@ async function sendBatch(results: Record<string, string>): Promise<boolean> {
     }
   }
   return rows.length === BATCH && rows.every((r) => results[r.id] && results[r.id] !== "pending");
+}
+
+// Why a junior fee is no longer owed, in the ledger's words, or null while it
+// is. The booking's own status, not the session's: canceling a session leaves
+// an approved drop-in already played approved, and it still owes. A read that
+// fails throws, so the fee waits instead of being sent unchecked.
+async function juniorBookingCanceled(row: { junior_signup_id: string | null; junior_dropin_id: string | null }): Promise<string | null> {
+  const id = row.junior_signup_id ?? row.junior_dropin_id;
+  if (!id) return null;
+  const { data, error } = await admin.from(row.junior_signup_id ? "junior_session_signups" : "junior_dropins")
+    .select("status").eq("id", id).single();
+  if (error) throw new Error(`booking_not_read: ${error.message}`);
+  if (data.status !== "canceled") return null;
+  return row.junior_signup_id ? "signup_canceled" : "dropin_canceled";
 }
 
 // Stripe's answer onto a fee that is still waiting for one. Only from

@@ -162,6 +162,50 @@ Deno.test({ name: "a reply that is lost after the webhook landed leaves the fee 
   eq([row(1).status, taken.size], ["succeeded", 1]);
 } });
 
+// ------------------------------------------------------------- junior fees
+
+const junior = (n: number, more: Any = {}) => fee(n, { kind: "session_fee", registration_id: null, junior_signup_id: `sign${n}`, ...more });
+const dropin = (n: number, more: Any = {}) => fee(n, { kind: "dropin_fee", registration_id: null, junior_dropin_id: `drop${n}`, ...more });
+const bookings = (signups: Any = {}, dropins: Any = {}) => {
+  const rows = (o: Any) => Object.entries(o).map(([id, status]) => ({ id, status }));
+  b.db.junior_session_signups = rows(signups); b.db.junior_dropins = rows(dropins);
+};
+
+Deno.test({ name: "a junior fee is charged like any other, and names no registration", ...quiet, fn: async () => {
+  reset([junior(1, { amount_cents: 18000 }), dropin(2, { amount_cents: 2500 }), fee(3)]); bookings({ sign1: "in" }, { drop2: "approved" });
+  stripe("succeeded");
+  const answer = b.outside, sent: Any[] = [];
+  b.outside = async (req, url) => {
+    if (req.method === "POST") sent.push(Object.fromEntries(new URLSearchParams(await req.clone().text())));
+    return await answer(req, url);
+  };
+  await tap(); await tap();
+  eq([1, 2, 3].map((n) => row(n).status), ["succeeded", "succeeded", "succeeded"]);
+  eq(sent.map((s) => [s.amount, s["metadata[kind]"], s["metadata[fxe_payment_id]"], s["metadata[fxe_registration_id]"] ?? "none"]), [
+    ["18000", "session_fee", uuid(1), "none"], ["2500", "dropin_fee", uuid(2), "none"], ["1800", "clinic_fee", uuid(3), "reg3"]]);
+} });
+
+Deno.test({ name: "a junior fee whose booking was canceled is never sent; one tried before is held for Tara", ...quiet, fn: async () => {
+  const tried = { first_attempted_at: ago(10) };
+  reset([junior(1), junior(2, tried), dropin(3), dropin(4, tried), junior(5, tried), dropin(6)]);
+  bookings({ sign1: "canceled", sign2: "canceled", sign5: "in" }, { drop3: "canceled", drop4: "canceled", drop6: "approved" });
+  stripe("succeeded");
+  const out = await tap();
+  eq([1, 2, 3, 4, 5, 6].map((n) => out.body.processed[uuid(n)]), ["canceled", "held", "canceled", "held", "succeeded", "succeeded"]);
+  eq([1, 2, 3, 4].map((n) => [row(n).status, row(n).failure_reason]), [["canceled", "signup_canceled"],
+    ["processing", "retry_window_passed"], ["canceled", "dropin_canceled"], ["processing", "retry_window_passed"]]);
+  await tap();
+  eq(taken.size, 2, "only the two still owed");
+} });
+
+Deno.test({ name: "a booking that cannot be read: the junior fee waits, unsent", ...quiet, fn: async () => {
+  reset([junior(1)]); bookings({ sign1: "in" }); stripe("succeeded"); b.broken = "junior_session_signups";
+  await tap(); b.broken = undefined;
+  eq([row(1).status, taken.size], ["pending", 0]);
+  await tap();
+  eq([row(1).status, taken.size], ["succeeded", 1]);
+} });
+
 Deno.test({ name: "only an admin, as the database sees it", ...quiet, fn: async () => {
   reset([fee(1)], {}, { deleted_at: ago(5) }); stripe("succeeded"); b.isAdmin = false;
   const out = await tap();
