@@ -379,9 +379,13 @@ test.describe("payments switch", () => {
     // A fee button reads "Charge $18". Charge half (rain) (decision 0053) is
     // a price change, not a charge, and is on every card either way.
     await expect(page.getByRole("button", { name: /^Charge \$/ })).toHaveCount(0);
-    // Came waits for a clinic's start (faults-forms.spec.mjs), and the seed's
-    // are all still to come.
-    await expect(page.getByRole("button", { name: "Came" })).toHaveCount(0);
+    // Came waits for a clinic's start (faults-forms.spec.mjs), switch or no
+    // switch (decision 0012). The seed's Today Drill starts 00:30 New York on
+    // the day of the reset with two players in it; Thursday's is to come.
+    const came = (name) => page.locator("#clinics .card", { hasText: name }).getByRole("button", { name: "Came" });
+    await expect(came("Today Drill")).toHaveCount(2);
+    await expect(page.locator("#clinics .card", { hasText: "Thursday Morning Cardio" })).toBeVisible();
+    await expect(came("Thursday Morning Cardio")).toHaveCount(0);
     await page.getByRole("tab", { name: "Money" }).click();
     await expect(page.locator("#ledger")).toContainText("Card payments");
     await expect(page.getByRole("button", { name: "Refund" })).toHaveCount(0);
