@@ -90,6 +90,10 @@ export function wireJuniorSessions(sb, d) {
     return `Parent: ${esc(parent)}${phone}`;
   };
   const feeWords = (r) => FEE[r.fee_state] + (r.fee_state === "failed" && r.failure_code ? `: ${esc(declineLabel(r.failure_code))}` : "");
+  // Set price, while nothing is live or paid. A refunded fee is chargeable
+  // again once its price really changes; until then the server keeps it
+  // Refunded and no Charge shows (20261223000001).
+  const priceable = (r) => CHARGEABLE.has(r.fee_state) || r.fee_state === "refunded";
   // Paid money goes back from the row it was charged on: the Money tab lists
   // adults' payments only. A paid child is refunded first, then removed.
   const isPaid = (r) => r.fee_state === "paid" && !!r.payment_id;
@@ -159,7 +163,7 @@ export function wireJuniorSessions(sb, d) {
         <span class="grow">${childName(r)}${isIn ? "" : ` <span class="chip canc">Canceled</span>`}<br>
           <span class="muted">${parentLine(r)}</span><br>
           <span class="muted">${money(r.price_cents)}, ${priceWhy}. ${feeWords(r)}.${(r.cant_attend || []).length ? ` Can't attend: ${esc(r.cant_attend.map(x => dateWords(x, false)).join(", "))}.` : ""}${(r.no_shows || []).length ? ` No-show: ${esc(r.no_shows.map(x => dateWords(x, false)).join(", "))}.` : ""}</span></span>
-        ${isIn && CHARGEABLE.has(r.fee_state)
+        ${isIn && priceable(r)
           ? `<button class="small" data-jsprice="${esc(r.signup_id)}" data-kind="signup" data-cents="${r.price_cents}" data-who="${esc(r.child_first_name + " " + r.child_last_name)}">Set price</button>` : ""}
         ${owes ? `<button class="small charge" data-jscharge="${esc(r.signup_id)}" data-cents="${r.price_cents}">Charge ${money(r.price_cents)}</button>` : ""}
         ${refundButton(r)}
@@ -179,9 +183,10 @@ export function wireJuniorSessions(sb, d) {
           <span class="muted">${DROPIN[r.status]}. ${money(r.price_cents)}${r.price_set_by_admin ? ", set by you" : ""}${approved || r.payment_id ? `. ${feeWords(r)}` : ""}${r.no_show ? ". No-show" : ""}.</span></span>
         ${r.status === "requested" ? `<button class="small primary" data-dropapprove="${esc(r.dropin_id)}">Approve</button><button class="small" data-dropdecline="${esc(r.dropin_id)}">Decline</button>` : ""}
         ${approved && started ? `<button class="small${r.no_show ? " danger" : ""}" data-dropnoshow="${esc(r.dropin_id)}" data-now="${r.no_show}">${r.no_show ? "No-show" : "Came"}</button>` : ""}
-        ${(r.status === "requested" || approved) && chargeable ? `<button class="small" data-jsprice="${esc(r.dropin_id)}" data-kind="dropin" data-cents="${r.price_cents}" data-who="${esc(r.child_first_name + " " + r.child_last_name)}">Set price</button>` : ""}
+        ${(r.status === "requested" || approved) && priceable(r) ? `<button class="small" data-jsprice="${esc(r.dropin_id)}" data-kind="dropin" data-cents="${r.price_cents}" data-who="${esc(r.child_first_name + " " + r.child_last_name)}">Set price</button>` : ""}
         ${owes ? `<button class="small charge" data-dropcharge="${esc(r.dropin_id)}" data-cents="${r.price_cents}">Charge ${money(r.price_cents)}</button>` : ""}
         ${refundButton(r)}
+        ${approved && !isPaid(r) ? `<button class="small" data-dropremove="${esc(r.dropin_id)}">Remove</button>` : ""}
       </div>`;
     }).join("") || `<p class="muted">No drop-ins yet.</p>`;
 
@@ -331,7 +336,7 @@ export function wireJuniorSessions(sb, d) {
 
   // --------------------------------------------------------- every button
   const MINE = ["jsopen", "jsclose", "jsedit", "jspublish", "jscancel", "jsskip", "jsunskip", "jsadd", "jsremove",
-                "jsprice", "jscharge", "jsrefund", "dropapprove", "dropdecline", "dropnoshow", "dropcharge", "walkinopen", "walkinlink", "walkinremove"];
+                "jsprice", "jscharge", "jsrefund", "dropapprove", "dropdecline", "dropnoshow", "dropcharge", "dropremove", "walkinopen", "walkinlink", "walkinremove"];
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
     const ds = b.dataset;
@@ -371,9 +376,11 @@ export function wireJuniorSessions(sb, d) {
     }
     // Remove, Refund and Cancel session take a second click, as they do on
     // This week and Money.
-    if (ds.jsremove || ds.jscancel || ds.walkinremove || ds.jsrefund) {
+    if (ds.jsremove || ds.jscancel || ds.walkinremove || ds.jsrefund || ds.dropremove) {
       const first = ds.armed !== "1";
-      if (!askTwice(b, e, ds.jscancel ? "Really cancel?" : ds.jsrefund ? "Really refund?" : "Really remove?")) {
+      // A draft was never shown to a parent, so canceling one tells nobody.
+      const told = sessions.find(s => s.id === ds.jscancel)?.status === "published";
+      if (!askTwice(b, e, ds.jscancel ? (told ? "Really cancel? Everyone is told." : "Really cancel?") : ds.jsrefund ? "Really refund?" : "Really remove?")) {
         if (first && ds.jscancel) sayPaid(ds.jscancel);
         return;
       }
@@ -410,6 +417,7 @@ export function wireJuniorSessions(sb, d) {
       else if (ds.jsremove) r = await sb.rpc("admin_cancel_signup", { p_signup: ds.jsremove });
       else if (ds.dropapprove || ds.dropdecline)
         r = await sb.rpc("admin_decide_dropin", { p_dropin: ds.dropapprove || ds.dropdecline, p_approve: !!ds.dropapprove });
+      else if (ds.dropremove) r = await sb.rpc("admin_cancel_dropin", { p_dropin: ds.dropremove });
       else if (ds.walkinlink) r = await sb.rpc("admin_link_walkin", { p_walkin: ds.walkinlink, p_child: ds.child });
       else if (ds.walkinremove) r = await sb.rpc("admin_remove_walkin", { p_walkin: ds.walkinremove });
       else if (ds.dropnoshow) r = await sb.rpc("admin_set_dropin_no_show", { p_dropin: ds.dropnoshow, p_no_show: ds.now !== "true" });
@@ -444,7 +452,7 @@ export function wireJuniorSessions(sb, d) {
 
   // --------------------------------------------------------- Action Needed
   // Drop-in requests waiting for her, and junior fees to follow up (held,
-  // declined, disputed, a refund held or failed). Read leniently, like the
+  // declined, disputed, a refund held or failed, paid on a canceled session). Read leniently, like the
   // other Action Needed cards: an error shows nothing rather than a blank week.
   async function readAction() {
     const [drops, fees, walkins] = await Promise.all([
@@ -483,14 +491,16 @@ export function wireJuniorSessions(sb, d) {
       refund_held: `${who}<br><span class="muted">${what}: Check this refund in Stripe.</span>`,
       refund_failed: `${who}'s refund didn't go through<br><span class="muted">${what}</span>`,
       disputed: `${who} disputed a charge<br><span class="muted">${what}</span>`,
-    }[f.state];
+      paid_canceled: `${who}<br><span class="muted">${what}: Paid, session canceled</span>`,
+    }[f.state] || `${who}<br><span class="muted">${what}</span>`;   // a state this page doesn't know yet
     const buttons = {
       failed: `<button class="small" data-resolvedecline="${esc(f.payment_id)}">Resolved</button>`,
       held: `<button class="small" data-resolve="${esc(f.payment_id)}" data-outcome="succeeded">Went through</button><button class="small" data-resolve="${esc(f.payment_id)}" data-outcome="canceled">Did not go through</button>`,
       refund_held: `<button class="small" data-resolve="${esc(f.payment_id)}" data-outcome="succeeded">Went through</button><button class="small" data-resolve="${esc(f.payment_id)}" data-outcome="canceled">Did not go through</button>`,
       refund_failed: stripe,
       disputed: stripe,
-    }[f.state];
+      paid_canceled: refundButton({ fee_state: "paid", payment_id: f.payment_id }),
+    }[f.state] || "";
     return `<div class="row" data-junior-fee="${esc(f.payment_id)}">
       <span class="grow">${line}</span>
       <span class="name">${money(f.amount_cents)}</span>
