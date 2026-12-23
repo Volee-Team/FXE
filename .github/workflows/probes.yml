@@ -265,6 +265,12 @@ jobs:
       - name: Run the reset-link harness
         run: bash tests/reset/run.sh
 
+      # Tara's review page (review-submit) has no login, only a link. It is
+      # served by the same functions, so it is checked here and not in a job
+      # of its own.
+      - name: Run the review-page harness
+        run: bash tests/review/run.sh
+
       - name: Logs on failure
         if: failure()
         run: |
