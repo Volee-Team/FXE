@@ -60,7 +60,7 @@ words appear, the first one being where the new rule caught them.
 | ☑ | Type your email above first. | Session.swift:573, index.html:3030 | Chrome |
 | ☒ | Your profile didn't save. Please try again. | Session.swift:525, Session.swift:532 | Chrome; "Please try again" is the filler CLAUDE.md's table rewrites; **reword to "Your profile didn't save."** (John, 2026-12-21), done the same day |
 | ☑ | Just a reminder that \(clinic.name) (\(when)) hasn't been paid yet. \(paymentLine) Thanks! | AdminRepository.swift:603 | **Ours, not hers, with tone** ("Just a reminder", "Thanks!"). Her sentence is in `docs/notifications.md` #8. Behind `zelle_allowed`, off |
-| ☑ | You're In! | AdminRepository.swift:244, NotificationCopy.swift:282, NotificationCopy.swift:284, Brand.swift:194, index.html:756, play.js:35 | Chrome |
+| ☑ | You're In! | AdminRepository.swift:244, Brand.swift:194, index.html:756, play.js:35 | Chrome |
 | ☑ | Enter a first and last name. | ClinicExtrasRepository.swift:297, AdminClinicDetailView.swift:1285 | Chrome |
 | ☑ | That clinic isn't in your week anymore. | ClinicExtrasRepository.swift:304 | Chrome |
 | ☑ | That didn't go through. Check your connection and try again. | ClinicExtrasRepository.swift:307, ClinicFull.swift:51, ProToday.swift:203, AdminClinicsView.swift:103, AdminClinicsView.swift:116, AdminClinicsView.swift:131, AdminClinicsView.swift:149, AdminClinicsView.swift:163 | Chrome |
@@ -68,10 +68,10 @@ words appear, the first one being where the new rule caught them.
 | ☑ | That name is too long. | ClinicExtrasRepository.swift:298, ProJuniors.swift:185 | Chrome |
 | ☑ | Are you sure you want to \(what)? Your clinic is full (\(inCount)/\(capacity)). | ClinicFull.swift:38 | Chrome |
 | ☑ | Hi Tara, I asked for \(child) to drop in to \(program) on \(joined) at \(JuniorSessionWords.wallTime(startTime)). | JuniorSessions.swift:517 | **Ours, speaks as the parent** (a prefilled text to Tara) |
-| ☑ | Awesome! Your spot is confirmed. See you soon! | NotificationCopy.swift:315 | **Tara's** notification draft, verbatim (`docs/notifications.md` #3). Note: says "confirmed" |
-| ☑ | News from FXE! | NotificationCopy.swift:339 | **Tara's** draft (#9), not wired |
-| ☑ | Unfortunately today's \(clinic.name) has been canceled due to \(reason). | NotificationCopy.swift:331 | **Tara's** draft (#7) |
-| ☑ | Your invitation has expired, but we hope to see you next time! | NotificationCopy.swift:318 | **Tara's** draft (#4), not wired |
+| ☑ | Awesome! Your spot is confirmed. See you soon! | removed from the app 2026-12-23 | **Tara's** notification draft, verbatim (`docs/notifications.md` #3). Note: says "confirmed" |
+| ☑ | News from FXE! | removed from the app 2026-12-23 | **Tara's** draft (#9), not wired |
+| ☑ | Unfortunately today's \(clinic.name) has been canceled due to \(reason). | removed from the app 2026-12-23 | **Tara's** draft (#7) |
+| ☑ | Your invitation has expired, but we hope to see you next time! | removed from the app 2026-12-23 | **Tara's** draft (#4), not wired |
 | ☑ | Keep the note under \(walkinNoteLimit) characters. | ProJuniors.swift:184 | Chrome |
 | ☑ | Only Tara can add a child outside this program's ages. | ProJuniors.swift:190 | **Claim about how the club works** |
 | ☑ | Tara declined this child's drop-in today. | ProJuniors.swift:189 | **Speaks for Tara** |

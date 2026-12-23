@@ -10,6 +10,8 @@ Since 0025 a pro also sees a fourth tab (Today, named Manage since 0051).
 
 The player app has exactly **three** tabs: **Home, Clinics, Profile**.
 
+*2026-12-23: the app half (`NewsPost`, `NewsRepository`) was deleted, nothing used it; the server half stays.*
+
 News is **deferred**. Its model (`NewsPost`) and repository (`NewsRepository`)
 stay in the code, unused and unreachable, the same way the `juniors` enum stays
 in the schema under decision 0004. There is no News screen in v1.

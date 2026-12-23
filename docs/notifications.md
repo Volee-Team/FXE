@@ -2,11 +2,10 @@
 
 Source of truth for copy: Tara, 2026-08-02.
 
-`FXETennis/Models/NotificationCopy.swift` transcribes this catalogue. The app
-uses it in two places only: `RegistrationReminder.swift` (the "Remind me"
-reminder, #10's body) and `NextClinic.swift` (Siri's answer, its day, date and
-time format). `FXEPayment` in the same file has no caller (`grep -rn
-'FXENotification\|FXEPayment' FXETennis`, 2026-10-12). Every notification
+`FXETennis/Models/NotificationCopy.swift` holds only what the phone writes
+itself: the "Remind me" reminder (#10's body, `RegistrationReminder.swift`)
+and the day, date and time format Siri's answer uses (`NextClinic.swift`).
+The rest of the file went on 2026-12-23: nothing read it. Every notification
 that reaches a player from the server is a `notifications` row written by a
 SQL RPC with its body built in SQL. Those bodies are her words for #1, #3, #5
 and #6, the catalogue's for #13, #14 and #15, and her 2026-09-28 words for a
@@ -464,10 +463,7 @@ requirements but it is an inference, not something she said.
 so the lock-screen budget did not apply, and the Zelle line rides inside it:
 `Just a reminder that {clinic} ({date}) hasn't been paid yet. {payment line}
 Thanks!`. Both clients read the line through the `payment_instructions()` RPC
-(`FXETennis/Data/Repositories.swift`, `web/index.html`), as CLAUDE.md requires;
-`FXEPayment.line` in `NotificationCopy.swift` is a second, unused copy of the
-same string (`grep -rn FXEPayment FXETennis` finds no caller outside the file,
-2026-10-12).
+(`FXETennis/Data/Repositories.swift`, `web/index.html`), as CLAUDE.md requires.
 
 **Moot since decision 0013.** Card only, `zelle_allowed` is `false`, and the
 reminder is drawn on neither admin surface, so no Zelle line reaches a push.

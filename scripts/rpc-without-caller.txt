@@ -20,6 +20,8 @@ payments_enabled              internal: read inside the money functions; clients
 admin_app_diagnostics         internal: no screen; crash reports are read from the table directly
 admin_delete_template         internal: never called by any client; a hard delete (hard rule 4 says archive), Tara only through require_admin; admin_set_template_archived replaced it
 create_clinic_from_template   internal: the laptop fills the form from a template and saves through admin_upsert_clinic
+mark_news_read                internal: news is not v1 (roadmap); the app half went 2026-12-23, the server half stays
+my_courtesy_available         internal: the courtesy cancel is set to 0 days; kept for the shipped apps
 publish_news                  internal: news is not v1 (roadmap); the server half stays
 audience_open_to              internal: used inside views and policies
 can_read_clinic_photo         internal: used by the storage policy on clinic photos

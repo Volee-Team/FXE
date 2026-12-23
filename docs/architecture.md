@@ -237,8 +237,8 @@ FXETennis/
 │   ├── SavedMessage.swift       one saved message, and when Save this message is on: 1 to 1000
 │   │                            characters after trimming, counted as Postgres counts (pure, unit-tested)
 │   ├── NTRPRating.swift         the USTA scale for the "?" explainer
-│   ├── NotificationCopy.swift   Tara's notification catalogue, verbatim; used by RegistrationReminder (#10)
-│   │                            and NextClinic (day, date, time); the server writes its own bodies
+│   ├── NotificationCopy.swift   the one notification this phone writes itself (RegistrationReminder, #10) and
+│   │                            how NextClinic reads a day, date and time; the server writes the rest
 │   ├── PrivateNoteDraft.swift   Tara's private note as her Player page edits it: a note that did not load cannot be saved over (pure, unit-tested)
 │   ├── PlayerHistory.swift      decision 0027: admin_player_history's row and its line, "12 played ·
 │   │                            1 no-show · 2 late cancels" or "New", for the Pool rows and the
@@ -1131,7 +1131,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `beginner_backfill.sh` | 20261106000001's rewrite of existing clinics (decision 0049), run for real: two planted clinics carrying the old value, the migration file applied over them in one rolled-back transaction; the beginner row loses its minimum, the 3.0+ row keeps it, and neither row's published date or price moves |
 | `device_token_dedupe.sh` | 20261221000001's cleanup of tokens already stored on more than one account, run for real: the constraint dropped, five rows planted, the migration file applied over them in one rolled-back transaction; the newest row per token survives, a tie goes to the higher account id, a single token is untouched, three rows remain. Red with the cleanup's `>` flipped to `<` (the newest and tie rows keep the wrong account) |
 
-**Swift**: 492 unit tests (`FXETennisTests`: price formatting, per-viewer
+**Swift**: 520 unit tests (`FXETennisTests`: price formatting, per-viewer
 pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Waitlist's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day); since 2026-12-02 juniors sessions for parents (`JuniorSessionsTests`: both RPCs' rows with nulls and absent fields, the one action a session shows at hand-pinned moments, drop-in and Can't Attend dates, the family's bookings, the site's words on a phone outside New York, every refusal's line, Tara's juniors card sentence)) and 46
 XCUITests: 9 player flows
 (`PlayerFlowUITests`: sign in / browse / register, undo, sign-up end to end,
