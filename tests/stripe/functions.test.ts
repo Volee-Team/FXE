@@ -210,3 +210,17 @@ Deno.test({ name: "two parts that leave something of the fee clear nothing", ...
   await deliver("refund.updated", refund("re_2", 799));
   eq(statuses(refundRow("re_2").id), ["succeeded"]);
 } });
+
+// ------------------------------------------------------------ review-submit
+
+Deno.test({ name: "review-submit keeps the database's own words to itself", ...quiet, fn: async () => {
+  const review = await serve(b, "../../supabase/functions/review-submit/index.ts");
+  const token = "a".repeat(32);
+  reset([]); b.db.review_links = [{ token, revoked_at: null }]; b.broken = "review_responses";
+  const post = new Request("http://fn/", { method: "POST", body: JSON.stringify({ token, page_version: "1", answers: {} }) });
+  for (const req of [new Request(`http://fn/?token=${token}&page_version=1`), post]) {
+    const r = await review(req);
+    eq([r.status, await r.json()], [500, { error: "internal_error" }]);
+  }
+  b.broken = undefined;
+} });
