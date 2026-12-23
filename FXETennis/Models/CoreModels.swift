@@ -203,6 +203,8 @@ struct Account: Codable, Identifiable, Sendable {
     /// the app. Nil until a card has been added (decision 0009).
     let cardBrand: String?
     let cardLast4: String?
+    /// When that card was saved; it moves on every save, the same card's too.
+    var cardAddedAt: Date? = nil
     /// A charge on this card was declined and nothing has cleared it: no card
     /// saved since, no later charge through (decision 0024, Tara's question
     /// 78). The database writes both from Stripe's answer; the app only reads
@@ -218,6 +220,7 @@ struct Account: Codable, Identifiable, Sendable {
         case accountType = "account_type"
         case cardBrand = "card_brand"
         case cardLast4 = "card_last4"
+        case cardAddedAt = "card_added_at"
         case cardDeclinedAt = "card_declined_at"
         case cardDeclineCode = "card_decline_code"
     }
