@@ -589,6 +589,91 @@ NO_PI="{\"id\":\"dp_no_pi\",\"object\":\"dispute\",\"amount\":500,\"currency\":\
 check "a dispute on a charge this app did not make changes nothing" "True True 0" \
   "$(webhook "$(event charge.dispute.created "$NOT_OURS")" | field "['received']") $(webhook "$(event charge.dispute.created "$NO_PI")" | field "['received']") $(sql "select count(*) from public.payments where stripe_dispute_id in ('dp_not_ours','dp_no_pi')")"
 
+# ---- 15b. Junior fees (decision 0063), on the road Tara's page takes
+#          (web/junior-sessions.js): admin_charge_junior_signup or
+#          admin_charge_junior_dropin, then stripe-charge. Two classes of one
+#          session are over, and later ones are still to come. Priya's family
+#          is not a member: 18000 a session, 2500 a drop-in.
+card "$PRIYA" cus_harness_priya
+PAST=$(sql "select public.new_york_date(now()) - 7")
+JS=$(sql "with i as (insert into public.junior_sessions (program_id, title, first_date, last_date, start_time, end_time, capacity, member_price_cents, nonmember_price_cents, dropin_member_price_cents, dropin_nonmember_price_cents, member_opens_at, public_opens_at, status, published_at) select id, 'STRIPE HARNESS', '$PAST'::date - 7, '$PAST'::date + 21, '16:00', '17:00', 8, 16000, 18000, 2000, 2500, now() - interval '20 days', now() - interval '19 days', 'published', now() from public.junior_programs where name='Orange Dot' returning id) select id from i")
+kid() { sql "with i as (insert into public.players (account_id, kind, first_name, last_name, date_of_birth) values ('$PRIYA','junior','$1','Harness', current_date - interval '8 years') returning id) select id from i"; }
+KID_A=$(kid Ana); KID_B=$(kid Ben); KID_C=$(kid Cam); KIDS="'$KID_A','$KID_B','$KID_C'"
+signup_for() { rpc admin_add_to_session "$TARA_JWT" "{\"p_session\":\"$JS\",\"p_child\":\"$1\"}" | field "[0]['signup_id']"; }
+dropin_for() { # child class-date -> an approved drop-in
+  sql "with i as (insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents) values ('$JS','$1','$PRIYA','$2','approved',false,2500) returning id) select id from i"; }
+charge_signup() { rpc admin_charge_junior_signup "$TARA_JWT" "{\"p_signup\":\"$1\"}"; }
+charge_dropin() { rpc admin_charge_junior_dropin "$TARA_JWT" "{\"p_dropin\":\"$1\"}"; }
+jpay() { sql "select kind||' '||amount_cents||' '||status||' '||coalesce(registration_id::text,'no-registration') from public.payments where id='$1'"; }
+# What the family sees as paid, and the word Tara's roster shows.
+jsign() { sql "select (paid_at is not null)||' '||public.junior_fee_state(id, null) from public.junior_session_signups where id='$1'"; }
+jdrop() { sql "select (paid_at is not null)||' '||public.junior_fee_state(null, id) from public.junior_dropins where id='$1'"; }
+pi_of() { sql "select stripe_payment_intent_id from public.payments where id='$1'"; }
+took() { # payment pi kind -> the event Stripe sends for our metadata
+  event payment_intent.succeeded "{\"id\":\"$2\",\"object\":\"payment_intent\",\"status\":\"succeeded\",\"metadata\":{\"fxe_payment_id\":\"$1\",\"kind\":\"$3\"}}"; }
+
+SG_A=$(signup_for "$KID_A")
+JP1=$(charge_signup "$SG_A" | field "['payment_id']")
+check "a session fee: Tara's tap makes one pending row, no registration" "session_fee 18000 pending no-registration" "$(jpay "$JP1")"
+check "a second tap is refused" "already_charged" "$(charge_signup "$SG_A" | field "['message']")"
+fn stripe-charge "$TARA_JWT" '{}' >/dev/null
+JPI1=$(pi_of "$JP1")
+check "stripe-charge sends it" "processing pi_ false processing" "$(sql "select status from public.payments where id='$JP1'") ${JPI1:0:3} $(jsign "$SG_A")"
+# The card is declined: the family's card is marked, and Charge works again.
+webhook "$(event payment_intent.payment_failed "{\"id\":\"$JPI1\",\"object\":\"payment_intent\",\"status\":\"requires_payment_method\",\"last_payment_error\":{\"type\":\"card_error\",\"code\":\"card_declined\",\"decline_code\":\"insufficient_funds\",\"message\":\"Your card has insufficient funds.\"},\"metadata\":{\"fxe_payment_id\":\"$JP1\",\"kind\":\"session_fee\"}}")" >/dev/null
+check "a declined session fee is failed, unpaid, and the family's card is marked" "session_fee 18000 failed no-registration false failed insufficient_funds" "$(jpay "$JP1") $(jsign "$SG_A") $(declined "$PRIYA")"
+JP2=$(charge_signup "$SG_A" | field "['payment_id']")
+fn stripe-charge "$TARA_JWT" '{}' >/dev/null
+webhook "$(took "$JP2" "$(pi_of "$JP2")" session_fee)" >/dev/null; webhook "$(took "$JP2" "$(pi_of "$JP2")" session_fee)" >/dev/null
+check "charged again it succeeds, marks the sign-up paid and clears the card" "session_fee 18000 succeeded no-registration true paid NULL" "$(jpay "$JP2") $(jsign "$SG_A") $(declined "$PRIYA")"
+check "a tap on a paid session fee is refused" "already_charged" "$(charge_signup "$SG_A" | field "['message']")"
+
+# A drop-in, after its class. Its event finds the row by metadata alone, as
+# when it arrives before stripe-charge has stored the id.
+DN_C=$(dropin_for "$KID_C" "$PAST")
+JP3=$(charge_dropin "$DN_C" | field "['payment_id']")
+check "a drop-in fee: one pending row, no registration" "dropin_fee 2500 pending no-registration" "$(jpay "$JP3")"
+check "a second tap on the drop-in is refused" "already_charged" "$(charge_dropin "$DN_C" | field "['message']")"
+fn stripe-charge "$TARA_JWT" '{}' >/dev/null
+JPI3=$(pi_of "$JP3"); sql "update public.payments set stripe_payment_intent_id=null where id='$JP3'" >/dev/null
+webhook "$(took "$JP3" "$JPI3" dropin_fee)" >/dev/null
+check "the drop-in is paid, found by metadata" "dropin_fee 2500 succeeded no-registration true paid" "$(jpay "$JP3") $(jdrop "$DN_C")"
+
+# Refunded, repriced, charged once more.
+JR=$(rpc admin_refund_payment "$TARA_JWT" "{\"p_payment\":\"$JP2\"}" | field "['id']")
+fn stripe-charge "$TARA_JWT" '{}' >/dev/null
+webhook "$(event refund.updated "{\"id\":\"$(sql "select stripe_refund_id from public.payments where id='$JR'")\",\"object\":\"refund\",\"status\":\"succeeded\",\"amount\":18000,\"currency\":\"usd\",\"metadata\":{\"fxe_payment_id\":\"$JR\"}}")" >/dev/null
+check "a refund lands on the sign-up and clears its paid mark" "refund 18000 succeeded no-registration t false refunded" "$(jpay "$JR") $(sql "select junior_signup_id='$SG_A' from public.payments where id='$JR'") $(jsign "$SG_A")"
+check "refunded at the same price, it is not charged again" "already_charged" "$(charge_signup "$SG_A" | field "['message']")"
+rpc admin_set_signup_price "$TARA_JWT" "{\"p_signup\":\"$SG_A\",\"p_price_cents\":15000}" >/dev/null
+JP4=$(charge_signup "$SG_A" | field "['payment_id']")
+check "at a new price it is one new charge" "session_fee 15000 pending no-registration already_charged" "$(jpay "$JP4") $(charge_signup "$SG_A" | field "['message']")"
+fn stripe-charge "$TARA_JWT" '{}' >/dev/null
+webhook "$(took "$JP4" "$(pi_of "$JP4")" session_fee)" >/dev/null
+check "and it is paid" "session_fee 15000 succeeded no-registration true paid" "$(jpay "$JP4") $(jsign "$SG_A")"
+
+# The session is canceled while Ben's fee is out: the call died after the
+# claim, so it was tried and its answer is unknown. Cam played a class that
+# still owes, and has one to come, which is canceled with the session.
+SG_B=$(signup_for "$KID_B"); DN_OWED=$(dropin_for "$KID_C" "$(sql "select '$PAST'::date - 7")"); DN_NEXT=$(dropin_for "$KID_C" "$(sql "select '$PAST'::date + 14")")
+JP5=$(sql "with i as (insert into public.payments (junior_signup_id, account_id, kind, amount_cents, status, first_attempted_at, created_at, updated_at) values ('$SG_B','$PRIYA','session_fee',18000,'processing', now() - interval '10 minutes', now() - interval '10 minutes', now() - interval '10 minutes') returning id) select id from i")
+rpc admin_cancel_junior_session "$TARA_JWT" "{\"p_session\":\"$JS\"}" >/dev/null
+# Queued around the RPC, to reach the place stripe-charge itself has to check.
+JP6=$(sql "with i as (insert into public.payments (junior_dropin_id, account_id, kind, amount_cents) values ('$DN_NEXT','$PRIYA','dropin_fee',2500) returning id) select id from i")
+JP7=$(charge_dropin "$DN_OWED" | field "['payment_id']")
+fn stripe-charge "$TARA_JWT" '{}' >/dev/null
+held_or() { sql "select status||' '||coalesce(failure_reason,'-')||' '||coalesce(left(stripe_payment_intent_id,3),'none') from public.payments where id='$1'"; }
+check "a fee tried before its session was canceled is held for Tara, not sent" "processing retry_window_passed none" "$(held_or "$JP5")"
+check "one never tried is canceled, not sent" "canceled dropin_canceled none" "$(held_or "$JP6")"
+check "a drop-in already played still owes, and is sent" "processing - pi_" "$(held_or "$JP7")"
+check "a canceled sign-up cannot be charged" "not_owed" "$(charge_signup "$SG_B" | field "['message']")"
+check "Tara's list: Ana's paid fee to refund, Ben's to look up" "15000 paid_canceled,18000 held" "$(rpc admin_junior_fees_to_follow_up "$TARA_JWT" '{}' | python3 -c "
+import sys,json
+try: print(','.join(sorted(f\"{r['amount_cents']} {r['state']}\" for r in json.load(sys.stdin) if r['session_id']=='$JS')))
+except Exception as e: print('error', e)")"
+sql "delete from public.payments where kind='refund' and junior_signup_id='$SG_A'; delete from public.payments where junior_signup_id in (select id from public.junior_session_signups where session_id='$JS') or junior_dropin_id in (select id from public.junior_dropins where session_id='$JS'); delete from public.junior_dropins where session_id='$JS'; delete from public.junior_session_signups where session_id='$JS'; delete from public.junior_sessions where id='$JS'; delete from public.notifications where entity_id in ($KIDS) or body like 'STRIPE HARNESS%'; delete from public.players where id in ($KIDS)" >/dev/null
+check "the junior fixtures are gone" "0 0" "$(sql "select (select count(*) from public.junior_sessions where id='$JS')||' '||(select count(*) from public.players where id in ($KIDS))")"
+
 # ---- 16. A declined card, end to end (decision 0024; 20260928700001). Tara:
 #          "Cannot sign up without proper, transactional card. App needs to
 #          tell them why their card isn’t working." A card saved by the signed
