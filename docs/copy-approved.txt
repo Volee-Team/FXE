@@ -63,7 +63,7 @@ Blocked. These bookings are under it.
 Board report
 Book a court
 Book up to (days ahead)
-Booked for ${bookFor.name}.
+Booked for ${who.name}.
 Booking canceled.
 Bookings
 Bookings a day, per person
@@ -430,6 +430,8 @@ Payments are switched off.
 Pick a From date on or before the To date.
 Pick a birthday in the past.
 Pick a day.
+Pick a time.
+Pick both times.
 Pick something you'll remember. At least 8 characters.
 Player
 Players

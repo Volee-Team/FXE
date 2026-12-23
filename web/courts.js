@@ -14,7 +14,7 @@
 // about every overlap it can see.
 
 import { nyInstant } from "./week.js";
-import { esc, friendly } from "./helpers.js";
+import { esc, friendly, show, opened, offline } from "./helpers.js";
 
 const NY = "America/New_York";
 const MIN = 60_000;
@@ -219,13 +219,18 @@ export function wireCourts(sb, { $, note }) {
   $("ct-today").onclick = () => { day = nyDate(); load(); };
 
   // ------------------------------------------------------ cancel and unblock
+  // Someone got there first, most likely: the day as it is now, then why.
+  async function refused(err, line) {
+    if (!offline(err)) await load();
+    note(line, words(err));
+  }
   async function cancelBooking(btn) {
     if (!confirm(`Cancel ${btn.dataset.name}'s booking (${btn.dataset.when})? The app tells them it was canceled.`)) return;
     btn.disabled = true;
     const { error } = await sb.rpc("admin_cancel_court_booking", { p_booking: btn.dataset.ctCancel });
     btn.disabled = false;
     const inBlock = btn.closest("#court-block");
-    if (error) return note(inBlock ? $("bk-msg") : $("ct-msg"), words(error));
+    if (error) return refused(error, inBlock ? $("bk-msg") : $("ct-msg"));
     if (inBlock) {
       // The block's list keeps the others; this one says what happened.
       btn.closest(".row").querySelector(".grow").insertAdjacentHTML("beforeend", `<br><span class="ok">Canceled</span>`);
@@ -243,7 +248,7 @@ export function wireCourts(sb, { $, note }) {
       unblock.disabled = true;
       const { error } = await sb.rpc("admin_remove_court_block", { p_block: unblock.dataset.ctUnblock });
       unblock.disabled = false;
-      if (error) return note($("ct-msg"), words(error));
+      if (error) return refused(error, $("ct-msg"));
       await load();
       note($("ct-msg"), "Block removed.", true);
     }
@@ -277,7 +282,7 @@ export function wireCourts(sb, { $, note }) {
       .map(n => `<option value="${n}">${n} minutes</option>`).join("");
     $("cb-note").value = "";
     note($("cb-msg"), "");
-    $("court-book").showModal();
+    show($("court-book"));
   };
   let timer = null;
   $("cb-query").addEventListener("input", () => {
@@ -307,29 +312,39 @@ export function wireCourts(sb, { $, note }) {
   });
   $("cb-cancel").onclick = () => $("court-book").close();
   $("cb-save").onclick = async () => {
-    if (!bookFor) return note($("cb-msg"), "Choose who the court is for.");
+    const who = bookFor, still = opened($("court-book")), onDay = $("cb-day").value;
+    if (!who) return note($("cb-msg"), "Choose who the court is for.");
+    if (!onDay) return note($("cb-msg"), "Pick a day.");
+    if (!$("cb-start").value) return note($("cb-msg"), "Pick a time.");
     const btn = $("cb-save"); btn.disabled = true;
+    const starts = nyAt(onDay, $("cb-start").value);
+    const ends = new Date(starts.getTime() + Number($("cb-length").value) * MIN);
+    const court = Number($("cb-court").value), adminNote = $("cb-note").value;
     try {
-      const { data: pl, error: pe } = await sb.from("players").select("account_id").eq("id", bookFor.playerId).single();
+      const { data: pl, error: pe } = await sb.from("players").select("account_id").eq("id", who.playerId).single();
       if (pe) throw pe;
-      const starts = nyAt($("cb-day").value, $("cb-start").value);
-      const ends = new Date(starts.getTime() + Number($("cb-length").value) * MIN);
       const { error } = await sb.rpc("admin_book_court", {
-        p_account: pl.account_id, p_court: Number($("cb-court").value),
+        p_account: pl.account_id, p_court: court,
         p_starts_at: starts.toISOString(), p_ends_at: ends.toISOString(),
-        p_admin_note: $("cb-note").value,
+        p_admin_note: adminNote,
       });
       if (error) throw error;
-      $("court-book").close();
-      day = $("cb-day").value;
+      if (still()) $("court-book").close();
+      day = onDay;
       await load();
-      note($("ct-msg"), `Booked for ${bookFor.name}.`, true);
-    } catch (err) { note($("cb-msg"), words(err)); }
+      note($("ct-msg"), `Booked for ${who.name}.`, true);
+    } catch (err) { note(still() ? $("cb-msg") : $("ct-msg"), words(err)); }
     finally { btn.disabled = false; }
   };
   $("cb-day").addEventListener("change", async () => {
-    // Another day can have other hours: read them before offering times.
-    const { data } = await sb.rpc("admin_court_day", { p_day: $("cb-day").value });
+    // Another day can have other hours: read them before offering times. None
+    // are offered until its own are in, or a time of the old day could be booked.
+    const onDay = $("cb-day").value;
+    $("cb-start").innerHTML = "";
+    if (!onDay) return;
+    const { data, error } = await sb.rpc("admin_court_day", { p_day: onDay });
+    if (onDay !== $("cb-day").value) return;   // she picked another since
+    note($("cb-msg"), error ? words(error) : "");
     // The dialog's own hours: the day on the grid keeps its own (review, 2026-12-11).
     if (data) $("cb-start").innerHTML = startOptions(data);
   });
@@ -344,13 +359,15 @@ export function wireCourts(sb, { $, note }) {
     $("bk-form").classList.remove("hide"); $("bk-after").classList.add("hide");
     $("bk-save").classList.remove("hide");
     note($("bk-msg"), "");
-    $("court-block").showModal();
+    show($("court-block"));
   };
   $("bk-cancel").onclick = () => $("court-block").close();
   $("bk-save").onclick = async () => {
-    const btn = $("bk-save"); btn.disabled = true;
+    const btn = $("bk-save"), still = opened($("court-block")), d = $("bk-day").value;
+    if (!d) return note($("bk-msg"), "Pick a day.");
+    if (!$("bk-from").value || !$("bk-to").value) return note($("bk-msg"), "Pick both times.");
+    btn.disabled = true;
     try {
-      const d = $("bk-day").value;
       const { data, error } = await sb.rpc("admin_block_courts", {
         p_court: $("bk-court").value ? Number($("bk-court").value) : null,
         p_starts_at: nyAt(d, $("bk-from").value).toISOString(),
@@ -361,7 +378,8 @@ export function wireCourts(sb, { $, note }) {
       day = d;
       await load();
       const conflicts = data?.conflicts || [];
-      if (!conflicts.length) { $("court-block").close(); note($("ct-msg"), "Blocked.", true); return; }
+      if (!conflicts.length) { if (still()) $("court-block").close(); note($("ct-msg"), "Blocked.", true); return; }
+      if (!still()) return;   // she closed this; the day above warns of each one
       // Nobody is canceled by a block: she decides about each one.
       $("bk-form").classList.add("hide"); $("bk-save").classList.add("hide");
       $("bk-after").classList.remove("hide");
@@ -370,7 +388,7 @@ export function wireCourts(sb, { $, note }) {
           <span class="muted">Court ${c.court}, ${range(c)}${c.phone ? `, ${esc(c.phone)}` : ""}</span></span>
           <button class="small danger" data-ct-cancel="${c.booking_id}" data-name="${esc(c.name)}" data-when="${esc(`Court ${c.court}, ${range(c)}`)}">Cancel booking</button>
         </div>`).join("");
-    } catch (err) { note($("bk-msg"), words(err)); }
+    } catch (err) { note(still() ? $("bk-msg") : $("ct-msg"), words(err)); }
     finally { btn.disabled = false; }
   };
 
@@ -393,6 +411,9 @@ export function wireCourts(sb, { $, note }) {
       // The hours of each weekday: the next seven days cover all of them.
       const days = [0, 1, 2, 3, 4, 5, 6].map(n => addDays(nyDate(), n));
       const answers = await Promise.all(days.map(d => sb.rpc("admin_court_day", { p_day: d })));
+      // A weekday that did not load would show as closed, and Save would close it.
+      const failed = answers.find(a => a.error);
+      if (failed) throw failed.error;
       hoursRead = [];
       answers.forEach(({ data }, i) => {
         const wd = weekdayOf(days[i]);
@@ -408,7 +429,7 @@ export function wireCourts(sb, { $, note }) {
         </div>`).join("");
       $("rs-tester-query").value = ""; $("rs-tester-results").innerHTML = "";
       await loadTesters();
-      $("court-rules").showModal();
+      show($("court-rules"));
     } catch (err) { note($("ct-msg"), words(err)); }
   };
 
