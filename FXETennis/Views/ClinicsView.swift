@@ -6,9 +6,6 @@
 //  "Registration opens ..." instead of a Register button (Tara, 2026-08-02:
 //  players should see the month ahead even before they can register).
 //
-//  This is the reference screen for the data layer. Clinic Details and the
-//  register action are built on top; the card here is the shared surface.
-//
 
 import SwiftUI
 

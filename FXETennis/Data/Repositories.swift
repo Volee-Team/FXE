@@ -44,14 +44,6 @@ private struct RespondParams: Encodable {
 
 enum ClinicRepository {
 
-    /// Every published or canceled clinic, soonest first. The month-ahead
-    /// schedule filters this list by date in the view model; the server sends
-    /// the whole published set, which is small.
-    /// Published clinics from now to five weeks out. The view already drops
-    /// finished clinics (the 2026-08-28 floor); this is the other edge, so a
-    /// season Tara publishes in bulk does not become one endless scroll. Five
-    /// weeks is this week plus a month, which is as far ahead as registration
-    /// windows make anything actionable (decision 0001).
     /// One clinic, for a notification that names it. nil once it has ended:
     /// the view drops finished clinics, so there is nothing to open.
     static func clinic(id: UUID) async throws -> ClinicPublic? {
@@ -62,20 +54,6 @@ enum ClinicRepository {
             .execute()
             .value
         return rows.first
-    }
-
-    /// Particular clinics by id: the ones a player holds a spot in beyond
-    /// `upcoming()`'s five-week edge. `clinics_public` still decides what a
-    /// player may see; asking by id reveals nothing it would not list.
-    static func clinics(ids: [UUID]) async throws -> [ClinicPublic] {
-        guard !ids.isEmpty else { return [] }
-        return try await supabase
-            .from("clinics_public")
-            .select()
-            .in("id", values: ids)
-            .order("starts_at", ascending: true)
-            .execute()
-            .value
     }
 
     /// Every clinic starting past `upcoming()`'s five-week edge. The caller
@@ -96,6 +74,9 @@ enum ClinicRepository {
             .value
     }
 
+    /// Clinics from now to five weeks out, soonest first. clinics_public drops
+    /// the finished ones; the far edge keeps a season Tara publishes in bulk
+    /// from becoming one endless scroll.
     static func upcoming() async throws -> [ClinicPublic] {
         let horizon = Calendar.current.date(byAdding: .day, value: 35, to: .now) ?? .now
         return try await supabase
@@ -189,7 +170,7 @@ enum RegistrationRepository {
     }
 
     /// Register the given player for a clinic. The server decides You're In! vs
-    /// Player Pool vs rejection; we just relay the outcome.
+    /// Waitlist vs rejection; we just relay the outcome.
     @discardableResult
     static func register(clinicId: UUID, playerId: UUID, note: String? = nil) async throws -> MyRegistration {
         try await supabase
@@ -212,15 +193,6 @@ enum RegistrationRepository {
         try await supabase
             .rpc("cancel_registration", params: CancelParams(p_registration: registrationId, p_note: note))
             .execute()
-    }
-
-    /// Whether this player's one courtesy late cancellation per 90 days is
-    /// still available (decision 0012). Decides which sentence the cancel
-    /// sheet shows; the server applies it regardless of what the screen said.
-    static func myCourtesyAvailable(player: UUID) async throws -> Bool {
-        struct P: Encodable { let p_player: UUID }
-        let value: Bool = try await supabase.rpc("my_courtesy_available", params: P(p_player: player)).execute().value
-        return value
     }
 
     /// Hours before a clinic after which a cancellation costs the full fee.
@@ -262,24 +234,6 @@ enum RegistrationRepository {
         try await supabase
             .rpc("respond_to_invitation", params: RespondParams(p_registration: registrationId, p_accept: accept))
             .execute()
-    }
-}
-
-// MARK: - News
-
-enum NewsRepository {
-    static func all() async throws -> [NewsPost] {
-        try await supabase
-            .from("my_news")
-            .select()
-            .order("published_at", ascending: false)
-            .execute()
-            .value
-    }
-
-    static func markRead(newsId: UUID) async throws {
-        struct P: Encodable { let p_news: UUID }
-        try await supabase.rpc("mark_news_read", params: P(p_news: newsId)).execute()
     }
 }
 

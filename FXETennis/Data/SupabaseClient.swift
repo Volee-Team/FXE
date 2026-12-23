@@ -32,7 +32,7 @@ private enum SupabaseConfig {
 }
 
 // flowType .implicit, deliberately. "Forgot password?" emails a link that opens
-// web/reset.html in a BROWSER, not this app (no Apple account yet, so no
+// web/reset.html in a BROWSER, not this app (it has no
 // universal links). With the default PKCE flow the link carries a one-time code
 // that only the client which started the flow can redeem, and that client is
 // this app, not the browser: the page would fail with "code verifier not found".

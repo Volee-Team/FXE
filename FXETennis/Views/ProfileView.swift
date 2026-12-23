@@ -2,8 +2,8 @@
 //  ProfileView.swift
 //  FXETennis
 //
-//  The player's own details, the NTRP explainer behind a "?", and sign out.
-//  Editing name/contact/rating is built on top of this shell.
+//  The player's own details, the NTRP explainer behind a "?", the card, My
+//  Children, and sign out. Editing is EditProfileView.
 //
 
 import SwiftUI

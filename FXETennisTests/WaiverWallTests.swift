@@ -92,7 +92,7 @@ final class WaiverWallTests: XCTestCase {
     // MARK: - On the session itself, not just the rule
 
     private func player(rating: Double?) -> PlayerProfile {
-        PlayerProfile(id: UUID(), accountId: UUID(), kind: "adult", firstName: "Pat", lastName: "Parent",
+        PlayerProfile(id: UUID(), kind: "adult", firstName: "Pat", lastName: "Parent",
                       dateOfBirth: nil, adultRating: rating, isMember: false, isActive: true, levelNote: nil)
     }
 

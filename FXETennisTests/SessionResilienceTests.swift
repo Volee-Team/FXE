@@ -23,7 +23,7 @@ final class SessionResilienceTests: XCTestCase {
     private let maria = Account(id: UUID(), firstName: "Maria", lastName: "Lopez", email: "maria@fxe.test",
                                 phone: nil, accountType: "adult", role: "member", cardBrand: nil, cardLast4: nil)
     private var mariaPlayer: PlayerProfile {
-        PlayerProfile(id: UUID(), accountId: maria.id, kind: "adult", firstName: "Maria", lastName: "Lopez",
+        PlayerProfile(id: UUID(), kind: "adult", firstName: "Maria", lastName: "Lopez",
                       dateOfBirth: nil, adultRating: 3.5, isMember: true, isActive: true, levelNote: nil)
     }
 
@@ -231,7 +231,7 @@ final class SessionResilienceTests: XCTestCase {
         let tara = Account(id: UUID(), firstName: "Tara", lastName: "Coach", email: "tara@fxe.test",
                            phone: nil, accountType: "adult", role: "admin", cardBrand: nil, cardLast4: nil)
         let session = SessionStore()
-        session.apply(.success((tara, [PlayerProfile(id: UUID(), accountId: tara.id, kind: "adult",
+        session.apply(.success((tara, [PlayerProfile(id: UUID(), kind: "adult",
             firstName: "Tara", lastName: "Coach", dateOfBirth: nil, adultRating: nil,
             isMember: true, isActive: true, levelNote: nil)])))
         XCTAssertFalse(session.genderNeeded)

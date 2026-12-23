@@ -3,8 +3,7 @@
 //  FXETennis
 //
 //  Sign in or create an account. Everyone makes an account (Tara, 2026-08-02).
-//  This is the lean shell: email + password against Supabase Auth. The full
-//  signup → profile onboarding (name, member y/n, NTRP) is built on top of this.
+//  Email and password against Supabase Auth; CompleteProfileView asks the rest.
 //
 
 import SwiftUI

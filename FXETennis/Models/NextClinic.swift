@@ -4,7 +4,7 @@
 //
 //  The answer to "when's my next clinic?" (Siri, Spotlight and the Shortcuts
 //  app; NextClinicIntent). Data and the locked status words only: the
-//  clinic's name, its day and time in club time, and You're In!, Player Pool
+//  clinic's name, its day and time in club time, and You're In!, Waitlist
 //  or Response Needed. Nothing about where, ever (hard rule 1, decision 10).
 //  Pure, so the rule is unit-tested (NextClinicTests).
 //
@@ -14,7 +14,7 @@ import Foundation
 enum NextClinic {
 
     /// The soonest clinic this player holds a live spot in (You're In!,
-    /// Player Pool or Response Needed) that has not ended and is not canceled.
+    /// Waitlist or Response Needed) that has not ended and is not canceled.
     static func pick(clinics: [ClinicPublic], registrations: [MyRegistration],
                      now: Date) -> (clinic: ClinicPublic, status: RegistrationStatus)? {
         let live = Dictionary(

@@ -10,7 +10,7 @@
 
 name: FXETennis
 options:
-  bundleIdPrefix: com.fxetennis        # PLACEHOLDER — final id waits on FXE Tennis, LLC (see roadmap)
+  bundleIdPrefix: com.fxetennis
   deploymentTarget:
     iOS: "17.0"                        # iOS 17 floor: @Observable + a wide device range for a club's mixed phones
   createIntermediateGroups: true
@@ -72,11 +72,9 @@ targets:
         # dependency is Stripe's card sheet, which offers "Scan card" through
         # the camera (PaymentSheet.Configuration.opensCardScannerAutomatically,
         # 2026-09-27), so the camera IS used and the sentence iOS shows when a
-        # player taps Scan must say what for; "does not use the camera" would
-        # be shown at exactly that moment and is the kind of purpose string
-        # App Review rejects (guideline 5.1.1). Chrome, awaiting Alex's tick
-        # (docs/copy-review.md §J).
+        # player taps Scan must say what for (App Review guideline 5.1.1).
         INFOPLIST_KEY_NSCameraUsageDescription: "Scan your card instead of typing the number."
+        # Nothing in the app opens the photo library, so iOS never shows this.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "FXE Tennis does not use your photo library."
         # Only standard HTTPS: skips the export-compliance question on every upload.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO
