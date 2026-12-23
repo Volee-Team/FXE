@@ -84,8 +84,8 @@ courtside work; this does weekly setup.
   search by name, email or phone; Download CSV of what the search shows
 * **Money** tab: the board report (Download CSV, Print, Foxcroft's share),
   Charged / Declined / Not charged yet, Payouts from Stripe, the card-payments
-  list with Refund, and a line per clinic. Five tabs across the top: This
-  week, Players, Juniors, Sign-ups, Money; the last one opened is remembered
+  list with Refund, and a line per clinic. Six tabs across the top: This
+  week, Courts, Players, Juniors, Sign-ups, Money; the last one opened is remembered
 * Forgot password? on the sign-in card, landing on `reset.html`
 * Canceled clinics are hidden until "Show canceled" is ticked; they stay in
   the database (archive, never delete)

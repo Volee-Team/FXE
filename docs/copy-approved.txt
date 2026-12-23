@@ -53,7 +53,6 @@ Are you sure you want to ${what}? Your clinic is full (${n}/${c.internal_capacit
 Are you sure you want to \(what)? Your clinic is full (\(inCount)/\(capacity)).
 Ask Tara for approval first.
 At least 6 characters.
-AuthRetryableFetchError
 Awesome! Your spot is confirmed. See you soon!
 Back
 Birthday
@@ -108,6 +107,7 @@ Child's first name
 Child's last name
 Children's privacy
 Choose ${esc(name)}
+Choose a date and time.
 Choose a new password
 Choose a player
 Choose a program
@@ -438,6 +438,7 @@ Please update FXE Tennis to keep using it.
 Policy changes
 Previous day
 Price set: \(cents.centsAsPrice)
+Prices come from the clinic length.
 Privacy Policy
 Private
 Private note
@@ -494,6 +495,7 @@ Remove everyone from this clinic before changing it between juniors and adults.
 Remove from clinic
 Remove guest
 Remove the block on ${unblock.dataset.when}? Members can book that time again.
+Replace the template named ${same.name}? Cancel keeps both.
 Reply to Tara
 Request Approval
 Request Approval for \(c.programName)
@@ -516,6 +518,7 @@ Saved
 Saved.
 Saved. It may take a moment to show here.
 Saved. You can sign in with it now, on your phone or here.
+Saving a new length sets the price for that length again.
 Saving\u2026
 Search by name
 Search by name, email or phone
