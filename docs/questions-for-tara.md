@@ -655,7 +655,7 @@ the parts left open.
 *Default: anyone below may ask; you decide. Status: open, asked 2026-11-05.*
 
 **138. Players can no longer change their own rating once it is set (otherwise a 2.5 could type 3.0 and skip your approval). You change it from the Players tab on the laptop. OK?**
-*Default: yes. Status: open, asked 2026-11-05.*
+*Default: yes. Status: answered 2026-12-03, the other way: you asked for players to be able to change their own rating, and they can (20261204000001; decision 0048, amended). You can still change it too.*
 
 ## AE. Level approval on beginner clinics (added 2026-11-05)
 
@@ -773,8 +773,8 @@ From her answers to 145 to 155.
 What we chose while building winter sign-ups and drop-ins, so you can say
 "yes" or change it. John decided the big parts on 2026-11-30: you charge
 each sign-up yourself, a full day means drop-ins you approve, and Elite runs
-day by day like the adult clinics. Elite, the six group names and when a
-session is charged are questions 173 to 175 (from the 2026-11-30 call).
+day by day like the adult clinics. The group names and when a session is
+charged are questions 173 and 174 (from the 2026-11-30 call); Elite is 184.
 
 **176. Drop-ins: when can parents start asking for them? Members and non-members get the same access.**
 *Default: from the non-member opening time you set for that day's session, for everyone. Status: answered 2026-12-01: "Drop ins anytime (we need to make it clear that drop ins are only when there is space. Like adults, I don't want juniors or their parents to see how many we are taking / capping at." Any time once the session is published (decision 0063, Tara's answers; 20261203000004).*
@@ -845,7 +845,7 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 **196. You now get a notification on your phone when a parent asks you to approve a child for a program, or asks for a drop-in. What should they say?**
 *Default: "Maria Alvarez asked to approve Quinn for Junior Elite." and "Maria Alvarez asked to drop Quinn into Orange Dot on Mon Jan 11 and Mon Jan 18." (one notification per request, never the parent's note; 20261211000004). Status: open.*
 
-## AQ. Drop-ins without your approval (added 2026-12-13, decision 0070)
+## AR. Drop-ins without your approval (added 2026-12-13, decision 0070)
 
 **208. You said only Elite and Junior Elite need your approval, so a Red Dot, Orange Dot or Yellow drop-in date with room is now confirmed the moment the parent taps it. Three things we decided for now; OK? (1) A full day still comes to you to approve or decline, as today. (2) If whole-session sign-ups come in after drop-ins were confirmed, the class can go over your cap that day, as when you approve past it today. (3) You can't take back a drop-in confirmed this way; you still decide whether to charge it.**
 *Default: all three as described (20261213000001). Status: open.*
