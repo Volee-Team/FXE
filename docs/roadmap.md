@@ -73,10 +73,9 @@ Counts are not written here; the suites print their own and
 `bash scripts/check-doc-claims.sh` derives them. What exists: the SQL probe
 suite, the Playwright browser suite, the Stripe pipeline against stripe-mock
 (`tests/stripe/run.sh`), the push harness (`tests/push/`), Swift unit tests,
-and XCUITests for player, admin and pro flows. The XCUITests run on a laptop
-through `scripts/run-ui-tests.sh` before each TestFlight build, not in CI
-(decided 2026-09-18, launch checklist §F option 3); the `ui-test-record` CI
-job checks that a green run is recorded.
+and XCUITests for player, admin and pro flows. Since 2026-11-21 the XCUITests
+run in CI on every pull request that touches the app (launch checklist §F);
+the `ui-test-record` CI job checks that a green run exists.
 
 **History worth keeping.** The XCUITest suite was 0 of 4 on 2026-08-14, not the
 "2 of 4" claimed in `ed88c1f`. Three causes, two of them the same mistake:
@@ -112,7 +111,7 @@ her email to admin, so the bootstrap is entirely hers.
 | Player directory, web and phone: search, private notes with "Edited <date>", membership correction, deactivate | built |
 | Action Needed: late requests, cancellations and invitation replies | built |
 | Forgot password on both sign-in screens, landing on `web/reset.html`; Tara's own reset link (decision 0017) | built |
-| Four tabs: This week, Players, Sign-ups (2026-11-08), Money; canceled clinics behind Show canceled | built |
+| Tabs: This week, Players, Juniors (2026-11-18), Sign-ups (2026-11-08), Money; canceled clinics behind Show canceled | built; Courts is checklist J12 |
 | Tara's cancellation policy as decision 0013 left it: no courtesy, 3-hour cutoff, no-shows marked, card required, the waiver before the first spot, Delete my account keeping history | built (decisions 0012, 0013) |
 | Past under My Clinics, the notifications-off line on Home | built (`my_past_clinics`) |
 
@@ -143,8 +142,8 @@ Alex, 2026-08-19: *"we're not in a big rush, I can do it as an org from the star
 | Feature | |
 |---|---|
 | **Stripe, card on file** (decision 0009): schema, ledger, edge functions, the card screen, Tara's per-person Charge (decision 0037), refunds on the laptop, the stripe-mock harness in CI | built. Turning it on and going live: checklist A2, A9, A10, A11, A13, A14 |
-| **Juniors.** Deferred by Tara to November or the spring session (decision 0007 §6). The enum value is already in the schema, so this is UI work, not a migration. Tara, group text 2026-11-05: *"can we get a rough idea as to when we can put juniors in on the app? ... Just wondering if it's possible to have this done by January 1?"*; John: yes, before January 1, once she sends the doc. Target 2027-01-01. Her doc arrived 2026-11-07 (`docs/juniors/spec-2026-11-07.md`); the plan, in five phases, is `docs/juniors/plan.md`; her open decisions are questions 145 to 155 | |
-| Parent accounts managing children, junior age groups | |
+| **Juniors.** Deferred by Tara to November or the spring session (decision 0007 §6). The enum value is already in the schema, so this is UI work, not a migration. Tara, group text 2026-11-05: *"can we get a rough idea as to when we can put juniors in on the app? ... Just wondering if it's possible to have this done by January 1?"*; John: yes, before January 1, once she sends the doc. Target 2027-01-01. Her doc arrived 2026-11-07 (`docs/juniors/spec-2026-11-07.md`); the plan, in five phases, is `docs/juniors/plan.md`; her decisions since are 0057 to 0070 | winter sessions, drop-ins and Elite days built; the rest is checklist J5 |
+| Parent accounts managing children, junior age groups | built (decisions 0057, 0061, 0065) |
 | Duplicate a week: Copy to next week, as drafts she checks and publishes | built (`admin_copy_week`, decision 0027) |
 | Add to Calendar (nothing about where goes into the entry) | built (decision 0023) |
 | Attendance check-in | built as Came and No-show on the roster (`admin_set_no_show`) and the pros' Today screen (decision 0025) |
@@ -407,7 +406,7 @@ tools/workflows/be best SWE as possible??"*
 | Tighter branch protection on `main` (no admin bypass, hosted smoke required) | Checklist G6 |
 | A git tag per TestFlight build | built: v0.1.0-* for TestFlight builds, v1.0.x for App Store uploads (1.0.1's builds 13 and 14 have none). The rule is checklist C10 |
 | Supabase Pro (no pause, point-in-time recovery, $25 a month) | Checklist D3 |
-| Dependabot | built: `.github/dependabot.yml`, and security alerts on (checklist G6) |
+| Dependabot | built: `.github/dependabot.yml` opens update PRs; security alerts are a GitHub setting (checklist G6) |
 | Post-compaction replay of Alex's last prompts | built (`.claude/hooks/session-start.sh`, 2026-09-23) |
 | The hosted signed-out smoke test in CI | built (`scripts/hosted-smoke.sh`, 2026-09-22) |
 | Doc claims, paths, inventory and status checked in CI | built (`scripts/check-doc-claims.sh` and its siblings, from 2026-09-13) |

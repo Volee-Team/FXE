@@ -7,8 +7,11 @@
 **Who John is:** the Volee developer, whose Apple Developer account holds Volee
 (`docs/questions-for-tara.md`, the Apple enrollment question). This pack is
 addressed to him, not to Kat. **Every file path and command below is Volee's
-unless it is prefixed `FXE-Tennis/`.** The FXE facts were refreshed 2026-09-12;
-the Volee facts were re-checked the same day and hold.
+unless it is prefixed `FXE-Tennis/`.** The FXE facts are a snapshot of
+2026-09-12, and so are the Volee ones; since then FXE has been on the App Store
+(2026-10-28) and has grown well past the counts below. For FXE as it is now,
+read `docs/architecture.md`, and `docs/onboarding.md` for its hooks. What was
+plainly wrong for today was corrected 2026-12-23.
 
 A portable pack of the SWE and AI-workflow practices this team now uses, so you
 can apply them to Volee. Every practice below is one we actually run, in this
@@ -22,7 +25,7 @@ Two repos, one developer, shared patterns:
 * **FXE Tennis** (`/Users/alex/Documents/GITHUB/FXE-Tennis`) is a separate app,
   separate Supabase project, separate bundle id. The iOS app and a web admin
   are built (as of 2026-09-12: 30 Swift files, 23 unit tests, 13 XCUITests,
-  12 Playwright tests); release waits on Apple Developer enrollment. It is
+  12 Playwright tests), on the App Store since 2026-10-28. It is
   where several of these practices were hardened, because the first month was a
   backend with no UI, which is where SQL discipline gets tested.
 
@@ -156,12 +159,14 @@ independent of whether the model decides to cooperate. Wiring is in
 | Destructive-SQL guard | `.claude/hooks/guard-destructive-sql.sh` | `PreToolUse` | **Blocks** catastrophic SQL before it reaches the live DB |
 | Guard self-test | `.claude/hooks/test-guard.sh` | run in CI | Proves the guard blocks the bad shapes and allows every real probe |
 
-FXE has three hooks of its own, wired the same way in its `.claude/settings.json`
+FXE had three hooks of its own on that date, wired the same way in its `.claude/settings.json`
 (2026-08-14): `FXE-Tennis/.claude/hooks/session-start.sh` (`SessionStart`, the
 same branch and dirty-tree report), `log-prompt.sh` (`UserPromptSubmit`) and
 `log-response.sh` (`Stop`), which append every prompt and reply to
 `docs/prompt-log/`, added after a `/clear` destroyed a session and cost a day.
-FXE has no destructive-SQL guard.
+Since then FXE has added `gate.sh` (refuses a push, a merge or a database push that
+should wait) and `overlap-check.sh` (warns when a teammate's open PR touches
+the same file). It has no copy of Volee's destructive-SQL guard.
 
 **The destructive-SQL guard is the concept to understand and protect.** FXE does
 not have it; Volee invented it, and it is the cleanest example in either repo of
@@ -452,7 +457,7 @@ via `/probes`, against the live database.
 
 **FXE CI** (`FXE-Tennis/.github/workflows/probes.yml`) runs the probes on a
 throwaway database and is the model to copy for the SQL half. As of 2026-09-12
-it has eight jobs (`grep -nE "^  [a-z-]+:$"` on the workflow):
+it had eight jobs on 2026-09-12 (`grep -nE "^  [a-z-]+:$"` on the workflow):
 
 * `sql-probes`: install the Supabase CLI, `supabase start` a local stack,
   `supabase db reset` to apply every migration and seed onto a **fresh, empty
@@ -522,9 +527,8 @@ Volee-only:**
   through `SECURITY DEFINER` RPCs, then races and idempotency, then the
   correctness traps this codebase has hit before. Its description says to use it
   *proactively whenever a migration or RPC is written or edited.* **FXE already
-  has this**: an identical copy sits at
-  `FXE-Tennis/.claude/agents/sql-auditor.md` (its body still reads "You audit SQL
-  for the Volee codebase"), so the subagent is not a gap to close on FXE; the CI
+  has this**: its own version, rewritten for FXE's rules, sits at
+  `FXE-Tennis/.claude/agents/sql-auditor.md`, so the subagent is not a gap to close on FXE; the CI
   review job below is.
 * **The CI `review` job.** On every PR it runs a read-only Claude review against
   CLAUDE.md, prioritized identically (cross-bracket isolation, then RLS and

@@ -3,7 +3,7 @@
 **What is left, and whose it is, lives in `docs/launch-checklist.md` and
 nowhere else.** This file is only the how-to for Alex's rows, click by click.
 Each section names its checklist row; the CI check fails if a section points
-at a row that does not exist. Updated 2026-11-14. Most sections are now the
+at a row that does not exist. Updated 2026-12-23. Most sections are now the
 record of steps already taken; each says so in its first line.
 
 Never paste a key, password or secret into the chat with the model.
@@ -502,9 +502,9 @@ Then **Add for Review → Submit**. Apple usually answers in 1 to 2 days.
 > - Keep your clinics in My Clinics, or subscribe to them in your calendar
 > - Save a card once; you are charged after the clinics you attend
 
-The live listing still says "Join the Player Pool" (Apple's lookup,
-2026-11-14). Update it in App Store Connect when 1.0.4 is submitted (words
-already approved; only the term changes, decision 0041).
+The live listing still says "Join the Player Pool" at 1.1.2 (Apple's lookup,
+2026-12-23). Update it in App Store Connect with the next version (words
+already approved; only the term changes, decision 0041; backlog).
 
 **Review notes** (only Apple reads these):
 
@@ -622,7 +622,7 @@ header. Nothing left here.
 ## 8. GitHub: make CI a real gate (checklist G6), about 5 minutes
 
 Done 2026-10-12 (G6): 15 required checks, admins included
-(`gh api repos/Volee-Team/FXE/branches/main/protection`, 2026-11-14). Steps
+(`gh api repos/Volee-Team/FXE/branches/main/protection`, 2026-12-23). Steps
 kept as the record.
 
 1. Open https://github.com/Volee-Team/FXE/settings/branches
@@ -636,12 +636,14 @@ kept as the record.
    - `Stripe pipeline (mocked)`
    - `Push pipeline (mocked)`
    - `Web admin browser tests`
-   Do not add `iOS UI tests on a CI project`; it only prints a notice until a
-   CI database exists.
+   (`iOS 27 UI tests on a CI project` joined them once the CI database
+   existed, 2026-11-21; the list is `.github/required-checks.txt`.)
 4. Tick **Do not allow bypassing the above settings**.
 5. **Save changes**.
 
-Dependabot alerts are already on (checked 2026-09-27), so nothing to do there.
+Dependabot alerts were on when checked 2026-09-27 and read as off on
+2026-12-23 (checklist G6). To turn them on: GitHub, the repo, **Settings**,
+**Advanced Security**, **Dependabot alerts**, **Enable**.
 
 ## 9. With Tara (checklist G7, G8)
 
@@ -662,7 +664,7 @@ real clinics on hosted (D5), the number of courts (D15).
 | Backlog, 2026-09-28 | **Should the app refuse to put someone in, or message, a clinic Tara has not published yet?** Today it allows both (a draft looks like any card on her laptop) | Any time; nothing waits on it | Keep allowing: it is her tool, and nothing reaches a player about a never-published clinic that gets canceled (20260929000002). Refuse if she ever sets up next week and forgets to publish |
 | A9 | Switch payments on | Done 2026-10-14 | — |
 | C12 | The LLC app's bundle id | Settled 2026-11-11: the App Transfer kept `com.fxetennis.app` | — |
-| D3 | Supabase Pro ($25 a month): the free plan pauses a project after about a week with no traffic (it happened once, 2026-09-01) and has no point-in-time recovery; we already have our own encrypted nightly backups (D10) | LATER (Alex, 2026-10-21); revisit if the project ever pauses | Yes, if a pause or a restore need appears |
+| D3 | Supabase Pro | Settled 2026-11-13: John moved the project to Pro | — |
 | I1 (decision 0022 §5) | **A behaviour change you can veto:** nobody can accept an invitation into a clinic Tara canceled or that has already ended, and Tara's Invite and "Put them in" are gone on a canceled clinic | Built 2026-09-28 | Keep: a stale invitation tapped days later landed a player in a finished clinic and got them charged. Tara confirmed an Accept works until the clinic ends (question 91, decision 0024) |
 
 ## 11. Business
