@@ -81,8 +81,7 @@ struct MessagePlayerSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if hasText { confirmDiscard = true } else { dismiss() } }
-                    .tint(Brand.textOnNavy)
+                    SheetCancelButton(unsaved: hasText, sending: sending, asking: $confirmDiscard) { dismiss() }
                 }
                 .onNavy()
                 ToolbarItem(placement: .confirmationAction) {
@@ -224,8 +223,7 @@ struct MessageEveryoneSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { if hasText { confirmDiscard = true } else { dismiss() } }
-                    .tint(Brand.textOnNavy)
+                    SheetCancelButton(unsaved: hasText, sending: sending, asking: $confirmDiscard) { dismiss() }
                 }
                 .onNavy()
                 ToolbarItem(placement: .confirmationAction) {

@@ -346,7 +346,6 @@ New password
 Next Clinic
 Next clinic in \(.applicationName)
 Next deposit
-No answer from the server. The message may have been sent.
 No card
 No card on file
 No card on file for that player.
@@ -673,6 +672,7 @@ The information collected is used solely for providing the Services: clinic regi
 The last class can't be before the first.
 The last class must be on the same weekday as the first.
 The message didn't send.
+The message may have been sent, but the server didn't answer.
 The note won't be sent.
 The player's note at level entry; only you see it
 The waiver for children isn't available yet.

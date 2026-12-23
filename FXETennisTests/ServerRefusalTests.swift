@@ -41,10 +41,18 @@ final class ServerRefusalTests: XCTestCase {
         XCTAssertEqual(ClinicFull.inviteError(refusal("waiver_required"), name: "Ken"), "Ken hasn't signed the waiver yet.")
     }
 
+    /// The list behind a page is told of a change unless it certainly was not made.
+    func testOnlyALostAnswerMayHaveLanded() {
+        XCTAssertTrue(ServerRefusal.mayHaveLanded(URLError(.timedOut)))
+        XCTAssertTrue(ServerRefusal.mayHaveLanded(PostgrestError(message: "upstream timeout")))
+        XCTAssertFalse(ServerRefusal.mayHaveLanded(refusal("invalid_price")))
+        XCTAssertFalse(ServerRefusal.mayHaveLanded(URLError(.notConnectedToInternet)))
+    }
+
     /// A message whose answer was lost may have gone to everyone; the line
     /// must not invite a second one. One that never left the phone did not.
     func testALostAnswerDoesNotSayTheMessageFailed() {
-        let unsure = "No answer from the server. The message may have been sent."
+        let unsure = "The message may have been sent, but the server didn't answer."
         XCTAssertEqual(ServerRefusal.messageLine(for: URLError(.timedOut)), unsure)
         XCTAssertEqual(ServerRefusal.messageLine(for: URLError(.networkConnectionLost)), unsure)
         XCTAssertEqual(ServerRefusal.messageLine(for: PostgrestError(message: "upstream timeout")), unsure)

@@ -13,6 +13,30 @@ final class AdminModelTests: XCTestCase {
     /// load and then a failed one.
     private final class Switch: @unchecked Sendable { var down = false }
 
+    /// Holds a read back until opened.
+    private actor Gate {
+        private var isOpen = false
+        private var waiting: [CheckedContinuation<Void, Never>] = []
+        func pass() async {
+            if isOpen { return }
+            await withCheckedContinuation { waiting.append($0) }
+        }
+        func open() { isOpen = true; waiting.forEach { $0.resume() }; waiting = [] }
+    }
+
+    /// Counts calls, so the first load can answer unlike the second.
+    private actor Calls {
+        private var n = 0
+        func next() -> Int { n += 1; return n }
+        /// The first load's read is out, so the next call is the second's.
+        func first() async { while n == 0 { try? await Task.sleep(for: .milliseconds(5)) } }
+    }
+
+    private func wait(_ what: String, _ done: () -> Bool) async {
+        for _ in 0..<1000 where !done() { try? await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertTrue(done(), what)
+    }
+
     private func clinic(_ id: UUID = UUID(), startsIn hours: Double = 24, status: String = "published",
                         capacity: Int? = 8) -> ClinicAdmin {
         let starts = now.addingTimeInterval(hours * 3600)
@@ -116,6 +140,275 @@ final class AdminModelTests: XCTestCase {
         XCTAssertTrue(model.answering.isEmpty)
     }
 
+    // MARK: - her list: loads that overlap, and a slow read
+
+    /// The first load answers after the second.
+    func testManageKeepsTheNewerOfTwoLoads() async {
+        let gate = Gate(), calls = Calls()
+        let old = clinic(), new = clinic()
+        var reads = listReads(Switch(), clinics: [old])
+        reads.clinics = { if await calls.next() == 1 { await gate.pass(); return [old] }; return [new] }
+        let model = AdminClinicsModel(reads: reads)
+        let first = Task { await model.load(now: now) }
+        await calls.first()
+        await model.load(now: now)
+        XCTAssertEqual(model.clinics.map(\.id), [new.id])
+        await gate.open()
+        await first.value
+        XCTAssertEqual(model.clinics.map(\.id), [new.id])
+    }
+
+    /// A second load that fails at once does not throw the first one away.
+    func testManageDrawsTheOlderLoadWhenTheNewerFailed() async {
+        let gate = Gate(), calls = Calls(), c = clinic()
+        var reads = listReads(Switch(), clinics: [c])
+        reads.clinics = { if await calls.next() == 1 { await gate.pass(); return [c] }; throw Down() }
+        let model = AdminClinicsModel(reads: reads)
+        let first = Task { await model.load(now: now) }
+        await calls.first()
+        await model.load(now: now)
+        XCTAssertEqual(model.loadLine, "Couldn't load clinics.")
+        await gate.open()
+        await first.value
+        XCTAssertTrue(model.loaded)
+        XCTAssertEqual(model.clinics.map(\.id), [c.id])
+        XCTAssertNil(model.loadLine)
+    }
+
+    func testManageDrawsTheClinicsBeforeASlowRead() async {
+        let gate = Gate(), c = clinic()
+        var reads = listReads(Switch(), clinics: [c])
+        reads.walkins = { await gate.pass(); return [] }
+        let model = AdminClinicsModel(reads: reads)
+        let load = Task { await model.load(now: now) }
+        await wait("the clinics are drawn") { model.loaded }
+        XCTAssertEqual(model.clinics.map(\.id), [c.id])
+        XCTAssertTrue(model.uncharged.isEmpty, "no money row before its reads")
+        await gate.open()
+        await load.value
+        XCTAssertEqual(model.uncharged.count, 1)
+    }
+
+    func testWalkInsReachActionNeeded() async throws {
+        let json = #"""
+        [{"walkin_id":"00000000-0000-0000-0000-000000000001","session_id":"00000000-0000-0000-0000-000000000002",
+          "program_name":"Orange Dot","class_date":"2027-01-11","starts_at":"2027-01-11T21:00:00+00:00",
+          "child_first_name":"Zoe","child_last_name":"Newkid","parent_name":"Pat Newkid","parent_phone":"704-555-0199",
+          "note":null,"added_by_name":"Sam Pro","added_at":"2027-01-11T21:05:00+00:00"}]
+        """#
+        let zoe = try JSONDecoder().decode([AdminWalkin].self, from: Data(json.utf8))
+        var reads = listReads(Switch(), clinics: [clinic()])
+        reads.walkins = { zoe }
+        let model = AdminClinicsModel(reads: reads)
+        await model.load(now: now)
+        XCTAssertEqual(model.walkins.count, 1)
+    }
+
+    // MARK: - her clinic page: loads that overlap, and a slow read
+
+    private func fee(_ e: RosterEntry, cents: Int = 1800) -> FeeDue {
+        try! JSONDecoder().decode(FeeDue.self, from: Data(
+            #"{"registration_id":"\#(e.id)","kind":"clinic","amount_cents":\#(cents),"state":"not_charged","has_card":true}"#.utf8))
+    }
+
+    /// The same row after its charge was sent.
+    private func charged(_ e: RosterEntry) -> RosterEntry {
+        let r = e.registration
+        return RosterEntry(registration: RegistrationAdmin(
+            id: r.id, clinicId: r.clinicId, playerId: r.playerId, status: r.status, paid: r.paid, courtNumber: nil, noShow: r.noShow,
+            lateCancel: nil, courtesyUsed: nil, cancelNote: nil, chargeStatus: "pending", hasCard: true), player: nil)
+    }
+
+    func testThePageKeepsTheNewerOfTwoLoads() async {
+        let gate = Gate(), calls = Calls(), c = clinic()
+        let old = entry(c.id, status: .pool), new = entry(c.id)
+        var reads = pageReads(Switch(), c, roster: [])
+        reads.roster = { _ in if await calls.next() == 1 { await gate.pass(); return [old] }; return [new] }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        let first = Task { await model.load() }
+        await calls.first()
+        await model.load()
+        await gate.open()
+        await first.value
+        XCTAssertEqual(model.roster.map(\.id), [new.id])
+    }
+
+    func testThePageDrawsTheOlderLoadWhenTheNewerFailed() async {
+        let gate = Gate(), calls = Calls(), c = clinic(), ken = entry(c.id)
+        var reads = pageReads(Switch(), c, roster: [])
+        reads.roster = { _ in if await calls.next() == 1 { await gate.pass(); return [ken] }; throw Down() }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        let first = Task { await model.load() }
+        await calls.first()
+        await model.load()
+        XCTAssertFalse(model.loaded)
+        XCTAssertEqual(model.loadLine, "Couldn't load the roster.")
+        await gate.open()
+        await first.value
+        XCTAssertTrue(model.loaded)
+        XCTAssertEqual(model.roster.map(\.id), [ken.id])
+        XCTAssertNil(model.loadLine)
+    }
+
+    /// The roster is there at once; Charge, and the count that needs the
+    /// guests, wait for their own reads.
+    func testTheRosterIsDrawnBeforeASlowRead() async {
+        let gate = Gate(), c = clinic(startsIn: -3), ken = entry(c.id)
+        let due = fee(ken)
+        var reads = pageReads(Switch(), c, roster: [ken])
+        reads.feesDue = { _ in await gate.pass(); return [due] }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        let load = Task { await model.load() }
+        await wait("the roster is drawn") { model.loaded }
+        XCTAssertEqual(model.youreIn.count, 1)
+        XCTAssertTrue(model.feesDue.isEmpty)
+        XCTAssertFalse(model.countsKnown)
+        await gate.open()
+        await load.value
+        XCTAssertEqual(model.feesDue.count, 1)
+        XCTAssertTrue(model.countsKnown)
+    }
+
+    /// Ken was charged on the laptop. The new roster is here and the new fees
+    /// are not: his old Charge button goes, Ann's stays.
+    func testChargeLeavesARowThatChangedBeforeItsFeesAreRead() async {
+        let gate = Gate(), calls = Calls(), c = clinic(startsIn: -3)
+        let ken = entry(c.id), ann = entry(c.id), kenNow = charged(ken)
+        let both = [fee(ken), fee(ann)]
+        var reads = pageReads(Switch(), c, roster: [])
+        let rosters = Calls()
+        reads.roster = { _ in await rosters.next() == 1 ? [ken, ann] : [kenNow, ann] }
+        reads.feesDue = { _ in if await calls.next() > 1 { await gate.pass() }; return both }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        await model.load()
+        XCTAssertEqual(model.feesDue.count, 2)
+        let load = Task { await model.load() }
+        await wait("the new roster is drawn") { model.roster.contains { $0.registration.chargeStatus == "pending" } }
+        XCTAssertEqual(Array(model.feesDue.keys), [ann.id])
+        await gate.open()
+        await load.value
+    }
+
+    /// Fees read before the roster on screen could name someone charged since.
+    func testFeesOlderThanTheRosterAreNotDrawn() async {
+        let gate = Gate(), calls = Calls(), c = clinic(startsIn: -3)
+        let ken = entry(c.id), kenNow = charged(ken), due = fee(ken)
+        let rosters = Calls()
+        var reads = pageReads(Switch(), c, roster: [])
+        reads.roster = { _ in await rosters.next() == 1 ? [ken] : [kenNow] }
+        reads.feesDue = { _ in if await calls.next() == 1 { await gate.pass(); return [due] }; throw Down() }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        let first = Task { await model.load() }
+        await wait("the first roster is drawn") { model.loaded }
+        await calls.first()
+        await model.load()
+        await gate.open()
+        await first.value
+        XCTAssertTrue(model.feesDue.isEmpty)
+        XCTAssertEqual(model.loadLine, "Couldn't load charges.")
+    }
+
+    /// The one read whose old answer is not kept: a Charge button may stand
+    /// on someone charged since.
+    func testChargeGoesWhenTheChargesCannotBeRead() async {
+        let calls = Calls(), c = clinic(startsIn: -3), ken = entry(c.id), due = fee(ken)
+        var reads = pageReads(Switch(), c, roster: [ken])
+        reads.feesDue = { _ in if await calls.next() == 1 { return [due] }; throw Down() }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        await model.load()
+        XCTAssertEqual(model.feesDue.count, 1)
+        await model.load()
+        XCTAssertTrue(model.feesDue.isEmpty)
+        XCTAssertEqual(model.loadLine, "Couldn't load charges.")
+    }
+
+    /// What a row owes was read before the tap on it, and what everyone owes
+    /// before a new price: neither stands while the reload is out.
+    func testChargeGoesAtOnceAfterItsOwnTap() async {
+        let gate = Gate(), rosters = Calls(), c = clinic(startsIn: -3), ken = entry(c.id), ann = entry(c.id)
+        let both = [fee(ken), fee(ann)]
+        var reads = pageReads(Switch(), c, roster: [])
+        reads.roster = { _ in if await rosters.next() > 1 { await gate.pass() }; return [ken, ann] }
+        reads.feesDue = { _ in both }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        await model.load()
+        let charge = Task { await model.perform(ken.id) {} }
+        await wait("Ken's goes") { model.feesDue.count == 1 }
+        XCTAssertNotNil(model.feesDue[ann.id])
+        let price = Task { await model.perform(c.id) { throw URLError(.timedOut) } }
+        await wait("a price that may have saved clears all") { model.feesDue.isEmpty }
+        await gate.open()
+        await charge.value
+        await price.value
+        XCTAssertEqual(model.feesDue.count, 2)
+    }
+
+    /// A load sent before a tap answers after it: it still shows the row as
+    /// it was, so it does not draw.
+    func testALoadFromBeforeAChangeIsNotDrawn() async {
+        let gate = Gate(), rosters = Calls(), c = clinic(), before = entry(c.id, status: .pool)
+        var reads = pageReads(Switch(), c, roster: [])
+        reads.roster = { _ in if await rosters.next() == 1 { await gate.pass(); return [before] }; throw Down() }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        let first = Task { await model.load() }
+        await rosters.first()
+        await model.perform(before.id) {}
+        await gate.open()
+        await first.value
+        XCTAssertTrue(model.roster.isEmpty)
+    }
+
+    // MARK: - telling the list behind
+
+    /// Back before the answer: the list hears when it lands.
+    func testAChangeThatLandsAfterThePageClosedIsTold() async {
+        let gate = Gate(), c = clinic()
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
+        var told = 0
+        let cancel = Task { await model.cancelClinic { await gate.pass() } }
+        await wait("the cancel is out") { !model.busy.isEmpty }
+        model.closed { told += 1 }
+        try? await Task.sleep(for: .milliseconds(50))
+        XCTAssertEqual(told, 0)
+        await gate.open()
+        _ = await cancel.value
+        await wait("told") { told == 1 }
+    }
+
+    /// Told once per change, at the close; a refusal changed nothing, a lost
+    /// answer may have.
+    func testTheListIsToldAtTheCloseUnlessRefused() async {
+        let c = clinic()
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
+        var told = 0
+        func close() async {
+            model.closed { told += 1 }
+            try? await Task.sleep(for: .milliseconds(30))
+            model.opened()
+        }
+        await model.perform(c.id) { throw refusal("invalid_price") }
+        await close()
+        XCTAssertEqual(told, 0)
+        await model.perform(c.id) { throw URLError(.timedOut) }
+        XCTAssertEqual(told, 0, "not while the page is open")
+        await close()
+        XCTAssertEqual(told, 1)
+        await close()
+        XCTAssertEqual(told, 1, "once")
+    }
+
+    func testAGuestsFailureOutlivesTheNextGuest() async {
+        let c = clinic()
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
+        await model.addGuest(first: "Bob", last: "Lee") { _, _, _ in throw URLError(.notConnectedToInternet) }
+        await model.addGuest(first: "Ann ", last: "Fox") { _, first, _ in XCTAssertEqual(first, "Ann") }
+        XCTAssertEqual(model.failures.lines.map(\.text), ["Bob Lee: Couldn't reach the server. Check your connection."])
+        await model.addGuest(first: "bob", last: "Lee") { _, _, _ in }
+        XCTAssertTrue(model.failures.lines.isEmpty, "Bob went through")
+        await model.addGuest(first: " ", last: "Lee") { _, _, _ in XCTFail("sent without a first name") }
+        XCTAssertEqual(model.failures.lines.map(\.text), ["Enter a first and last name."])
+    }
+
     // MARK: - her clinic page
 
     private func pageReads(_ net: Switch, _ c: ClinicAdmin, roster: [RosterEntry]) -> AdminClinicReads {
@@ -166,8 +459,6 @@ final class AdminModelTests: XCTestCase {
         await model.perform(UUID(), who: "Ken") { throw refusal("no_card_on_file") }
         await model.perform(UUID(), who: "Ann") {}
         XCTAssertEqual(model.failures.lines.map(\.text), ["Ken: No card on file for that player."])
-        XCTAssertTrue(model.takeChanged())
-        XCTAssertFalse(model.takeChanged(), "told once")
     }
 
     func testTwoTapsOnOneRowRunOnce() async {
@@ -209,12 +500,25 @@ final class AdminModelTests: XCTestCase {
         let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
         let lost = await model.cancelClinic { throw URLError(.timedOut) }
         XCTAssertEqual(lost, "Couldn't reach the server. Check your connection.")
-        XCTAssertFalse(model.takeChanged())
+        XCTAssertTrue(model.changed, "it may have gone through")
         let again = await model.cancelClinic { throw refusal("already_canceled") }
         XCTAssertNil(again)
-        XCTAssertTrue(model.takeChanged())
+        XCTAssertTrue(model.changed)
         let long = await model.cancelClinic { throw refusal("message_too_long") }
         XCTAssertEqual(long, "Keep the message under 500 characters.")
+    }
+
+    /// nil means canceled, and closes the page: never while something else
+    /// is on its way and nothing was sent.
+    func testACancelThatWasNotSentIsNotDone() async {
+        let gate = Gate(), c = clinic()
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
+        let price = Task { await model.perform(c.id) { await gate.pass() } }
+        await wait("the price is out") { !model.busy.isEmpty }
+        let line = await model.cancelClinic { XCTFail("sent") }
+        XCTAssertEqual(line, "That didn't go through.")
+        await gate.open()
+        await price.value
     }
 
     func testCameAndNoShowWaitForTheStart() {
@@ -241,7 +545,66 @@ final class AdminModelTests: XCTestCase {
         XCTAssertEqual(three, plain + " 3 players already charged, paid or priced by hand won't change.")
     }
 
+    // MARK: - a player's page
+
+    func testTheMemberSwitchShowsWhatSaved() async {
+        var told = 0
+        let model = PlayerPageModel(isMember: true, isActive: true) { told += 1 }
+        func tap(_ on: Bool, _ error: Error?, truth: Bool?) async {
+            model.setMember(on, save: { if let error { throw error } }, truth: { truth })
+            await wait("answered") { !model.busy }
+        }
+        // Refused, and nothing could be read back.
+        await tap(false, refusal("not_authorized"), truth: nil)
+        XCTAssertTrue(model.isMember.shown)
+        XCTAssertEqual(model.said?.failed, true)
+        XCTAssertEqual(told, 0)
+        // The answer was lost, and it had not gone through.
+        await tap(false, URLError(.timedOut), truth: true)
+        XCTAssertTrue(model.isMember.shown)
+        XCTAssertEqual(model.said?.text, "Couldn't reach the server. Check your connection.")
+        // The answer was lost, but it had: saved, and the list behind hears.
+        await tap(false, URLError(.timedOut), truth: false)
+        XCTAssertFalse(model.isMember.shown)
+        XCTAssertEqual(model.said, .init(card: .switches, text: "Saved.", failed: false))
+        XCTAssertEqual(told, 1)
+        await tap(true, nil, truth: nil)
+        XCTAssertTrue(model.isMember.shown)
+        XCTAssertTrue(model.isActive.shown, "the other switch is not touched")
+        XCTAssertEqual(told, 2)
+    }
+
     // MARK: - a pro's week (assistant audit A13)
+
+    /// The adults are there before a slow juniors read, and an older load
+    /// still draws when the newer one failed.
+    func testTheAdultWeekDoesNotWaitAndSurvivesAFailedNewerLoad() async {
+        let gate = Gate(), calls = Calls(), start = now
+        let row = ProTodayRow(clinicId: UUID(), clinicName: "Drill", startsAt: start, endsAt: start.addingTimeInterval(3600),
+                              registrationId: nil, firstName: nil, lastName: nil, courtNumber: nil, noShow: nil)
+        var reads = ProWeekReads()
+        reads.week = { [row] }
+        reads.juniors = { await gate.pass(); return [] }
+        reads.cutoffHours = { 3 }
+        let slow = ProTodayModel(reads: reads)
+        let load = Task { await slow.load(now: now) }
+        await wait("the adults are drawn") { !slow.days.isEmpty }
+        await gate.open()
+        await load.value
+
+        let late = Gate()
+        reads.juniors = { [] }
+        reads.week = { if await calls.next() == 1 { await late.pass(); return [row] }; throw Down() }
+        let model = ProTodayModel(reads: reads)
+        let first = Task { await model.load(now: now) }
+        await calls.first()
+        await model.load(now: now)
+        XCTAssertEqual(model.loadLine, "Couldn't load clinics.")
+        await late.open()
+        await first.value
+        XCTAssertEqual(model.days.flatMap(\.clinics).map(\.name), ["Drill"])
+        XCTAssertNil(model.loadLine)
+    }
 
     func testTheAdultWeekStaysWhenTheJuniorsFail() async {
         let start = now

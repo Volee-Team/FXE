@@ -20,7 +20,8 @@ final class ClinicsViewModel {
     /// list means "not asked yet", not "none" (review, 2026-09-27: Home said
     /// "No clinics currently open for registration" while the first load ran).
     var hasLoaded = false
-    private var loads = LatestLoad()
+    private var loads = LatestLoad<Part>()
+    private enum Part { case list }
     private let reads: Reads
 
     /// The list's reads, so a test can answer them without a network.
@@ -62,7 +63,7 @@ final class ClinicsViewModel {
             // (audit 2026-10-12). `beyond` still decides whether to ask at all.
             let wanted = Set(beyond)
             let extra = beyond.isEmpty ? [] : try await reads.beyond().filter { wanted.contains($0.id) }
-            guard loads.show(mine) else { return }
+            guard loads.take(mine, .list, ()) != nil else { return }
             self.clinics = Self.merged(fetchedClinics, extra)
             self.myRegistrationsByClinic = Dictionary(
                 live.map { ($0.clinicId, $0) }, uniquingKeysWith: { a, _ in a }
@@ -74,10 +75,9 @@ final class ClinicsViewModel {
                 SnapshotStore.shared.update(for: userId) { $0.clinics = shown; $0.registrations = held }
             }
         } catch {
-            // A copy: a failed load draws only over older ones, and an older
-            // answer still to come may replace what it says.
-            var newest = loads
-            guard newest.show(mine) else { return }
+            // A failed load speaks only over older ones, and an older answer
+            // still to come may replace what it says.
+            guard mine > loads.shownLoad(.list) else { return }
             let failure = RequestFailure(error)
             if failure != .cancelled {
                 loadError = failure.line ?? "Couldn't load clinics."

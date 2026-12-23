@@ -184,9 +184,73 @@ struct SavedSwitch: Equatable {
 
     /// `truth`: the server's value read back, since a save whose answer was
     /// lost may have gone through; nil when that could not be read either.
-    mutating func didFail(truth: Bool?) {
+    /// True when the server holds what she asked for: it did save.
+    @discardableResult
+    mutating func didFail(truth: Bool?) -> Bool {
+        let asked = pending
         saved = truth ?? saved
         pending = nil
+        return truth != nil && truth == asked
+    }
+}
+
+/// The taps on a player's page: one at a time, and what the last came to.
+@MainActor
+@Observable
+final class PlayerPageModel {
+    enum Card { case switches, levels, note }
+    struct Said: Equatable { let card: Card; let text: String; let failed: Bool }
+
+    private(set) var isMember: SavedSwitch
+    private(set) var isActive: SavedSwitch
+    private(set) var busy = false
+    /// What the last tap came to, said beside the card it was on.
+    private(set) var said: Said?
+    /// Tells the list behind that something saved.
+    private let onChange: () -> Void
+
+    init(isMember: Bool, isActive: Bool, onChange: @escaping () -> Void) {
+        self.isMember = SavedSwitch(isMember)
+        self.isActive = SavedSwitch(isActive)
+        self.onChange = onChange
+    }
+
+    func setMember(_ on: Bool, save: @escaping () async throws -> Void, truth: @escaping () async -> Bool?) {
+        flip(\.isMember, on, save, truth)
+    }
+
+    func setActive(_ on: Bool, save: @escaping () async throws -> Void, truth: @escaping () async -> Bool?) {
+        flip(\.isActive, on, save, truth)
+    }
+
+    private func flip(_ which: ReferenceWritableKeyPath<PlayerPageModel, SavedSwitch>, _ on: Bool,
+                      _ save: @escaping () async throws -> Void, _ truth: @escaping () async -> Bool?) {
+        guard !busy, self[keyPath: which].begin(on) else { return }
+        perform(.switches) {
+            do {
+                try await save()
+                self[keyPath: which].didSave()
+            } catch {
+                let held = await truth()
+                if !self[keyPath: which].didFail(truth: held) { throw error }
+            }
+        }
+    }
+
+    func perform(_ card: Card, _ work: @escaping () async throws -> Void) {
+        guard !busy else { return }
+        busy = true
+        said = nil
+        Task {
+            do {
+                try await work()
+                said = Said(card: card, text: "Saved.", failed: false)
+                onChange()
+            } catch {
+                said = Said(card: card, text: ServerRefusal.saveLine(for: error), failed: true)
+            }
+            busy = false
+        }
     }
 }
 
@@ -196,18 +260,11 @@ struct SavedSwitch: Equatable {
 /// Not private: a level request's notification opens it (NotificationRouter).
 struct PlayerAdminDetailView: View {
     let player: PlayerSearchResult
-    let onChange: () -> Void
 
     @Environment(\.dismiss) private var dismiss
-    @State private var isMember: SavedSwitch
-    @State private var isActive: SavedSwitch
+    @State private var model: PlayerPageModel
     @State private var note = PrivateNoteDraft()
     @State private var noteFailed = false
-    @State private var busy = false
-    /// What the last tap came to, said beside the card it was on.
-    @State private var said: Said?
-    private struct Said { let card: Card; let text: String; let failed: Bool }
-    private enum Card { case switches, levels, note }
     @State private var confirmDiscard = false
     @State private var loadFailed = false
     /// Their history at a glance (decision 0027 §1), read each time the page
@@ -224,9 +281,7 @@ struct PlayerAdminDetailView: View {
 
     init(player: PlayerSearchResult, onChange: @escaping () -> Void) {
         self.player = player
-        self.onChange = onChange
-        _isMember = State(initialValue: SavedSwitch(player.isMember))
-        _isActive = State(initialValue: SavedSwitch(player.isActive))
+        _model = State(initialValue: PlayerPageModel(isMember: player.isMember, isActive: player.isActive, onChange: onChange))
     }
 
     var body: some View {
@@ -305,17 +360,17 @@ struct PlayerAdminDetailView: View {
                     }
 
                     VStack(spacing: 0) {
-                        Toggle("Member", isOn: Binding(get: { isMember.shown }, set: { setMember($0) }))
+                        Toggle("Member", isOn: Binding(get: { model.isMember.shown }, set: { setMember($0) }))
                             .tint(Brand.navy)
                             .accessibilityIdentifier("admin.player.member")
                             .frame(minHeight: Brand.Layout.comfortableTapTarget)
                         Divider().background(Brand.hairline)
-                        Toggle("Active", isOn: Binding(get: { isActive.shown }, set: { setActive($0) }))
+                        Toggle("Active", isOn: Binding(get: { model.isActive.shown }, set: { setActive($0) }))
                             .tint(Brand.navy)
                             .accessibilityIdentifier("admin.player.active")
                             .frame(minHeight: Brand.Layout.comfortableTapTarget)
                     }
-                    .disabled(busy)
+                    .disabled(model.busy)
                     .brandFont(.body)
                     .padding(.horizontal, Brand.Spacing.cardPadding)
                     .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
@@ -346,7 +401,7 @@ struct PlayerAdminDetailView: View {
                                 .accessibilityLabel("Private note")
 
                             Button {
-                                perform(.note) {
+                                model.perform(.note) {
                                     let body = note.text
                                     try await AdminRepository.setPlayerNote(player.id, body: body)
                                     note.didSave(body)
@@ -359,11 +414,11 @@ struct PlayerAdminDetailView: View {
                                     .foregroundStyle(Brand.textOnNavy)
                                     .background(
                                         RoundedRectangle(cornerRadius: Brand.Radius.sm)
-                                            .fill(note.canSave && !busy ? Brand.navy : Brand.disabled)
+                                            .fill(note.canSave && !model.busy ? Brand.navy : Brand.disabled)
                                     )
                             }
                             .buttonStyle(.plain)
-                            .disabled(!note.canSave || busy)
+                            .disabled(!note.canSave || model.busy)
                             .accessibilityIdentifier("admin.player.saveNote")
                         } else if noteFailed {
                             Text("Couldn't load the note.")
@@ -517,7 +572,7 @@ struct PlayerAdminDetailView: View {
                     Menu {
                         ForEach(approvableLevels, id: \.self) { lvl in
                             Button(LevelGate.label(level: lvl, gender: player.gender)) {
-                                perform(.levels) { try await set(lvl, true) }
+                                model.perform(.levels) { try await set(lvl, true) }
                             }
                         }
                     } label: {
@@ -526,6 +581,9 @@ struct PlayerAdminDetailView: View {
                             .foregroundStyle(Brand.navy)
                             .frame(minHeight: Brand.Layout.minTapTarget)
                     }
+                    // As every other control here: a tap while one is on its
+                    // way would do nothing, without a word.
+                    .disabled(model.busy)
                     .accessibilityIdentifier("admin.player.levelApproveFor")
                 }
             }
@@ -543,41 +601,25 @@ struct PlayerAdminDetailView: View {
     }
 
     private func levelButton(_ title: String, id: String, _ work: @escaping () async throws -> Void) -> some View {
-        Button { perform(.levels, work) } label: {
+        Button { model.perform(.levels, work) } label: {
             Text(title)
                 .brandFont(.chip)
                 .foregroundStyle(Brand.navy)
                 .frame(minHeight: Brand.Layout.minTapTarget)
         }
         .buttonStyle(.plain)
-        .disabled(busy)
+        .disabled(model.busy)
         .accessibilityIdentifier(id)
     }
 
     private func setMember(_ on: Bool) {
-        guard !busy, isMember.begin(on) else { return }
-        perform(.switches) {
-            do {
-                try await AdminRepository.setMembership(player.id, isMember: on)
-                isMember.didSave()
-            } catch {
-                isMember.didFail(truth: await onServer()?.isMember)
-                throw error
-            }
-        }
+        model.setMember(on, save: { try await AdminRepository.setMembership(player.id, isMember: on) },
+                        truth: { await onServer()?.isMember })
     }
 
     private func setActive(_ on: Bool) {
-        guard !busy, isActive.begin(on) else { return }
-        perform(.switches) {
-            do {
-                try await AdminRepository.setActive(player.id, isActive: on)
-                isActive.didSave()
-            } catch {
-                isActive.didFail(truth: await onServer()?.isActive)
-                throw error
-            }
-        }
+        model.setActive(on, save: { try await AdminRepository.setActive(player.id, isActive: on) },
+                        truth: { await onServer()?.isActive })
     }
 
     /// The player as the server has them now; nil when it cannot be read.
@@ -586,28 +628,12 @@ struct PlayerAdminDetailView: View {
     }
 
     /// "Saved.", or why not, under the card the tap was on.
-    @ViewBuilder private func saidLine(_ card: Card) -> some View {
-        if let said, said.card == card {
+    @ViewBuilder private func saidLine(_ card: PlayerPageModel.Card) -> some View {
+        if let said = model.said, said.card == card {
             Text(said.text)
                 .brandFont(.subheadline)
                 .foregroundStyle(said.failed ? Brand.Status.canceled.ink : Brand.textSecondary)
                 .accessibilityIdentifier(said.failed ? "admin.player.failed" : "admin.player.saved")
-        }
-    }
-
-    private func perform(_ card: Card, _ work: @escaping () async throws -> Void) {
-        guard !busy else { return }
-        busy = true
-        said = nil
-        Task {
-            do {
-                try await work()
-                said = Said(card: card, text: "Saved.", failed: false)
-                onChange()
-            } catch {
-                said = Said(card: card, text: ServerRefusal.saveLine(for: error), failed: true)
-            }
-            busy = false
         }
     }
 }

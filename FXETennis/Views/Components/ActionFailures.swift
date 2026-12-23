@@ -28,7 +28,11 @@ struct ActionFailures: Equatable {
     /// The row went through, or is being tried again.
     mutating func clear(_ row: AnyHashable) { lines.removeAll { $0.id == row } }
 
-    mutating func clearAll() { lines = [] }
+    /// The last few: more than that would cover the page.
+    var shown: [Line] { lines.suffix(3) }
+
+    /// OK. Only what she has read goes; earlier ones come up next.
+    mutating func clearShown() { lines.removeLast(shown.count) }
 }
 
 private struct ActionFailureBar: ViewModifier {
@@ -40,8 +44,7 @@ private struct ActionFailureBar: ViewModifier {
                 if !failures.lines.isEmpty {
                     HStack(alignment: .center, spacing: Brand.Spacing.sm) {
                         VStack(alignment: .leading, spacing: 2) {
-                            // The last few: more than that would cover the page.
-                            ForEach(failures.lines.suffix(3)) { line in
+                            ForEach(failures.shown) { line in
                                 Text(line.text)
                                     .brandFont(.subheadline)
                                     .foregroundStyle(Brand.Status.canceled.ink)
@@ -50,7 +53,7 @@ private struct ActionFailureBar: ViewModifier {
                             }
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        Button { failures.clearAll() } label: {
+                        Button { failures.clearShown() } label: {
                             Text("OK")
                                 .brandFont(.button)
                                 .foregroundStyle(Brand.navy)

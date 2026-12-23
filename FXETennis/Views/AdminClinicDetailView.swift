@@ -42,9 +42,14 @@ final class AdminClinicModel {
     var roster: [RosterEntry] = []
     /// The roster was read at least once: until then no list says it is empty.
     private(set) var loaded = false
-    private(set) var guestsLoaded = false
-    /// What the last load could not read. What was on screen stays.
-    private(set) var loadLine: String?
+    var guestsLoaded: Bool { loads.shownLoad(.guests) > 0 }
+    /// The roster can be here before the guests, who count too: until they
+    /// have answered, one way or the other, "11/12" could be a full clinic.
+    var countsKnown: Bool { loaded && (guestsLoaded || loads.missed.contains(.guests)) }
+    /// What could not be read. What was on screen stays.
+    var loadLine: String? {
+        loads.missed.count > 1 ? "Couldn't load everything." : loads.missed.first?.line
+    }
     /// Taps that did not go through, one per row.
     var failures = ActionFailures()
     /// Rows with an action in flight, so a row can disable just itself; the
@@ -52,12 +57,30 @@ final class AdminClinicModel {
     private(set) var busy: Set<UUID> = []
     /// Something was changed here that the list behind must show.
     private(set) var changed = false
+    /// Tells the list behind; set while the page is closed.
+    private var tell: (() async -> Void)?
 
     /// The clinic as it is now (its prices, the rain half and Private can
     /// change on this page); the row she opened until the first load.
     private(set) var clinic: ClinicAdmin
     private let reads: AdminClinicReads
-    private var loads = LatestLoad()
+    private var loads = LatestLoad<Part>()
+
+    private enum Part {
+        case roster, guests, fees, rounds, clinic, asks, askers, history, settings
+
+        /// Said when this alone could not be read.
+        var line: String {
+            switch self {
+            case .roster: "Couldn't load the roster."
+            case .guests: "Couldn't load guests."
+            case .fees: "Couldn't load charges."
+            case .rounds: "Couldn't load the rounds."
+            case .clinic: "Couldn't load this clinic."
+            case .asks, .askers, .history, .settings: "Couldn't load everything."
+            }
+        }
+    }
 
     init(clinic: ClinicAdmin, reads: AdminClinicReads = .live) {
         self.clinic = clinic
@@ -148,9 +171,23 @@ final class AdminClinicModel {
         async let zelleRead = needsSettings ? try? reads.zelleAllowed() : nil
         async let cutoffRead = needsSettings ? try? reads.cutoffHours() : nil
 
+        // The roster draws as soon as it is here; a slow read below must not
+        // hide it. A fee read with the roster before it stands only on a row
+        // that has not changed since, so Charge never sits on someone just
+        // charged.
+        let newRoster = await rosterRead
+        if let rows = loads.take(mine, .roster, newRoster) {
+            if loads.shownLoad(.fees) < mine {
+                let before = Dictionary(roster.map { ($0.id, $0.registration) }, uniquingKeysWith: { first, _ in first })
+                let same = Set(rows.filter { before[$0.id] == $0.registration }.map(\.id))
+                feesDue = feesDue.filter { same.contains($0.key) }
+            }
+            roster = rows
+            loaded = true
+        }
+
         // Two reads need another's answer first: the Waitlist's history, and
         // the names on the late requests.
-        let newRoster = await rosterRead
         let newAsks = await asksRead
         let waiting = Array(Set((newRoster ?? roster).filter { $0.registration.status == .pool }.map(\.registration.playerId)))
         let askers = Array(Set((newAsks ?? []).map(\.playerId)))
@@ -160,38 +197,39 @@ final class AdminClinicModel {
         let (newClinic, newGuests, newRounds, newFees) = await (clinicRead, guestsRead, roundsRead, feesRead)
         let (newZelle, newCutoff) = await (zelleRead, cutoffRead)
 
-        guard loads.show(mine) else { return }
+        guard loads.isLive(mine) else { return }
         defer { loadCount &+= 1 }
 
-        // A read that failed keeps what was on screen, and is said.
-        var missed: [String] = []
-        if let newRoster { roster = newRoster; loaded = true } else { missed.append("Couldn't load the roster.") }
-        if let newGuests { guests = newGuests; guestsLoaded = true } else { missed.append("Couldn't load guests.") }
-        if let newFees {
-            feesDue = Dictionary(newFees.map { ($0.registrationId, $0) }, uniquingKeysWith: { first, _ in first })
-        } else {
-            // The one that is not kept: an old Charge button could stand on
-            // someone just charged. The laptop's words.
-            feesDue = [:]
-            missed.append("Couldn't load charges.")
+        // A read that failed keeps what was on screen, and is said (loadLine).
+        if let rows = loads.take(mine, .guests, newGuests) { guests = rows }
+        // Fees older than the roster on screen could name someone charged
+        // between the two.
+        if mine >= loads.shownLoad(.roster) {
+            if let rows = loads.take(mine, .fees, newFees) {
+                feesDue = Dictionary(rows.map { ($0.registrationId, $0) }, uniquingKeysWith: { first, _ in first })
+            } else if loads.missed.contains(.fees) {
+                // The one that is not kept: an old Charge button could stand
+                // on someone just charged.
+                feesDue = [:]
+            }
         }
-        if let newRounds { rounds = newRounds } else { missed.append("Couldn't load the rounds.") }
-        if let newClinic { clinic = newClinic } else { missed.append("Couldn't load this clinic.") }
-        if let newAsks {
+        if let rows = loads.take(mine, .rounds, newRounds) { rounds = rows }
+        if let row = loads.take(mine, .clinic, newClinic) { clinic = row }
+        if let rows = loads.take(mine, .asks, newAsks) {
             let known = lateRequests.compactMap(\.player) + (newAskers ?? [])
             let byId = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
-            lateRequests = newAsks.map { ($0, byId[$0.playerId]) }
+            lateRequests = rows.map { ($0, byId[$0.playerId]) }
         }
-        if let newHistory {
-            history = Dictionary(newHistory.map { ($0.playerId, $0) }, uniquingKeysWith: { first, _ in first })
+        _ = loads.take(mine, .askers, newAskers)
+        if let rows = loads.take(mine, .history, newHistory) {
+            history = Dictionary(rows.map { ($0.playerId, $0) }, uniquingKeysWith: { first, _ in first })
         }
         if needsSettings {
             if let newZelle { zelleAllowed = newZelle }
             if let newCutoff { cutoffHours = newCutoff }
-            settingsRead = newZelle != nil && newCutoff != nil
+            if newZelle != nil && newCutoff != nil { settingsRead = true }
         }
-        if newAsks == nil || newAskers == nil || newHistory == nil || !settingsRead { missed.append("Couldn't load everything.") }
-        loadLine = missed.count > 1 ? "Couldn't load everything." : missed.first
+        _ = loads.take(mine, .settings, settingsRead ? true : nil)
     }
 
     /// Runs one action on one row, then reads it all again: the server
@@ -200,48 +238,85 @@ final class AdminClinicModel {
     /// that the row had already changed, or that the answer was lost.
     ///
     /// `saved` puts a price or a switch that did save on the page at once, so
-    /// a reload that fails cannot leave the old one showing.
-    func perform(_ id: UUID, who: String? = nil, saved: (inout ClinicAdmin) -> Void = { _ in },
+    /// a reload that fails cannot leave the old one showing. `row`: whose
+    /// failure it is, when that is not `id`.
+    func perform(_ id: UUID, row: AnyHashable? = nil, who: String? = nil, saved: (inout ClinicAdmin) -> Void = { _ in },
                  _ work: () async throws -> Void) async {
         guard busy.insert(id).inserted else { return }
         defer { busy.remove(id) }
-        failures.clear(id)
+        let row = row ?? AnyHashable(id)
+        failures.clear(row)
         do {
             try await work()
-            loads.dropStarted()
-            changed = true
             saved(&clinic)
+            didChange(id)
         } catch {
-            failures.add(id, who: who, ServerRefusal.line(for: error, ServerRefusal.tara))
+            failures.add(row, who: who, ServerRefusal.line(for: error, ServerRefusal.tara))
+            if ServerRefusal.mayHaveLanded(error) { didChange(id) }
         }
         await load()
+    }
+
+    /// A guest by name. The clinic is busy meanwhile, but the failure is the
+    /// guest's own: adding the next one must not erase it.
+    func addGuest(first: String, last: String,
+                  _ send: (UUID, String, String) async throws -> Void = { try await AdminRepository.addGuest(clinic: $0, first: $1, last: $2) }) async {
+        let first = first.trimmingCharacters(in: .whitespacesAndNewlines)
+        let last = last.trimmingCharacters(in: .whitespacesAndNewlines)
+        failures.clear("guest")
+        guard !first.isEmpty, !last.isEmpty else {
+            failures.add("guest", "Enter a first and last name.")
+            return
+        }
+        let name = "\(first) \(last)", id = clinic.id
+        await perform(id, row: "guest \(name.lowercased())", who: name) { try await send(id, first, last) }
     }
 
     /// Cancels the clinic; nil when it is canceled, else why not. Already
     /// canceled (the laptop, or a first try whose answer was lost) is done.
     func cancelClinic(_ work: () async throws -> Void) async -> String? {
-        guard busy.insert(clinic.id).inserted else { return nil }
+        guard busy.insert(clinic.id).inserted else { return "That didn't go through." }
         defer { busy.remove(clinic.id) }
         do { try await work() } catch {
             if ServerRefusal.code(error) != "already_canceled" {
+                if ServerRefusal.mayHaveLanded(error) { didChange(clinic.id) }
                 return ServerRefusal.line(for: error, ["message_too_long": "Keep the message under 500 characters."])
             }
         }
-        changed = true
+        didChange(clinic.id)
         return nil
     }
 
     /// The invite sheet changed the roster.
     func didInvite() async {
-        loads.dropStarted()
-        changed = true
+        didChange()
         await load()
     }
 
-    /// True once per change: the page tells the list behind it as it closes.
-    func takeChanged() -> Bool {
-        defer { changed = false }
-        return changed
+    /// Something changed, or may have. What `id` (a row, or the clinic for
+    /// everyone) owes was read before it, so no Charge there until the fees
+    /// are read again.
+    private func didChange(_ id: UUID? = nil) {
+        loads.dropStarted()
+        if id == clinic.id { feesDue = [:] } else if let id { feesDue[id] = nil }
+        changed = true
+        tellIfClosed()
+    }
+
+    /// The page is closing: the list behind hears of a change now, or as soon
+    /// as an answer still on its way arrives.
+    func closed(tell: @escaping () async -> Void) {
+        self.tell = tell
+        tellIfClosed()
+    }
+
+    /// Back on screen (another tab, and back): tell at the next close again.
+    func opened() { tell = nil }
+
+    private func tellIfClosed() {
+        guard changed, let tell else { return }
+        changed = false
+        Task { await tell() }
     }
 
     /// The rain question, and who it will not touch (admin_set_rain_half
@@ -326,7 +401,8 @@ struct AdminClinicDetailView: View {
     var body: some View {
         extrasDialogs(page)
             .actionFailures($model.failures)
-            .onDisappear { if model.takeChanged() { Task { await onChanged() } } }
+            .onAppear { model.opened() }
+            .onDisappear { model.closed(tell: onChanged) }
     }
 
     private var page: some View {
@@ -566,7 +642,7 @@ struct AdminClinicDetailView: View {
             if clinic.isPrivate == true { PrivateChip() }
             if clinic.status != "canceled" { privateToggle }
 
-            if model.loaded {
+            if model.countsKnown {
               HStack(spacing: Brand.Spacing.sm) {
                 CountPill(status: .youreIn, count: model.taken, capacity: clinic.internalCapacity)
                 CountPill(status: .playerPool, count: model.pool.count)
@@ -1354,14 +1430,8 @@ struct AdminClinicDetailView: View {
     }
 
     private func addGuest() {
-        let first = guestFirst.trimmingCharacters(in: .whitespacesAndNewlines)
-        let last = guestLast.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !first.isEmpty, !last.isEmpty else {
-            model.failures.add(clinic.id, "Enter a first and last name.")
-            return
-        }
-        let id = clinic.id
-        Task { await model.perform(id, who: "\(first) \(last)") { try await AdminRepository.addGuest(clinic: id, first: first, last: last) } }
+        let first = guestFirst, last = guestLast
+        Task { await model.addGuest(first: first, last: last) }
     }
 
     /// Item 10: a person who can still owe, nothing taken yet, not marked Paid.

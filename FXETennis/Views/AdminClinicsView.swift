@@ -37,15 +37,24 @@ struct AdminClinicsReads: Sendable {
 @MainActor
 @Observable
 final class AdminClinicsModel {
-    var clinics: [ClinicAdmin] = []
+    /// Soonest first: the last week on, and older ones that still owe a fee.
+    var clinics: [ClinicAdmin] {
+        let have = Set(current.map(\.id))
+        return (current + older.filter { !have.contains($0.id) }).sorted { $0.startsAt < $1.startsAt }
+    }
+    private var current: [ClinicAdmin] = []
+    private var older: [ClinicAdmin] = []
     var rosterCounts: [UUID: RosterCounts] = [:]
     var lateRequests: [LateRequest] = []
     var notices: [AdminNotice] = []
     /// The clinics were read at least once: until then the page does not say
     /// there are none.
-    private(set) var loaded = false
-    /// What the last load could not read. The rows it would have replaced stay.
-    private(set) var loadLine: String?
+    var loaded: Bool { loads.shownLoad(\.current) > 0 }
+    /// What could not be read. The rows it would have replaced stay.
+    var loadLine: String? {
+        if loads.missed.contains(\.current) { return "Couldn't load clinics." }
+        return loads.missed.isEmpty ? nil : "Couldn't load everything."
+    }
     var failures = ActionFailures()
     /// Decision 0013: the card is the only way to pay, so "N unpaid" (the
     /// Paid flag, which cannot turn true before a clinic ends) is not shown
@@ -71,7 +80,7 @@ final class AdminClinicsModel {
     private(set) var answering: Set<AnyHashable> = []
 
     private let reads: AdminClinicsReads
-    private var loads = LatestLoad()
+    private var loads = LatestLoad<PartialKeyPath<AdminClinicsModel>>()
 
     init(reads: AdminClinicsReads = .live) { self.reads = reads }
 
@@ -96,45 +105,46 @@ final class AdminClinicsModel {
         async let programsRead = try? reads.programs()
         async let dropinsRead = try? reads.dropins()
         async let walkinsRead = try? reads.walkins()
-        let (newClinics, newMoney, newPayments) = await (clinicsRead, moneyRead, paymentsRead)
-        // A deleted account's decline is nobody's to fix (20260927300001).
-        let newDeclines = await declinesRead?.filter { $0.accountDeleted != true }
+
+        // The clinics draw as soon as they are here; a slow read below must
+        // not hide them.
+        let newClinics = await clinicsRead
+        keep(newClinics, \.current, mine)
+        let shown = newClinics ?? current
+        let open = shown.filter { !ClinicCompleted.isClosed(endsAt: $0.endsAt, canceled: $0.isCanceled, now: now) }.map(\.id)
+        async let countsRead = try? reads.counts(open)
 
         // An older clinic that still owes a fee opens from its money row.
-        let current = newClinics ?? clinics
+        let newMoney = await moneyRead
+        // A deleted account's decline is nobody's to fix (20260927300001).
+        let newDeclines = await declinesRead?.filter { $0.accountDeleted != true }
         let owing = (newMoney ?? moneyClinics).filter { !$0.canceled && $0.chargeableCount > 0 }.map(\.clinicId)
             + (newDeclines ?? declines).map(\.clinicId)
-        let have = Set(current.map(\.id))
-        let missing = Array(Set(owing).subtracting(have))
-        let open = current.filter { !ClinicCompleted.isClosed(endsAt: $0.endsAt, canceled: $0.isCanceled, now: now) }.map(\.id)
+        let missing = Array(Set(owing).subtracting(shown.map(\.id)))
         async let olderRead = try? reads.clinicsById(missing)
-        async let countsRead = try? reads.counts(open)
-        let (older, counts) = await (olderRead, countsRead)
+        let (newOlder, newCounts, newPayments) = await (olderRead, countsRead, paymentsRead)
         let rest = await (asksRead, noticesRead, zelleRead, disputesRead, heldRead, levelsRead, programsRead, dropinsRead, walkinsRead)
 
-        guard loads.show(mine) else { return }
-
-        let kept = older ?? clinics.filter { missing.contains($0.id) }
-        clinics = (current + kept.filter { !have.contains($0.id) }).sorted { $0.startsAt < $1.startsAt }
-        rosterCounts.merge(counts ?? [:]) { _, new in new }
-        let all = [
-            older != nil, counts != nil,
-            keep(newMoney, \.moneyClinics), keep(newPayments, \.paymentsOn), keep(newDeclines, \.declines),
-            keep(rest.0, \.lateRequests), keep(rest.1, \.notices), keep(rest.2, \.zelleAllowed),
-            keep(rest.3, \.disputes), keep(rest.4, \.held),
-            keep(rest.5?.filter(\.isRequest), \.levelRequests), keep(rest.6?.filter(\.isRequest), \.programRequests),
-            keep(rest.7?.filter { $0.isOpen(now: now) }, \.dropinRequests), keep(rest.8, \.walkins),
-        ].allSatisfy { $0 }
-        if newClinics != nil { loaded = true }
-        loadLine = newClinics == nil ? "Couldn't load clinics." : (all ? nil : "Couldn't load everything.")
+        keep(newOlder, \.older, mine)
+        keep(newCounts.map { rosterCounts.merging($0) { _, new in new } }, \.rosterCounts, mine)
+        keep(newMoney, \.moneyClinics, mine)
+        keep(newPayments, \.paymentsOn, mine)
+        keep(newDeclines, \.declines, mine)
+        keep(rest.0, \.lateRequests, mine)
+        keep(rest.1, \.notices, mine)
+        keep(rest.2, \.zelleAllowed, mine)
+        keep(rest.3, \.disputes, mine)
+        keep(rest.4, \.held, mine)
+        keep(rest.5?.filter(\.isRequest), \.levelRequests, mine)
+        keep(rest.6?.filter(\.isRequest), \.programRequests, mine)
+        keep(rest.7?.filter { $0.isOpen(now: now) }, \.dropinRequests, mine)
+        keep(rest.8, \.walkins, mine)
     }
 
     /// A read that failed keeps what was on screen: an empty Action Needed
     /// must only ever mean there is nothing to do.
-    private func keep<T>(_ new: T?, _ path: ReferenceWritableKeyPath<AdminClinicsModel, T>) -> Bool {
-        guard let new else { return false }
-        self[keyPath: path] = new
-        return true
+    private func keep<T>(_ new: T?, _ path: ReferenceWritableKeyPath<AdminClinicsModel, T>, _ load: Int) {
+        if let new = loads.take(load, path, new) { self[keyPath: path] = new }
     }
 
     /// Tara's Resolved on a declined card (decision 0024, question 83): one
@@ -562,6 +572,8 @@ struct AdminClinicsView: View {
                 .brandFont(.chip)
                 .foregroundStyle(Brand.navy)
                 .frame(minHeight: Brand.Layout.minTapTarget)
+                // The whole 44 points take the tap, not just the letters.
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(model.answering.contains(row))
@@ -577,6 +589,7 @@ struct AdminClinicsView: View {
                 .brandFont(.chip)
                 .foregroundStyle(Brand.navy)
                 .frame(minHeight: Brand.Layout.minTapTarget)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .disabled(model.answering.contains(h.id))

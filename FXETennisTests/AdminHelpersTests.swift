@@ -23,8 +23,12 @@ final class AdminHelpersTests: XCTestCase {
     func testASwitchShowsWhatTheServerHoldsAfterALostAnswer() {
         var s = SavedSwitch(true)
         _ = s.begin(false)
-        s.didFail(truth: false)
+        XCTAssertTrue(s.didFail(truth: false), "it did save")
         XCTAssertFalse(s.shown)
+        _ = s.begin(true)
+        XCTAssertFalse(s.didFail(truth: false))
+        _ = s.begin(true)
+        XCTAssertFalse(s.didFail(truth: nil), "nobody can say")
     }
 
     func testASwitchSendsOneTapAtATime() {
@@ -46,21 +50,57 @@ final class AdminHelpersTests: XCTestCase {
         XCTAssertEqual(f.lines.map(\.text), ["Ken: No card on file for that player."])
         f.add(ken, who: "Ken", "Already charged: refund it first.")
         XCTAssertEqual(f.lines.count, 1, "one line per row")
-        f.clearAll()
+        f.clearShown()
         XCTAssertTrue(f.lines.isEmpty)
+    }
+
+    /// The bar has room for three: OK on them brings up the ones before.
+    func testOKClearsOnlyTheFailuresItShowed() {
+        var f = ActionFailures()
+        for n in 1...5 { f.add(n, "\(n)") }
+        XCTAssertEqual(f.shown.map(\.text), ["3", "4", "5"])
+        f.clearShown()
+        XCTAssertEqual(f.shown.map(\.text), ["1", "2"])
+        f.clearShown()
+        XCTAssertTrue(f.lines.isEmpty)
+    }
+
+    /// Discard while a message is on its way would not stop it.
+    func testASheetIsNotClosedWhileItSends() {
+        XCTAssertEqual(SheetCancelButton.tap(unsaved: true, sending: true), .nothing)
+        XCTAssertEqual(SheetCancelButton.tap(unsaved: false, sending: true), .nothing)
+        XCTAssertEqual(SheetCancelButton.tap(unsaved: true, sending: false), .ask)
+        XCTAssertEqual(SheetCancelButton.tap(unsaved: false, sending: false), .close)
+    }
+
+    func testAWalkInAsksBeforeItsWordsGo() {
+        XCTAssertFalse(ProJuniors.walkinTyped(["", " ", "\n"]))
+        XCTAssertTrue(ProJuniors.walkinTyped(["", "", "", "704-555-0199", ""]))
     }
 
     // MARK: - overlapping loads (audit A13)
 
     func testAnOlderLoadNeverDrawsOverANewerOne() {
-        var loads = LatestLoad()
+        var loads = LatestLoad<String>()
         let first = loads.start(), second = loads.start()
-        XCTAssertTrue(loads.show(second))
-        XCTAssertFalse(loads.show(first))
+        XCTAssertEqual(loads.take(second, "roster", 2), 2)
+        XCTAssertNil(loads.take(first, "roster", 1))
+        XCTAssertEqual(loads.take(first, "guests", 1), 1, "nothing newer has answered for the guests")
         let before = loads.start()
         loads.dropStarted()
-        XCTAssertFalse(loads.show(before), "read before the change")
-        XCTAssertTrue(loads.show(loads.start()))
+        XCTAssertNil(loads.take(before, "roster", 3), "read before the change")
+        XCTAssertEqual(loads.take(loads.start(), "roster", 4), 4)
+    }
+
+    /// A failure is said until an answer comes, and does not stand in the way
+    /// of an older load's.
+    func testAFailedReadDoesNotCountAsShown() {
+        var loads = LatestLoad<String>()
+        let first = loads.start(), second = loads.start()
+        XCTAssertNil(loads.take(second, "roster", Int?.none))
+        XCTAssertEqual(loads.missed, ["roster"])
+        XCTAssertEqual(loads.take(first, "roster", 1), 1)
+        XCTAssertEqual(loads.missed, [])
     }
 
     // MARK: - search (audit A18)

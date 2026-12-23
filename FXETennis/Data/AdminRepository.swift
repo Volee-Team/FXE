@@ -109,7 +109,7 @@ struct ClinicAdmin: Codable, Identifiable, Sendable {
 }
 
 /// One registration row on Tara's roster.
-struct RegistrationAdmin: Codable, Identifiable, Sendable {
+struct RegistrationAdmin: Codable, Identifiable, Equatable, Sendable {
     let id: UUID
     let clinicId: UUID
     let playerId: UUID
@@ -295,8 +295,8 @@ enum AdminRepository {
     /// the seven Manage shows (PastWeek).
     /// Every column (`*`), so the Private chip's `is_private` arrives when
     /// the server has it and a server without it still answers.
-    static func currentClinics(now: Date = .now) async throws -> [ClinicAdmin] {
-        try await supabase
+    static func currentClinics(now: Date = .now, from server: SupabaseClient = supabase) async throws -> [ClinicAdmin] {
+        try await server
             .from("clinics_admin")
             .select("*")
             .gte("ends_at", value: now.addingTimeInterval(-8 * 24 * 3600))
@@ -321,6 +321,12 @@ enum AdminRepository {
     static func rosterCounts(clinics ids: [UUID]) async throws -> [UUID: RosterCounts] {
         guard !ids.isEmpty else { return [:] }
         async let guests = guests(clinics: ids)
+        let rows = try await rosterRows(clinics: ids)
+        return RosterCounts.tally(clinics: ids, rows: rows, guests: try await guests)
+    }
+
+    /// Everyone on these clinics who is not canceled, however many.
+    static func rosterRows(clinics ids: [UUID], from server: SupabaseClient = supabase) async throws -> [RosterCounts.Row] {
         var rows: [RosterCounts.Row] = []
         // A hundred ids at a time, because they travel in the web address.
         for start in stride(from: 0, to: ids.count, by: 100) {
@@ -328,7 +334,7 @@ enum AdminRepository {
             var read = 0, total = 1
             // In pages: the server stops at 1000 rows without saying so.
             while read < total {
-                let page: PostgrestResponse<[RosterCounts.Row]> = try await supabase
+                let page: PostgrestResponse<[RosterCounts.Row]> = try await server
                     .from("registrations_admin")
                     .select("clinic_id,status,paid", count: .exact)
                     .in("clinic_id", values: some)
@@ -342,7 +348,7 @@ enum AdminRepository {
                 total = page.count ?? 0
             }
         }
-        return RosterCounts.tally(clinics: ids, rows: rows, guests: try await guests)
+        return rows
     }
 
     /// Every registration on one clinic, canceled ones included.

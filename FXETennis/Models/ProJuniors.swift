@@ -171,6 +171,12 @@ enum ProJuniors {
         [first, last, parent, phone].allSatisfy { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     }
 
+    /// Anything typed for a child not in the app: the sheet then asks before
+    /// it closes.
+    static func walkinTyped(_ boxes: [String]) -> Bool {
+        boxes.contains { !$0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+    }
+
     /// pro_add_walkin refuses a longer note (note_too_long).
     static let walkinNoteLimit = 280
 

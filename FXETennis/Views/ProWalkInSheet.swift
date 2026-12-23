@@ -28,6 +28,8 @@ struct ProWalkInSheet: View {
     /// The child picked from search, waiting for Add: one tap makes a
     /// drop-in the family is charged for, so a mis-tap is caught here.
     @State private var confirming: ProWalkinChild?
+    @State private var confirmDiscard = false
+    private var typed: Bool { ProJuniors.walkinTyped([first, last, parent, phone, note]) }
 
     var body: some View {
         NavigationStack {
@@ -115,10 +117,10 @@ struct ProWalkInSheet: View {
             .crispTopEdge()
             .navyTitle("Add Walk-In")
             .navigationBarTitleDisplayMode(.inline)
+            .keepsUnsaved(typed, asking: $confirmDiscard, question: "Discard your changes?") { dismiss() }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                    .tint(Brand.textOnNavy)
+                    SheetCancelButton(unsaved: typed, sending: busy, asking: $confirmDiscard) { dismiss() }
                 }
                 .onNavy()
             }

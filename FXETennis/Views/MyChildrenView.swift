@@ -40,10 +40,9 @@ final class JuniorsModel {
     var loaded = false
     /// The last load failed; what is on screen may be old.
     var loadError: String?
-    private var loads = LatestLoad()
-    private var sessionLoads: [UUID: LatestLoad] = [:]
+    private var loads = LatestLoad<Part>()
     /// Both kinds of load bring the bookings.
-    private var bookingLoads = LatestLoad()
+    private enum Part: Hashable { case family, bookings, child(UUID) }
     private let reads: Reads
 
     /// The model's reads, so a test can answer them without a network.
@@ -63,7 +62,7 @@ final class JuniorsModel {
     func load() async {
         loading = true
         defer { loading = false }
-        let mine = loads.start(), booked = bookingLoads.start()
+        let mine = loads.start()
         let reads = reads
         do {
             async let kids = reads.children()
@@ -76,20 +75,19 @@ final class JuniorsModel {
             async let phone: Result<String?, Error> = Result { try await reads.phone() }
             let (k, p, a) = try await (kids, progs, asks)
             let (b, texts) = await (books, phone)
-            guard loads.show(mine) else { return }
+            guard loads.take(mine, .family, ()) != nil else { return }
             // A failed read keeps the number shown; only a real answer changes it.
             if case .success(let number) = texts { taraTextPhone = number }
             children = k
             programs = p
             approvals = a
-            if let b, bookingLoads.show(booked) { bookings = b }
+            bookings = loads.take(mine, .bookings, b) ?? bookings
             loadError = nil
             loaded = true
         } catch {
-            // A copy: a failed load draws only over older ones, and an older
-            // answer still to come may replace what it says.
-            var newest = loads
-            guard newest.show(mine) else { return }
+            // A failed load speaks only over older ones, and an older answer
+            // still to come may replace what it says.
+            guard mine > loads.shownLoad(.family) else { return }
             let failure = RequestFailure(error)
             if failure == .cancelled { return }
             loadError = failure.line ?? JuniorCopy.loadFailedLine
@@ -104,7 +102,7 @@ final class JuniorsModel {
     /// account (not_your_child) has no sessions; the page says the child is
     /// gone.
     func loadSessions(for child: UUID) async {
-        let mine = sessionLoads[child, default: LatestLoad()].start(), booked = bookingLoads.start()
+        let mine = loads.start()
         let reads = reads
         do {
             async let s = reads.sessions(child)
@@ -117,16 +115,15 @@ final class JuniorsModel {
             async let phone: Result<String?, Error> = Result { try await reads.phone() }
             let (rows, books, days) = try await (s, b, c)
             let (fits, texts) = await (g, phone)
-            guard sessionLoads[child, default: LatestLoad()].show(mine) else { return }
+            guard loads.take(mine, .child(child), ()) != nil else { return }
             if case .success(let number) = texts { taraTextPhone = number }
             clinics[child] = days
             childPrograms[child] = fits ?? childPrograms[child] ?? programs
             sessions[child] = rows
-            if bookingLoads.show(booked) { bookings = books }
+            bookings = loads.take(mine, .bookings, books) ?? bookings
             sessionsError[child] = nil
         } catch {
-            var newest = sessionLoads[child, default: LatestLoad()]
-            guard newest.show(mine) else { return }
+            guard mine > loads.shownLoad(.child(child)) else { return }
             let failure = RequestFailure(error)
             if failure == .cancelled { return }
             if failure == .other, String(describing: error).contains("not_your_child") {
