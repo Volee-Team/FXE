@@ -9,14 +9,11 @@
 //  time recorded by the server, and the version stored with the record.
 //
 //  The text is hers, served by current_waiver(); nothing on this screen is
-//  ours except the field labels and the button. Shown once after sign-up,
-//  and again whenever register_for_clinic answers waiver_required (a new
-//  version, or an account from before the waiver existed): ClinicDetailModel
-//  hands that refusal to SessionStore.reopen(.waiver), which is what opens
-//  this sheet. Until 2026-09-27 nothing did, and the promise in this comment
-//  was untrue.
+//  ours except the field labels and the button. Before the app, as its own
+//  screen (RootView), until signed or Not now; and in a sheet over the page
+//  whenever the server answers waiver_required there (stepGates).
 //
-//  The sheet cannot be swiped away, so it carries its own exits: Try again
+//  It cannot be swiped away, so it carries its own exits: Try again
 //  when the text fails to load, and Sign out and Delete my account at the
 //  foot (AccountExitFooter).
 //
@@ -25,7 +22,6 @@ import SwiftUI
 
 struct WaiverView: View {
     @Environment(SessionStore.self) private var session
-    @Environment(\.dismiss) private var dismiss
     @State private var waiver: Waiver?
     @State private var agreed = false
     @State private var legalName = ""
@@ -192,8 +188,8 @@ struct WaiverView: View {
         defer { sending = false }
         do {
             try await ProfileRepository.acceptWaiver(version: w.version, legalName: trimmedName, appVersion: ProfileView.versionLine)
+            // Closes this screen, wall or sheet.
             session.waiverSigned()
-            dismiss()
         } catch {
             // Say which refusal it was (2026-09-29: a generic "Couldn't save
             // your signature." told Alex nothing when his local account had
@@ -215,5 +211,3 @@ struct WaiverView: View {
     }
 }
 
-// The waiver is shown by RootView as its own screen, before the app
-// (2026-09-29); it used to be a sheet over Home.

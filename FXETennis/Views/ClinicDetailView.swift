@@ -459,6 +459,8 @@ struct ClinicDetailView: View {
         // while this page is open (NotificationRouter).
         // A refusal line on screen stays: an unrelated push landing a moment
         // later must not wipe "Sign the waiver first." (review, 2026-09-28).
+        // Signed, or a card saved: the line that asked for it is out of date.
+        .onChange(of: session.stepsPassed) { old, new in if new > old { model.notice = nil } }
         .onChange(of: NotificationRouter.shared.reloads) {
             Task { await model.load(clinicId: clinic.id, playerId: session.activePlayer?.id, keepingNotice: true); await syncReminder() }
         }

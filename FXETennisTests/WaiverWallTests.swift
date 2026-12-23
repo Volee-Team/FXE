@@ -12,9 +12,16 @@ final class WaiverWallTests: XCTestCase {
 
     /// John, 2026-12-10, "add not now": Not now opens the app unsigned; a
     /// refusal that needs the waiver asks again anyway.
-    func testNotNowOpensTheAppAndARefusalStillAsks() {
+    func testNotNowOpensTheApp() {
         XCTAssertFalse(due(false, plays: true, deferred: true))
-        XCTAssertTrue(due(false, plays: true, asked: true, deferred: true))
+    }
+
+    /// A refusal asks over the page, never by replacing the app: the wall
+    /// would lose the clinic page and the note typed on it.
+    func testARefusalNeverPutsTheWallUp() {
+        for deferred in [true, false] {
+            XCTAssertFalse(due(false, plays: true, asked: true, deferred: deferred))
+        }
     }
 
     func testNotNowThenARefusalThenNotNowAgainAndSignOut() async {
@@ -25,9 +32,11 @@ final class WaiverWallTests: XCTestCase {
         session.deferWaiver()
         XCTAssertFalse(session.waiverWallDue, "Not now: the app")
         await session.reopen(.waiver)           // Register said waiver_required
-        XCTAssertTrue(session.waiverWallDue, "a refusal asks again")
+        XCTAssertEqual(session.stepSheet, .waiver, "a refusal asks again, over the page")
+        XCTAssertFalse(session.waiverWallDue)
         session.deferWaiver()
-        XCTAssertFalse(session.waiverWallDue, "and Not now works again")
+        XCTAssertNil(session.stepSheet, "and Not now works again")
+        XCTAssertFalse(session.waiverWallDue)
         session.forgetIdentity()
         session.waiverAccepted = false
         session.activePlayer = player(rating: 3.5)
@@ -42,10 +51,36 @@ final class WaiverWallTests: XCTestCase {
         XCTAssertFalse(due(false, plays: false))
     }
 
-    /// Registering for a clinic themselves is refused (waiver_required), and
-    /// then the waiver opens.
-    func testAParentWhoRegistersIsAskedThen() {
-        XCTAssertTrue(due(false, plays: false, asked: true))
+    /// Question 191: a parent who does not play has no waiver to sign, and a
+    /// child's sign-up refused for a card needs the card step all the same.
+    func testTheCardStepDoesNotWaitForAParentsOwnWaiver() {
+        let session = SessionStore()
+        session.account = Account(id: UUID(), firstName: "Pat", lastName: "Parent", email: nil, phone: nil,
+                                  accountType: "adult", role: "player", cardBrand: nil, cardLast4: nil)
+        session.activePlayer = player(rating: nil)
+        session.waiverAccepted = false
+        session.cardsRequired = true
+        XCTAssertNil(session.stepSheet, "never unasked")
+        session.cardAskRequested = true
+        XCTAssertEqual(session.stepSheet, .card)
+        session.closeCardStep()
+        XCTAssertNil(session.stepSheet)
+    }
+
+    /// Both asked for: the waiver, then the card.
+    func testTheWaiverComesBeforeTheCard() async {
+        let session = SessionStore()
+        session.account = Account(id: UUID(), firstName: "Pat", lastName: "Parent", email: nil, phone: nil,
+                                  accountType: "adult", role: "player", cardBrand: nil, cardLast4: nil)
+        session.activePlayer = player(rating: 3.5)
+        session.cardsRequired = true
+        session.cardAskRequested = true
+        await session.reopen(.waiver)
+        XCTAssertEqual(session.stepSheet, .waiver)
+        let before = session.stepsPassed
+        session.waiverAccepted = true
+        XCTAssertEqual(session.stepSheet, .card)
+        XCTAssertGreaterThan(session.stepsPassed, before, "the page clears what it said")
     }
 
     func testSignedOrUnknownOrTaraNeverWalled() {
@@ -78,11 +113,12 @@ final class WaiverWallTests: XCTestCase {
         session.waiverAccepted = false
         session.activePlayer = player(rating: nil)
         await session.reopen(.waiver)          // register_for_clinic said waiver_required
-        XCTAssertTrue(session.waiverWallDue)
-        // Signed out: the next person on this phone is not walled by it.
+        XCTAssertEqual(session.stepSheet, .waiver)
+        // Signed out: the next person on this phone is not asked by it.
         session.forgetIdentity()
         session.waiverAccepted = false
         session.activePlayer = player(rating: nil)
+        XCTAssertNil(session.stepSheet)
         XCTAssertFalse(session.waiverWallDue)
     }
 
@@ -93,6 +129,6 @@ final class WaiverWallTests: XCTestCase {
         await session.reopen(.waiver)
         session.waiverAccepted = true
         session.waiverAccepted = false          // a new waiver version later
-        XCTAssertFalse(session.waiverWallDue, "the earlier ask does not linger")
+        XCTAssertNil(session.stepSheet, "the earlier ask does not linger")
     }
 }

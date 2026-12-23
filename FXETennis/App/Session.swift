@@ -119,8 +119,8 @@ final class SessionStore {
     }
     /// Register, a late request or Accept was refused for no waiver
     /// (register_for_clinic; the other two since 20261210000002): the waiver
-    /// opens even for someone who said they do not play. Forgotten at
-    /// sign-out, so the next person on the phone is not walled by it.
+    /// opens over the page that asked (`stepSheet`), even for someone who
+    /// said they do not play. Forgotten at sign-out.
     var waiverAskRequested = false
     /// Not now on the waiver (John, 2026-12-10): the app opens without it
     /// until the next launch or sign-out. A refusal that needs it (Register,
@@ -132,14 +132,39 @@ final class SessionStore {
     /// waiver unless they play". Not playing is "I am not planning on playing
     /// myself", which saves no rating (decision 0067). When such a parent
     /// registers for a clinic themselves, the server refuses an unsigned
-    /// adult (`waiver_required`) and `reopen(.waiver)` asks then.
+    /// adult (`waiver_required`) and `reopen(.waiver)` asks then, in a sheet:
+    /// the wall would throw away the page and the note they typed on it.
     var waiverWallDue: Bool {
         Self.waiverWallDue(accepted: waiverAccepted, exempt: skipsPlayerSteps,
                            plays: activePlayer.map { $0.adultRating != nil } ?? true,
                            asked: waiverAskRequested, deferred: waiverDeferred)
     }
     static func waiverWallDue(accepted: Bool?, exempt: Bool, plays: Bool, asked: Bool, deferred: Bool = false) -> Bool {
-        accepted == false && !exempt && (asked || (plays && !deferred))
+        accepted == false && !exempt && plays && !deferred && !asked
+    }
+    /// A refusal asked for the waiver.
+    private var waiverAskShown: Bool { waiverAccepted == false && waiverAskRequested && !skipsPlayerSteps }
+
+    /// A step a refusal asked for, shown over the page it came from.
+    enum StepSheet: Identifiable { case waiver, card; var id: Self { self } }
+    /// The waiver first, then the card. The card does not wait for this
+    /// person's own waiver: a parent who does not play has none to sign, and
+    /// a child's sign-up needs only the card.
+    var stepSheet: StepSheet? { waiverAskShown ? .waiver : cardStepShown ? .card : nil }
+    /// The screens that can show `stepSheet`, the one on top last. iOS refuses
+    /// a sheet from a screen that is already under one, so the bell and a
+    /// tapped push show it themselves.
+    var stepHosts: [UUID] = []
+    /// How many of the steps are done. Going up means what a refusal said is
+    /// no longer true, and the page that said it clears its line.
+    var stepsPassed: Int {
+        [waiverAccepted == true, account?.hasCard == true, account?.isCardDeclined != true].filter { $0 }.count
+    }
+    /// Closed with the card still not saved: the next refusal asks again.
+    func closeCardStep() {
+        cardChangeRequested = false
+        cardAskRequested = false
+        cardStepPolicy = .clinics
     }
     /// Not now: back to the app; a refusal will ask again.
     func deferWaiver() {
@@ -166,15 +191,14 @@ final class SessionStore {
     /// (decision 0041 item 1, and Apple's reviewer, who has no card to add).
     var cardAskRequested = false
     /// Register or Accept was refused for a declined card (decision 0024):
-    /// the card step opens so a new card can be saved. Unlike the onboarding
-    /// step it can be closed, and it closes itself once the webhook has
-    /// recorded a new card (the decline is cleared, `account` above).
+    /// the card step opens so a new card can be saved. It closes itself once
+    /// the webhook has recorded one (the decline is cleared, `account` above).
     var cardChangeRequested = false
     /// Which policy sentence the card step shows: the juniors one when a
     /// junior session sign-up or drop-in request opened it (Tara,
     /// 2026-12-02), else the clinic one. Set by `reopen`.
     var cardStepPolicy: CardPolicy = .clinics
-    /// The card step is up: due at onboarding, or asked for after a decline.
+    /// The card step is up: a refusal asked for a first card, or a new one.
     /// A declined card alone takes nothing over: browsing, My Clinics and
     /// cancelling all still work; only Register and Accept are refused.
     var cardStepShown: Bool {
@@ -447,7 +471,7 @@ final class SessionStore {
         if gate != .waiver { cardStepPolicy = policy }
         switch gate {
         case .waiver:
-            // The waiver sheet opens on false (admins are exempt there, and
+            // The waiver opens on false (admins are exempt there, and
             // the server never asks them), for a parent who does not play
             // too, now that the server has asked (question 191).
             waiverAccepted = false
