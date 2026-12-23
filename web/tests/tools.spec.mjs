@@ -77,10 +77,11 @@ test.describe("copy to next week", () => {
     // Every draft made after the source (the database's clock, not this one's).
     const drafts = () => db.get(`clinics?status=eq.draft&created_at=gte.${encodeURIComponent(source.created_at)}&select=id,name,starts_at,member_opens_at,public_opens_at`);
     // Next week already has times Tara set, whatever the seed put in it: only
-    // the page's question about that week is answered here.
+    // the page's first question about that week is answered here. Its second
+    // read, after the copy, finds the real drafts.
     const set = { member_opens_at: iso(weekStart + 40 * HOUR), public_opens_at: iso(weekStart + 60 * HOUR) };
     await page.route(/clinics_admin\?select=id%2Cstatus%2Cmember_opens_at/, route => route.fulfill({
-      json: [{ id: "00000000-0000-0000-0000-000000000000", status: "published", ...set }] }));
+      json: [{ id: "00000000-0000-0000-0000-000000000000", status: "published", ...set }] }), { times: 1 });
     try {
       await page.getByRole("button", { name: "Copy to next week" }).click();
       const msg = page.locator("#msg");
