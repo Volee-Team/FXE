@@ -906,6 +906,36 @@ Clinics will hold their courts automatically so nobody can book over them.
 Junior sessions don't hold courts yet, so someone could book a court during one.
 *Default: none held until you answer; members can't book courts until then anyway.*
 
+## AS. From the 2026-12-23 audit (added 2026-12-23)
+
+**209. The line under the membership question at sign-up is yours: "Members get 24-hour early access to all clinics". Since everyone else moved to Friday noon it is 28 hours. What should it say?**
+*Default: "Members get early access to all clinics" (draft, not shown yet). Status: open.*
+
+**210. The card sentence is about clinics only, and juniors have their own. Can one line cover everything, now that you charge a junior session with your own tap?**
+Today: "Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged."
+*Default (draft, not shown yet): "Your card is charged after a clinic, drop-in or Elite day you attended, a late cancellation or no-show. Cancel a clinic at least 3 hours before and you will not be charged. A full junior session is charged after you sign up, which can be before the first class." Status: open.*
+
+**211. Someone deletes their account while they are in an upcoming clinic. Their spot opens and nothing tells you. Do you want a notification?**
+*Default: yes, the same one you get when a player cancels. Status: open.*
+
+**212. A parent cancels a drop-in that was already confirmed. It leaves your roster and nothing tells you. Do you want a notification?**
+*Default: yes, the same way an adult's cancel tells you. Status: open.*
+
+**213. "Ladies 105 has been canceled." and "A spot opened in Ladies 105." don't say which day. Someone can be in two with the same name. Add the day and time?**
+*Default: yes, as on your own cancel notice since December: "Ladies 105 (Tue Jan 12, 9:00 AM) has been canceled." Status: open.*
+
+**214. Elite days: after sign-ups close, 3 hours before, can a parent still ask you for a late spot, as an adult can?**
+*Default: no change; today the page only says "Registration has closed for this clinic." Status: open.*
+
+**215. The Active switch on a player: what should turning it off do? Today an adult you switch off can still sign up for clinics.**
+*Default: no change until you say. The other choice: they can't sign up or ask for a late spot, and you can still add them yourself. Status: open.*
+
+**216. A late request on a full clinic: the app refuses when you say yes, because you once said "assuming there is space". Everywhere else it asks "are you sure" and lets you. Should this ask too?**
+*Default: ask, like the rest. Status: open.*
+
+**217. A child who came as a walk-in and never signed up: how long should the app keep the name, the parent's phone and the note?**
+*Default: until the end of that season, then removed; the class count stays. Status: open.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her
