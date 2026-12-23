@@ -15,6 +15,7 @@ admin_board_report_clinics	{"p_from":"2026-01-01","p_to":"2026-01-01"}
 admin_board_share_percent	{}
 admin_book_court	{"p_account":"00000000-0000-0000-0000-000000000000","p_admin_note":"x","p_court":1,"p_ends_at":"2026-01-01T00:00:00Z","p_starts_at":"2026-01-01T00:00:00Z"}
 admin_cancel_court_booking	{"p_booking":"00000000-0000-0000-0000-000000000000"}
+admin_cancel_dropin	{"p_dropin":"00000000-0000-0000-0000-000000000000"}
 admin_cancel_junior_session	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_cancel_signup	{"p_signup":"00000000-0000-0000-0000-000000000000"}
 admin_charge_clinic	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
@@ -120,6 +121,7 @@ clinic_rounds	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 clinic_taken	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 court_day	{"p_day":"2026-01-01"}
 court_day_opens	{"p_day":"2026-01-01"}
+court_require_booker	{}
 court_require_member	{}
 court_setting	{"p_key":"x"}
 court_taken_ranges	{"p_from":"2026-01-01T00:00:00Z","p_to":"2026-01-01T00:00:00Z"}
@@ -140,6 +142,7 @@ expired_clinic_photos	{"p_limit":1}
 family_is_member	{"p_account":"00000000-0000-0000-0000-000000000000"}
 follow_junior_membership	{"p_child":"00000000-0000-0000-0000-000000000000"}
 follow_membership	{"p_player":"00000000-0000-0000-0000-000000000000"}
+forget_account_words	{"p_account":"00000000-0000-0000-0000-000000000000"}
 invite_from_pool	{"p_registration":"00000000-0000-0000-0000-000000000000"}
 is_105	{"p_category":"x","p_name":"x"}
 is_admin	{}
@@ -195,6 +198,7 @@ payment_instructions	{}
 payment_is_real	{"p_livemode":false}
 payments_enabled	{}
 payments_enabled_at	{}
+payments_price_changed	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_price_cents":1,"p_registration":"00000000-0000-0000-0000-000000000000","p_signup":"00000000-0000-0000-0000-000000000000"}
 place_player	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000","p_status":"x"}
 player_age	{"p_dob":"2026-01-01"}
 player_has_live_fee	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}
