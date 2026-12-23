@@ -125,6 +125,19 @@ final class OverlappingLoadsTests: XCTestCase {
         XCTAssertEqual(both.childPrograms[sam]?.map(\.name), ["before"])
     }
 
+    func testAnOlderFailureOnTheChildrensPages() async {
+        let sam = UUID()
+        let list = FirstWaits(), page = FirstWaits()
+        var reads = juniors()
+        reads.children = { if await list.turn() == 1 { throw URLError(.timedOut) } else { return [] } }
+        reads.sessions = { _ in if await page.turn() == 1 { throw URLError(.timedOut) } else { return [] } }
+        let model = JuniorsModel(reads: reads)
+        await overlap(list) { await model.load() }
+        await overlap(page) { await model.loadSessions(for: sam) }
+        XCTAssertNil(model.loadError)
+        XCTAssertNil(model.sessionsError[sam])
+    }
+
     /// Both kinds of load bring the family's bookings.
     func testBookingsFromAnOlderLoadOfTheOtherKind() async throws {
         let waits = FirstWaits()
