@@ -16,4 +16,4 @@ metadata:
 
 **Source:** `python3 scripts/build-tara-review.py` writes `web/review.html` (deployed by `deploy-web.yml` on merge); `--target artifact` writes a gitignored `docs/tara-review/index.html`. The 2026-09-18 page is history in `docs/archive/tara-review/`. The older claude.ai artifact (https://claude.ai/artifact/1H3fCuvG7pkc9scTAJmfkL, 2026-09-18, answers kept in her browser and texted back) is superseded; do not send it.
 
-Related: [[feedback-ask-tara-first]], [[feedback-how-alex-works]], [[project-tara-vision-and-cancel-policy]].
+

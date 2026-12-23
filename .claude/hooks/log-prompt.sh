@@ -53,9 +53,16 @@ mkdir -p "$LOG_DIR" 2>/dev/null || exit 0
 # silently stop the log without anyone noticing, which is the failure mode this
 # whole hook exists to prevent.
 PROMPT=$(python3 -c '
-import json, sys
+import json, re, sys
 try:
-    print(json.load(sys.stdin).get("prompt", ""), end="")
+    raw = json.load(sys.stdin).get("prompt", "")
+    # The desktop app puts <system-reminder> notes in front of what a person
+    # typed. Take the notes out and keep the words. From 2026-12-06 to
+    # 2026-12-22 this hook skipped any prompt that STARTED with one, so nearly
+    # everything Alex wrote was dropped without an error. A prompt that is
+    # only notes is marked so the empty check below stays quiet.
+    text = re.sub(r"<system-reminder>.*?</system-reminder>", "", raw, flags=re.S).strip()
+    print(text if text or not raw.strip() else "<only-harness-notes>", end="")
 except Exception:
     pass
 ' 2>/dev/null) || exit 0
@@ -78,7 +85,7 @@ case "$PROMPT" in
   # 2026-12-06: messages from Alex's other Claude sessions arrive here too,
   # and five sat in the December log as if he had typed them (the weekly
   # retro reads this log as his words). Ported from the recruiting chat.
-  "<cross-session-message"*|"<system-reminder>"*) exit 0 ;;
+  "<cross-session-message"*|"Another Claude session sent a message"*|"<only-harness-notes>") exit 0 ;;
 esac
 
 # Header, written once per file.

@@ -6,6 +6,9 @@
 #      gate" was a claim until now: PR #9 merged red through a `;` chain
 #      (2026-09-01). Since 2026-10-12 GitHub also requires all 15 checks on
 #      main, admins included; this refuses earlier, before the API call.
+#      It also refuses a `git push` while this chat has an unsaved
+#      correction (scripts/lessons.py), and if this script itself cannot run
+#      ("onFailure": "block" in settings.json) the command does not go through.
 #   2. `supabase db reset` (and psql against the main local database) while
 #      a UI test run holds /tmp/fxe-ui-tests.lock: a reset wipes the run's
 #      data mid-test (the run-probes.sh and browser-suite guards, 10-01 and
@@ -15,11 +18,22 @@
 input=$(cat)
 cmd=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null)
 [ -n "$cmd" ] || exit 0
+# $bare is the command without heredoc bodies and quoted text, for deciding
+# WHETHER a rule applies: on 2026-12-20 a command that only carried the word
+# push inside a quoted string was refused. The rules still read $cmd for
+# folders and arguments.
+bare=$(printf '%s' "$cmd" | python3 -c '
+import re, sys
+t = sys.stdin.read()
+t = re.sub(r"<<-?\s*([\x27\"]?)(\w+)\1([^\n]*)\n.*?\n\s*\2(?=\n|$)", r"\3", t, flags=re.S)
+t = re.sub(r"\x27[^\x27]*\x27|\"(?:\\.|[^\"\\])*\"", "Q", t, flags=re.S)
+sys.stdout.write(t)' 2>/dev/null)
+[ -n "$bare" ] || bare=$cmd
 
 # Only where a command starts (the line's start, or after &&, ||, ; or |),
 # never inside text: the first version refused a commit whose message
 # merely mentioned the command.
-if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*gh pr merge'; then
+if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*gh pr merge'; then
   pr=$(printf '%s' "$cmd" | grep -oE 'gh pr merge[[:space:]]+[0-9]+' | grep -oE '[0-9]+$' | head -1)
   if [ -z "$pr" ]; then
     echo "gate: name the PR number in gh pr merge so its checks can be read first." >&2; exit 2
@@ -62,19 +76,29 @@ cmd = d.get("tool_input", {}).get("command", "")
 at = cmd.find(sys.argv[1])
 head = cmd[:at] if at >= 0 else cmd
 cds = re.findall(r"(?:^|&&|;|\|\||\()\s*cd\s+(\"[^\"]+\"|\x27[^\x27]+\x27|[^\s;&|)]+)", head)
+named = re.search(r"\bgit -C (\"[^\"]+\"|\x27[^\x27]+\x27|\S+) push\b", cmd) if sys.argv[1] == "git push" else None
+if named: cds = [named.group(1)]
 print(cds[-1].strip("\"\x27") if cds else d.get("cwd", ""))' "$1" 2>/dev/null)
   [ -n "$dir" ] && [ -d "$dir" ] || dir=.
   (cd "$dir" && git rev-parse --show-toplevel 2>/dev/null)
 }
 
-if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git push'; then
+if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git( -C [^ ]+)? push'; then
   root=$(cmd_root 'git push')
+  # A correction this session was given and never saved (2026-12-22, Alex:
+  # "I dont wanna keep having to prod you"). Refused here and not when the
+  # reply ends, because a refused ending buries the answer he is waiting for.
+  if [ -n "$root" ] && [ -f "$root/scripts/lessons.py" ]; then
+    sid=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))' 2>/dev/null)
+    (cd "$root" && python3 scripts/lessons.py gate "$sid") || exit 2
+  fi
   # Hooks run on every prompt and reply, and a shell-quoting slip (an
   # apostrophe inside a python -c '...' block) breaks one silently: it
   # happened 2026-10-04 and again 2026-12-06. Refuse a push while any hook
   # fails `bash -n`.
   if [ -n "$root" ]; then
     for h in "$root"/.claude/hooks/*.sh; do
+      [ -f "$h" ] || continue   # a repo with no hooks (the playbook, 2026-12-20) was refused
       if ! err=$(bash -n "$h" 2>&1); then
         echo "gate: ${h#$root/} has a shell syntax error, so it fails on every run. Fix it before pushing:" >&2
         printf '%s\n' "$err" | head -3 >&2
@@ -105,7 +129,7 @@ fi
 #      check, from an unmerged branch). A real emergency (Tara needs it live
 #      now) can still go: put FXE_PUSH_BEFORE_MERGE=1 in the command, and
 #      merge the PR the same day.
-if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*([A-Z_]+=[^ ]+ )*supabase db push'; then
+if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*([A-Z_]+=[^ ]+ )*supabase db push'; then
   case "$cmd" in *FXE_PUSH_BEFORE_MERGE=1*) ;; *)
     root=$(cmd_root 'supabase db push')
     if [ -n "$root" ]; then

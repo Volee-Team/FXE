@@ -56,6 +56,14 @@ except Exception:
 if payload.get("stop_hook_active"):
     sys.exit(0)
 
+# The harness hands over the final reply itself; the transcript can lag behind
+# it (hooks docs), which logged the reply before last. Older versions fall
+# through to the transcript.
+direct = payload.get("last_assistant_message")
+if isinstance(direct, str) and direct.strip():
+    print(direct, end="")
+    sys.exit(0)
+
 path = payload.get("transcript_path") or ""
 if not path:
     sys.exit(0)

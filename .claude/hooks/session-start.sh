@@ -13,9 +13,12 @@ cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 # Claude Code passes {"source": "startup" | "resume" | "clear" | "compact"} on
 # stdin. Read it before anything else; a hook that ignores stdin still works,
 # it just cannot tell a fresh start from a compaction.
-SOURCE=$(python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get("source",""), end="")
-except Exception: pass' 2>/dev/null)
+HOOK_INPUT=$(cat)
+field() { printf '%s' "$HOOK_INPUT" | python3 -c 'import json,sys
+try: print(json.load(sys.stdin).get(sys.argv[1],""), end="")
+except Exception: pass' "$1" 2>/dev/null; }
+SOURCE=$(field source)
+TRANSCRIPT=$(field transcript_path)
 
 BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || exit 0
 DIRTY=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
@@ -43,13 +46,31 @@ if [ "$DIRTY" -gt 0 ]; then
   echo "up, or commit files you did not change (CLAUDE.md hard rule 6)."
 fi
 
-echo ""
-# Shared team memory (2026-10-21): the lessons every Claude on this repo
-# needs, kept in git so John's Claude and Alex's start from the same notes.
-if [ -f .claude/team-memory/INDEX.md ]; then
+# How old this folder is (2026-12-22). The main checkout sat on a branch
+# merged on 2026-12-10 and fell 118 commits behind, so every chat opened
+# here read twelve-day-old code, checklist and questions as if current.
+# Eight seconds at most, and offline just means the last fetch is used.
+perl -e 'alarm 8; exec @ARGV' git fetch -q origin 2>/dev/null
+BEHIND=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
+if [ "$BEHIND" -gt 0 ]; then
   echo ""
-  echo "Team memory (read the files that bear on this task; update them in .claude/team-memory/, never a private copy):"
-  grep '^- \[' .claude/team-memory/INDEX.md | sed 's#](#](.claude/team-memory/#'
+  echo "STALE FOLDER: \`$BRANCH\` is $BEHIND commits behind origin/main, so the code, checklist, questions and lessons in it are old."
+  if git merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
+    echo "Nothing here is missing from main. Before reading a doc or changing code: git switch main && git merge --ff-only origin/main, then a new branch."
+  else
+    echo "It has commits main lacks. Read shared docs with git show origin/main:<path>, or merge origin/main in before relying on them."
+  fi
+fi
+
+# Every lesson, for both Claudes (scripts/lessons.py): read from origin/main
+# and from pushed lesson/* branches, so neither an old folder nor an unmerged
+# PR hides one.
+if [ -f scripts/lessons.py ]; then
+  echo ""
+  echo "Team memory, one lesson per file (read the ones that bear on this task; add with scripts/lessons.py, never a private copy):"
+  python3 scripts/lessons.py index 2>&1
+  echo ""
+  python3 scripts/lessons.py report 2>&1
 fi
 
 echo ""
@@ -123,6 +144,23 @@ if command -v gh >/dev/null 2>&1; then
     > .claude/.cache/open-pr-files.tsv.new 2>/dev/null && mv .claude/.cache/open-pr-files.tsv.new .claude/.cache/open-pr-files.tsv
   rm -f .claude/.cache/open-pr-files.tsv.new .claude/.cache/overlap-warned
   printf '%s' "$ME" > .claude/.cache/me
+  # Our own open PRs with their age: #202 held a lesson for eleven days with
+  # a merge conflict nobody was told about (2026-12-22).
+  MINE=$(perl -e 'alarm 8; exec @ARGV' gh pr list --author @me --state open --json number,title,createdAt,mergeable,isDraft \
+    -q '.[] | "  - #\(.number) \(.title): \(((now - (.createdAt|fromdate)) / 86400)|floor) days\(if .mergeable == "CONFLICTING" then ", CONFLICTS with main" else "" end)\(if .isDraft then ", draft" else "" end)"' 2>/dev/null || true)
+  if [ -n "$MINE" ]; then
+    echo ""
+    echo "Your own open PRs (finish, merge when green, or close):"
+    echo "$MINE"
+  fi
+  # Claimed issues: #211 was built twice on 2026-12-13, half an hour apart.
+  CLAIMED=$(perl -e 'alarm 8; exec @ARGV' gh issue list --state open --limit 50 --json number,title,assignees \
+    -q '.[] | select(.assignees|length>0) | "  - #\(.number) \(.title): \([.assignees[].login]|join(", "))"' 2>/dev/null || true)
+  if [ -n "$CLAIMED" ]; then
+    echo ""
+    echo "Issues someone is building (claim yours before the first edit: gh issue edit N --add-assignee @me):"
+    echo "$CLAIMED"
+  fi
   if [ -n "$ME" ] && [ -s .claude/.cache/open-pr-files.tsv ]; then
     OTHERS=$(awk -F'\t' -v me="$ME" '$1!=me' .claude/.cache/open-pr-files.tsv)
     if [ -n "$OTHERS" ]; then
@@ -142,6 +180,9 @@ fi
 # trusted. Alex, 2026-09-23: "anything to make sure its as least lossy as
 # possible compacting?"
 if [ "$SOURCE" = "compact" ] || [ "$SOURCE" = "resume" ]; then
+  # Is the prompt log alive? It dropped nearly every message from 2026-12-06
+  # to 2026-12-22 and nothing said so. Compare it with the transcript.
+  python3 scripts/check-prompt-log.py "$TRANSCRIPT" 2>/dev/null
   python3 - <<'PY' 2>/dev/null
 import glob, re
 files = sorted(glob.glob("docs/prompt-log/*.md"))
