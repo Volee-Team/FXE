@@ -454,6 +454,22 @@ enum ProfileRepository {
             .value
     }
 
+    /// What Edit details writes to `players`. Both optionals are always sent,
+    /// null included: synthesized Encodable omits a nil, which would keep the
+    /// old rating for someone now "not playing", and the old note after she
+    /// cleared it.
+    struct PlayerPatch: Encodable {
+        let first_name: String; let last_name: String; let adult_rating: Double?; let level_note: String?
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: K.self)
+            try c.encode(first_name, forKey: .first_name)
+            try c.encode(last_name, forKey: .last_name)
+            try c.encode(adult_rating, forKey: .adult_rating)
+            try c.encode(level_note, forKey: .level_note)
+        }
+        enum K: String, CodingKey { case first_name, last_name, adult_rating, level_note }
+    }
+
     /// Edit the caller's own name, phone and rating. Two narrow UPDATEs on the
     /// exact columns `authenticated` holds column-level UPDATE for
     /// (20260802000003): first_name, last_name, phone on `accounts`;
@@ -461,24 +477,9 @@ enum ProfileRepository {
     /// to the caller. Membership is deliberately NOT here: it decides pricing
     /// and the head-start window, and after sign-up it is Tara's to correct
     /// (for-tara.md q5, hard rule 2).
-    static func updateMyProfile(firstName: String, lastName: String, phone: String?, adultRating: Double?, levelNote: String? = nil, player: UUID) async throws {
+    static func updateMyProfile(firstName: String, lastName: String, phone: String?, adultRating: Double?, levelNote: String?, player: UUID) async throws {
         guard let uid = supabase.auth.currentUser?.id else { return }
         struct AccountPatch: Encodable { let first_name: String; let last_name: String; let phone: String? }
-        struct PlayerPatch: Encodable {
-            let first_name: String; let last_name: String; let adult_rating: Double?; let level_note: String?
-            // adult_rating is always sent, null included: synthesized
-            // Encodable omits a nil, which would keep the old rating when a
-            // player switches to "I am not planning on playing myself".
-            // level_note keeps the old omit-when-nil behaviour.
-            func encode(to encoder: Encoder) throws {
-                var c = encoder.container(keyedBy: K.self)
-                try c.encode(first_name, forKey: .first_name)
-                try c.encode(last_name, forKey: .last_name)
-                try c.encode(adult_rating, forKey: .adult_rating)
-                try c.encodeIfPresent(level_note, forKey: .level_note)
-            }
-            enum K: String, CodingKey { case first_name, last_name, adult_rating, level_note }
-        }
         _ = try await supabase.from("accounts")
             .update(AccountPatch(first_name: firstName, last_name: lastName, phone: phone))
             .eq("id", value: uid)

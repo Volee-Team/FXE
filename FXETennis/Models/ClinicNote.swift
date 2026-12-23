@@ -10,6 +10,9 @@ enum ClinicNote {
     /// Unicode scalars, not the grapheme clusters Swift's `count` gives (one
     /// family emoji is several scalars).
     static let limit = 300
+    /// The note about her level (sign-up and Edit details): create_my_account
+    /// keeps 280.
+    static let levelLimit = 280
 
     /// What gets sent: trimmed, and nil when nothing is left.
     static func cleaned(_ text: String) -> String? {
@@ -19,7 +22,7 @@ enum ClinicNote {
 
     /// The box stops taking characters at the server's limit, dropping whole
     /// characters so an emoji is never cut in half.
-    static func limited(_ text: String) -> String {
+    static func limited(_ text: String, to limit: Int = limit) -> String {
         guard text.unicodeScalars.count > limit else { return text }
         var out = ""
         var scalars = 0
@@ -43,7 +46,7 @@ enum ClinicNote {
 
     /// Whether the clinic page shows the box: before the start, on a clinic
     /// that is not canceled, either beside Register or while she holds a
-    /// live spot (You're In!, Player Pool, Response Needed), which is when
+    /// live spot (You're In!, Waitlist, Response Needed), which is when
     /// the server lets her change it.
     static func offered(status: RegistrationStatus?, door: RegistrationDoor,
                         isCanceled: Bool, startsAt: Date, now: Date) -> Bool {
