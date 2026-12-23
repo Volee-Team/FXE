@@ -25,6 +25,8 @@ struct MessagePlayerSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var body_ = ""
+    @State private var confirmDiscard = false
+    private var hasText: Bool { !body_.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     @State private var sending = false
     /// Send asks first, with the message read back (Tara, 2026-11-23), as
     /// on the clinic's Message Players.
@@ -70,6 +72,7 @@ struct MessagePlayerSheet: View {
             .navyTitle("Message Player")
             .navigationBarTitleDisplayMode(.inline)
             .task { await saved.load() }
+            .keepsUnsaved(hasText, asking: $confirmDiscard, question: "Discard this message?") { dismiss() }
             .alert("Send this message?", isPresented: $confirmSend) {
                 Button("Send") { send() }
                 Button("Keep editing", role: .cancel) {}
@@ -78,13 +81,13 @@ struct MessagePlayerSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { if hasText { confirmDiscard = true } else { dismiss() } }
                     .tint(Brand.textOnNavy)
                 }
                 .onNavy()
                 ToolbarItem(placement: .confirmationAction) {
                     Button(sending ? "Sending…" : "Send") { confirmSend = true }
-                        .disabled(sending || body_.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(sending || !hasText)
                         .accessibilityIdentifier("admin.sendMessage")
                     .tint(Brand.textOnNavy)
                 }
@@ -101,7 +104,7 @@ struct MessagePlayerSheet: View {
                     playerId, body: body_.trimmingCharacters(in: .whitespacesAndNewlines), clinic: nil)
                 dismiss()
             } catch {
-                self.error = "The message didn't send. Check your connection and try again."
+                self.error = ServerRefusal.messageLine(for: error)
             }
             sending = false
         }
@@ -153,6 +156,8 @@ struct MessageEveryoneSheet: View {
     /// loading or when it failed, and the confirmation then names no number.
     @State private var count: Int?
     @State private var body_ = ""
+    @State private var confirmDiscard = false
+    private var hasText: Bool { !body_.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     @State private var sending = false
     @State private var confirmSend = false
     @State private var error: String?
@@ -204,6 +209,7 @@ struct MessageEveryoneSheet: View {
             .navyTitle("Message everyone")
             .navigationBarTitleDisplayMode(.inline)
             .task { await saved.load() }
+            .keepsUnsaved(hasText, asking: $confirmDiscard, question: "Discard this message?") { dismiss() }
             // The number follows the To menu.
             .task(id: audience) {
                 count = nil
@@ -218,13 +224,13 @@ struct MessageEveryoneSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") { if hasText { confirmDiscard = true } else { dismiss() } }
                     .tint(Brand.textOnNavy)
                 }
                 .onNavy()
                 ToolbarItem(placement: .confirmationAction) {
                     Button(sending ? "Sending…" : "Send") { confirmSend = true }
-                        .disabled(sending || body_.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                        .disabled(sending || !hasText)
                         .accessibilityIdentifier("admin.sendMessage")
                     .tint(Brand.textOnNavy)
                 }
@@ -241,7 +247,7 @@ struct MessageEveryoneSheet: View {
                     audience, body: body_.trimmingCharacters(in: .whitespacesAndNewlines))
                 dismiss()
             } catch {
-                self.error = "The message didn't send. Check your connection and try again."
+                self.error = ServerRefusal.messageLine(for: error)
             }
             sending = false
         }

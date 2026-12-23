@@ -101,8 +101,6 @@ Charge half (rain)
 Charge the full price again for ${name}?
 Charge the full price again for \(clinic.name)?
 Charged
-Charged 1 card.
-Charged \(paid) cards.
 Check the box to continue
 Check the dates, times and prices.
 Check these bookings
@@ -146,9 +144,10 @@ Couldn't find this child on your account.
 Couldn't find your account. Sign out and sign in again.
 Couldn't load card payments.
 Couldn't load charges.
-Couldn't load children.
 Couldn't load clinics.
+Couldn't load everything.
 Couldn't load guests.
+Couldn't load juniors.
 Couldn't load notifications.
 Couldn't load payouts.
 Couldn't load programs.
@@ -163,6 +162,7 @@ Couldn't load the waiver.
 Couldn't load this clinic.
 Couldn't load your calendar link.
 Couldn't load your children.
+Couldn't load your saved messages.
 Couldn't make a reset link.
 Couldn't reach Stripe. Try again.
 Couldn't reach the server. Check your connection.
@@ -171,7 +171,7 @@ Couldn't save your note.
 Couldn't save your signature.
 Couldn't save, still on this phone
 Couldn't save. This clinic lost its program: choose Juniors and its program again.
-Couldn't search right now. Check your connection and try again.
+Couldn't search right now.
 Couldn't send the request.
 Court
 Court ${court}, side ${i < 3 ? 1 : 2}, spot ${(i % 3) + 1}
@@ -193,6 +193,10 @@ Delete your account? Your name, phone, email and card are removed and you are si
 Description (players see this under the “?”)
 Details
 Did not go through
+Discard
+Discard this message?
+Discard this note?
+Discard your changes?
 Disclosure of your information
 Done
 Download CSV
@@ -280,6 +284,7 @@ Keep it
 Keep my account
 Keep my spot
 Keep the clinic
+Keep the message under 2,000 characters.
 Keep the message under 500 characters.
 Keep the note under \(walkinNoteLimit) characters.
 Label
@@ -339,6 +344,7 @@ News from FXE!
 Next Clinic
 Next clinic in \(.applicationName)
 Next deposit
+No answer from the server. The message may have been sent.
 No card
 No card on file
 No card on file for that player.
@@ -394,6 +400,7 @@ Non-members, 90 min
 Not a member: can book only if an administrator.
 Not approved
 Not available yet.
+Not billed yet. Link the child on your laptop.
 Not charged yet
 Not late yet.
 Not now
@@ -513,6 +520,8 @@ Remove everyone from this clinic before changing it between juniors and adults.
 Remove from clinic
 Remove guest
 Remove the block on ${unblock.dataset.when}? Members can book that time again.
+Replace
+Replace what you typed?
 Reply to Tara
 Request Approval
 Request Approval for \(c.programName)
@@ -614,7 +623,8 @@ That clinic isn't in your week anymore.
 That court is closed or doesn't exist.
 That court is taken then. Pick another court or time.
 That date isn't a class in this session.
-That didn't go through. Check your connection and try again.
+That didn't go through.
+That didn't save.
 That didn't save. Check your connection and try again.
 That didn't work.
 That didn't work. Check your connection and try again.
@@ -651,9 +661,9 @@ The fee applies.
 The information collected is used solely for providing the Services: clinic registration, communication from your coach about clinics, charging for clinics you attend under the club's cancellation policy, and keeping your clinic history. We do not share or sell your personal information with external parties for marketing purposes.
 The last class can't be before the first.
 The last class must be on the same weekday as the first.
-The message didn't send. Check your connection and try again.
+The message didn't send.
+The note won't be sent.
 The player's note at level entry; only you see it
-The reminder didn't send. Check your connection and try again.
 The waiver for children isn't available yet.
 The waiver isn't available yet.
 The waiver was updated. Read it again and sign.
