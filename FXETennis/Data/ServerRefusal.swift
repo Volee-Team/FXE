@@ -67,12 +67,19 @@ enum ServerRefusal {
         .dataNotAllowed, .internationalRoamingOff, .callIsActive,
     ]
 
+    /// False when the change certainly was not made: the server refused it, or
+    /// it never left the phone. A lost answer may have gone through.
+    static func mayHaveLanded(_ error: Error) -> Bool { code(error) == nil && !neverLeft(error) }
+
+    private static func neverLeft(_ error: Error) -> Bool {
+        (error as? URLError).map { neverSent.contains($0.code) } ?? false
+    }
+
     /// The message sheets. When the answer was lost on the way back nobody can
     /// say whether the message went, so the line does not invite a second one.
     static func messageLine(for error: Error) -> String {
-        let left = (error as? URLError).map { !neverSent.contains($0.code) } ?? true
-        if left && RequestFailure(error) == .unreachable {
-            return "No answer from the server. The message may have been sent."
+        if !neverLeft(error) && RequestFailure(error) == .unreachable {
+            return "The message may have been sent, but the server didn't answer."
         }
         return line(for: error, [
             "message_too_long": "Keep the message under 2,000 characters.",

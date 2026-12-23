@@ -57,8 +57,11 @@ struct ProWeekReads: Sendable {
 @Observable
 final class ProTodayModel {
     private(set) var days: [ProDay] = []
-    /// What the last load could not read. What was on screen stays.
-    private(set) var loadLine: String?
+    /// What could not be read. What was on screen stays.
+    var loadLine: String? {
+        if loads.missed.contains(.week) { return "Couldn't load clinics." }
+        return loads.missed.contains(.juniors) ? "Couldn't load juniors." : nil
+    }
     /// Taps that did not go through, one per row.
     var failures = ActionFailures()
     /// Rows with an action in flight, so a row disables itself.
@@ -76,7 +79,8 @@ final class ProTodayModel {
     var isLoading: Bool { days.isEmpty && !isEmpty && loadLine == nil }
 
     private let reads: ProWeekReads
-    private var loads = LatestLoad()
+    private var loads = LatestLoad<Part>()
+    private enum Part { case week, juniors, cutoff }
 
     init(reads: ProWeekReads = .live) { self.reads = reads }
 
@@ -86,17 +90,14 @@ final class ProTodayModel {
         async let weekRead = try? reads.week()
         async let juniorsRead = try? reads.juniors()
         async let cutoffRead = try? reads.cutoffHours()
-        let (newRows, newJuniors, newCutoff) = await (weekRead, juniorsRead, cutoffRead)
-        guard loads.show(mine) else { return }
-        rows = newRows ?? rows
-        juniors = newJuniors ?? juniors
-        cutoffHours = newCutoff ?? cutoffHours
+        // The adults draw as soon as they are here.
+        let newRows = await weekRead
+        rows = loads.take(mine, .week, newRows) ?? rows
         days = ProToday.days(rows ?? [], juniors: juniors ?? [], now: now)
-        switch (newRows, newJuniors) {
-        case (nil, _): loadLine = "Couldn't load clinics."
-        case (_, nil): loadLine = "Couldn't load juniors."
-        default: loadLine = nil
-        }
+        let (newJuniors, newCutoff) = await (juniorsRead, cutoffRead)
+        juniors = loads.take(mine, .juniors, newJuniors) ?? juniors
+        cutoffHours = loads.take(mine, .cutoff, newCutoff) ?? cutoffHours
+        days = ProToday.days(rows ?? [], juniors: juniors ?? [], now: now)
     }
 
     /// Runs one action, then reloads from the server rather than guessing: a
