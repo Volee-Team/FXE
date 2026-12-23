@@ -507,8 +507,6 @@ begin
   insert into _probe_result values ('player_rows_carry_no_hidden_fact', '0', n::text);
 end $$;
 
--- Exact comparison for every row, including those with letters: the
--- harness's substring rule would pass a delta with an extra row appended.
 select check_name, expected, actual,
        case when actual = expected then 'PASS' else 'FAIL' end as result
 from _probe_result;

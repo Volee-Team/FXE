@@ -56,8 +56,6 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', MARIA)::text, true);
   select id into reg_m from public.register_for_clinic(clinic, MARIA_P, '  ' || JANE || E'\n');
   select player_note into v from public.my_registrations where id = reg_m;
-  -- In brackets: the harness matches a lettered expectation as a substring,
-  -- so an untrimmed note would otherwise pass.
   insert into _probe_result values ('writer_reads_her_note', '[' || JANE || ']', '[' || coalesce(v, '<null>') || ']');
 
   -- 2. An app with no note field: two arguments still register, no note.
@@ -247,7 +245,6 @@ end $$;
 
 select check_name, expected, actual,
        case when actual = expected
-              or (expected ~ '[a-z]' and actual like '%' || expected || '%')
             then 'PASS' else 'FAIL' end as result
 from _probe_result;
 rollback;

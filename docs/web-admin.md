@@ -37,8 +37,8 @@ red **Late cancellation** flag that keeps the name on her list
 (decision 0039); the **Pro** box on the Players tab (`admin_set_pro`, decision
 0025; a pro who signs in here is turned away like a member); the **Court
 sheet**, **Copy to next week** and the history line (decision 0027); Payouts,
-dispute alerts and the board report on the Money tab; Reset link and Review
-links on the Players tab; and since November the Sign-ups tab, level
+dispute alerts and the board report on the Money tab; Reset link on the
+Players tab, Review links under Testing; and since November the Sign-ups tab, level
 approvals and Tara's rating and gender, Invite player and Message one player
 (0051), guests (0052), Change price and Charge half (0053), Set price and the
 105 rounds (0054); the **Juniors** tab, Program requests in Action
@@ -60,10 +60,13 @@ with Resolved or Went through / Did not go through and Open). Every
 through, Remove, Remove guest, the Message and Message one player recaps,
 Cancel session, Remove child, Remove walk-in) takes the second click only as a
 click of its own: the second half of a double-click, or any click within 600
-ms of the first, does nothing (`twoClick`, audit C1, 2026-12-21). Elite days
-(`admin_set_clinic_program`) have no laptop screen yet (launch checklist J8). **Message everyone** at the top of the Players tab
+ms of the first, does nothing (`twoClick`, audit C1, 2026-12-21). An Elite day
+is made with New clinic: Audience Juniors, then the program
+(`admin_set_clinic_program`). **Message everyone** at the top of the Players tab
 (everyone, members or non-members, read back with how many before it goes;
-`admin_message_everyone`, 20261130000006). `docs/architecture.md` section 8 has the detail.
+`admin_message_everyone`, 20261130000006). **Sign-up times** on This week moves
+a whole week's two openings at once (2026-12-22). A **Courts** tab (decision
+0058) is built and waits with checklist J12. `docs/architecture.md` section 8 has the detail.
 **Date:** 2026-08-02
 **Decision owner:** Alex
 **Approved by:** Tara (split admin surface, per `docs/archive/for-tara.md` question 1)
@@ -74,7 +77,7 @@ ms of the first, does nothing (`twoClick`, audit C1, 2026-12-21). Elite days
 
 Tara approved splitting the admin surface in two.
 
-* **Phone (existing iOS app):** courtside work. Invitations from the Player Pool, clinic messages, marking players paid, walk-up placement. Things done standing on a court with one hand free.
+* **Phone (existing iOS app):** courtside work. Invitations from the Waitlist, clinic messages, marking players paid, walk-up placement. Things done standing on a court with one hand free.
 * **Laptop (this document):** weekly setup and court assignment. Creating a week of clinics from templates, editing templates, working the player directory, dragging players across courts 1 to 5.
 
 The database is already built and locked down. When this was written, three migrations existed:
@@ -83,7 +86,7 @@ The database is already built and locked down. When this was written, three migr
 * `supabase/migrations/20260728000002_helpers_views_rls.sql`
 * `supabase/migrations/20260728000003_rpcs.sql`
 
-The schema has since grown to 63 migrations (`ls supabase/migrations | wc -l`, 2026-10-12); the security model is unchanged.
+The schema has grown many times over since (`docs/architecture.md` §2 has the count); the security model is unchanged.
 
 The security model is settled and this document does not reopen it. Clients have no direct table access to `clinics`, `registrations`, `player_notes`, `clinic_templates`, `clinic_messages`, `clinic_message_recipients`, or `news_posts`. Reads go through narrow views. Writes go through `SECURITY DEFINER` RPCs that call `require_admin()`, which calls `is_admin()`, which reads `accounts.role` for `auth.uid()`.
 
@@ -317,7 +320,7 @@ Being genuinely blunt about the one downside: because there is no install step, 
 The current migrations do not yet support the full web admin. These gaps are real and should be scoped before the UI work starts, because several screens are unbuildable without them. Every one follows the existing pattern: `SECURITY DEFINER`, `set search_path = public, pg_temp`, opening with `perform public.require_admin()`, and `grant execute ... to authenticated`.
 
 1. **`admin_upsert_template` and `archive_template`.** `clinic_templates` is revoked from `authenticated` and no RPC writes it. The Templates screen cannot exist today. Blocking. **Status:** built as `admin_upsert_template` (20260828000001) and `admin_set_template_archived` (20260910000001), which archives and restores.
-2. **`admin_upsert_clinic`.** `create_clinic_from_template` is the only path that creates a clinic, and nothing edits one after creation. Tara needs to adjust a time, a capacity, or an override window. Blocking for Clinic Management. **Status:** built (20260826000001).
+2. **`admin_upsert_clinic`.** `create_clinic_from_template` is the only path that creates a clinic, and nothing edits one after creation. Tara needs to adjust a time, a capacity, or an override window. Blocking for Clinic Management. **Status:** built (20260826000001), and since then the only function a screen calls to create or edit one clinic (Copy to next week is `admin_copy_week`): starting from a template fills the form, and no client calls `create_clinic_from_template` (`scripts/rpc-without-caller.txt`).
 3. **`admin_upsert_news`.** `publish_news` transitions a draft to published, but nothing creates the draft. Blocking for News. **Status:** not built; News is deferred (decision 0006).
 4. **`admin_get_player_note` and `admin_set_player_note`.** `player_notes` is revoked and RLS-admin-only, so it is currently unreachable from any client. `search_players` correctly returns only `has_notes`. Blocking for the notes feature on Player Directory. **Status:** built as `admin_player_note` and `admin_set_player_note` (20260902000002), plus `admin_player_note_edited` (20260912000004) for the date.
 5. **`admin_clinic_roster(p_clinic uuid)`.** A flat join of registrations and player names for one clinic. Needed by both the roster view and the court board. Blocking for Court Assignment. **Status:** not built; both clients compose the roster from `registrations_admin` plus `players` (section 4, Outcome).
@@ -344,7 +347,7 @@ Each of these is a decision, not an oversight.
 * **No touch or keyboard drag-and-drop.** The dropdown covers both, permanently.
 * **No dark mode, no theming, no internationalization.** Navy and cream, English, as specified in `CLAUDE.md`.
 * **No component library and no design system package.** Plain CSS custom properties in one `tokens.css`, matching the iOS palette by hand. Seven screens do not amortize a design system.
-* **No test framework for the web UI.** The invariants that matter are in Postgres and are covered by `tests/run-probes.sh`. A React component test suite for a one-user internal tool is effort spent in the wrong place. This is a deliberate trade and it should be revisited the moment a second admin or a second developer appears. **Superseded 2026-09-02:** Playwright tests in `web/tests/` (six spec files, one of them the members' site; the runner prints the count) walk the page as Tara against a fresh seed, in the `web-browser-tests` CI job.
+* **No test framework for the web UI.** The invariants that matter are in Postgres and are covered by `tests/run-probes.sh`. A React component test suite for a one-user internal tool is effort spent in the wrong place. This is a deliberate trade and it should be revisited the moment a second admin or a second developer appears. **Superseded 2026-09-02:** Playwright tests in `web/tests/` (the runner prints the count) walk the page as Tara against a fresh seed, in the `web-browser-tests` CI job.
 
 ---
 
@@ -393,7 +396,8 @@ How it works, and why it is shaped this way:
   generator must be bumped when items are inserted, removed or reordered, so
   old answers stay in their own row. Rewording in place needs no bump.
 
-On the admin site, the Players tab's **Review links** card mints a link (a
+On the admin site, the **Review links** card (under Testing, the small link at
+the foot of the page) mints a link (a
 label so Alex knows which is which, the full URL, Copy) and lists every
 response with when it was last saved and a Show toggle. Not built: rate
 limiting on the function (a miss is one primary-key lookup), an RPC to

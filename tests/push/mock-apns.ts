@@ -8,6 +8,8 @@
 //   good...  200 {}
 //   gone...  410 {"reason":"Unregistered"}
 //   bad...   400 {"reason":"BadDeviceToken"}
+//   busy...  503 {"reason":"ServiceUnavailable"} the first time, then 200 {}
+//   down...  503 {"reason":"ServiceUnavailable"} every time
 // and 403 {"reason":"InvalidProviderToken"} for any request whose bearer
 // token is not an ES256 JWT with the expected kid and team, signed by the
 // key in <env-file> (the one tests/push/make-env.sh generated). Verifying the
@@ -40,7 +42,7 @@ const jwk = await crypto.subtle.exportKey("jwk", priv);
 const pub = await crypto.subtle.importKey("jwk", { kty: "EC", crv: "P-256", x: jwk.x, y: jwk.y },
   { name: "ECDSA", namedCurve: "P-256" }, false, ["verify"]);
 
-const log: unknown[] = [];
+const log: Record<string, unknown>[] = [];
 await Deno.writeTextFile(logFile, "[]");
 
 const b64urlDecode = (s: string) =>
@@ -86,6 +88,10 @@ Deno.serve({ port: Number(portArg ?? 12222), hostname: "0.0.0.0" }, async (req) 
   else if (deviceToken.startsWith("good")) { status = 200; answer = {}; }
   else if (deviceToken.startsWith("gone")) { status = 410; answer = { reason: "Unregistered", timestamp: Date.now() }; }
   else if (deviceToken.startsWith("bad")) { status = 400; answer = { reason: "BadDeviceToken" }; }
+  else if (deviceToken.startsWith("down") || (deviceToken.startsWith("busy") && !log.some((l) => l.token === deviceToken))) {
+    status = 503; answer = { reason: "ServiceUnavailable" };
+  }
+  else if (deviceToken.startsWith("busy")) { status = 200; answer = {}; }
   else { status = 400; answer = { reason: "BadDeviceToken" }; }
 
   log.push({

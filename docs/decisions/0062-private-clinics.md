@@ -1,5 +1,7 @@
 # 0062. Private clinics (2026-11-27)
 
+**Corrected (forward note added 2026-12-23):** pros also get a private clinic's cancel notice, not only its messages, since `20261130000007` (0025, amended 2026-11-27).
+
 **Status:** approved by John, 2026-11-27 (a Private switch); built in
 `supabase/migrations/20261130000003_private_clinics.sql`, Tara's phone (the
 clinic page and her Manage cards) and the laptop site. The two new strings

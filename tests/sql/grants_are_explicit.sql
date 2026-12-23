@@ -165,28 +165,37 @@ where not exists (
     and has_table_privilege('authenticated', c.oid, p)
 );
 
+-- The same question asked of columns: has_table_privilege is false for
+-- "grant update (paid) on registrations to authenticated", so the rows above
+-- cannot see it. Every column of every base table a client may write.
+insert into _probe_result
+select 'clients_write_only_these_columns',
+       'accounts.first_name, accounts.last_name, accounts.phone, notifications.read_at, '
+       'players.adult_rating, players.date_of_birth, players.first_name, players.last_name, players.level_note',
+       coalesce(string_agg(c.relname || '.' || a.attname, ', ' order by c.relname, a.attname), '')
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+where c.relkind in ('r', 'p')
+  and exists (select 1 from unnest(array['anon', 'authenticated']) r, unnest(array['INSERT', 'UPDATE']) p
+              where has_column_privilege(r, c.oid, a.attnum, p));
+
 -- ------------------------------------------------------- views stay read-only
 -- The 2026-08-13 hole in one assertion: a view that is auto-updatable AND
 -- carries a write grant is an RLS bypass, because a view without
--- security_invoker executes as its owner.
+-- security_invoker executes as its owner. Every view, updatable today or not,
+-- and every kind of write: that hole was a delete.
 insert into _probe_result
-select 'no_writable_auto_updatable_views',
+select 'no_view_a_client_can_write_through',
        '',
-       coalesce(string_agg(v.table_name, ', ' order by v.table_name), '')
-from information_schema.views v
-where v.table_schema = 'public'
-  and v.is_updatable = 'YES'
-  and (has_table_privilege('authenticated', ('public.' || v.table_name)::regclass, 'UPDATE')
-    or has_table_privilege('anon',          ('public.' || v.table_name)::regclass, 'UPDATE'));
-
-insert into _probe_result
-select 'no_writable_auto_updatable_views', '', ''
-where not exists (
-  select 1 from information_schema.views v
-  where v.table_schema = 'public' and v.is_updatable = 'YES'
-    and (has_table_privilege('authenticated', ('public.' || v.table_name)::regclass, 'UPDATE')
-      or has_table_privilege('anon',          ('public.' || v.table_name)::regclass, 'UPDATE'))
-);
+       coalesce(string_agg(c.relname || ' ' || r || ' ' || p, ', ' order by c.relname, r, p), '')
+from pg_class c
+join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+cross join unnest(array['anon', 'authenticated']) as r
+cross join unnest(array['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) as p
+where c.relkind = 'v'
+  and case when p in ('INSERT', 'UPDATE') then has_any_column_privilege(r, c.oid, p)
+           else has_table_privilege(r, c.oid, p) end;
 
 -- --------------------------------------------- SECURITY DEFINER search_path
 -- An unpinned search_path on a SECURITY DEFINER function lets a caller who can
@@ -282,13 +291,40 @@ where p.prokind = 'f'
 --    court_write_lock and court_day_opens, 20261211000005, the court
 --    reservations' shared rules, decision 0058;
 --    junior_request_alert_allowed, 20261211000004, the cap on a
---    parent's request notices to Tara.)
+--    parent's request notices to Tara; payments_price_changed
+--    and payments_paid_by_another, 20261223000001, court_require_booker, 20261223000012, and
+--    forget_account_words, 20261223000006, which deletion runs.)
+create temporary table _internal_functions on commit drop as
+select unnest(array[
+  'admin_account_ids', 'notify_account', 'courtesy_available', 'courtesy_cancel_days',
+  'card_required', 'double_105_rule_enabled', 'waiver_accepted',
+  'purge_expired_card_consents', 'is_105', 'back_to_back_105_opens_at',
+  'registration_has_live_fee', 'player_has_live_fee', 'money_rows',
+  'stripe_cutover_to_live', 'stripe_record_dispute', 'payments_enabled_at',
+  'payment_is_real', 'require_pro_today', 'pro_clinic_locked',
+  'registration_set_no_show', 'registration_mark_late_cancel', 'calendar_feed_events',
+  'board_share_percent', 'record_app_link_visit', 'clean_player_note',
+  'purge_app_diagnostics', 'level_ok', 'clinic_taken', 'reprice_clinic',
+  'clinic_price_for', 'follow_membership', 'junior_waiver_signed', 'family_is_member',
+  'follow_junior_membership', 'junior_class_starts_at', 'junior_class_ends_at',
+  'junior_is_class_date', 'junior_session_dates', 'junior_has_live_fee',
+  'junior_fee_state', 'junior_own_child', 'junior_require_waiver',
+  'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_approved_text',
+  'everyone_recipients', 'pro_board_messages', 'expired_clinic_photos',
+  'junior_age_range', 'junior_age_fits', 'junior_program_approved',
+  'junior_program_rank', 'junior_program_day', 'pro_junior_class_locked',
+  'junior_walkin_dropin', 'junior_session_recipients', 'junior_request_alert_allowed',
+  'court_setting', 'court_taken_ranges', 'court_require_member', 'court_write_lock',
+  'court_day_opens', 'court_require_booker', 'payments_price_changed',
+  'payments_paid_by_another', 'forget_account_words'
+]) as proname;
+
 insert into _probe_result
 select 'internal_helpers_not_callable_by_clients', '',
        coalesce(string_agg(p.proname, ', ' order by p.proname), '')
 from pg_proc p
 join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'public'
-where p.proname in ('admin_account_ids', 'notify_account', 'courtesy_available', 'courtesy_cancel_days', 'card_required', 'double_105_rule_enabled', 'waiver_accepted', 'purge_expired_card_consents', 'is_105', 'back_to_back_105_opens_at', 'registration_has_live_fee', 'player_has_live_fee', 'money_rows', 'stripe_cutover_to_live', 'stripe_record_dispute', 'payments_enabled_at', 'payment_is_real', 'require_pro_today', 'pro_clinic_locked', 'registration_set_no_show', 'registration_mark_late_cancel', 'calendar_feed_events', 'board_share_percent', 'record_app_link_visit', 'clean_player_note', 'purge_app_diagnostics', 'level_ok', 'clinic_taken', 'reprice_clinic', 'clinic_price_for', 'follow_membership', 'junior_waiver_signed', 'family_is_member', 'follow_junior_membership', 'junior_class_starts_at', 'junior_class_ends_at', 'junior_is_class_date', 'junior_session_dates', 'junior_has_live_fee', 'junior_fee_state', 'junior_own_child', 'junior_require_waiver', 'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_approved_text', 'everyone_recipients', 'pro_board_messages', 'expired_clinic_photos', 'junior_age_range', 'junior_age_fits', 'junior_program_approved', 'junior_program_rank', 'junior_program_day', 'pro_junior_class_locked', 'junior_walkin_dropin', 'junior_session_recipients', 'junior_request_alert_allowed', 'court_setting', 'court_taken_ranges', 'court_require_member', 'court_write_lock', 'court_day_opens')
+where p.proname in (select proname from _internal_functions)
   and has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
 -- 4. TOO NARROW, the other direction: every function a signed-in client may
@@ -300,7 +336,7 @@ from pg_proc p
 join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'public'
 where p.prokind = 'f'
   and p.prorettype <> 'trigger'::regtype
-  and p.proname not in ('admin_account_ids', 'notify_account', 'courtesy_available', 'courtesy_cancel_days', 'card_required', 'double_105_rule_enabled', 'waiver_accepted', 'purge_expired_card_consents', 'is_105', 'back_to_back_105_opens_at', 'registration_has_live_fee', 'player_has_live_fee', 'money_rows', 'stripe_cutover_to_live', 'stripe_record_dispute', 'payments_enabled_at', 'payment_is_real', 'require_pro_today', 'pro_clinic_locked', 'registration_set_no_show', 'registration_mark_late_cancel', 'calendar_feed_events', 'board_share_percent', 'record_app_link_visit', 'clean_player_note', 'purge_app_diagnostics', 'level_ok', 'clinic_taken', 'reprice_clinic', 'clinic_price_for', 'follow_membership', 'junior_waiver_signed', 'family_is_member', 'follow_junior_membership', 'junior_class_starts_at', 'junior_class_ends_at', 'junior_is_class_date', 'junior_session_dates', 'junior_has_live_fee', 'junior_fee_state', 'junior_own_child', 'junior_require_waiver', 'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_approved_text', 'everyone_recipients', 'pro_board_messages', 'expired_clinic_photos', 'junior_age_range', 'junior_age_fits', 'junior_program_approved', 'junior_program_rank', 'junior_program_day', 'pro_junior_class_locked', 'junior_walkin_dropin', 'junior_session_recipients', 'junior_request_alert_allowed', 'court_setting', 'court_taken_ranges', 'court_require_member', 'court_write_lock', 'court_day_opens')
+  and p.proname not in (select proname from _internal_functions)
   and not has_function_privilege('authenticated', p.oid, 'EXECUTE');
 
 select

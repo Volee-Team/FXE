@@ -79,25 +79,50 @@ test.describe("the week", () => {
     await expect(card).toContainText("You're In!");
   });
 
-  test("courts are assigned from the dropdown and the list sorts by court", async ({ page }) => {
-    await signIn(page, TARA);
-    const card = page.locator("#clinics .card", { hasText: "Thursday Morning Cardio" });
-    const select = card.getByLabel("Court").first();
-    await select.selectOption("2");
-    await expect(card.getByLabel("Court").first()).toHaveValue("2");
-    await card.getByLabel("Court").first().selectOption("");
-    await expect(card.getByLabel("Court").first()).toHaveValue("");
+  test("courts are assigned from the dropdown and the list sorts by court", async ({ page, request }) => {
+    const db = service(request);
+    const clinic = await db.insert("clinics", {
+      name: "Browser Court Clinic", audience: "coed", category: "Clinic", description: "browser test",
+      starts_at: daysAgo(-2), ends_at: daysAgo(-2, 1), member_opens_at: daysAgo(3), public_opens_at: daysAgo(2),
+      internal_capacity: 8, status: "published", duration_minutes: 60,
+    });
+    const put = (player) => db.insert("registrations", { clinic_id: clinic.id, player_id: player, status: "in",
+      source: "admin", price_cents_charged: 1800, was_member: true, duration_minutes: 60 });
+    try {
+      const maria = await put(MARIA_P), ken = await put(KEN_P);
+      await signIn(page, TARA);
+      const card = page.locator("#clinics .card", { hasText: "Browser Court Clinic" });
+      // The dropdown shows the court the moment it is picked; only the row
+      // says it was saved.
+      const assign = async (reg, value, saved) => {
+        await card.locator(`select[data-court="${reg.id}"]`).selectOption(value);
+        await expect.poll(async () => (await db.get(`registrations?id=eq.${reg.id}&select=court_number`))[0].court_number,
+          { timeout: 15_000 }).toBe(saved);
+      };
+      const order = () => card.locator("select[data-court]").evaluateAll(els => els.map(el => el.dataset.court));
+      await assign(maria, "1", 1);
+      await assign(ken, "2", 2);
+      await expect.poll(order, { timeout: 15_000 }).toEqual([maria.id, ken.id]);
+      await assign(maria, "3", 3);
+      await expect.poll(order, { timeout: 15_000 }).toEqual([ken.id, maria.id]);
+      // No court reads last.
+      await assign(ken, "", null);
+      await expect.poll(order, { timeout: 15_000 }).toEqual([maria.id, ken.id]);
+    } finally {
+      await db.del(`registrations?clinic_id=eq.${clinic.id}`);
+      await db.del(`clinics?id=eq.${clinic.id}`);
+    }
   });
 
   // Decision 0013 (Tara, 2026-09-21): "Everyone using the app has to input a
   // credit card." zelle_allowed is false in the seed, so the Paid toggle and
-  // the unpaid reminder are not rendered; Came/No-show still is. The code for
+  // the unpaid reminder are not rendered. The code for
   // both stays behind the setting (hard rule 6), and this test is the one to
   // invert if she ever turns Zelle back on.
   test("the Zelle controls are hidden while the card is the only way to pay", async ({ page }) => {
     await signIn(page, TARA);
     const card = page.locator("#clinics .card", { hasText: "Thursday Morning Cardio" });
-    await expect(card.getByRole("button", { name: "Came" }).first()).toBeVisible();
+    await expect(card).toContainText("Ken Whitfield");
     await expect(card.getByRole("button", { name: /Remind unpaid/ })).toHaveCount(0);
     await expect(card.getByRole("button", { name: /^(Paid|Unpaid)$/ })).toHaveCount(0);
     // Tara's Late cancel (20260927100002) is offered only inside the 3-hour
@@ -354,9 +379,9 @@ test.describe("payments switch", () => {
     // A fee button reads "Charge $18". Charge half (rain) (decision 0053) is
     // a price change, not a charge, and is on every card either way.
     await expect(page.getByRole("button", { name: /^Charge \$/ })).toHaveCount(0);
-    // Decision 0012: no-shows are Tara's to mark, switch or no switch. The
-    // seed has Ken in Thursday Morning Cardio, so one row offers it.
-    await expect(page.getByRole("button", { name: "Came" }).first()).toBeVisible();
+    // Came waits for a clinic's start (faults-forms.spec.mjs), and the seed's
+    // are all still to come.
+    await expect(page.getByRole("button", { name: "Came" })).toHaveCount(0);
     await page.getByRole("tab", { name: "Money" }).click();
     await expect(page.locator("#ledger")).toContainText("Card payments");
     await expect(page.getByRole("button", { name: "Refund" })).toHaveCount(0);

@@ -1,7 +1,7 @@
 -- player_directory.sql
 --
--- Covers 20260902000002: private notes and membership correction, and ATTACKS
--- them. Notes are one of the nine hidden facts (information_hiding.sql check
+-- Covers 20260902000002: private notes and membership correction, and Tara's
+-- deactivate (set_player_active, 20260728000003), and ATTACKS them. Notes are one of the nine hidden facts (information_hiding.sql check
 -- 7), so the interesting assertions are the ones where a player tries to read
 -- their own note through the new function, and the one where a member tries
 -- to promote themselves to member pricing.
@@ -75,6 +75,30 @@ begin
     insert into _probe_result values ('unknown_player_rejected', 'P0002', sqlstate);
   end;
 
+  -- Deactivate and back (hard rule 4: archive, never delete). The row stays,
+  -- it leaves her player list, and she finds it again when she asks for
+  -- inactive players too.
+  perform public.set_player_active(ROB_P, false);
+  perform set_config('role', 'postgres', true);
+  insert into _probe_result values ('deactivated_player_is_kept_inactive', 'false',
+    coalesce((select is_active::text from public.players where id = ROB_P), 'ROW GONE'));
+  perform set_config('role', 'authenticated', true);
+  insert into _probe_result values ('deactivated_player_leaves_the_list', '0 listed, 1 with inactive',
+    (select count(*) from public.search_players('Rob', false) where id = ROB_P)::text || ' listed, '
+    || (select count(*) from public.search_players('Rob', true) where id = ROB_P)::text || ' with inactive');
+  perform public.set_player_active(ROB_P, true);
+  perform set_config('role', 'postgres', true);
+  insert into _probe_result values ('reactivated_player_is_active', 'true',
+    (select is_active::text from public.players where id = ROB_P));
+  perform set_config('role', 'authenticated', true);
+
+  begin
+    perform public.set_player_active('00000000-0000-0000-0000-00000000dead', false);
+    insert into _probe_result values ('unknown_player_not_deactivated', 'player_not_found', 'CALL SUCCEEDED');
+  exception when others then
+    insert into _probe_result values ('unknown_player_not_deactivated', 'player_not_found', sqlerrm);
+  end;
+
   -- ------------------------------------------------------ ATTACK: as Maria
   perform set_config('request.jwt.claims', json_build_object('sub', MARIA)::text, true);
   perform set_config('role', 'authenticated', true);
@@ -102,6 +126,17 @@ begin
   exception when others then
     insert into _probe_result values ('member_cannot_set_own_membership', 'blocked', 'blocked');
   end;
+
+  -- Nor take another player off Tara's list. The state is what is asserted.
+  begin
+    perform public.set_player_active(ROB_P, false);
+    insert into _probe_result values ('member_cannot_deactivate_a_player', 'not_authorized', 'CALL SUCCEEDED');
+  exception when others then
+    insert into _probe_result values ('member_cannot_deactivate_a_player', 'not_authorized', sqlerrm);
+  end;
+  perform set_config('role', 'postgres', true);
+  insert into _probe_result values ('rob_still_active_after_the_attempt', 'true',
+    (select is_active::text from public.players where id = ROB_P));
 
   -- Decision 5 said self-reported; since 2026-09-21 the column itself is
   -- Tara's (backlog row, fixed in 20260921000001): a non-member writing
@@ -139,16 +174,16 @@ begin
   -- ---------------------------------------------------------- grant surface
   select count(*) into n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
   where ns.nspname = 'public'
-    and p.proname in ('admin_player_note', 'admin_set_player_note', 'admin_set_membership')
+    and p.proname in ('admin_player_note', 'admin_set_player_note', 'admin_set_membership', 'set_player_active')
     and has_function_privilege('anon', p.oid, 'EXECUTE');
   insert into _probe_result values ('anon_has_no_execute_on_directory_rpcs', '0', n::text);
 
   select count(*) into n from pg_proc p join pg_namespace ns on ns.oid = p.pronamespace
   where ns.nspname = 'public'
-    and p.proname in ('admin_player_note', 'admin_set_player_note', 'admin_set_membership')
+    and p.proname in ('admin_player_note', 'admin_set_player_note', 'admin_set_membership', 'set_player_active')
     and p.proconfig is not null
     and exists (select 1 from unnest(p.proconfig) c where c like 'search_path=%');
-  insert into _probe_result values ('directory_rpcs_pin_search_path', '3', n::text);
+  insert into _probe_result values ('directory_rpcs_pin_search_path', '4', n::text);
 end $$;
 
 select check_name, expected, actual,

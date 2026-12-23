@@ -84,8 +84,8 @@ courtside work; this does weekly setup.
   search by name, email or phone; Download CSV of what the search shows
 * **Money** tab: the board report (Download CSV, Print, Foxcroft's share),
   Charged / Declined / Not charged yet, Payouts from Stripe, the card-payments
-  list with Refund, and a line per clinic. Five tabs across the top: This
-  week, Players, Juniors, Sign-ups, Money; the last one opened is remembered
+  list with Refund, and a line per clinic. Six tabs across the top: This
+  week, Courts, Players, Juniors, Sign-ups, Money; the last one opened is remembered
 * Forgot password? on the sign-in card, landing on `reset.html`
 * Canceled clinics are hidden until "Show canceled" is ticked; they stay in
   the database (archive, never delete)
@@ -109,7 +109,7 @@ get committed aimed at the wrong project. Sign in as `tara@fxe.test` /
 
 ## Test it
 
-155 Playwright tests (`cat web/tests/*.spec.mjs | grep -cE '^\s*test\('`,
+181 Playwright tests (`cat web/tests/*.spec.mjs | grep -cE '^\s*test\('`,
 2026-11-07) walk this page the way Tara does, against the LOCAL stack on a
 fresh seed. They are the only automated check on the web admin,
 so they run in CI on every push (`web-browser-tests` in `probes.yml`).

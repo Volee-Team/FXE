@@ -1,10 +1,10 @@
-// stripe-charge: executes what Tara asked for. Up to 25 'pending' rows per
-// call (.limit(25) below; call again for the rest) each become one Stripe
-// call: a PaymentIntent (off-session, on the customer's default card) for a
-// fee, or a Refund for a refund row. The outcome is recorded by the webhook;
-// here we move pending → processing, store the Stripe id and Stripe's
-// livemode flag, and handle a call that threw (below). A crash between the
-// claim and the store never double-charges: see the sweep.
+// stripe-charge: executes what Tara asked for. The 'pending' rows, 25 at a
+// time, each become one Stripe call: a PaymentIntent (off-session, on the
+// customer's default card) for a fee, or a Refund for a refund row. We move
+// pending → processing, store the Stripe id and Stripe's livemode flag, record
+// a fee Stripe took on the spot, and handle a call that threw (below). The
+// webhook records every other outcome, and repeats that one. A crash between
+// the claim and the store never double-charges: see the sweep.
 //
 // Invoked by the admin surfaces right after admin_charge_registration /
 // admin_refund_payment returns, and safe to invoke again at any time (it
@@ -24,10 +24,12 @@
 // customer id and card summary are cleared, so the app asks for a card again,
 // and the row fails as no_card_on_file. A deleted account is never charged.
 
+import Stripe from "npm:stripe@17.5.0";
 import { getStripe, admin, callerId, json, safeError } from "../_shared/stripe.ts";
 import { withCors } from "../_shared/cors.ts";
+import { createClient } from "npm:@supabase/supabase-js@2";
 
-import { classifyChargeError, isMissingCustomer, RETRY_WINDOW_HOURS } from "../_shared/stripe-errors.ts";
+import { classifyChargeError, isMissingCustomer, RETRY_WINDOW_HOURS, settledOutcome } from "../_shared/stripe-errors.ts";
 
 // withCors: the web admin calls this from the browser (_shared/cors.ts).
 Deno.serve(withCors(async (req) => { try { return await handle(req); } catch (e) { const m = safeError(e, "stripe-charge"); return json({ error: m }, m === "stripe_not_configured" ? 503 : 500); } }));
@@ -35,26 +37,51 @@ Deno.serve(withCors(async (req) => { try { return await handle(req); } catch (e)
 // Longer than any call runs: a row processing this long with no Stripe id
 // belongs to a call that died between the claim and storing the id.
 const STUCK_AFTER_MS = 5 * 60_000;
+// Longer than a webhook takes: a fee still processing this long after its
+// PaymentIntent was stored is asked about instead of waited for.
+const UNHEARD_AFTER_MS = 10 * 60_000;
+const BATCH = 25;
+// No new batch is started after this, so a call stays well inside
+// STUCK_AFTER_MS and the next one's sweep cannot take its rows.
+const LAST_BATCH_BY_MS = 60_000;
 
 async function handle(req: Request): Promise<Response> {
   if (req.method !== "POST") return json({ error: "method_not_allowed" }, 405);
   const uid = await callerId(req);
   if (!uid) return json({ error: "not_authenticated" }, 401);
-  const { data: me } = await admin.from("accounts").select("role").eq("id", uid).single();
-  if (me?.role !== "admin") return json({ error: "not_authorized" }, 403);
+  // The database decides who is an admin. Asked as the caller.
+  const asUser = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
+    global: { headers: { Authorization: req.headers.get("Authorization")! } },
+    auth: { persistSession: false },
+  });
+  const { data: isAdmin, error: adminErr } = await asUser.rpc("is_admin");
+  if (adminErr) return json({ error: "admin_check_failed" }, 500);
+  if (isAdmin !== true) return json({ error: "not_authorized" }, 403);
 
   await sweepStuck();
+  await sweepUnheard();
 
+  const results: Record<string, string> = {};
+  const lastBatchBy = Date.now() + LAST_BATCH_BY_MS;
+  let more = true;
+  while (more && Date.now() < lastBatchBy) more = await sendBatch(results);
+  return json({ processed: results });
+}
+
+// The oldest pending rows, up to BATCH. True when there may be more to send:
+// the batch was full, and every row in it is done with. A row back at pending
+// means Stripe is not answering, and one with no result belongs to another
+// call: either way, stop rather than meet the same row again.
+async function sendBatch(results: Record<string, string>): Promise<boolean> {
   const { data: rows, error } = await admin
     .from("payments")
     .select("id, kind, amount_cents, currency, account_id, registration_id, refunds_payment_id, created_at, first_attempted_at")
     .eq("status", "pending")
     .order("created_at")
-    .limit(25);
-  if (error) return json({ error: error.message }, 500);
+    .limit(BATCH);
+  if (error) throw new Error(error.message);
 
-  const results: Record<string, string> = {};
-  for (const row of rows ?? []) {
+  for (const row of rows) {
     // A row that went back to pending after an attempt (a dropped connection)
     // is only safe to repeat while Stripe still remembers its idempotency
     // key. Past the window, before any Stripe call, it is held for a person
@@ -159,6 +186,9 @@ async function handle(req: Request): Promise<Response> {
         // If the webhook got here first it has already stored the same id.
         await admin.from("payments").update({ stripe_payment_intent_id: intent.id, livemode: intent.livemode })
           .eq("id", row.id);
+        // Taken on the spot, which is how nearly every charge ends. Waiting for
+        // the webhook alone left the fee at Processing for good if it was lost.
+        if (intent.status === "succeeded") await recordSettled(row.id, intent);
         results[row.id] = intent.status;
       }
     } catch (e) {
@@ -185,7 +215,44 @@ async function handle(req: Request): Promise<Response> {
       }
     }
   }
-  return json({ processed: results });
+  return rows.length === BATCH && rows.every((r) => results[r.id] && results[r.id] !== "pending");
+}
+
+// Stripe's answer onto a fee that is still waiting for one. Only from
+// 'processing', and only on the row holding this PaymentIntent: an outcome the
+// webhook recorded first stands, and the webhook coming later writes the same.
+async function recordSettled(rowId: string, intent: Stripe.PaymentIntent) {
+  const outcome = settledOutcome(intent);
+  if (!outcome) return;
+  const { error } = await admin.from("payments").update({ ...outcome, livemode: intent.livemode })
+    .eq("id", rowId).eq("stripe_payment_intent_id", intent.id).eq("status", "processing");
+  if (error) console.error("stripe-charge: outcome not recorded", rowId, error.message);
+}
+
+// A fee whose webhook never came: the PaymentIntent is stored and nothing has
+// been heard. Ask Stripe what became of it. This only reads from Stripe, so it
+// can charge nobody. A refund's webhook is not covered, and a held row is left
+// to Tara.
+async function sweepUnheard() {
+  const { data: rows, error } = await admin.from("payments").select("id, stripe_payment_intent_id")
+    .eq("status", "processing").neq("kind", "refund").is("failure_reason", null)
+    .not("stripe_payment_intent_id", "is", null)
+    .lt("updated_at", new Date(Date.now() - UNHEARD_AFTER_MS).toISOString())
+    .order("updated_at").limit(BATCH);
+  if (error) console.error("stripe-charge: unheard sweep", error.message);
+  let odd = 0;
+  for (const row of rows ?? []) {
+    try {
+      await recordSettled(row.id, await getStripe().paymentIntents.retrieve(row.stripe_payment_intent_id));
+    } catch (e) {
+      // Not in this Stripe mode: the next one may be.
+      if (isMissingCustomer(e)) continue;
+      // One odd answer costs its own row only. No connection, or a third odd
+      // answer, is Stripe not answering: Tara's own charge must not wait on this.
+      console.error("stripe-charge: unheard sweep", row.id, String((e as Error)?.message ?? e));
+      if (e instanceof Stripe.errors.StripeConnectionError || ++odd >= 3) return;
+    }
+  }
 }
 
 // A call that died between the claim and storing Stripe's id leaves its row

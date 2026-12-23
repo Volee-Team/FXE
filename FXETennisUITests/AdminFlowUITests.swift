@@ -75,18 +75,10 @@ final class AdminFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["admin.paidToggle"].firstMatch.exists,
                        "Paid toggle rendered while the card is the only way to pay")
 
-        // No-show: the toggle Tara uses after a clinic (decision 0012). Its label
-        // is built from the database row after the RPC returns.
-        let noShow = app.buttons["admin.noShowToggle"].firstMatch
-        XCTAssertTrue(noShow.waitForExistence(timeout: 10), "No Came/No-show control on the roster row")
-        noShow.tap()
-        let marked = NSPredicate(format: "label CONTAINS[c] 'no-show'")
-        expectation(for: marked, evaluatedWith: noShow)
-        waitForExpectations(timeout: 15)
-        noShow.tap()
-        let came = NSPredicate(format: "label CONTAINS[c] 'came'")
-        expectation(for: came, evaluatedWith: noShow)
-        waitForExpectations(timeout: 15)
+        // Came / No-show only once the clinic has started; the round trip is
+        // ProFlowUITests.testOnlyAProHasTheTodayTab, on a started clinic.
+        XCTAssertFalse(app.buttons["admin.noShowToggle"].firstMatch.exists,
+                       "Came / No-show offered on a clinic that has not started")
     }
 
     // MARK: - B. the Player Pool, Tara's hand-pick, and the answer

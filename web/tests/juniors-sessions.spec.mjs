@@ -337,7 +337,7 @@ test.describe("a session's roster", () => {
     const age = now.getUTCMonth() > 2 || (now.getUTCMonth() === 2 && now.getUTCDate() >= 3) ? 9 : 8;
     await expect(page.locator("#js-msg")).toHaveText(`Olderkid ${DANA.last} is ${age}, outside Red Dot's ages (Ages 3-6).`);
     expect(await db.get(`junior_session_signups?session_id=eq.${s.id}&select=id`)).toEqual([]);
-    await add.click();
+    await confirmClick(add);
     await expect(page.locator("#js-detail [data-signup]")).toHaveCount(1, { timeout: 15_000 });
     const rows = await db.get(`junior_session_signups?session_id=eq.${s.id}&select=player_id,source,status`);
     expect(rows).toEqual([{ player_id: kid.id, source: "tara", status: "in" }]);

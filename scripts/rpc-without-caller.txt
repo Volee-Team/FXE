@@ -40,3 +40,4 @@ court_day                     J12
 book_court                    J12
 cancel_court_booking          J12
 my_court_bookings             J12
+admin_cancel_dropin           internal: Tara's laptop gets its button in the same batch of audit fixes; remove this line with it

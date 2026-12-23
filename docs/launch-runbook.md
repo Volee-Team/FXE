@@ -2,7 +2,9 @@
 
 The day has passed (2026-11-06): members install from the App Store (C14)
 and payments have been live since 2026-10-14 (A9). Sections 1 to 3 are the
-record. The two "If …" paragraphs at the end still hold.
+record, in the words of the time: "Player Pool" is the Waitlist since
+decision 0041, and the project is on Supabase Pro since 2026-11-13 (D3), so
+it no longer pauses. The two "If …" paragraphs at the end still hold.
 
 Written 2026-10-01 for the launch party on 2026-11-06 (decision 0024). Alex
 asked for "ZERO margin for error on the first launch". No process gives zero;
@@ -88,6 +90,5 @@ ten minutes through CI. **Decided 2026-10-03 (Alex): no switch of her own;
 the ten-minute migration is the plan.**
 
 **If the app will not open for everyone:** check the Supabase status page
-and the project's state in the dashboard first (a paused free project
-answers with an error, not silence; the keep-warm job exists to prevent
-it), then the admin site, which uses the same backend.
+and the project's state in the dashboard first (it is on the Pro plan, so it
+does not pause for being quiet), then the admin site, which uses the same backend.

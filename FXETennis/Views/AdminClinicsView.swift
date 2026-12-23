@@ -2,19 +2,37 @@
 //  AdminClinicsView.swift
 //  FXETennis
 //
-//  Tara's clinic list: today first, then upcoming, then past. The entry point
-//  to the screen where she actually runs a session.
+//  Tara's clinic list: Action Needed, today, upcoming, then the past week.
+//  The entry point to the screen where she runs a clinic.
 //
-//  This is the ONLY screen in the app that shows counts, and it does so
-//  deliberately. Hard rule 1 hides capacity and every count from PLAYERS; Tara
-//  needs them to decide who to invite. The guide's Screen 14 lists "Counts for
-//  admin only: You're In!, Player Pool, Response Needed" as required.
-//
-//  Never reuse a view from here on a player screen. The separation is the
-//  control.
+//  Counts and capacity are hidden from players (hard rule 1) and shown to
+//  her, here and on the clinic page. Never reuse a view from here on a player
+//  screen.
 //
 
 import SwiftUI
+
+/// What the list reads, as parameters so a failed read can be tested without
+/// a network (AdminClinicsModelTests); `.live` is the app's.
+struct AdminClinicsReads: Sendable {
+    var clinics: @Sendable () async throws -> [ClinicAdmin] = { try await AdminRepository.currentClinics() }
+    var clinicsById: @Sendable ([UUID]) async throws -> [ClinicAdmin] = { try await AdminRepository.clinics(ids: $0) }
+    var counts: @Sendable ([UUID]) async throws -> [UUID: RosterCounts] = { try await AdminRepository.rosterCounts(clinics: $0) }
+    var lateRequests: @Sendable () async throws -> [LateRequest] = { try await AdminRepository.pendingLateRequests() }
+    var notices: @Sendable () async throws -> [AdminNotice] = { try await AdminRepository.unreadNotices() }
+    var zelleAllowed: @Sendable () async throws -> Bool = { try await AdminRepository.zelleAllowed() }
+    var paymentsOn: @Sendable () async throws -> Bool = { try await PaymentsRepository.paymentsEnabled() }
+    var moneyClinics: @Sendable () async throws -> [MoneyClinic] = { try await AdminRepository.moneyClinics() }
+    var declines: @Sendable () async throws -> [MoneyDecline] = { try await AdminRepository.moneyDeclined() }
+    var disputes: @Sendable () async throws -> [MoneyDispute] = { try await AdminRepository.moneyDisputes() }
+    var held: @Sendable () async throws -> [HeldCharge] = { try await AdminRepository.heldCharges() }
+    var levels: @Sendable () async throws -> [AdminLevelApproval] = { try await AdminRepository.levelApprovals() }
+    var programs: @Sendable () async throws -> [AdminProgramApproval] = { try await AdminRepository.programApprovals() }
+    var dropins: @Sendable () async throws -> [AdminDropinRequest] = { try await AdminRepository.dropinRequests() }
+    var walkins: @Sendable () async throws -> [AdminWalkin] = { try await AdminRepository.walkins() }
+
+    static let live = AdminClinicsReads()
+}
 
 @MainActor
 @Observable
@@ -23,8 +41,12 @@ final class AdminClinicsModel {
     var rosterCounts: [UUID: RosterCounts] = [:]
     var lateRequests: [LateRequest] = []
     var notices: [AdminNotice] = []
-    var loading = false
-    var error: String?
+    /// The clinics were read at least once: until then the page does not say
+    /// there are none.
+    private(set) var loaded = false
+    /// What the last load could not read. The rows it would have replaced stay.
+    private(set) var loadLine: String?
+    var failures = ActionFailures()
     /// Decision 0013: the card is the only way to pay, so "N unpaid" (the
     /// Paid flag, which cannot turn true before a clinic ends) is not shown
     /// while this is false, the same gate as the Unpaid audience.
@@ -43,8 +65,15 @@ final class AdminClinicsModel {
     var programRequests: [AdminProgramApproval] = []
     /// Parents asking to drop a child in to one session class (decision 0063).
     var dropinRequests: [AdminDropinRequest] = []
-    /// Drop-ins with an answer on its way, so a second tap cannot send another.
-    var answeringDropins: Set<UUID> = []
+    /// Children a pro added courtside who are not in the app, so not billed.
+    var walkins: [AdminWalkin] = []
+    /// Rows with an answer on its way, so a second tap cannot send another.
+    private(set) var answering: Set<AnyHashable> = []
+
+    private let reads: AdminClinicsReads
+    private var loads = LatestLoad()
+
+    init(reads: AdminClinicsReads = .live) { self.reads = reads }
 
     /// Clinics that ended with someone who still owes a fee.
     /// Only while payments are on: the tap is the resolving action.
@@ -52,140 +81,119 @@ final class AdminClinicsModel {
         paymentsOn ? moneyClinics.filter { !$0.canceled && $0.chargeableCount > 0 } : []
     }
 
-    struct RosterCounts: Sendable {
-        var youreIn = 0
-        var pool = 0
-        var responseNeeded = 0
-        var unpaid = 0
+    func load(now: Date = .now) async {
+        let mine = loads.start()
+        async let clinicsRead = try? reads.clinics()
+        async let asksRead = try? reads.lateRequests()
+        async let noticesRead = try? reads.notices()
+        async let zelleRead = try? reads.zelleAllowed()
+        async let paymentsRead = try? reads.paymentsOn()
+        async let moneyRead = try? reads.moneyClinics()
+        async let declinesRead = try? reads.declines()
+        async let disputesRead = try? reads.disputes()
+        async let heldRead = try? reads.held()
+        async let levelsRead = try? reads.levels()
+        async let programsRead = try? reads.programs()
+        async let dropinsRead = try? reads.dropins()
+        async let walkinsRead = try? reads.walkins()
+        let (newClinics, newMoney, newPayments) = await (clinicsRead, moneyRead, paymentsRead)
+        // A deleted account's decline is nobody's to fix (20260927300001).
+        let newDeclines = await declinesRead?.filter { $0.accountDeleted != true }
+
+        // An older clinic that still owes a fee opens from its money row.
+        let current = newClinics ?? clinics
+        let owing = (newMoney ?? moneyClinics).filter { !$0.canceled && $0.chargeableCount > 0 }.map(\.clinicId)
+            + (newDeclines ?? declines).map(\.clinicId)
+        let have = Set(current.map(\.id))
+        let missing = Array(Set(owing).subtracting(have))
+        let open = current.filter { !ClinicCompleted.isClosed(endsAt: $0.endsAt, canceled: $0.isCanceled, now: now) }.map(\.id)
+        async let olderRead = try? reads.clinicsById(missing)
+        async let countsRead = try? reads.counts(open)
+        let (older, counts) = await (olderRead, countsRead)
+        let rest = await (asksRead, noticesRead, zelleRead, disputesRead, heldRead, levelsRead, programsRead, dropinsRead, walkinsRead)
+
+        guard loads.show(mine) else { return }
+
+        let kept = older ?? clinics.filter { missing.contains($0.id) }
+        clinics = (current + kept.filter { !have.contains($0.id) }).sorted { $0.startsAt < $1.startsAt }
+        rosterCounts.merge(counts ?? [:]) { _, new in new }
+        let all = [
+            older != nil, counts != nil,
+            keep(newMoney, \.moneyClinics), keep(newPayments, \.paymentsOn), keep(newDeclines, \.declines),
+            keep(rest.0, \.lateRequests), keep(rest.1, \.notices), keep(rest.2, \.zelleAllowed),
+            keep(rest.3, \.disputes), keep(rest.4, \.held),
+            keep(rest.5?.filter(\.isRequest), \.levelRequests), keep(rest.6?.filter(\.isRequest), \.programRequests),
+            keep(rest.7?.filter { $0.isOpen(now: now) }, \.dropinRequests), keep(rest.8, \.walkins),
+        ].allSatisfy { $0 }
+        if newClinics != nil { loaded = true }
+        loadLine = newClinics == nil ? "Couldn't load clinics." : (all ? nil : "Couldn't load everything.")
     }
 
-    func load() async {
-        loading = true
-        defer { loading = false }
-        do {
-            clinics = try await AdminRepository.allClinics()
-            // Both were recorded by the backend from day one and shown by no
-            // screen. A late request is an ask waiting on her; a notice is a
-            // cancellation, decline or acceptance she has not seen yet.
-            lateRequests = (try? await AdminRepository.pendingLateRequests()) ?? []
-            notices = (try? await AdminRepository.unreadNotices()) ?? []
-            zelleAllowed = (try? await AdminRepository.zelleAllowed()) ?? false
-            paymentsOn = (try? await AdminRepository.paymentsEnabled()) ?? false
-            moneyClinics = (try? await AdminRepository.moneyClinics()) ?? []
-            // A deleted account's decline is nobody's to fix (20260927300001).
-            declines = ((try? await AdminRepository.moneyDeclined()) ?? []).filter { $0.accountDeleted != true }
-            disputes = (try? await AdminRepository.moneyDisputes()) ?? []
-            held = (try? await AdminRepository.heldCharges()) ?? []
-            levelRequests = ((try? await AdminRepository.levelApprovals()) ?? []).filter(\.isRequest)
-            programRequests = ((try? await AdminRepository.programApprovals()) ?? []).filter(\.isRequest)
-            let now = Date()
-            dropinRequests = ((try? await AdminRepository.dropinRequests()) ?? []).filter { $0.isOpen(now: now) }
-            error = nil
-            await loadCounts()
-        } catch {
-            self.error = "Couldn't load clinics."
-        }
+    /// A read that failed keeps what was on screen: an empty Action Needed
+    /// must only ever mean there is nothing to do.
+    private func keep<T>(_ new: T?, _ path: ReferenceWritableKeyPath<AdminClinicsModel, T>) -> Bool {
+        guard let new else { return false }
+        self[keyPath: path] = new
+        return true
     }
 
     /// Tara's Resolved on a declined card (decision 0024, question 83): one
     /// tap, no confirmation, because it moves no money, tells nobody and
-    /// leaves the player's card declined; the row goes and the ledger keeps
-    /// the charge. The list is read again either way; if the charge changed
-    /// meanwhile, hard rule 3's line says so after the reload.
+    /// leaves the player's card declined; the ledger keeps the charge.
     func resolve(_ decline: MoneyDecline) async {
         guard let payment = decline.paymentId else { return }
-        var line: String?
-        do {
+        await answer(decline.id, who: decline.displayName) {
             try await AdminRepository.resolveDecline(payment: payment)
-        } catch {
-            line = String(describing: error).contains("decline_not_open")
-                ? AdminClinicModel.changedUnderYou
-                : (RequestFailure(error).line ?? "That didn't go through. Check your connection and try again.")
+            self.declines.removeAll { $0.id == decline.id }
         }
-        await load()
-        if let line { self.error = line }
-    }
-
-    /// Approve or Decline on a level request (decision 0048). One tap, as
-    /// Resolved: Decline only removes the ask, and the player can ask again.
-    func answer(_ request: AdminLevelApproval, approve: Bool) async {
-        var line: String?
-        do {
-            try await AdminRepository.setLevelApproval(playerId: request.playerId, level: request.level, approved: approve)
-        } catch {
-            line = RequestFailure(error).line ?? "That didn't go through. Check your connection and try again."
-        }
-        await load()
-        if let line { self.error = line }
-    }
-
-    /// Approve or Decline on a program request, one tap as the level ones.
-    /// Answered meanwhile on her laptop: the list reloads and says so.
-    func answer(_ request: AdminProgramApproval, approve: Bool) async {
-        var line: String?
-        do {
-            try await AdminRepository.decideProgramApproval(child: request.playerId, program: request.programId, approve: approve)
-        } catch {
-            line = String(describing: error).contains("approval_already_decided")
-                ? AdminClinicModel.changedUnderYou
-                : (RequestFailure(error).line ?? "That didn't go through. Check your connection and try again.")
-        }
-        await load()
-        if let line { self.error = line }
-    }
-
-    /// Approve or Decline on a drop-in request, one tap as on her laptop.
-    /// Answered or canceled meanwhile: the list reloads and says so.
-    func answer(_ request: AdminDropinRequest, approve: Bool) async {
-        guard !answeringDropins.contains(request.dropinId) else { return }
-        answeringDropins.insert(request.dropinId)
-        defer { answeringDropins.remove(request.dropinId) }
-        var line: String?
-        do {
-            try await AdminRepository.decideDropin(request.dropinId, approve: approve)
-        } catch {
-            line = String(describing: error).contains("dropin_not_open")
-                ? AdminClinicModel.changedUnderYou
-                : (RequestFailure(error).line ?? "That didn't go through. Check your connection and try again.")
-        }
-        await load()
-        if let line { self.error = line }
     }
 
     /// Her answer on a held charge, after she has looked in Stripe.
     func resolve(_ charge: HeldCharge, outcome: String) async {
-        var line: String?
-        do {
+        await answer(charge.id, who: charge.displayName) {
             try await AdminRepository.resolveHeld(payment: charge.id, outcome: outcome)
-        } catch {
-            line = String(describing: error).contains("payment_not_held")
-                ? "That charge is no longer held."
-                : (RequestFailure(error).line ?? "That didn't go through. Check your connection and try again.")
+            self.held.removeAll { $0.id == charge.id }
         }
-        await load()
-        if let line { self.error = line }
     }
 
-    /// Counts for the clinics Tara is most likely to act on. Deliberately NOT
-    /// every clinic: a full roster fetch per row would be one round trip each,
-    /// and the past ones are not decisions she is making today.
-    private func loadCounts() async {
-        let soon = clinics.filter { $0.endsAt >= .now }.prefix(12)
-        for clinic in soon {
-            guard let roster = try? await AdminRepository.roster(clinic: clinic.id) else { continue }
-            var c = RosterCounts()
-            for entry in roster {
-                switch entry.registration.status {
-                case .in_:
-                    c.youreIn += 1
-                    if !entry.registration.paid { c.unpaid += 1 }
-                case .pool: c.pool += 1
-                case .responseNeeded: c.responseNeeded += 1
-                case .canceled: break
-                }
-            }
-            rosterCounts[clinic.id] = c
+    /// Approve or Decline on a level request (decision 0048). Decline only
+    /// removes the ask, and the player can ask again.
+    func answer(_ request: AdminLevelApproval, approve: Bool) async {
+        await answer(request.id, who: request.name) {
+            try await AdminRepository.setLevelApproval(playerId: request.playerId, level: request.level, approved: approve)
+            self.levelRequests.removeAll { $0.id == request.id }
         }
+    }
+
+    func answer(_ request: AdminProgramApproval, approve: Bool) async {
+        await answer(request.id, who: request.childName) {
+            try await AdminRepository.decideProgramApproval(child: request.playerId, program: request.programId, approve: approve)
+            self.programRequests.removeAll { $0.id == request.id }
+        }
+    }
+
+    func answer(_ request: AdminDropinRequest, approve: Bool) async {
+        await answer(request.id, who: PersonName.full(request.childFirstName, request.childLastName)) {
+            try await AdminRepository.decideDropin(request.dropinId, approve: approve)
+            self.dropinRequests.removeAll { $0.id == request.id }
+        }
+    }
+
+    /// One answer on one row, then the list again. The row is held while its
+    /// answer is on the way: a second tap on a level request could otherwise
+    /// take back the approval the player was just told about. An answered row
+    /// goes at once, so a failed reload cannot offer it again.
+    func answer(_ row: AnyHashable, who: String? = nil, _ work: () async throws -> Void) async {
+        guard answering.insert(row).inserted else { return }
+        defer { answering.remove(row) }
+        failures.clear(row)
+        do {
+            try await work()
+            loads.dropStarted()
+        } catch {
+            failures.add(row, who: who, ServerRefusal.line(for: error, ServerRefusal.tara))
+        }
+        await load()
     }
 }
 
@@ -203,10 +211,6 @@ struct AdminClinicsView: View {
     @State private var model = AdminClinicsModel()
     @State private var pendingHeldAnswer: PendingHeldAnswer?
     @State private var showNotices = false
-    private var pendingHeld: (HeldCharge, String, String)? {
-        get { pendingHeldAnswer.map { ($0.charge, $0.label, $0.outcome) } }
-        nonmutating set { pendingHeldAnswer = newValue.map { PendingHeldAnswer(charge: $0.0, label: $0.1, outcome: $0.2) } }
-    }
 
     /// Canceled clinics wait behind Show canceled, as on the laptop
     /// (2026-09-10). Tara, 2026-11-20, of a duplicate she canceled: "I can't
@@ -309,10 +313,11 @@ struct AdminClinicsView: View {
 
             ScrollView {
                 VStack(alignment: .leading, spacing: Brand.Spacing.lg) {
-                    if let error = model.error {
-                        Text(error)
+                    if let line = model.loadLine {
+                        Text(line)
                             .brandFont(.subheadline)
                             .foregroundStyle(Brand.Status.canceled.ink)
+                            .accessibilityIdentifier("admin.loadLine")
                     }
 
                     // Action Needed first, always. The guide's dashboard
@@ -322,8 +327,12 @@ struct AdminClinicsView: View {
                     // unpaid."
                     actionNeeded
 
-                    section("Today", today, empty: "No clinics today.")
-                    section("Upcoming", upcoming, empty: "Nothing scheduled yet.")
+                    if model.loaded {
+                        section("Today", today, empty: "No clinics today.")
+                        section("Upcoming", upcoming, empty: "Nothing scheduled yet.")
+                    } else if model.loadLine == nil {
+                        PlaceholderClinicCards()
+                    }
                     if !past.isEmpty {
                         section("Past", past, empty: "")
                     }
@@ -339,6 +348,7 @@ struct AdminClinicsView: View {
             }
             .refreshable { await model.load() }
         }
+        .actionFailures($model.failures)
     }
 
     private var actionNeeded: some View {
@@ -355,10 +365,10 @@ struct AdminClinicsView: View {
         // Opened from the bell, this row would open the bell again.
         let news = inTab ? model.notices.count : 0
         let money = !model.uncharged.isEmpty || !model.declines.isEmpty || !model.disputes.isEmpty || !model.held.isEmpty
-        let levels = model.levelRequests.count + model.programRequests.count + model.dropinRequests.count
+        let requests = model.levelRequests.count + model.programRequests.count + model.dropinRequests.count + model.walkins.count
 
         return Group {
-            if waiting > 0 || unpaid > 0 || pool > 0 || asks > 0 || news > 0 || money || levels > 0 {
+            if waiting > 0 || unpaid > 0 || pool > 0 || asks > 0 || news > 0 || money || requests > 0 {
                 VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
                     Text("ACTION NEEDED")
                         .brandFont(.chip)
@@ -383,16 +393,7 @@ struct AdminClinicsView: View {
                                 // Her word (question 83). Beside the row, not
                                 // inside its link, so the tap is only this.
                                 if d.paymentId != nil {
-                                    Button {
-                                        Task { await model.resolve(d) }
-                                    } label: {
-                                        Text("Resolved")
-                                            .brandFont(.chip)
-                                            .foregroundStyle(Brand.navy)
-                                            .frame(minHeight: Brand.Layout.minTapTarget)
-                                    }
-                                    .buttonStyle(.plain)
-                                    .accessibilityIdentifier("admin.actionNeeded.resolved")
+                                    answerButton("Resolved", row: d.id, id: "admin.actionNeeded.resolved") { await model.resolve(d) }
                                 }
                             }
                         }
@@ -427,8 +428,8 @@ struct AdminClinicsView: View {
                                 needRow(Brand.Status.responseNeeded,
                                         "\(r.name) (\(r.adultRating.map { LevelGate.number($0) } ?? "no rating")) asks for \(r.label)")
                                 HStack(spacing: Brand.Spacing.sm) {
-                                    levelAnswer(r, label: "Approve", approve: true)
-                                    levelAnswer(r, label: "Decline", approve: false)
+                                    answerButton("Approve", row: r.id, id: "admin.level.approve") { await model.answer(r, approve: true) }
+                                    answerButton("Decline", row: r.id, id: "admin.level.decline") { await model.answer(r, approve: false) }
                                 }
                                 .padding(.leading, 17)
                             }
@@ -454,8 +455,8 @@ struct AdminClinicsView: View {
                                         .accessibilityIdentifier("admin.program.note")
                                 }
                                 HStack(spacing: Brand.Spacing.sm) {
-                                    programAnswer(r, label: "Approve", approve: true)
-                                    programAnswer(r, label: "Decline", approve: false)
+                                    answerButton("Approve", row: r.id, id: "admin.program.approve") { await model.answer(r, approve: true) }
+                                    answerButton("Decline", row: r.id, id: "admin.program.decline") { await model.answer(r, approve: false) }
                                 }
                                 .padding(.leading, 17)
                             }
@@ -469,13 +470,33 @@ struct AdminClinicsView: View {
                                 needRow(Brand.Status.responseNeeded, r.line,
                                         detail: r.parentName.map { "Parent: \($0)" })
                                 HStack(spacing: Brand.Spacing.sm) {
-                                    dropinAnswer(r, label: "Approve", approve: true)
-                                    dropinAnswer(r, label: "Decline", approve: false)
+                                    answerButton("Approve", row: r.id, id: "admin.dropin.approve") { await model.answer(r, approve: true) }
+                                    answerButton("Decline", row: r.id, id: "admin.dropin.decline") { await model.answer(r, approve: false) }
                                 }
                                 .padding(.leading, 17)
                             }
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("admin.actionNeeded.dropin")
+                        }
+                        // A child a pro added who is not in the app. Linking
+                        // the child to a family is on her laptop.
+                        ForEach(model.walkins) { w in
+                            VStack(alignment: .leading, spacing: 2) {
+                                needRow(Brand.Status.responseNeeded, w.line, detail: w.parentLine)
+                                if let note = w.note, !note.isEmpty {
+                                    Text(note)
+                                        .brandFont(.subheadline)
+                                        .foregroundStyle(Brand.textPrimary)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .padding(.leading, 17)
+                                }
+                                Text("Not billed yet. Link the child on your laptop.")
+                                    .brandFont(.caption)
+                                    .foregroundStyle(Brand.textSecondary)
+                                    .padding(.leading, 17)
+                            }
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("admin.actionNeeded.walkin")
                         }
                         // Every row opens what it counts (Tara, 2026-10-30:
                         // she tapped "2 in the Player Pool" and nothing
@@ -484,7 +505,7 @@ struct AdminClinicsView: View {
                         // clinic is one row per clinic, opening that clinic.
                         if news > 0 {
                             Button { showNotices = true } label: {
-                                needRow(Brand.Status.canceled, "\(news) cancellations or replies to see")
+                                needRow(Brand.Status.canceled, news == 1 ? "1 cancellation or reply to see" : "\(news) cancellations or replies to see")
                                     .frame(maxWidth: .infinity, minHeight: Brand.Layout.minTapTarget, alignment: .leading)
                                     .contentShape(Rectangle())
                             }
@@ -532,50 +553,25 @@ struct AdminClinicsView: View {
         if !inTab { NotificationRouter.shared.requestReload() }
     }
 
+    /// An answer on a row, one tap; off while that row's answer is on its way.
+    private func answerButton(_ label: String, row: AnyHashable, id: String, _ work: @escaping () async -> Void) -> some View {
+        Button {
+            Task { await work(); answered() }
+        } label: {
+            Text(label)
+                .brandFont(.chip)
+                .foregroundStyle(Brand.navy)
+                .frame(minHeight: Brand.Layout.minTapTarget)
+        }
+        .buttonStyle(.plain)
+        .disabled(model.answering.contains(row))
+        .accessibilityIdentifier(id)
+    }
+
     /// One of her two answers on a held charge, confirmed with "Really?".
-    private func levelAnswer(_ r: AdminLevelApproval, label: String, approve: Bool) -> some View {
-        Button {
-            Task { await model.answer(r, approve: approve); answered() }
-        } label: {
-            Text(label)
-                .brandFont(.chip)
-                .foregroundStyle(Brand.navy)
-                .frame(minHeight: Brand.Layout.minTapTarget)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("admin.level.\(approve ? "approve" : "decline")")
-    }
-
-    private func programAnswer(_ r: AdminProgramApproval, label: String, approve: Bool) -> some View {
-        Button {
-            Task { await model.answer(r, approve: approve); answered() }
-        } label: {
-            Text(label)
-                .brandFont(.chip)
-                .foregroundStyle(Brand.navy)
-                .frame(minHeight: Brand.Layout.minTapTarget)
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("admin.program.\(approve ? "approve" : "decline")")
-    }
-
-    private func dropinAnswer(_ r: AdminDropinRequest, label: String, approve: Bool) -> some View {
-        Button {
-            Task { await model.answer(r, approve: approve); answered() }
-        } label: {
-            Text(label)
-                .brandFont(.chip)
-                .foregroundStyle(Brand.navy)
-                .frame(minHeight: Brand.Layout.minTapTarget)
-        }
-        .buttonStyle(.plain)
-        .disabled(model.answeringDropins.contains(r.dropinId))
-        .accessibilityIdentifier("admin.dropin.\(approve ? "approve" : "decline")")
-    }
-
     private func heldAnswer(_ h: HeldCharge, label: String, outcome: String) -> some View {
         Button {
-            pendingHeld = (h, label, outcome)
+            pendingHeldAnswer = PendingHeldAnswer(charge: h, label: label, outcome: outcome)
         } label: {
             Text(label)
                 .brandFont(.chip)
@@ -583,6 +579,7 @@ struct AdminClinicsView: View {
                 .frame(minHeight: Brand.Layout.minTapTarget)
         }
         .buttonStyle(.plain)
+        .disabled(model.answering.contains(h.id))
     }
 
     private func needRow(_ status: Brand.Status, _ text: String, detail: String? = nil) -> some View {
@@ -685,7 +682,7 @@ struct AdminClinicsView: View {
 
 private struct AdminClinicRow: View {
     let clinic: ClinicAdmin
-    let counts: AdminClinicsModel.RosterCounts?
+    let counts: RosterCounts?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Brand.Spacing.xxs) {
@@ -719,10 +716,10 @@ private struct AdminClinicRow: View {
             // canceled clinic has nothing to count; the chip is the message.
             if let c = counts, !clinic.isCanceled {
                 HStack(spacing: Brand.Spacing.sm) {
-                    countPill(Brand.Status.youreIn, c.youreIn, of: clinic.internalCapacity)
+                    CountPill(status: .youreIn, count: c.taken, capacity: clinic.internalCapacity)
                     // Over: who came is the story; a Waitlist is not.
-                    if c.pool > 0 && !completed { countPill(Brand.Status.playerPool, c.pool, of: nil) }
-                    if c.responseNeeded > 0 && !completed { countPill(Brand.Status.responseNeeded, c.responseNeeded, of: nil) }
+                    if c.pool > 0 && !completed { CountPill(status: .playerPool, count: c.pool) }
+                    if c.responseNeeded > 0 && !completed { CountPill(status: .responseNeeded, count: c.responseNeeded) }
                 }
                 .padding(.top, 2)
             }
@@ -734,17 +731,6 @@ private struct AdminClinicRow: View {
         .contentShape(Rectangle())
     }
 
-    private func countPill(_ status: Brand.Status, _ n: Int, of capacity: Int?) -> some View {
-        let text = capacity.map { "\(status.label) \(n)/\($0)" } ?? "\(status.label) \(n)"
-        return Text(text)
-            .brandFont(.chip)
-            .foregroundStyle(status.ink)
-            .padding(.horizontal, Brand.Spacing.xs)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(status.tint))
-            .accessibilityLabel("\(status.label): \(n)\(capacity.map { " of \($0)" } ?? "")")
-    }
-
     private var completed: Bool {
         ClinicCompleted.isCompleted(endsAt: clinic.endsAt, canceled: clinic.isCanceled)
     }
@@ -753,6 +739,23 @@ private struct AdminClinicRow: View {
         clinic.startsAt.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day())
         + " at "
         + clinic.startsAt.formatted(.dateTime.hour().minute())
+    }
+}
+
+/// "You're In! 11/12" on her clinic card and clinic page. Admin only.
+struct CountPill: View {
+    let status: Brand.Status
+    let count: Int
+    var capacity: Int? = nil
+
+    var body: some View {
+        Text(capacity.map { "\(status.label) \(count)/\($0)" } ?? "\(status.label) \(count)")
+            .brandFont(.chip)
+            .foregroundStyle(status.ink)
+            .padding(.horizontal, Brand.Spacing.xs)
+            .padding(.vertical, 3)
+            .background(Capsule().fill(status.tint))
+            .accessibilityLabel("\(status.label): \(count)\(capacity.map { " of \($0)" } ?? "")")
     }
 }
 
