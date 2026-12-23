@@ -29,22 +29,40 @@ The queue is inside .git, shared by every worktree and never committed.
 import json, os, re, subprocess, sys, tempfile, time
 
 MEM = ".claude/team-memory"
+ME = os.path.abspath(__file__)
+REPO = os.path.dirname(os.path.dirname(ME))
 
+# Read one sentence at a time (looks_like_lesson): a question or a quoted line
+# is not a correction, unless it asks why something was done.
 CORRECTION = re.compile(r"""(?ix)\b(
     from\ now\ on | going\ forward | in\ (the\ )?future | next\ time | every\ ?time
   | always | never | hard\ rule | rules?\ for\b | new\ rule | (?-i:RULE)\b
   | remember\ (this|that|to) | (write|put|save)\ (this|that|it)\ (down|in)
   | stop\ (\w+ing|the) | (do\ ?n[o'’]?t|dont)\ (ever|do\ that|ask|assume|say|make)
-  | i\ (already\ )?told\ (you|u) | (you|u)\ (keep|forgot|should|need\ to\ stop|need\ to\ always)
-  | why\ (did|didn['’]?t|didnt|are|r|would|wd)\ (you|u)
+  | i\ (already\ )?told\ (you|u) | (you|u)\ (keep|forgot|need\ to\ (stop|always))
+  | (you|u)\ should(n['’]?t|\ not|\ always|\ never|\ have|['’]?ve)
   | (that['’]?s|thats|ur|you['’]?re|you\ were)\ (wrong|not\ (right|what))
   | not\ what\ i | make\ sure\ (you|u) | (instead\ of|before)\ (you\ |u\ )?(assum|guess)\w*
 )""")
+WHY = re.compile(r"(?i)\bwhy (did|didn['’]?t|didnt|would|wd) (you|u)\b")
+
+
+def looks_like_lesson(text):
+    text = re.sub(r"[\"“][^\"”\n]*[\"”]", '""', text)
+    for part in re.finditer(r"[^.!?\n]+[.!?]*", text):
+        m = WHY.search(part.group(0)) or (None if part.group(0).rstrip().endswith("?") else CORRECTION.search(part.group(0)))
+        if m:
+            return " ".join(text[max(0, part.start() - 80):part.start() + m.end() + 180].split())
+    return None
+
+
 NOT_A_PERSON = ("<scheduled-task", "<task-notification", "<cross-session-message",
                 "[SYSTEM NOTIFICATION", "Another Claude session sent a message")
 PRIVATE = [
     ("an email address", re.compile(r"\b[\w.+-]+@(?!example\.|fxe\.test)[\w-]+\.[a-z]{2,}\b", re.I)),
-    ("a phone number", re.compile(r"(?<!\d)(\+?1[ .-]?)?\(?\d{3}\)?[ .-]\d{3}[ .-]\d{4}(?!\d)")),
+    ("a phone number", re.compile(r"(?<![\d#])(\+?1[ .-]?)?\(?[2-9]\d{2}\)?[ .-]?\d{3}[ .-]?\d{4}(?!\d)")),
+    ("a password", re.compile(r"\b(password|passcode|pw)\s*[:=]\s*\S+", re.I)),
+    ("a sign-in token", re.compile(r"\beyJ[\w-]{15,}\.[\w-]{15,}")),
     ("a key or token", re.compile(r"\b(sk-ant-|sk_live_|sk_test_|rk_live_|whsec_|sbp_|sb_secret_|gh[pousr]_|github_pat_)\w{4,}")),
 ]
 
@@ -64,7 +82,7 @@ def own_words(prompt):
 
 
 def queue_file():
-    d = os.path.join(git("rev-parse", "--path-format=absolute", "--git-common-dir"), "fxe-lessons")
+    d = os.path.join(git("rev-parse", "--path-format=absolute", "--git-common-dir", cwd=REPO), "fxe-lessons")
     os.makedirs(d, exist_ok=True)
     return os.path.join(d, "queue.jsonl")
 
@@ -96,11 +114,11 @@ def describe(e):
     return f'#{e["id"]} ({time.strftime("%Y-%m-%d %H:%M", time.localtime(e["at"]))}): "{e["text"]}"'
 
 
-HOW = """Close each one before the final reply, in this same turn, with ONE of:
-  python3 scripts/lessons.py shared <slug> "<one line>" --body FILE   (about the project: both Claudes get it)
-  python3 scripts/lessons.py personal "<rule, and why, dated>"         (how this person likes to work)
-  python3 scripts/lessons.py saved <path>                              (already in a decision, question, backlog row...)
-  python3 scripts/lessons.py none "<why it is not a lesson>"
+HOW = f"""Close each one before the final reply, in this same turn, with ONE of:
+  python3 "{ME}" shared <slug> "<one line>" --body FILE   (about the project: both Claudes get it)
+  python3 "{ME}" personal "<rule, and why, dated>"         (how this person likes to work)
+  python3 "{ME}" saved <path>                              (already in a decision, question, backlog row...)
+  python3 "{ME}" none "<why it is not a lesson>"
 Add --for ID when several are open. git push is refused while this session has one open.
 In the reply, say in one line what was saved and where."""
 
@@ -110,10 +128,8 @@ def capture():
     text = own_words(d.get("prompt", ""))
     session = d.get("session_id", "")
     if text and not text.startswith(NOT_A_PERSON):
-        m = CORRECTION.search(text)
-        if m:
-            a = max(0, m.start() - 120)
-            snippet = " ".join(text[a:m.end() + 180].split())
+        snippet = looks_like_lesson(text)
+        if snippet:
             add({"event": "open", "id": time.time_ns() // 1_000_000 % 10_000_000,
                  "at": int(time.time()), "session": session, "text": snippet})
     mine = open_items(session)
@@ -143,7 +159,7 @@ def report():
         print(HOW)
 
 
-def take_for(args):
+def take_for(args, must=True):
     ids = []
     while "--for" in args:
         i = args.index("--for")
@@ -158,6 +174,8 @@ def take_for(args):
     mine = open_items(os.environ.get("CLAUDE_CODE_SESSION_ID", ""))
     if len(mine) > 1:
         sys.exit("lessons: several are open, name them with --for ID:\n  " + "\n  ".join(map(describe, mine)))
+    if must and not mine:
+        sys.exit("lessons: none are open for this chat, so nothing was closed. To close one from another chat, name it with --for ID:\n  " + "\n  ".join(map(describe, everyone)))
     return [e["id"] for e in mine]
 
 
@@ -202,7 +220,7 @@ def description(t):
 
 
 def shared(args):
-    ids = take_for(args)
+    ids = take_for(args, must=False)
     replace = "--replace" in args
     if replace:
         args.remove("--replace")
@@ -216,7 +234,7 @@ def shared(args):
         sys.exit("lessons: slug is lower-case words joined by dashes")
     text = f"---\nname: {slug}\ndescription: {json.dumps(line, ensure_ascii=False)}\nmetadata:\n  type: feedback\n---\n\n{body}\n"
     refuse_private(text)
-    root = git("rev-parse", "--show-toplevel")
+    root = REPO
     git("fetch", "-q", "origin", "main", cwd=root)
     tmp = tempfile.mkdtemp(prefix="lesson-")
     tree = os.path.join(tmp, "t")
@@ -232,13 +250,17 @@ def shared(args):
             sys.exit("lessons: not saved")
         git("add", path, cwd=tree)
         git("commit", "-q", "-m", f"Lesson: {line}\n\nCo-Authored-By: Claude <noreply@anthropic.com>", cwd=tree)
-        git("push", "-q", "origin", f"HEAD:refs/heads/lesson/{slug}", cwd=tree)
+        git("push", "-q", "origin", f"+HEAD:refs/heads/lesson/{slug}", cwd=tree)
         git("fetch", "-q", "origin", f"+refs/heads/lesson/{slug}:refs/remotes/origin/lesson/{slug}", cwd=root)
-        pr = subprocess.run(["gh", "pr", "create", "--head", f"lesson/{slug}", "--base", "main",
-                             "--title", f"Lesson: {line}"[:200],
-                             "--body", f"{body}\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"],
-                            cwd=tree, capture_output=True, text=True)
-        ref = pr.stdout.strip() if pr.returncode == 0 else f"branch lesson/{slug} (no PR: {pr.stderr.strip()[:200]})"
+        # The lesson counts once it is pushed, so nothing after this may fail it.
+        try:
+            pr = subprocess.run(["gh", "pr", "create", "--head", f"lesson/{slug}", "--base", "main",
+                                 "--title", f"Lesson: {line}"[:200],
+                                 "--body", f"{body}\n\n🤖 Generated with [Claude Code](https://claude.com/claude-code)"],
+                                cwd=tree, capture_output=True, text=True, timeout=60)
+            ref = pr.stdout.strip() or f"branch lesson/{slug} (open its PR by hand: {pr.stderr.strip()[:200]})"
+        except (OSError, subprocess.TimeoutExpired) as e:
+            ref = f"branch lesson/{slug} (open its PR by hand: {e})"
     finally:
         git("worktree", "remove", "--force", tree, cwd=root, check=False)
     close(ids, "shared", ref)
@@ -246,7 +268,7 @@ def shared(args):
 
 
 def personal(args):
-    ids = take_for(args)
+    ids = take_for(args, must=False)
     path = os.path.expanduser("~/.claude/rules/how-i-work.md")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     new = not os.path.exists(path)
@@ -261,7 +283,8 @@ def index():
     """One line per lesson. origin/main and pushed lesson branches count, so an
     old checkout or an unmerged PR cannot hide one."""
     seen = {}
-    refs = ["origin/main"] + git("for-each-ref", "--format=%(refname:short)", "refs/remotes/origin/lesson/", check=False).split()
+    # An unmerged lesson branch is newer than main's copy, so it is read first.
+    refs = git("for-each-ref", "--no-merged", "origin/main", "--format=%(refname:short)", "refs/remotes/origin/lesson/", check=False).split() + ["origin/main"]
     for ref in refs:
         for path in git("ls-tree", "--name-only", ref, MEM + "/", check=False).split("\n"):
             name = os.path.basename(path)

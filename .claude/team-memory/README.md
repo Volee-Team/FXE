@@ -15,4 +15,4 @@ em-dashes in chat, never `/clear`), and John's Claude was following them.
 **Adding one:** `python3 scripts/lessons.py shared <slug> "<one line>" --body FILE`.
 The repo is public: no passwords, keys, phone numbers, email addresses or
 members' names. `python3 scripts/lessons.py check` refuses the obvious ones and
-CI runs it.
+CI runs it; it cannot recognise a member's name, so read for those.

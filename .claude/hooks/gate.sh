@@ -16,18 +16,20 @@
 #
 # Workflow audit, 2026-10-12: "mechanism over discipline".
 input=$(cat)
+# Without python3 nothing below can read the command. Refuse only what the
+# rules are about, so everything else still runs.
+if ! command -v python3 >/dev/null 2>&1; then
+  case "$input" in *"git push"*|*"git -C"*push*|*"gh pr merge"*|*"supabase db "*)
+    echo "gate: python3 is missing, so this command cannot be checked. Install it (xcode-select --install) and try again." >&2; exit 2;;
+  esac
+  exit 0
+fi
 cmd=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null)
 [ -n "$cmd" ] || exit 0
-# $bare is the command without heredoc bodies and quoted text, for deciding
-# WHETHER a rule applies: on 2026-12-20 a command that only carried the word
-# push inside a quoted string was refused. The rules still read $cmd for
-# folders and arguments.
-bare=$(printf '%s' "$cmd" | python3 -c '
-import re, sys
-t = sys.stdin.read()
-t = re.sub(r"<<-?\s*([\x27\"]?)(\w+)\1([^\n]*)\n.*?\n\s*\2(?=\n|$)", r"\3", t, flags=re.S)
-t = re.sub(r"\x27[^\x27]*\x27|\"(?:\\.|[^\"\\])*\"", "Q", t, flags=re.S)
-sys.stdout.write(t)' 2>/dev/null)
+# $bare is what the command runs, without comments, quoted text and heredoc
+# bodies (shell_text.py says why). It decides WHETHER a rule applies.
+hooks=$(cd "$(dirname "$0")" && pwd)
+bare=$(printf '%s' "$input" | python3 "$hooks/shell_text.py" bare 2>/dev/null)
 [ -n "$bare" ] || bare=$cmd
 
 # Only where a command starts (the line's start, or after &&, ||, ; or |),
@@ -69,16 +71,7 @@ fi
 # a checklist row fixed in its worktree and stale only in the main checkout).
 cmd_root() {
   local dir
-  dir=$(printf '%s' "$input" | python3 -c '
-import json, re, sys
-d = json.load(sys.stdin)
-cmd = d.get("tool_input", {}).get("command", "")
-at = cmd.find(sys.argv[1])
-head = cmd[:at] if at >= 0 else cmd
-cds = re.findall(r"(?:^|&&|;|\|\||\()\s*cd\s+(\"[^\"]+\"|\x27[^\x27]+\x27|[^\s;&|)]+)", head)
-named = re.search(r"\bgit -C (\"[^\"]+\"|\x27[^\x27]+\x27|\S+) push\b", cmd) if sys.argv[1] == "git push" else None
-if named: cds = [named.group(1)]
-print(cds[-1].strip("\"\x27") if cds else d.get("cwd", ""))' "$1" 2>/dev/null)
+  dir=$(printf '%s' "$input" | python3 "$hooks/shell_text.py" folder "$1" 2>/dev/null)
   [ -n "$dir" ] && [ -d "$dir" ] || dir=.
   (cd "$dir" && git rev-parse --show-toplevel 2>/dev/null)
 }
@@ -88,9 +81,13 @@ if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git( -C [^ ]+)? p
   # A correction this session was given and never saved (2026-12-22, Alex:
   # "I dont wanna keep having to prod you"). Refused here and not when the
   # reply ends, because a refused ending buries the answer he is waiting for.
-  if [ -n "$root" ] && [ -f "$root/scripts/lessons.py" ]; then
+  # The lessons.py beside this hook, so an older worktree is held to it too;
+  # only for this repo (the same .git), never for another one.
+  ours=$(git -C "$hooks" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+  if [ -n "$root" ] && [ -f "$hooks/../../scripts/lessons.py" ] \
+     && [ "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" = "$ours" ]; then
     sid=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))' 2>/dev/null)
-    (cd "$root" && python3 scripts/lessons.py gate "$sid") || exit 2
+    python3 "$hooks/../../scripts/lessons.py" gate "$sid" || exit 2
   fi
   # Hooks run on every prompt and reply, and a shell-quoting slip (an
   # apostrophe inside a python -c '...' block) breaks one silently: it
@@ -145,7 +142,7 @@ if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*([A-Z_]+=[^ ]+ )*
   esac
 fi
 
-if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*(supabase db reset|docker exec[^|;]*supabase_db_FXE-Tennis[^|;]*psql)'; then
+if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*(supabase db reset|docker exec[^|;]*supabase_db_FXE-Tennis[^|;]*psql)'; then
   if [ -d /tmp/fxe-ui-tests.lock ] && kill -0 "$(cat /tmp/fxe-ui-tests.lock/pid 2>/dev/null)" 2>/dev/null; then
     case "$cmd" in *run-ui-tests.sh*) exit 0;; esac
     echo "gate: a UI test run holds the local database (/tmp/fxe-ui-tests.lock). Wait for it to finish." >&2; exit 2

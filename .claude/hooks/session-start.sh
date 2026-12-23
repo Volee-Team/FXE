@@ -13,15 +13,26 @@ cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 # Claude Code passes {"source": "startup" | "resume" | "clear" | "compact"} on
 # stdin. Read it before anything else; a hook that ignores stdin still works,
 # it just cannot tell a fresh start from a compaction.
+# limit SECONDS command...: stops the command and anything it started. A plain
+# alarm stops only the first process, and a child holding the output open kept
+# the session start waiting for minutes (review of 2026-12-22).
+limit() {
+  perl -e '$t = shift; $p = fork; if (!$p) { setpgrp(0, 0); exec @ARGV or exit 127 }
+    $SIG{ALRM} = sub { kill -9, $p; exit 124 }; alarm $t; waitpid $p, 0; exit($? >> 8)' "$@"
+}
 HOOK_INPUT=$(cat)
 field() { printf '%s' "$HOOK_INPUT" | python3 -c 'import json,sys
 try: print(json.load(sys.stdin).get(sys.argv[1],""), end="")
 except Exception: pass' "$1" 2>/dev/null; }
 SOURCE=$(field source)
 TRANSCRIPT=$(field transcript_path)
+# The folder this chat works in. The hook itself runs in the main checkout, so
+# a chat in a worktree was told the main checkout's branch and age.
+HERE=$(field cwd)
+git -C "${HERE:-.}" rev-parse --show-toplevel >/dev/null 2>&1 || HERE=.
 
-BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null) || exit 0
-DIRTY=$(git status --porcelain 2>/dev/null | wc -l | tr -d ' ')
+BRANCH=$(git -C "$HERE" rev-parse --abbrev-ref HEAD 2>/dev/null) || exit 0
+DIRTY=$(git -C "$HERE" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
 
 echo "## Working state"
 echo ""
@@ -39,7 +50,7 @@ echo "Uncommitted files: $DIRTY"
 if [ "$DIRTY" -gt 0 ]; then
   echo ""
   echo '```'
-  git status --short 2>/dev/null | head -25
+  git -C "$HERE" status --short 2>/dev/null | head -25
   echo '```'
   echo ""
   echo "Some of this may be someone else's in-flight work. Do not revert, clean"
@@ -49,13 +60,31 @@ fi
 # How old this folder is (2026-12-22). The main checkout sat on a branch
 # merged on 2026-12-10 and fell 118 commits behind, so every chat opened
 # here read twelve-day-old code, checklist and questions as if current.
-# Eight seconds at most, and offline just means the last fetch is used.
-perl -e 'alarm 8; exec @ARGV' git fetch -q origin 2>/dev/null
-BEHIND=$(git rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
+# Offline just means the last fetch is used. Everything that needs the
+# network runs at once here, eight seconds at most in all.
+NET=$(mktemp -d)
+if command -v gh >/dev/null 2>&1; then
+  limit 8 gh issue list --label tara-answers --state open --json title -q '.[].title' > "$NET/tara" 2>/dev/null &
+  limit 8 gh api user --jq .login > "$NET/me" 2>/dev/null &
+  limit 8 gh pr list --state open --limit 30 \
+    --json number,title,author,headRefName,files \
+    -q '.[] | . as $p | .files[] | [$p.author.login, ($p.number|tostring), $p.headRefName, $p.title, .path] | @tsv' \
+    > "$NET/prs" 2>/dev/null && touch "$NET/prs-ok" &
+  # Our own open PRs with their age: #202 held a lesson for eleven days with
+  # a merge conflict nobody was told about (2026-12-22).
+  limit 8 gh pr list --author @me --state open --json number,title,createdAt,mergeable,isDraft \
+    -q '.[] | "  - #\(.number) \(.title): \(((now - (.createdAt|fromdate)) / 86400)|floor) days\(if .mergeable == "CONFLICTING" then ", CONFLICTS with main" else "" end)\(if .isDraft then ", draft" else "" end)"' > "$NET/mine" 2>/dev/null &
+  # Claimed issues: #211 was built twice on 2026-12-13, half an hour apart.
+  limit 8 gh issue list --state open --limit 50 --json number,title,assignees \
+    -q '.[] | select(.assignees|length>0) | "  - #\(.number) \(.title): \([.assignees[].login]|join(", "))"' > "$NET/claimed" 2>/dev/null &
+fi
+limit 8 git fetch -q origin 2>/dev/null &
+wait
+BEHIND=$(git -C "$HERE" rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
 if [ "$BEHIND" -gt 0 ]; then
   echo ""
   echo "STALE FOLDER: \`$BRANCH\` is $BEHIND commits behind origin/main, so the code, checklist, questions and lessons in it are old."
-  if git merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
+  if git -C "$HERE" merge-base --is-ancestor HEAD origin/main 2>/dev/null; then
     echo "Nothing here is missing from main. Before reading a doc or changing code: git switch main && git merge --ff-only origin/main, then a new branch."
   else
     echo "It has commits main lacks. Read shared docs with git show origin/main:<path>, or merge origin/main in before relying on them."
@@ -76,7 +105,7 @@ fi
 echo ""
 echo "Recent commits:"
 echo '```'
-git log --oneline -5 2>/dev/null
+git -C "$HERE" log --oneline -5 2>/dev/null
 echo '```'
 
 # Doc freshness. Docs rot silently between sessions; this makes the age of the
@@ -113,11 +142,9 @@ fi
 
 # Tara's review answers. Her 2026-09-22 answers sat unread for five days
 # (decision 0016); review-watch.yml now opens a tara-answers issue when she
-# saves, and this puts every open one at the top of the session. Capped at
-# five seconds (perl's alarm; macOS has no timeout(1)) so a slow network
-# never holds up the session.
+# saves, and this puts every open one at the top of the session.
 if command -v gh >/dev/null 2>&1; then
-  TARA=$( (perl -e 'alarm 5; exec @ARGV' gh issue list --label tara-answers --state open --json title -q '.[].title' 2>/dev/null || true) | head -5)
+  TARA=$(head -5 "$NET/tara" 2>/dev/null)
   if [ -n "$TARA" ]; then
     echo ""
     echo "TARA ANSWERED (open tara-answers issues). Read them before anything else:"
@@ -137,25 +164,18 @@ fi
 # team-repo-setup; here it warns rather than refuses, since PRs live for days.
 if command -v gh >/dev/null 2>&1; then
   mkdir -p .claude/.cache
-  ME=$(perl -e 'alarm 5; exec @ARGV' gh api user --jq .login 2>/dev/null || true)
-  perl -e 'alarm 8; exec @ARGV' gh pr list --state open --limit 30 \
-    --json number,title,author,headRefName,files \
-    -q '.[] | . as $p | .files[] | [$p.author.login, ($p.number|tostring), $p.headRefName, $p.title, .path] | @tsv' \
-    > .claude/.cache/open-pr-files.tsv.new 2>/dev/null && mv .claude/.cache/open-pr-files.tsv.new .claude/.cache/open-pr-files.tsv
-  rm -f .claude/.cache/open-pr-files.tsv.new .claude/.cache/overlap-warned
-  printf '%s' "$ME" > .claude/.cache/me
-  # Our own open PRs with their age: #202 held a lesson for eleven days with
-  # a merge conflict nobody was told about (2026-12-22).
-  MINE=$(perl -e 'alarm 8; exec @ARGV' gh pr list --author @me --state open --json number,title,createdAt,mergeable,isDraft \
-    -q '.[] | "  - #\(.number) \(.title): \(((now - (.createdAt|fromdate)) / 86400)|floor) days\(if .mergeable == "CONFLICTING" then ", CONFLICTS with main" else "" end)\(if .isDraft then ", draft" else "" end)"' 2>/dev/null || true)
+  ME=$(cat "$NET/me" 2>/dev/null)
+  [ -f "$NET/prs-ok" ] && cp "$NET/prs" .claude/.cache/open-pr-files.tsv
+  rm -f .claude/.cache/overlap-warned
+  [ -n "$ME" ] && printf '%s' "$ME" > .claude/.cache/me
+  [ -n "$ME" ] || printf '\nGITHUB NOT READ (gh failed or timed out): open PRs and claimed issues are unknown, not empty.\n'
+  MINE=$(cat "$NET/mine" 2>/dev/null)
   if [ -n "$MINE" ]; then
     echo ""
     echo "Your own open PRs (finish, merge when green, or close):"
     echo "$MINE"
   fi
-  # Claimed issues: #211 was built twice on 2026-12-13, half an hour apart.
-  CLAIMED=$(perl -e 'alarm 8; exec @ARGV' gh issue list --state open --limit 50 --json number,title,assignees \
-    -q '.[] | select(.assignees|length>0) | "  - #\(.number) \(.title): \([.assignees[].login]|join(", "))"' 2>/dev/null || true)
+  CLAIMED=$(cat "$NET/claimed" 2>/dev/null)
   if [ -n "$CLAIMED" ]; then
     echo ""
     echo "Issues someone is building (claim yours before the first edit: gh issue edit N --add-assignee @me):"
@@ -171,49 +191,20 @@ if command -v gh >/dev/null 2>&1; then
   fi
 fi
 
+rm -rf "$NET"
+
 # After a compaction (and on resume), put Alex's last prompts back in front
 # of Claude VERBATIM. The compaction summary is written by the model, so it
 # is a claim (hard rule 12), and a paraphrase of "tiny rounding of the
-# corners" is exactly the kind of thing that drifts. The prompt log already
-# holds every prompt word for word (log-prompt.sh); this reads the newest
-# ones back so the summary can be checked against the source instead of
-# trusted. Alex, 2026-09-23: "anything to make sure its as least lossy as
+# corners" is exactly the kind of thing that drifts. The transcript
+# holds every message word for word; this reads the newest ones back so the
+# summary can be checked against the source instead of trusted. Alex, 2026-09-23: "anything to make sure its as least lossy as
 # possible compacting?"
 if [ "$SOURCE" = "compact" ] || [ "$SOURCE" = "resume" ]; then
   # Is the prompt log alive? It dropped nearly every message from 2026-12-06
   # to 2026-12-22 and nothing said so. Compare it with the transcript.
-  python3 scripts/check-prompt-log.py "$TRANSCRIPT" 2>/dev/null
-  python3 - <<'PY' 2>/dev/null
-import glob, re
-files = sorted(glob.glob("docs/prompt-log/*.md"))
-if files:
-    text = open(files[-1], encoding="utf-8", errors="replace").read()
-    # A prompt entry starts "## <stamp> · `branch`" and holds one ~~~~text block.
-    entries = [e for e in re.findall(r"^## ([^\n]+)\n\n~~~~text\n(.*?)\n~~~~", text, re.S | re.M) if not e[1].lstrip().startswith("<task-notification>")]
-    replies = re.findall(r"^### Claude replied · ([^\n]+)\n\n~~~~text\n(.*?)\n~~~~", text, re.S | re.M)
-    last = entries[-3:]
-    if last:
-        print()
-        print("## Alex's last %d prompts, verbatim (from the prompt log; the compaction summary is a paraphrase, this is the source)" % len(last))
-        for stamp, body in last:
-            lines = body.rstrip().splitlines()
-            cut = lines[:60]
-            print()
-            print("### %s" % stamp)
-            print("```text")
-            print("\n".join(cut))
-            if len(lines) > len(cut):
-                print("[... %d more lines in %s]" % (len(lines) - len(cut), files[-1]))
-            print("```")
-    if replies:
-        stamp, body = replies[-1]
-        lines = body.rstrip().splitlines()[:25]
-        print()
-        print("### The last reply Claude sent (%s), first lines" % stamp)
-        print("```text")
-        print("\n".join(lines))
-        print("```")
-    print()
-    print("Before touching code: check the summary's pending list against these prompts, `git log --oneline -5`, section 0 of docs/launch-checklist.md (the one list of what is left) and the newest file in docs/changelog/. If they disagree, the repo wins over the summary.")
-PY
+  python3 scripts/check-prompt-log.py "$TRANSCRIPT"
+  python3 scripts/check-prompt-log.py "$TRANSCRIPT" --replay
+  echo ""
+  echo "Before touching code: check the summary's pending list against these messages, git log --oneline -5, section 0 of docs/launch-checklist.md on origin/main (the one list of what is left) and the newest file in docs/changelog/. If they disagree, the repo wins over the summary."
 fi

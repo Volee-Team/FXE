@@ -9,6 +9,10 @@ Alex: *"I don't wanna keep having to prod you to be like, are you remembering th
   anything starting with `<system-reminder>`, and the desktop app puts one in
   front of most messages. All 116 started with one. The hook exited 0 each time. The
   log is what restores Alex's exact words after a compaction.
+* The replay of Alex's last messages after a compaction printed nothing. It
+  opened the last file by name in the log folder, and since early October that
+  was `README.md`, then a handoff note. It now reads the chat's own transcript
+  and says so when it finds nothing.
 * The main checkout sat on a branch merged on 2026-12-10, 118 commits behind.
 * A lesson written on 2026-12-11 (#202) was still an unmerged PR, conflicting
   on the one index line every lesson had to edit.
@@ -30,6 +34,10 @@ Alex: *"I don't wanna keep having to prod you to be like, are you remembering th
   heredocs, and blocks if it cannot run at all.
 * `tests/hooks-selftest.sh` runs all of it in CI. The old logger and the old
   gate each fail it on the rows expected.
+* An independent review on Fable found eleven faults in the first version,
+  four of them blocking: odd-shaped pushes got past the new text stripping.
+  `.claude/hooks/shell_text.py` now reads the command properly, and each
+  finding is a test.
 
 Two lessons recorded: evidence before assuming (replaces #202), and check at
 the moment it matters (the Christmas-week sign-ups).
