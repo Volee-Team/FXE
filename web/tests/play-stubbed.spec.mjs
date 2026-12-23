@@ -339,3 +339,42 @@ test("half past midnight in New York is morning", async ({ page }) => {
   await page.goto("/play/");
   await expect(page.locator("h2.display")).toHaveText("Good Morning, Stub!");
 });
+
+test.describe("the reset page", () => {
+  const LINK = "/reset.html#token_hash=stub&type=recovery";
+  const SESSION = { access_token: "a.b.c", refresh_token: "r", token_type: "bearer", expires_in: 3600, user: USER };
+
+  test("no signal keeps the link good: Try again finishes it", async ({ page }) => {
+    const s = await serve(page, { "auth/verify": "offline" });
+    await page.goto(LINK);
+    await expect(page.locator("#intro")).toHaveText(NO_SIGNAL);
+    expect(page.url()).toContain("token_hash");
+    s.all["auth/verify"] = { status: 200, body: SESSION };
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator("#f")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
+    expect(page.url()).not.toContain("token_hash");
+  });
+
+  test("a spent link says so and leaves the address", async ({ page }) => {
+    await serve(page, { "auth/verify": { status: 403, body: { code: "otp_expired", message: "Email link is invalid or has expired" } } });
+    await page.goto(LINK);
+    await expect(page.locator("#intro")).toContainText("This link has expired or was already used.");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
+    expect(page.url()).not.toContain("token_hash");
+  });
+
+  test("the same password again gets the server's reason, no signal gets its own line", async ({ page }) => {
+    const SAME = "New password should be different from the old password.";
+    const s = await serve(page, { "auth/verify": { status: 200, body: SESSION }, "auth/user": { status: 422, body: { code: "same_password", message: SAME } } });
+    await page.goto(LINK);
+    await page.getByLabel("New password").fill("password1");
+    await page.getByLabel("Type it again").fill("password1");
+    await page.getByRole("button", { name: "Save password" }).click();
+    await expect(page.locator("#msg")).toHaveText(SAME);
+    s.all["auth/user"] = "offline";
+    await page.getByRole("button", { name: "Save password" }).click();
+    await expect(page.locator("#msg")).toHaveText(NO_SIGNAL);
+    await expect(page.locator("#f")).toBeVisible();
+  });
+});
