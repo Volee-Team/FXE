@@ -983,7 +983,11 @@ async function renderNotifications(error = "") {
   for (const b of view.querySelectorAll("[data-n]")) b.onclick = async () => {
     const n = items.find((x) => x.id === b.dataset.n);
     if (!n.read_at) await sb.from("notifications").update({ read_at: new Date().toISOString() }, { returning: "minimal" }).eq("id", n.id);
-    // NotificationRouter: a registration points at its clinic.
+    // A child's notice opens the child's page. NotificationRouter: a
+    // registration points at its clinic.
+    const kid = await noticeChild(n).catch(() => null);
+    if (gen !== renderGen) return;
+    if (kid) { go(`#/child/${kid}`); return; }
     let clinicId = null;
     if (n.entity_type === "clinic") clinicId = n.entity_id;
     else if (n.entity_type === "registration") {
@@ -992,6 +996,21 @@ async function renderNotifications(error = "") {
     }
     if (clinicId) go(`#/clinic/${clinicId}`); else renderNotifications();
   };
+}
+
+// Which of this account's children a notification is about, or null. The row
+// names the child, or a juniors clinic or registration, which clinics_public
+// and my_registrations leave out.
+async function noticeChild(n) {
+  const kids = await readChildren();
+  if (n.entity_type === "player") return kids.find((k) => k.id === n.entity_id)?.id || null;
+  const key = { clinic: "clinic_id", registration: "registration_id" }[n.entity_type];
+  if (!key) return null;
+  for (const k of kids) {
+    const { data } = await sb.rpc("junior_clinics_for_child", { p_child: k.id });
+    if ((data || []).some((c) => c[key] === n.entity_id)) return k.id;
+  }
+  return null;
 }
 
 // ProfileView

@@ -274,3 +274,27 @@ test("a child's cancel that crosses the cutoff while the question is open asks a
   await page.locator("#confirm-yes").click();
   await expect.poll(() => s.sent("rpc/cancel_registration").length).toBe(1);
 });
+
+test.describe("a notification about a child opens the child's page", () => {
+  const note = (over) => ({ id: "n1", type: "x", body: "About Quinn", created_at: at(-H), read_at: null, ...over });
+  for (const [what, row] of [["naming the child", { entity_type: "player", entity_id: KID }],
+                             ["naming the child's registration", { entity_type: "registration", entity_id: REG }],
+                             ["naming the child's clinic", { entity_type: "clinic", entity_id: CLINIC }]]) {
+    test(what, async ({ page }) => {
+      await serve(page, { notifications: [note(row)], "rpc/my_children": [kid], "rpc/junior_clinics_for_child": [eliteDay()] });
+      await signedIn(page);
+      await page.goto("/play/#/notifications");
+      await page.locator("[data-n]").click();
+      await expect(page.locator("h2.display")).toHaveText("Quinn Member");
+    });
+  }
+
+  test("one about the parent's own registration still opens the clinic", async ({ page }) => {
+    await serve(page, { notifications: [note({ entity_type: "registration", entity_id: REG })], "rpc/my_children": [kid],
+      my_registrations: [{ id: REG, clinic_id: CLINIC, status: "in", player_note: null }] });
+    await signedIn(page);
+    await page.goto("/play/#/notifications");
+    await page.locator("[data-n]").click();
+    await expect(page.locator("h2.display")).toHaveText("Stub Clinic");
+  });
+});
