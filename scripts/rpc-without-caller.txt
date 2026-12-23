@@ -32,9 +32,7 @@ require_admin                 internal: called first by every admin function
 service_week_start            internal: used by the registration window functions
 card_consent_text             internal: read inside the card consent functions
 is_pro                        internal: used inside pro policies and functions
-member_opens_at               internal: column default and registration window functions
 new_york_date                 internal: used inside SQL date logic
-public_opens_at               internal: column default and registration window functions
 require_pro                   internal: called first by every pro function
 waiver_version                internal: read inside the waiver functions
 courts_available_for_me       J12

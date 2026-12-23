@@ -12,4 +12,4 @@ Alex, 2026-09-27: *"YES we want everything 100% functional + even better to wow 
 
 **Why:** the launch party is the first impression for a whole club; a bare MVP undersells it, and Alex has said repeatedly that time/credits are not the constraint and "u work so fast nowadays".
 
-**How to apply:** when choosing what to build next, propose and build the polish and extras (Payouts panel, dispute alerts, contact link, nicer empty states, etc.), not just blockers. Still: Tara's policy/wording goes through her first ([[feedback-ask-tara-first]]), copy rule 13 applies, and verification before claiming done ([[feedback-how-alex-works]]). Promo codes: "prob not".
+**How to apply:** when choosing what to build next, propose and build the polish and extras (Payouts panel, dispute alerts, contact link, nicer empty states, etc.), not just blockers. Still: Tara's policy/wording goes through her first ([[feedback-ask-tara-first]]), copy rule 13 applies, and verification before claiming done. Promo codes: "prob not".

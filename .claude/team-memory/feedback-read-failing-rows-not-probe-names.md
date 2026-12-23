@@ -14,4 +14,4 @@ Some probes always fail on the shared local database (stale seed, Playwright lef
 2. Treat any line it names as yours until proven otherwise.
 3. A new function whose body mentions `is_pro` or `'pro'` goes into pro_role r4's declared list in the same change.
 
-Related: [[project-team-coordination]].
+

@@ -18,6 +18,6 @@ Exact words are in the repo: `docs/decisions/0010`, `0012`, `0013` and `docs/roa
 - **The dream:** everything on the app: pay for treats, a barcode at the pool entrance, merch, cabana bookings, "truly comprehensive", then white-label to other clubs.
 - **Stripe:** live since 2026-10-14 (A9, A10); Tara owns the account (A7).
 
-**Why:** These shape what the schema should grow into (club-level, not tennis-only) and what must never be hard-coded to FXE. Related: [[feedback-ask-tara-first]], [[feedback-take-more-control]], [[reference-tara-review-page]].
+**Why:** These shape what the schema should grow into (club-level, not tennis-only) and what must never be hard-coded to FXE.
 
 **How to apply:** Treat clinics as one product line of a club app; keep FXE-specific strings in settings; never reintroduce the courtesy or Zelle path without her word; do not build court reservations, pool, merch, or cabanas until asked, but do not design them out.
