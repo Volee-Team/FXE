@@ -192,7 +192,7 @@ struct WaiverView: View {
         defer { sending = false }
         do {
             try await ProfileRepository.acceptWaiver(version: w.version, legalName: trimmedName, appVersion: ProfileView.versionLine)
-            session.waiverAccepted = true
+            session.waiverSigned()
             dismiss()
         } catch {
             // Say which refusal it was (2026-09-29: a generic "Couldn't save

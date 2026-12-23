@@ -109,18 +109,21 @@ struct NotificationsOffLine: View {
 /// mode so every existing test keeps its element tree.
 private struct PushPermissionPrompt: ViewModifier {
     @State private var show = false
+    @Environment(\.scenePhase) private var scenePhase
     let registrar = PushRegistrar.shared
 
     func body(content: Content) -> some View {
         content
             .task {
                 await registrar.refreshStatus()
-                let uiTest = ProcessInfo.processInfo.environment["UITEST_SIGNED_OUT"] != nil
-                if registrar.status == .notDetermined && !uiTest {
+                if registrar.status == .notDetermined && !AppEnv.isUITesting {
                     show = true
                 } else {
                     registrar.registerWithAPNs()
                 }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await registrar.becameActive() } }
             }
             .sheet(isPresented: $show) { NotificationPermissionView() }
     }

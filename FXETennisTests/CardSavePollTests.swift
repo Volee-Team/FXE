@@ -66,4 +66,30 @@ final class CardSavePollTests: XCTestCase {
         XCTAssertFalse(arrived)
         XCTAssertEqual(r.reads, 1, "the read after a cancelled sleep never happens")
     }
+
+    // MARK: which card counts as the new one
+
+    private func card(_ brand: String?, _ last4: String?, declined: Bool = false) -> Account {
+        Account(id: UUID(), firstName: "Maria", lastName: "Alvarez", email: nil, phone: nil,
+                accountType: "adult", role: "member", cardBrand: brand, cardLast4: last4,
+                cardDeclinedAt: declined ? Date(timeIntervalSince1970: 0) : nil)
+    }
+
+    /// Change card on a working card: the old digits still showing are not
+    /// the new card.
+    func testChangingAWorkingCardWaitsForTheNewDigits() {
+        let old = card("visa", "4242")
+        XCTAssertFalse(CardSavePoll.arrived(card("visa", "4242"), replacing: old))
+        XCTAssertTrue(CardSavePoll.arrived(card("visa", "1881"), replacing: old))
+        XCTAssertTrue(CardSavePoll.arrived(card("mastercard", "4242"), replacing: old))
+    }
+
+    func testAFirstCardAndAClearedDecline() {
+        XCTAssertTrue(CardSavePoll.arrived(card("visa", "4242"), replacing: card(nil, nil)))
+        XCTAssertTrue(CardSavePoll.arrived(card("visa", "4242"), replacing: nil))
+        XCTAssertFalse(CardSavePoll.arrived(card(nil, nil), replacing: card(nil, nil)))
+        // The same card saved again after a decline: the decline clearing is the news.
+        XCTAssertTrue(CardSavePoll.arrived(card("visa", "4242"), replacing: card("visa", "4242", declined: true)))
+        XCTAssertFalse(CardSavePoll.arrived(card("visa", "4242", declined: true), replacing: card("visa", "4242", declined: true)))
+    }
 }

@@ -216,7 +216,7 @@ final class SessionStore {
         if ProcessInfo.processInfo.environment["UITEST_SIGNED_OUT"] == "1" {
             // A snapshot from an earlier run would show that run's database.
             SnapshotStore.shared.removeAll()
-            try? await supabase.auth.signOut()
+            try? await supabase.auth.signOut(scope: .local)
             account = nil; players = []; activePlayer = nil
             phase = .signedOut
             return
@@ -247,11 +247,11 @@ final class SessionStore {
                 if account == nil { fail(failure) }
             } else {
                 // Ended by the server (signed out everywhere, or deleted):
-                // signOut() never runs on this path, so the person's
-                // "Remind me" reminders and snapshots are cleared here
-                // (review, 2026-09-28).
-                await RegistrationReminders.removeAll()
-                SnapshotStore.shared.removeAll()
+                // signOut() never runs on this path, and with no session the
+                // server cannot be asked to forget this phone, so the phone
+                // stops taking pushes itself until someone signs in.
+                PushRegistrar.shared.stopReceiving()
+                await clearThisPhone()
                 guard started == generation else { return }
                 forgetIdentity()
                 phase = .signedOut
@@ -334,11 +334,18 @@ final class SessionStore {
         phase = .signedIn
     }
 
+    /// The waiver was just signed: kept for the next launch too, which with
+    /// no signal would otherwise show the waiver again.
+    func waiverSigned(user: UUID? = SnapshotStore.currentUserId, in store: SnapshotStore = .shared) {
+        waiverAccepted = true
+        saveSnapshot(user: user, in: store)
+    }
+
     /// Keeps who this is and the three gates for the next launch.
-    private func saveSnapshot() {
-        guard let user = supabase.auth.currentUser, account != nil else { return }
+    func saveSnapshot(user: UUID? = SnapshotStore.currentUserId, in store: SnapshotStore = .shared) {
+        guard let user, account != nil else { return }
         let (known, all, waiver, consent, required) = (account, players, waiverAccepted, cardConsent, cardsRequired)
-        SnapshotStore.shared.update(for: user.id) {
+        store.update(for: user) {
             $0.account = known
             $0.players = all
             $0.waiverAccepted = waiver
@@ -481,6 +488,7 @@ final class SessionStore {
 
     func signIn(email: String, password: String) async {
         authError = nil
+        await leaving?.value
         do {
             // Trimmed: iOS autofill often leaves a trailing space, and the
             // server then answers "That email or password didn't work." to a
@@ -501,6 +509,7 @@ final class SessionStore {
     /// and `accounts.first_name` is NOT NULL.
     func signUp(email: String, password: String) async {
         authError = nil
+        await leaving?.value
         do {
             try await supabase.auth.signUp(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
             phase = .needsProfile
@@ -602,29 +611,70 @@ final class SessionStore {
         }
     }
 
+    /// Sign out of this phone only: the person's other phones, and Tara's
+    /// laptop, stay signed in. The sign-in screen shows first, because on bad
+    /// signal the two requests can take seconds; each gets `signOutLimit`,
+    /// and a sign-in meanwhile waits for them (`leaving`).
     func signOut() async {
         // Anything in flight now belongs to the person leaving.
         generation &+= 1
-        await PushRegistrar.shared.unregisterForSignOut()
-        // "Remind me" reminders are this person's, like their pushes, and so
-        // is what the app last showed them.
-        await RegistrationReminders.removeAll()
-        SnapshotStore.shared.removeAll()
-        try? await supabase.auth.signOut()
-        // After the session is gone, so a count fetched before it cannot
-        // put the number back on the icon.
-        PushRegistrar.shared.clearBadge()
-        generation &+= 1
+        NotificationRouter.shared.reset()
         forgetIdentity()
         loadFailureLine = nil
         phase = .signedOut
+        let before = leaving
+        let work = Task {
+            await before?.value
+            await clearThisPhone()
+            // While the session still exists: the server needs it.
+            let unregister = unregisterPhone
+            if await !Self.finishes(within: Self.signOutLimit, unregister) {
+                PushRegistrar.shared.stopReceiving()
+            }
+            // The stored session goes before the request is sent, so stopping
+            // the request early still leaves this phone signed out.
+            _ = await Self.finishes(within: Self.signOutLimit) {
+                try? await supabase.auth.signOut(scope: .local)
+                return true
+            }
+            // Again now the session is gone: a count fetched before that
+            // could have put the number back on the icon.
+            PushRegistrar.shared.clearBadge()
+            generation &+= 1
+        }
+        leaving = work
+        await work.value
     }
 
-    /// The line an auth screen shows for a failed sign-in, sign-up, profile
-    /// save or reset. What the request met is read first, by code: no answer
-    /// or a rate limit says so before any text is looked at, because an
-    /// offline error's text has no word "network" in it and a certificate
-    /// error's text says "invalid" (MVP audit items 9 and 15).
+    /// What this phone holds of the person leaving: reminders, what the app
+    /// last showed them, and their notifications. Shared by Sign out and by a
+    /// session the server ended, which keeps a tap waiting for the sign-in.
+    private func clearThisPhone() async {
+        SnapshotStore.shared.removeAll()
+        PushRegistrar.shared.clearNotifications()
+        await RegistrationReminders.removeAll()
+    }
+
+    /// The sign-out still running, if any.
+    @ObservationIgnored private var leaving: Task<Void, Never>?
+    private static let signOutLimit: Duration = .seconds(5)
+    /// True when the server forgot this phone. A test replaces it.
+    @ObservationIgnored var unregisterPhone: @Sendable () async -> Bool = {
+        await PushRegistrar.shared.unregisterForSignOut()
+    }
+
+    /// The work's own answer, or false once `limit` has passed (the work is
+    /// cancelled then; supabase-swift's requests stop with their task).
+    nonisolated static func finishes(within limit: Duration, _ work: @escaping @Sendable () async -> Bool) async -> Bool {
+        await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await work() }
+            group.addTask { try? await Task.sleep(for: limit); return false }
+            let first = await group.next() ?? false
+            group.cancelAll()
+            return first
+        }
+    }
+
     /// A failed password reset. GoTrue's reset-email limit is hourly, so it
     /// must not say "a minute" the way the request limit does.
     nonisolated static func resetFriendly(_ error: Error) -> String {
@@ -632,6 +682,11 @@ final class SessionStore {
         return friendly(error)
     }
 
+    /// The line an auth screen shows for a failed sign-in, sign-up, profile
+    /// save or reset. What the request met is read first, by code: no answer
+    /// or a rate limit says so before any text is looked at, because an
+    /// offline error's text has no word "network" in it and a certificate
+    /// error's text says "invalid" (MVP audit items 9 and 15).
     nonisolated static func friendly(_ error: Error) -> String {
         if let line = RequestFailure(error).line { return line }
         let raw = error.localizedDescription

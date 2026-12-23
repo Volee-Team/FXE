@@ -92,6 +92,37 @@ final class SessionResilienceTests: XCTestCase {
         XCTAssertEqual(session.phase, .signedOut)
     }
 
+    /// Bad signal must not hold the old person's screens up: the sign-in
+    /// screen is there before the server is asked anything.
+    func testSignOutShowsTheSignInScreenBeforeAskingTheServer() async {
+        let session = SessionStore()
+        session.phase = .signedIn
+        session.account = maria
+        let seen = Seen()
+        session.unregisterPhone = {
+            await MainActor.run { seen.phase = session.phase; seen.account = session.account }
+            return true
+        }
+        await session.signOut()
+        XCTAssertEqual(seen.phase, .signedOut)
+        XCTAssertNil(seen.account)
+    }
+
+    @MainActor private final class Seen {
+        var phase: SessionStore.Phase?
+        var account: Account?
+    }
+
+    func testARequestThatNeverAnswersIsGivenUpAtTheLimit() async {
+        let hung = await SessionStore.finishes(within: .milliseconds(50)) {
+            try? await Task.sleep(for: .seconds(60))
+            return true
+        }
+        XCTAssertFalse(hung)
+        let quick = await SessionStore.finishes(within: .seconds(60)) { true }
+        XCTAssertTrue(quick)
+    }
+
     func testALoadThatStartedAfterSignOutCounts() async {
         let session = SessionStore()
         await session.signOut()

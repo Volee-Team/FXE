@@ -40,6 +40,8 @@ struct CardOnFileView: View {
     @State private var polling = false
     /// The wait ran out before the summary arrived: offer Refresh.
     @State private var waitingForCard = false
+    /// The card on file when Change card was tapped.
+    @State private var replacing: Account?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
@@ -140,6 +142,7 @@ struct CardOnFileView: View {
         busy = true; note = nil
         defer { busy = false }
         guard permission else { return }
+        replacing = session.account
         do {
             if session.cardConsent != true {
                 try await PaymentsRepository.recordCardConsent()
@@ -201,13 +204,11 @@ struct CardOnFileView: View {
     /// Re-reads the account row alone and swaps it in only on success.
     /// loadProfile() blanks the whole session on any failed read, and one
     /// bar of signal at the courts is exactly when this runs.
-    /// A declined card is already "a card", so after Change card the wait is
-    /// for the decline to clear: the webhook clears it when it records the
-    /// new card (20260928700001).
     private func refreshAccount() async throws -> Bool {
         guard let fresh = try await ProfileRepository.myAccount() else { return false }
         session.account = fresh
-        return fresh.hasCard && !fresh.isCardDeclined
+        session.saveSnapshot()
+        return CardSavePoll.arrived(fresh, replacing: replacing)
     }
 }
 
@@ -220,6 +221,16 @@ struct CardOnFileView: View {
 enum CardSavePoll {
     static let interval: Duration = .seconds(2)
     static let attempts = 15   // 15 x 2 s = 30 s
+
+    /// Whether the account shows the card just saved. A first card: any card.
+    /// Replacing a declined one: the decline has cleared (the webhook clears
+    /// it with the new card). Replacing a working one: other digits, or the
+    /// old card would read as the new one at once.
+    static func arrived(_ fresh: Account, replacing old: Account?) -> Bool {
+        guard fresh.hasCard, !fresh.isCardDeclined else { return false }
+        guard let old, old.hasCard, !old.isCardDeclined else { return true }
+        return fresh.cardLast4 != old.cardLast4 || fresh.cardBrand != old.cardBrand
+    }
 
     /// True as soon as `hasCard` says so; false once every attempt is spent
     /// or the wait is cancelled.
