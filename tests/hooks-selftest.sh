@@ -17,6 +17,7 @@ echo .claude/.cache/ > "$T/r/.gitignore"; echo docs/prompt-log/ >> "$T/r/.gitign
 git -C "$T/r" add -A; git -C "$T/r" commit -qm one
 export CLAUDE_PROJECT_DIR="$T/r"; cd "$T/r" || exit 1
 payload() { python3 -c 'import json,sys; print(json.dumps({"prompt":sys.argv[1],"session_id":sys.argv[2]}))' "$1" "${2:-s1}"; }
+K='sk-'ant-   # split, so the secret scan does not read a fake key as real
 NOTE='<system-reminder>
 Linked sessions now
 </system-reminder>
@@ -31,8 +32,8 @@ payload "$NOTE" | bash .claude/hooks/log-prompt.sh
 ok log_is_quiet_for_a_note_alone 0 "$(logged 'could not read the prompt payload')"
 payload '<task-notification> x </task-notification>' | bash .claude/hooks/log-prompt.sh
 ok log_skips_task_notices 0 "$(logged 'task-notification')"
-payload "${NOTE}the key is sk-ant-abcdefghijklmnopqrstuvwx" | bash .claude/hooks/log-prompt.sh
-ok log_still_redacts_keys 0 "$(logged 'sk-ant-abcdef')"
+payload "${NOTE}the key is ${K}abcdefghijklmnopqrstuvwx" | bash .claude/hooks/log-prompt.sh
+ok log_still_redacts_keys 0 "$(logged "${K}abcdef")"
 
 # ── is the log alive? ──
 line() { python3 -c 'import json,sys; print(json.dumps({"type":"user","timestamp":"2026-12-22T20:00:00Z","origin":{"kind":"human"},"message":{"content":sys.argv[1]}}))' "$1"; }
@@ -59,6 +60,10 @@ for q in 'does the waitlist always show the count?' 'why are you on main' 'Tara 
 ok ordinary_sentences_are_not_corrections 0 "$(open)"
 ok why_did_you_is_one 1 "$(cap 'why did you skip the check?' z | grep -c 'skip the check')"
 CLAUDE_CODE_SESSION_ID=z python3 scripts/lessons.py none test >/dev/null
+n=0; for q in 'i keep asking you these things, can you write this down so you are learning?' 'can you please stop saying wrap up?' 'why are you still asking for permission??'; do
+  n=$((n+1)); ok "correction_put_as_a_question_$n" 1 "$(cap "$q" "q$n" | grep -c '^  #')"
+  CLAUDE_CODE_SESSION_ID="q$n" python3 scripts/lessons.py none test >/dev/null
+done
 ok gate_open_with_nothing_queued 0 "$(gated a)"
 ok correction_is_named_in_the_turn 1 "$(cap "${NOTE}from now on check the live screen first" a | grep -c 'check the live screen first')"
 ok correction_refuses_this_sessions_push 2 "$(gated a)"
@@ -79,7 +84,7 @@ printf -- '---\nname: x\ndescription: "fine"\n---\n\ntext\n' > .claude/team-memo
 python3 scripts/lessons.py check >/dev/null; ok good_lesson_passes 0 $?
 printf 'call 704-555-0100, see [[gone]]\n' >> .claude/team-memory/x.md
 ok phone_and_dead_link_fail 2 "$(python3 scripts/lessons.py check | grep -c '^FAIL')"
-for x in 7045550100 'password: hunter2hunter2' 'eyJhbGciOiJIUzI1NiIsInR5.eyJpc3MiOiJzdXBhYmFzZSIs'; do
+for x in 7045550100 'password: hunter2hunter2' 'ey'JhbGciOiJIUzI1NiIsInR5.'ey'Jpc3MiOiJzdXBhYmFzZSIs; do
   printf -- '---\nname: x\ndescription: "d"\n---\n\n%s\n' "$x" > .claude/team-memory/x.md
   python3 scripts/lessons.py check >/dev/null; ok "private_text_fails_${x:0:8}" 1 $?
 done
@@ -133,6 +138,12 @@ gate: don't refuse this
 git push is only a word here
 EOF
 )\"" a)"
+n=0; for c in "echo 'cd . && GP' | sh" 'bash <<< "cd . && GP"' 'su x -c "cd . && GP"' 'tmux new -d "cd . && GP"' 'source /dev/stdin <<E
+GP
+E' 'x=${y/ #/}; GP'; do n=$((n+1)); ok "indirect_push_$n" 2 "$(gate "${c//GP/git push}" a)"; done
+long=$(python3 -c 'print("echo \x27a\x27 \"b\"\n" * 20000)')
+A=$(date +%s); printf '%s' "$long" | python3 -c 'import json,sys; print(json.dumps({"tool_input":{"command":sys.stdin.read()}}))' | python3 .claude/hooks/shell_text.py bare >/dev/null
+ok a_very_long_command_is_quick yes "$([ $(( $(date +%s) - A )) -lt 6 ] && echo yes || echo slow)"
 mkdir -p web
 ok push_after_a_relative_cd 2 "$(gate 'cd .. && git push' a "$T/r/web")"
 ok push_of_a_repo_under_home 0 "$(HOME=$T gate 'cd ~/other && git push' a)"
@@ -147,6 +158,8 @@ echo "{\"source\":\"startup\",\"cwd\":\"$T/feat\"}" | PATH="$T/slow:$PATH" bash 
 B=$(( $(date +%s) - A ))
 echo "{\"source\":\"compact\",\"cwd\":\"$T/r\",\"transcript_path\":\"$T/t.jsonl\"}" | PATH="$T/bin:/usr/bin:/bin" bash .claude/hooks/session-start.sh > "$T/again" 2>&1
 ok compaction_puts_the_words_back 1 "$(grep -cx 'a message the hook never wrote' "$T/again")"
+mkdir "$T/nogh"; for b in bash git python3 perl sed grep awk cat date mktemp rm cp mkdir head sort tr wc ls dirname touch; do ln -s "$(command -v $b)" "$T/nogh/$b" 2>/dev/null; done
+ok start_says_gh_is_missing 1 "$(echo '{"source":"startup"}' | PATH="$T/nogh" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c 'gh is not installed')"
 ok start_survives_a_hung_gh yes "$([ "$B" -lt 20 ] && echo yes || echo "$B seconds")"
 ok start_says_github_was_not_read 1 "$(grep -c 'GITHUB NOT READ' "$T/start")"
 ok start_names_the_chats_own_branch 1 "$(grep -c 'Branch: `feat`' "$T/start")"

@@ -32,25 +32,28 @@ MEM = ".claude/team-memory"
 ME = os.path.abspath(__file__)
 REPO = os.path.dirname(os.path.dirname(ME))
 
-# Read one sentence at a time (looks_like_lesson): a question or a quoted line
-# is not a correction, unless it asks why something was done.
+# Read one sentence at a time. A quoted line is somebody else's. WEAK words
+# are ordinary in a question ("does it always show the count?"); the rest are
+# corrections however they are put ("can you please stop saying that?").
+WEAK = re.compile(r"(?i)\b(always|never|every ?time|next time|in (the )?future)\b")
 CORRECTION = re.compile(r"""(?ix)\b(
-    from\ now\ on | going\ forward | in\ (the\ )?future | next\ time | every\ ?time
-  | always | never | hard\ rule | rules?\ for\b | new\ rule | (?-i:RULE)\b
+    from\ now\ on | going\ forward | hard\ rule | rules?\ for\b | new\ rule | (?-i:RULE)\b
   | remember\ (this|that|to) | (write|put|save)\ (this|that|it)\ (down|in)
   | stop\ (\w+ing|the) | (do\ ?n[o'’]?t|dont)\ (ever|do\ that|ask|assume|say|make)
   | i\ (already\ )?told\ (you|u) | (you|u)\ (keep|forgot|need\ to\ (stop|always))
+  | i\ keep\ (asking|telling|having) | having\ to\ (prod|remind|repeat|ask\ again)
   | (you|u)\ should(n['’]?t|\ not|\ always|\ never|\ have|['’]?ve)
   | (that['’]?s|thats|ur|you['’]?re|you\ were)\ (wrong|not\ (right|what))
   | not\ what\ i | make\ sure\ (you|u) | (instead\ of|before)\ (you\ |u\ )?(assum|guess)\w*
+  | why\ (did|didn['’]?t|didnt|would|wd)\ (you|u) | why\ (are|r)\ (you|u)\ (still|always)
 )""")
-WHY = re.compile(r"(?i)\bwhy (did|didn['’]?t|didnt|would|wd) (you|u)\b")
 
 
 def looks_like_lesson(text):
     text = re.sub(r"[\"“][^\"”\n]*[\"”]", '""', text)
     for part in re.finditer(r"[^.!?\n]+[.!?]*", text):
-        m = WHY.search(part.group(0)) or (None if part.group(0).rstrip().endswith("?") else CORRECTION.search(part.group(0)))
+        said = part.group(0)
+        m = CORRECTION.search(said) or (None if said.rstrip().endswith("?") else WEAK.search(said))
         if m:
             return " ".join(text[max(0, part.start() - 80):part.start() + m.end() + 180].split())
     return None

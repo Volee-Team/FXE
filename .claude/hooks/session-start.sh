@@ -191,6 +191,7 @@ if command -v gh >/dev/null 2>&1; then
   fi
 fi
 
+command -v gh >/dev/null 2>&1 || printf '\nGITHUB NOT READ (gh is not installed): open PRs and claimed issues are unknown, not empty.\n'
 rm -rf "$NET"
 
 # After a compaction (and on resume), put Alex's last prompts back in front

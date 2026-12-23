@@ -17,19 +17,35 @@ first fix used regular expressions and let real pushes through (review of
 2026-12-22); tests/hooks-selftest.sh holds those cases."""
 import json, os, re, sys
 
-RUNS_TEXT = re.compile(r"(?:\b(?:ba|z|da)?sh\b[^\n;|&]*\s-\w*c|\beval|\bssh\b[^\n;|&]*)\s*$")
-SHELL = re.compile(r"(?:^|[\s;|&(/])(?:ba|z|da)?sh\b|\bssh\b")
+SH = r"(?:ba|z|da)?sh\b"
+# Quoted text after one of these is run, not read.
+RUNS_TEXT = re.compile(r"(?:\b" + SH + r"[^\n;|&]*\s-\w*c|\b(?:su|sudo)\b[^\n;|&]*\s-\w*c|\beval"
+                       r"|\b(?:ssh|tmux|screen)\b[^\n;|&]*|\b" + SH + r"[^\n;|&]*<<<)\s*$")
+PIPED = re.compile(r"[^\n;&]*\|\s*(?:sudo\s+)?(?:/\S*/)?" + SH)
+SHELL = re.compile(r"(?:^|[\s;|&(/])" + SH + r"|\bssh\b|(?:^|[\s;|&(])(?:source|\.)\s")
 
 
 class Unread(Exception):
     pass
 
 
+class Out(list):
+    """The text so far, remembering its last line (re-joining it all for every
+    quote took 42 seconds on a very long command)."""
+    last = ""
+
+    def append(self, x):
+        super().append(x)
+        self.last = x.rsplit("\n", 1)[1] if "\n" in x else self.last + x
+
+    def line(self):
+        return self.last
+
+
 def scan(t, i=0, end=None):
     """Code text from t[i:] up to `end` (')' or '`' or None), and where it stopped."""
-    out, waiting = [], []
-    def line():
-        return "".join(out).rsplit("\n", 1)[-1]
+    out, waiting = Out(), []
+    line = out.line
     while i < len(t):
         c = t[i]
         if end and c == end:
@@ -46,7 +62,8 @@ def scan(t, i=0, end=None):
                 j += 2 if ansi and t[j] == "\\" else 1
             if j >= len(t):
                 raise Unread
-            out.append("\n" + t[s:j] + "\n" if RUNS_TEXT.search(line()) else "Q"); i = j + 1
+            run = RUNS_TEXT.search(line()) or PIPED.match(t, j + 1)
+            out.append("\n" + t[s:j] + "\n" if run else "Q"); i = j + 1
         elif c == '"':
             keep = RUNS_TEXT.search(line()); i += 1; s = i; inner = []
             while i < len(t) and t[i] != '"':
@@ -60,7 +77,13 @@ def scan(t, i=0, end=None):
                     i += 1
             if i >= len(t):
                 raise Unread
+            keep = keep or PIPED.match(t, i + 1)
             out.append("\n" + t[s:i] + "\n" if keep else "Q" + "".join("\n" + x + "\n" for x in inner)); i += 1
+        elif t.startswith("${", i):
+            j = t.find("}", i)
+            if j < 0:
+                raise Unread
+            out.append("V"); i = j + 1
         elif t.startswith("$(", i):
             code, i = scan(t, i + 2, ")"); out.append("\n" + code + "\n")
         elif c == "`":
