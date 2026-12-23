@@ -21,6 +21,30 @@ DB=${FXE_DB_CONTAINER:-supabase_db_FXE-Tennis}
 psql() { docker exec -i "$DB" psql -U postgres -d postgres "$@"; }
 
 PREV=$(psql -tAqc "select coalesce((select value from public.app_settings where key = 'junior_waiver_version'), '<none>');" | tr -d '[:space:]')
+TMP=$(mktemp -d)
+# Put everything back however the script ends, Ctrl-C included: this one
+# changes settings or seed rows that every other probe reads.
+cleanup() {
+  wait
+  local id
+  for id in SESSION ACCT; do [ -n "${!id:-}" ] || printf -v "$id" '%s' 00000000-0000-0000-0000-000000000000; done
+  psql -q <<SQL >/dev/null
+delete from public.junior_session_signups where session_id = '$SESSION';
+delete from public.junior_sessions where id = '$SESSION';
+delete from public.junior_waiver_acceptances where account_id = '$ACCT';
+delete from public.players where account_id = '$ACCT';
+delete from auth.users where email = 'jrdelrace@probe.test';
+SQL
+  if [ "$PREV" = "<none>" ]; then
+    psql -q -c "delete from public.app_settings where key = 'junior_waiver_version';" >/dev/null
+  else
+    psql -q -c "update public.app_settings set value = '$PREV' where key = 'junior_waiver_version';" >/dev/null
+  fi
+  psql -q -c "delete from public.waivers w where w.version = 'race-del' and w.kind = 'junior'
+              and not exists (select 1 from public.junior_waiver_acceptances x where x.version = w.version);" >/dev/null
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 SETUP=$(psql -tAq <<'SQL'
 insert into public.waivers (version, kind, title, organizer, body)
 values ('race-del', 'junior', 'Race Probe Waiver', 'Probe', 'probe') on conflict do nothing;
@@ -56,7 +80,6 @@ IDS=$(psql -tAqc "select a.id || ' ' || p.id || ' ' || s.id from public.accounts
                   join public.junior_sessions s on s.title = 'DELETE RACE'
                  where a.email = 'jrdelrace@probe.test';" | tr -d '\r')
 read -r ACCT ADULT SESSION <<<"$IDS"
-TMP=$(mktemp -d)
 
 # B: delete_my_account's account UPDATE (the trigger fires), a pause, then its players UPDATE.
 (
@@ -90,22 +113,6 @@ echo "  deletion errors        : $BERR   (must be 0)"
 echo "  account deleted        : $DELETED   (must be t)"
 echo "  sign-up / child member : $ENDSTATE   (must be canceled/false)"
 echo ""
-
-psql -q <<SQL >/dev/null
-delete from public.junior_session_signups where session_id = '$SESSION';
-delete from public.junior_sessions where id = '$SESSION';
-delete from public.junior_waiver_acceptances where account_id = '$ACCT';
-delete from public.players where account_id = '$ACCT';
-delete from auth.users where email = 'jrdelrace@probe.test';
-SQL
-if [ "$PREV" = "<none>" ]; then
-  psql -q -c "delete from public.app_settings where key = 'junior_waiver_version';" >/dev/null
-else
-  psql -q -c "update public.app_settings set value = '$PREV' where key = 'junior_waiver_version';" >/dev/null
-fi
-psql -q -c "delete from public.waivers w where w.version = 'race-del' and w.kind = 'junior'
-            and not exists (select 1 from public.junior_waiver_acceptances x where x.version = w.version);" >/dev/null
-rm -rf "$TMP"
 
 FAIL=0
 [ "$DEADLOCK" = "0" ] || { echo "FAIL: a deletion and Tara's membership switch deadlocked"; FAIL=1; }

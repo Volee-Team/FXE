@@ -70,6 +70,24 @@ scan "Possible service-role key committed:" "" \
   "sb_secret_[A-Za-z0-9_-]{10,}|service_role.{0,40}eyJ|SUPABASE_SERVICE_ROLE_KEY *= *[\"'][^\"']" \
   ':!*.md' ':!.github/workflows/*' ':!scripts/secret-scan.sh'
 
+# The service-role key in its older form is a signed token whose role is inside
+# it, encoded, so no pattern sees it: open every token's middle part and read
+# the role. The anon key has the same shape and is public.
+tokens=$(git grep -noE -e 'eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}' 2>&1); rc=$?
+[ "$rc" -le 1 ] || { echo "::error::The check for service-role tokens could not run (git grep exit $rc): $tokens"; FAIL=1; }
+if ! leaks=$(printf '%s\n' "$tokens" | python3 -c '
+import base64, json, sys
+bad = []
+for line in filter(None, sys.stdin.read().split("\n")):
+    where, _, token = line.rpartition(":")
+    part = token.split(".")[1]
+    try: role = json.loads(base64.urlsafe_b64decode(part + "=" * (-len(part) % 4))).get("role")
+    except Exception: continue
+    if role in ("service_role", "supabase_admin"): bad.append(where)
+print("\n".join(bad)); sys.exit(1 if bad else 0)'); then
+  echo "::error::A service-role key is committed (rotate it in Supabase, then remove it):"; printf '%s\n' "$leaks"; FAIL=1
+fi
+
 # Stripe secret and restricted keys and webhook signing secrets. Docs are
 # scanned too: the prompt log is a doc, and a pasted key would land there.
 # Publishable keys (pk_) are public by design and not matched.

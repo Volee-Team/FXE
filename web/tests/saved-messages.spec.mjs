@@ -26,13 +26,15 @@ function stackEnv() {
 }
 function service(request) {
   const env = stackEnv();
-  const headers = { apikey: env.SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SERVICE_ROLE_KEY}` };
-  const go = async (method, path) => {
-    const res = await request.fetch(`${env.API_URL}/rest/v1/${path}`, { method, headers });
+  const headers = { apikey: env.SERVICE_ROLE_KEY, Authorization: `Bearer ${env.SERVICE_ROLE_KEY}`,
+                    "Content-Type": "application/json", Prefer: "return=representation" };
+  const go = async (method, path, data) => {
+    const res = await request.fetch(`${env.API_URL}/rest/v1/${path}`, { method, headers, data });
     if (!res.ok()) throw new Error(`${method} ${path}: ${res.status()} ${await res.text()}`);
     return res.status() === 204 ? null : res.json();
   };
-  return { get: (path) => go("GET", path), del: (path) => go("DELETE", path) };
+  return { get: (path) => go("GET", path), del: (path) => go("DELETE", path),
+           patch: (path, body) => go("PATCH", path, body) };
 }
 
 async function openMessage(page) {
@@ -91,10 +93,15 @@ test.describe("saved messages", () => {
 
   test("with nothing saved the list says so", async ({ page, request }) => {
     const db = service(request);
-    const live = await db.get("message_templates?archived_at=is.null&select=id");
-    test.skip(live.length > 0, "live saved messages exist on this database; reset to see the empty state");
-    await signIn(page, TARA);
-    const dialog = await openMessage(page);
-    await expect(dialog.getByRole("group", { name: "Saved" })).toContainText("No saved messages yet.");
+    // Whatever is saved on this database is put away for the length of the
+    // test, never skipped over: a skip would look the same as a pass.
+    const live = await db.patch("message_templates?archived_at=is.null", { archived_at: new Date().toISOString() });
+    try {
+      await signIn(page, TARA);
+      const dialog = await openMessage(page);
+      await expect(dialog.getByRole("group", { name: "Saved" })).toContainText("No saved messages yet.");
+    } finally {
+      if (live.length) await db.patch(`message_templates?id=in.(${live.map(r => r.id).join(",")})`, { archived_at: null });
+    }
   });
 });

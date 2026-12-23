@@ -55,6 +55,7 @@ Ask Tara for approval first.
 At least 6 characters.
 Awesome! Your spot is confirmed. See you soon!
 Back
+Back to full price
 Birthday
 Block courts
 Block removed.
@@ -68,6 +69,7 @@ Booking canceled.
 Bookings
 Bookings a day, per person
 Call
+Came
 Can book while courts are off (TestFlight)
 Can't Attend
 Cancel
@@ -82,15 +84,19 @@ Cancel my spot
 Cancel session
 Cancel the drop-in on ${classDay(b.dataset.date)}?
 Cancel the invitation to \(entry.displayName)
+Canceled
 Canceled \(at.formatted(Self.canceledFormat))
 Canceled inside ${cutoffHours} hours
+Canceled late
 Card payments
 Cards aren't set up yet.
+Change card
 Change price
 Charge \(due.amountCents.centsAsPrice)
 Charge \(entry.displayName) \(due.amountCents.centsAsPrice)
 Charge everyone who came half for ${name}? No-shows and late cancels still pay in full.
 Charge everyone who came half for \(clinic.name)? No-shows and late cancels still pay in full.
+Charge half (rain)
 Charge the full price again for ${name}?
 Charge the full price again for \(clinic.name)?
 Charged
@@ -174,6 +180,8 @@ Court \(court): \(line)
 Court \(n)
 Court booking for members can't be turned on from here yet.
 Court rules saved.
+Create Account
+Create an account
 Data retention
 Date
 Date &amp; time
@@ -208,6 +216,7 @@ Everyone else opens
 Everyone not yet charged pays the new price.
 Everyone registered, waiting or asking to get in is told.
 FROM TARA
+FXE Member
 FXE Tennis
 FXE Tennis Admin
 FXE Tennis Court Sheet
@@ -237,10 +246,13 @@ Full legal name
 Gender
 Gender not set
 Give the link a label.
+Good Afternoon
+Good Evening
 Guest
 Has a note
 Hi Tara, I asked for ${child} to drop in to ${program} on ${joined} at ${wallTime(startTime).replace(/\s/g, " ")}.
 Hi Tara, I asked for \(child) to drop in to \(program) on \(joined) at \(JuniorSessionWords.wallTime(startTime)).
+Hide details
 Home
 How we use your information
 I am not planning on playing myself
@@ -254,6 +266,7 @@ Information collection
 International data
 Invite
 Invite ${esc(name)}
+Invite \(entry.displayName)
 Invite a Player
 Invite a player
 Invite player
@@ -314,6 +327,8 @@ Message players
 Message the group
 Message to players (optional)
 More
+Move In
+Move \(entry.displayName) in
 My Children
 My Clinics
 My next \(.applicationName) clinic
@@ -358,6 +373,7 @@ No sessions yet.
 No templates yet.
 No testers yet.
 No upcoming clinics.
+No-show
 Nobody by that name yet. They may need to sign up in the app first.
 Nobody can book a blocked court. Bookings already made stay until you cancel them.
 Nobody chosen yet.
@@ -366,6 +382,7 @@ Nobody is in yet.
 Nobody is signed up yet.
 Nobody matches that.
 Nobody was canceled. Call them, or cancel a booking here.
+Non-member
 Non-member drop-in price
 Non-member price
 Non-member session price
@@ -388,6 +405,7 @@ Nothing new to copy.
 Nothing on the courts this day.
 Nothing scheduled yet.
 Notifications
+Notifications, \(unread) unread
 Off for members. Court booking is in testing with the testers below.
 Off for members. Court booking is in testing: only you, and the testers in Court rules on the TestFlight app, can book.
 On a clinic you have already charged, so a pro can't change who came. You didn't want this line on players' screens; is it OK for your pros?
@@ -414,8 +432,10 @@ Open FXE Tennis and sign in first.
 Open for Registration
 Order in the list
 Our hosting provider stores the Services' data on servers in the United States.
+Paid
 Parent's name
 Parent's phone
+Parent's phone (\(holder))
 Parents see each program's name, ages and description.
 Participant Acknowledgment
 Password
@@ -455,6 +475,8 @@ Rating
 Rating Guide
 Rating \(bucket.label)
 Rating not set
+Re: \(clinicName)
+Re: your message
 Really cancel?
 Really cancel? Everyone is told.
 Really refund?
@@ -512,6 +534,7 @@ Saved.
 Saved. It may take a moment to show here.
 Saved. You can sign in with it now, on your phone or here.
 Saving\u2026
+Saving…
 Search by name
 Search by name, email or phone
 Search children by name
@@ -525,6 +548,7 @@ Send
 Send a payment reminder to \(model.unpaidCount) unpaid?
 Send reminder
 Send this message?
+Sending…
 Session program
 Sessions
 Set \(entry.displayName)'s price
@@ -534,8 +558,10 @@ She will let you know as soon as possible if there is room in this clinic
 Show canceled
 Show inactive players
 Side \(side)
+Sign In
 Sign Out
 Sign agreement
+Sign in
 Sign in on the admin page first.
 Sign out
 Sign the waiver
@@ -666,6 +692,7 @@ USTA ${ratingLabel(r)}
 USTA \(level.label)
 Undo
 Unfortunately today's \(clinic.name) has been canceled due to \(reason).
+Unpaid
 Upcoming at once, per person
 Update
 Use a number from 0 to 25, in steps of 0.1.
@@ -702,6 +729,8 @@ Who is it for?
 Write a message first.
 Write it the way you'd say it
 Yes, cancel
+Yes, cancel my spot
+Yes, leave the pool
 Yes, leave the waitlist
 You can add up to 10 children.
 You can still ask Tara to fit you in.

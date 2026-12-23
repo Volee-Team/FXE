@@ -141,7 +141,7 @@ begin
   begin
     insert into public.level_approvals (player_id, level, status) values (PRIYA_P, 4.0, 'approved'); err := 'inserted';
   exception when others then err := sqlerrm; end;
-  insert into _probe_result values ('player_cannot_write_the_table', 'permission denied', err);
+  insert into _probe_result values ('player_cannot_write_the_table', 'permission denied for table level_approvals', err);
   begin
     perform public.admin_set_level_approval(PRIYA_P, 3.0, true); err := 'approved';
   exception when others then err := sqlerrm; end;
@@ -286,7 +286,7 @@ begin
     values (PRIYA, 'adult', 'Priya', 'Again', 3.0, true); err := 'inserted';
   exception when others then err := sqlerrm; end;
   perform set_config('role', 'postgres', true);
-  insert into _probe_result values ('no_second_player_row', 'permission denied', err);
+  insert into _probe_result values ('no_second_player_row', 'permission denied for table players', err);
   insert into _probe_result values ('no_registration_through_a_second_row', '0',
     (select count(*)::text from public.registrations r join public.players p on p.id = r.player_id
       where p.account_id = PRIYA and p.id <> PRIYA_P));
@@ -345,7 +345,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

@@ -79,14 +79,39 @@ test.describe("the week", () => {
     await expect(card).toContainText("You're In!");
   });
 
-  test("courts are assigned from the dropdown and the list sorts by court", async ({ page }) => {
-    await signIn(page, TARA);
-    const card = page.locator("#clinics .card", { hasText: "Thursday Morning Cardio" });
-    const select = card.getByLabel("Court").first();
-    await select.selectOption("2");
-    await expect(card.getByLabel("Court").first()).toHaveValue("2");
-    await card.getByLabel("Court").first().selectOption("");
-    await expect(card.getByLabel("Court").first()).toHaveValue("");
+  test("courts are assigned from the dropdown and the list sorts by court", async ({ page, request }) => {
+    const db = service(request);
+    const clinic = await db.insert("clinics", {
+      name: "Browser Court Clinic", audience: "coed", category: "Clinic", description: "browser test",
+      starts_at: daysAgo(-2), ends_at: daysAgo(-2, 1), member_opens_at: daysAgo(3), public_opens_at: daysAgo(2),
+      internal_capacity: 8, status: "published", duration_minutes: 60,
+    });
+    const put = (player) => db.insert("registrations", { clinic_id: clinic.id, player_id: player, status: "in",
+      source: "admin", price_cents_charged: 1800, was_member: true, duration_minutes: 60 });
+    try {
+      const maria = await put(MARIA_P), ken = await put(KEN_P);
+      await signIn(page, TARA);
+      const card = page.locator("#clinics .card", { hasText: "Browser Court Clinic" });
+      // The dropdown shows the court the moment it is picked; only the row
+      // says it was saved.
+      const assign = async (reg, value, saved) => {
+        await card.locator(`select[data-court="${reg.id}"]`).selectOption(value);
+        await expect.poll(async () => (await db.get(`registrations?id=eq.${reg.id}&select=court_number`))[0].court_number,
+          { timeout: 15_000 }).toBe(saved);
+      };
+      const order = () => card.locator("select[data-court]").evaluateAll(els => els.map(el => el.dataset.court));
+      await assign(maria, "1", 1);
+      await assign(ken, "2", 2);
+      await expect.poll(order, { timeout: 15_000 }).toEqual([maria.id, ken.id]);
+      await assign(maria, "3", 3);
+      await expect.poll(order, { timeout: 15_000 }).toEqual([ken.id, maria.id]);
+      // No court reads last.
+      await assign(ken, "", null);
+      await expect.poll(order, { timeout: 15_000 }).toEqual([maria.id, ken.id]);
+    } finally {
+      await db.del(`registrations?clinic_id=eq.${clinic.id}`);
+      await db.del(`clinics?id=eq.${clinic.id}`);
+    }
   });
 
   // Decision 0013 (Tara, 2026-09-21): "Everyone using the app has to input a

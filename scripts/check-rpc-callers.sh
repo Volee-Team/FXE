@@ -12,7 +12,8 @@
 #
 # A function listed with a row ID needs that row to exist in
 # docs/launch-checklist.md and not be DONE. A listed function that now has
-# a caller fails too, so the list only ever shrinks.
+# a caller fails too, and so does one that is gone from the schema, so the
+# list only ever shrinks.
 #
 #   bash scripts/check-rpc-callers.sh
 set -u
@@ -24,9 +25,17 @@ bad=0
 # Whole migrations, comments dropped, joined onto one line, so a grant
 # split over lines, aligned with extra spaces, in capitals, or with an
 # argument like numeric(2,1) is still found (review of #191).
-granted=$(sed 's/--.*//' supabase/migrations/*.sql | tr '\n' ' ' | tr -s '[:space:]' ' ' \
-  | grep -oiE "grant execute on function [^;]+ to [^;]*authenticated" \
-  | grep -oiE "public\.[a-z_0-9]+\(" | sed -E 's/^public\.//; s/\($//' | tr 'A-Z' 'a-z' | sort -u)
+# Read in order: a later revoke or drop takes the function off again.
+granted=$(sed 's/--.*//' supabase/migrations/*.sql | tr '\n' ' ' | python3 -c "
+import re, sys
+live = set()
+for m in re.finditer(r'\b(grant execute|revoke (?:all|execute)(?: privileges)?|drop function)( on function)?\b([^;]*)', re.sub(r'\s+', ' ', sys.stdin.read()), re.I):
+    verb, rest = m[1].lower(), m[3].lower()
+    names = re.findall(r'public\.([a-z_0-9]+)\s*\(', rest)
+    if verb == 'drop function': live.difference_update(names)
+    elif m[2] and re.search(r'\b(to|from) [^;]*\bauthenticated\b', rest):
+        (live.update if verb == 'grant execute' else live.difference_update)(names)
+print('\n'.join(sorted(live)))")
 [ -n "$granted" ] || { echo "FAIL: found no granted functions; the pattern no longer matches the migrations"; exit 1; }
 
 # A call, not a mention: the name passed to rpc( or call( in a tracked
@@ -55,6 +64,11 @@ for f in $granted; do
     echo "FAIL: $f in $LIST needs a row ID or 'internal: why', not '$why'"; bad=1
   fi
 done
+
+# A line for a function that is gone, or that no client may call any more.
+while read -r f _; do
+  grep -qx "$f" <<< "$granted" || { echo "FAIL: $LIST lists $f, which no signed-in client may call any more; remove it"; bad=1; }
+done < <(grep -vE '^(#|[[:space:]]*$)' "$LIST")
 
 [ $bad -eq 0 ] && echo "OK: every function a signed-in client may call has a caller or a listed reason ($(echo "$granted" | wc -l | tr -d ' ') checked)."
 exit $bad

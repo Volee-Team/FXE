@@ -130,7 +130,7 @@ begin
   perform set_config('request.jwt.claims', json_build_object('sub', TARA)::text, true);
   v := public.admin_invite_player(c_week, ROB_P);
   r_rob := v.id;
-  insert into _probe_result values ('an_invite_asks_them', 'response_needed invite t',
+  insert into _probe_result values ('an_invite_asks_them', 'response_needed invite true',
     v.status::text || ' ' || v.source::text || ' ' || (v.invited_at is not null)::text);
   perform set_config('role', 'postgres', true);
   select count(*)::text || ' ' || min(entity_type) || ' ' || min(body) into got from public.notifications
@@ -158,7 +158,7 @@ begin
   -- Rob declines: the invitation ends; he is not put on the Waitlist.
   perform set_config('request.jwt.claims', json_build_object('sub', ROB)::text, true);
   v := public.respond_to_invitation(r_rob, false);
-  insert into _probe_result values ('a_decline_ends_it', 'canceled t', v.status::text || ' ' || (v.canceled_at is not null)::text);
+  insert into _probe_result values ('a_decline_ends_it', 'canceled true', v.status::text || ' ' || (v.canceled_at is not null)::text);
   perform set_config('role', 'postgres', true);
   select body into got from public.notifications
    where account_id = TARA and type = 'invitation_declined' and entity_id = r_rob;
@@ -264,7 +264,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

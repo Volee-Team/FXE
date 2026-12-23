@@ -1,0 +1,80 @@
+#!/usr/bin/env bash
+# scripts-selftest.sh: the read-only hosted scripts and two of the scanners do
+# what they say, and can fail. Stand-ins for curl and the keychain; no
+# database, no network, no real key.
+#
+#   bash tests/scripts-selftest.sh
+set -uo pipefail
+ROOT=$(cd "$(dirname "$0")/.." && pwd)
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+FAIL=0
+ok() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "MISS  $1: wanted [$2], got [$3]"; FAIL=1; fi; }
+
+# ── hosted-read.sh and live-status.sh ──
+# The keychain holds it base64-encoded; decoded it reads stand-in-token.
+mkdir -p "$T/bin"
+echo 'echo c3RhbmQtaW4tdG9rZW4=' > "$T/bin/security"
+# Records the arguments and what came in on stdin, and answers one row.
+cat > "$T/bin/curl" <<SH
+printf '%s\n' "\$*" >> "$T/args"
+case "\$*" in *"-H @-"*) cat >> "$T/stdin" ;; esac
+echo '[{"n":1}]'
+SH
+for c in gh supabase git; do echo 'exit 0' > "$T/bin/$c"; done
+for c in "$T"/bin/*; do sed -i.bak '1i\
+#!/bin/bash
+' "$c"; rm -f "$c.bak"; chmod +x "$c"; done
+read_() { rm -f "$T/args" "$T/stdin"; PATH="$T/bin:$PATH" bash "$ROOT/scripts/hosted-read.sh" "$1" >/dev/null 2>&1; echo "$? $([ -f "$T/args" ] && echo sent || echo 'not sent')"; }
+ok one_query_is_sent "0 sent" "$(read_ 'select 1')"
+ok a_closing_semicolon_is_fine "0 sent" "$(read_ 'select 1; ')"
+ok a_second_statement_is_refused "2 not sent" "$(read_ 'select 1; commit; delete from public.payments')"
+ok on_its_own_line_too "2 not sent" "$(read_ 'select 1;
+commit')"
+read_ 'select 1' >/dev/null
+ok the_token_goes_in_on_stdin 1 "$(grep -c 'Bearer stand-in-token' "$T/stdin")"
+rm -f "$T/args" "$T/stdin"
+PATH="$T/bin:$PATH" bash "$ROOT/scripts/live-status.sh" >/dev/null 2>&1
+ok live_status_asks_hosted yes "$([ -s "$T/args" ] && echo yes)"
+ok live_status_never_shows_the_token_as_an_argument 0 "$(grep -c 'stand-in-token' "$T/args")"
+
+# ── secret-scan.sh: a service-role token, built here so none is in the file ──
+git init -q -b main "$T/scan"
+token() { python3 -c '
+import base64, json, sys
+part = lambda d: base64.urlsafe_b64encode(json.dumps(d).encode()).rstrip(b"=").decode()
+print(part({"alg": "HS256", "typ": "JWT"}), part({"iss": "supabase", "role": sys.argv[1]}), "c2lnbmF0dXJl", sep=".")' "$1"; }
+scan() { echo "const k = '$1';" > "$T/scan/a.js"; git -C "$T/scan" add -A; (cd "$T/scan" && bash "$ROOT/scripts/secret-scan.sh" 2>&1); }
+ok the_public_key_passes "No secrets found." "$(scan "$(token anon)")"
+out=$(scan "$(token service_role)")
+ok the_service_role_key_fails 1 "$(grep -c 'A service-role key is committed' <<< "$out")"
+ok it_says_where 1 "$(grep -c '^a.js:1$' <<< "$out")"
+ok it_does_not_print_the_key 0 "$(grep -c 'eyJ' <<< "$out")"
+
+# ── check-rpc-callers.sh: a list line outlives its function ──
+git init -q -b main "$T/rpc"
+mkdir -p "$T/rpc"/{scripts,docs,web,supabase/migrations}
+cp "$ROOT/scripts/check-rpc-callers.sh" "$T/rpc/scripts/"
+echo '| J9 | a row | OPEN |' > "$T/rpc/docs/launch-checklist.md"
+echo 'sb.rpc("used")' > "$T/rpc/web/a.js"
+rpc() { git -C "$T/rpc" add -A; bash "$T/rpc/scripts/check-rpc-callers.sh" 2>&1; }
+cat > "$T/rpc/supabase/migrations/1.sql" <<'SQL'
+grant execute on function public.used(uuid) to authenticated;
+grant execute on function public.waiting(uuid,
+  numeric(2,1)) to authenticated;
+SQL
+echo 'waiting J9' > "$T/rpc/scripts/rpc-without-caller.txt"
+ok a_listed_function_passes 1 "$(rpc | grep -c '^OK: .*(2 checked)')"
+echo 'typo_or_gone J9' >> "$T/rpc/scripts/rpc-without-caller.txt"
+ok a_line_for_no_function_fails 1 "$(rpc | grep -c '^FAIL: .*lists typo_or_gone')"
+echo 'waiting J9' > "$T/rpc/scripts/rpc-without-caller.txt"
+echo 'revoke all on function public.waiting(uuid, numeric(2,1)) from public, anon, authenticated;' > "$T/rpc/supabase/migrations/2.sql"
+ok a_line_for_a_revoked_function_fails 1 "$(rpc | grep -c '^FAIL: .*lists waiting')"
+echo 'drop function if exists public.waiting(uuid, numeric(2,1));' > "$T/rpc/supabase/migrations/2.sql"
+ok a_line_for_a_dropped_function_fails 1 "$(rpc | grep -c '^FAIL: .*lists waiting')"
+echo 'grant execute on function public.waiting(uuid) to authenticated;' > "$T/rpc/supabase/migrations/3.sql"
+ok dropped_and_made_again_passes 1 "$(rpc | grep -c '^OK: ')"
+: > "$T/rpc/scripts/rpc-without-caller.txt"
+ok a_function_nobody_calls_fails 1 "$(rpc | grep -c '^FAIL: waiting is callable')"
+
+if [ "$FAIL" = 0 ]; then echo "scripts: all pass"; else echo "scripts: FAILURES"; fi
+exit $FAIL

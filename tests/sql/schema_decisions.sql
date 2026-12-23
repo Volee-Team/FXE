@@ -242,14 +242,6 @@ select
   actual,
   case
     when actual = expected then 'PASS'
-    -- Substring matching exists for checks whose `actual` is a server error
-    -- message wrapping the expected error name. It is deliberately NOT allowed
-    -- for numeric expectations. The original comparison used
-    -- `actual like '%' || expected || '%'`, under which an actual count of 105
-    -- PASSED against an expected 0, because "105" contains "0". That silently
-    -- greened a real assertion failure. LIKE also treated `_` in an expected
-    -- error name as a wildcard, so strpos is used instead.
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

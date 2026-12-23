@@ -28,6 +28,9 @@ ROOTS = [
     ("web",       (".html", ".js")),
 ]
 
+# A Swift literal starting with a capital, interpolations kept as written.
+LABEL = r'"([A-Z](?:[^"\\\n]|\\\((?:[^"()\n]|\([^"()\n]*\))*\))*)"'
+
 SWIFT = [
     r'Text\(\s*"([^"]{2,})"',
     r'Label\(\s*"([^"]{2,})"',
@@ -85,6 +88,12 @@ SWIFT = [
     # sentence and is not caught here either: see docs/changelog/2026-12-21-
     # copy-gate-sees-more.md for that list.
     r'(?:\breturn|=|\?|:|,|\()\s*"(?=[A-Z][^"\n]{3,}")([A-Z](?:[^"\\\n]|\\\((?:[^"()\n]|\([^"()\n]*\))*\))*[.!?])"',
+    # A LABEL chosen between two: cond ? "Yes, cancel my spot" : "Yes, leave
+    # the pool". Invisible until 2026-12-23 (audit P13), so a player's confirm
+    # button kept a word Tara had retired. Both sides must be quoted and start
+    # with a capital, which leaves out keys, symbol names and log formats.
+    r'\?\s*' + LABEL + r'(?=\s*:\s*"[A-Z])',
+    r'\?\s*' + LABEL.replace("(", "(?:", 1) + r'\s*:\s*' + LABEL,
 ]
 
 # Swift members that hold sentences nobody reads in the app. Each is cut out,
