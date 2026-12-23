@@ -27,7 +27,7 @@ How this file works, so it can be trusted:
    re-derivation: **2026-12-23**, by the model, each check named in the row
    (`scripts/live-status.sh`, `scripts/hosted-read.sh`, `gh`, `git`, Apple's
    public lookup, the live pages); the rows no command can read are listed
-   under "What the 2026-12-23 pass could not read", after section J. Before
+   under "What the 2026-12-23 pass could not read", before section F. Before
    that 2026-12-06 (with three read-only reviewers in parallel), 2026-11-14 (by the model, with four read-only doc reviewers), 2026-11-12, 2026-10-21 (four read-only
    reviewers in parallel) and 2026-09-28. Re-derived
    again on 2026-10-12 (by `git`, the code and Alex's reports, each named in
