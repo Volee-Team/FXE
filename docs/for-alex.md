@@ -284,7 +284,7 @@ so "delivered" is a fact, not a hope. Then the lock-screen check:
    notifications allowed.
 2. Lock the phone, then from the model's prompt (or Tara's admin site)
    trigger a notification to you: registering for a clinic sends You're In!
-   or Player Pool (`docs/notifications.md`, #1 and #5).
+   or the Waitlist message (`docs/notifications.md`, #1 and #5).
 3. Tell the model whether a banner arrived on the lock screen. Then the
    real-phone walk (checklist H8).
 

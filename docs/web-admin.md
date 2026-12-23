@@ -60,8 +60,9 @@ with Resolved or Went through / Did not go through and Open). Every
 through, Remove, Remove guest, the Message and Message one player recaps,
 Cancel session, Remove child, Remove walk-in) takes the second click only as a
 click of its own: the second half of a double-click, or any click within 600
-ms of the first, does nothing (`twoClick`, audit C1, 2026-12-21). Elite days
-(`admin_set_clinic_program`) have no laptop screen yet (launch checklist J8). **Message everyone** at the top of the Players tab
+ms of the first, does nothing (`twoClick`, audit C1, 2026-12-21). An Elite day
+is made with New clinic: Audience Juniors, then the program
+(`admin_set_clinic_program`). **Message everyone** at the top of the Players tab
 (everyone, members or non-members, read back with how many before it goes;
 `admin_message_everyone`, 20261130000006). `docs/architecture.md` section 8 has the detail.
 **Date:** 2026-08-02
@@ -74,7 +75,7 @@ ms of the first, does nothing (`twoClick`, audit C1, 2026-12-21). Elite days
 
 Tara approved splitting the admin surface in two.
 
-* **Phone (existing iOS app):** courtside work. Invitations from the Player Pool, clinic messages, marking players paid, walk-up placement. Things done standing on a court with one hand free.
+* **Phone (existing iOS app):** courtside work. Invitations from the Waitlist, clinic messages, marking players paid, walk-up placement. Things done standing on a court with one hand free.
 * **Laptop (this document):** weekly setup and court assignment. Creating a week of clinics from templates, editing templates, working the player directory, dragging players across courts 1 to 5.
 
 The database is already built and locked down. When this was written, three migrations existed:
@@ -317,7 +318,7 @@ Being genuinely blunt about the one downside: because there is no install step, 
 The current migrations do not yet support the full web admin. These gaps are real and should be scoped before the UI work starts, because several screens are unbuildable without them. Every one follows the existing pattern: `SECURITY DEFINER`, `set search_path = public, pg_temp`, opening with `perform public.require_admin()`, and `grant execute ... to authenticated`.
 
 1. **`admin_upsert_template` and `archive_template`.** `clinic_templates` is revoked from `authenticated` and no RPC writes it. The Templates screen cannot exist today. Blocking. **Status:** built as `admin_upsert_template` (20260828000001) and `admin_set_template_archived` (20260910000001), which archives and restores.
-2. **`admin_upsert_clinic`.** `create_clinic_from_template` is the only path that creates a clinic, and nothing edits one after creation. Tara needs to adjust a time, a capacity, or an override window. Blocking for Clinic Management. **Status:** built (20260826000001).
+2. **`admin_upsert_clinic`.** `create_clinic_from_template` is the only path that creates a clinic, and nothing edits one after creation. Tara needs to adjust a time, a capacity, or an override window. Blocking for Clinic Management. **Status:** built (20260826000001), and since then the only function a screen calls to create or edit one clinic (Copy to next week is `admin_copy_week`): starting from a template fills the form, and no client calls `create_clinic_from_template` (`scripts/rpc-without-caller.txt`).
 3. **`admin_upsert_news`.** `publish_news` transitions a draft to published, but nothing creates the draft. Blocking for News. **Status:** not built; News is deferred (decision 0006).
 4. **`admin_get_player_note` and `admin_set_player_note`.** `player_notes` is revoked and RLS-admin-only, so it is currently unreachable from any client. `search_players` correctly returns only `has_notes`. Blocking for the notes feature on Player Directory. **Status:** built as `admin_player_note` and `admin_set_player_note` (20260902000002), plus `admin_player_note_edited` (20260912000004) for the date.
 5. **`admin_clinic_roster(p_clinic uuid)`.** A flat join of registrations and player names for one clinic. Needed by both the roster view and the court board. Blocking for Court Assignment. **Status:** not built; both clients compose the roster from `registrations_admin` plus `players` (section 4, Outcome).

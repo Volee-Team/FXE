@@ -36,7 +36,7 @@ handwritten court sheet. Nothing more.
 |---|---|
 | Accounts, players, clinics, templates, registrations | built (`20260728000001_core_schema.sql`) |
 | Service-week registration windows (member Thursday 8 AM, public Friday noon since decision 0046) | built (decision 0001, `registration_window_rule.sql`) |
-| Member priority, capacity, Player Pool | built (`register_for_clinic`, `capacity_race.sh`) |
+| Member priority, capacity, Waitlist | built (`register_for_clinic`, `capacity_race.sh`) |
 | Waitlist moves by Tara's hand only: Move In before clinic day, an invitation on clinic day (decision 0047); invite anyone (0051); never auto-promoted | built (`place_player`, `respond_to_invitation`) |
 | Cancellations both sides, archive never delete | built (`cancel_registration`, `cancel_clinic`) |
 | Information hiding enforced in Postgres, not the UI | built (`information_hiding.sql`) |
@@ -102,7 +102,7 @@ her email to admin, so the bootstrap is entirely hers.
 |---|---|
 | Sign in and first-time sign up; create, edit and publish clinics; windows and prices derived automatically | built |
 | Templates: "Start from a template" and save-as-template; archive and restore | built (`admin_set_template_archived`) |
-| Rosters: You're In!, Player Pool, Response Needed; Move In / invite from the Waitlist, invite anyone, cancel invite | built |
+| Rosters: You're In!, Waitlist, Response Needed; Move In / invite from the Waitlist, invite anyone, cancel invite | built |
 | Message players by audience. **Five audiences, not the three of decision 0005**; the enum's extra two are kept, Unpaid hidden while `zelle_allowed` is false; a sixth, one player (`player`), since 0051 | built |
 | Walk-up "Add player": forgiving search, one tap to You're In! | built |
 | Cancel clinic, web (two clicks) and phone (More menu with a confirmation); everyone live is told | built |
@@ -202,7 +202,7 @@ a decision for her.
 | **Pros** (question 71, decisions 0024 and 0025): her pros see the week ahead (0051) and who is in it, set courts, mark Came, No-show and late cancels on the day; never anything financial, never an invitation. Only she makes someone a pro. Pros skip the waiver and the card step (question 96, decision 0040) | built (`pro_role.sql`, `ProTodayView.swift`, decision 0051) |
 | **A declined card blocks sign-up until a new card is saved** (question 78), and **Resolved** on a declined card she won't chase (question 83) | built (decision 0026) |
 | **A court sheet to print**, in place of the handwritten one | built (`web/sheet.html`, decision 0027) |
-| **A player's history at a glance** on her directory and beside each name in the Player Pool; every cancel counted, "12 played, 5 canceled (2 late), 1 no-show" (question 105) | built (`admin_player_history`, decisions 0027 and 0040) |
+| **A player's history at a glance** on her directory and beside each name on the Waitlist; every cancel counted, "12 played, 5 canceled (2 late), 1 no-show" (question 105) | built (`admin_player_history`, decisions 0027 and 0040) |
 | **Copy this week to next week**, as drafts | built (`admin_copy_week`, decision 0027) |
 | Her saved messages: sentences she sends often, kept in her words, sent in one tap | built (decision 0030) |
 | **Charge each person on their own tap** (2026-10-02): a green Charge $18 beside every name once a clinic ends, phone and laptop; Remove means not charged; Charge clinic retired from both screens | built (decision 0037) |
@@ -390,7 +390,7 @@ Parked is not rejected; it means nobody has decided when.
 | UTR / USTA APIs | Kat's list | Never explored; the NTRP scale is self-reported. A Tara question before any integration |
 | Recording Tara's calls and FaceTimes so the transcript reaches the model | 2026-08-15 (Alex) | A consent and storage question before it is a feature |
 | The model texting Tara directly during the day | 2026-08-15 (Alex) | The answer is the relay through Alex (hard rule 14) until she asks for it |
-| Holiday mornings: does registration still open at 8:00 on Christmas Eve and Christmas Day? | 2026-08-10 | Short weeks are settled (question 50, decision 0013); the holiday morning is not yet a numbered question in `docs/questions-for-tara.md` |
+| Holiday mornings: does registration still open at 8:00 on Christmas Eve and Christmas Day? | 2026-08-10 | Short weeks are settled (question 50, decision 0013); the holiday morning is question 171, answered 2026-12-22 for Christmas week 2026 only ("a one-time thing"): a week's times are changed with Sign-up times on the laptop |
 | Category field | 2026-08-02 | She was unsure what it meant and said no filtering is needed. Column exists, deliberately unindexed, no UI |
 | Saturday clinics | 2026-08-02 | Settled by decision 0013 (question 49): "Yes. But no Saturday clinics." The Sunday-to-Saturday week stands; Saturday is theoretical |
 
@@ -423,7 +423,7 @@ down.
 |---|---|
 | In-app purchase for clinic fees | Apple does not require IAP for real-world services. Stripe direct is allowed and keeps Apple's cut off the top |
 | A CMS | There is no managed content. Clinic descriptions live on the clinic |
-| Auto-promoting from the Player Pool | Tara picks every player. This is the product, not a limitation |
+| Auto-promoting from the Waitlist | Tara picks every player. This is the product, not a limitation |
 | Auto-expiring invitations | Same reason. She cancels one by hand if she wants it back |
 | Showing players anything about capacity or other players | The hard rule the whole schema is built around |
 | Roster-only players with no account | Considered 2026-08-02, rejected: *"everyone should make an account"*. Guests (decision 0052) are the narrow exception: a name on one clinic, not a player. |
