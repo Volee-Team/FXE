@@ -62,7 +62,8 @@ newrow() { # account body [read]
        values ('$1', 'push_test', 'clinic', \$b\$$2\$b\$, ${3:-null}) returning id" | head -1; }
 cleanup() {
   sql "delete from public.notifications where type = 'push_test' or body like 'push probe %';
-       delete from public.devices where apns_token like 'good-%' or apns_token like 'gone-%' or apns_token like 'bad-%';
+       delete from public.devices where apns_token like 'good-%' or apns_token like 'gone-%' or apns_token like 'bad-%'
+          or apns_token like 'busy-%' or apns_token like 'down-%';
        delete from vault.secrets where name in ('push_function_url', 'push_webhook_secret');" >/dev/null
 }
 
@@ -144,7 +145,36 @@ check "bad token -> sent 0 failed 1" "0 1" "$(echo "${out#* }" | field "['sent']
 check "bad token deleted" "0" "$(sql "select count(*) from public.devices where account_id='$PRIYA'")"
 check "delivery_error is Apple's reason, not delivered" "BadDeviceToken|" "$(sql "select coalesce(delivery_error,'')||'|'||coalesce(delivered_at::text,'') from public.notifications where id='$N'")"
 
-# ---- (g) Idempotent: pg_net may retry, and a delivered row is never sent twice
+# ---- (f2) Apple busy for a moment: that phone is tried again, and the phone
+# that already has the message is not. The log counts requests per token.
+tries() { python3 -c "import json;print(sum(1 for e in json.load(open('$MOCKLOG')) if e['token']=='$1'))"; }
+R=$RANDOM$RANDOM   # the mock's log outlives a run
+sql "insert into public.devices (account_id, apns_token) values ('$PRIYA', 'good-priya-$R'), ('$PRIYA', 'busy-priya-$R')" >/dev/null
+N=$(newrow "$PRIYA" "probe row f2")
+out=$(push "$SECRET" "$N")
+check "busy + good -> sent 2 failed 0" "2 0" "$(echo "${out#* }" | field "['sent']") $(echo "${out#* }" | field "['failed']")"
+check "the busy phone was asked twice, the other once" "2 1" "$(tries "busy-priya-$R") $(tries "good-priya-$R")"
+sql "delete from public.devices where account_id='$PRIYA'; insert into public.devices (account_id, apns_token) values ('$PRIYA', 'down-priya-$R')" >/dev/null
+N=$(newrow "$PRIYA" "probe row f3")
+push "$SECRET" "$N" >/dev/null
+check "Apple down: three tries, then the reason is kept" "3 ServiceUnavailable|" "$(tries "down-priya-$R") $(sql "select coalesce(delivery_error,'')||'|'||coalesce(delivered_at::text,'') from public.notifications where id='$N'")"
+
+# ---- (f4) Two calls for one row at the same moment send it once. A call that
+# died leaves its mark, which holds the row for five minutes and no longer.
+sql "delete from public.devices where account_id='$PRIYA'; insert into public.devices (account_id, apns_token) values ('$PRIYA', 'good-twice-$R')" >/dev/null
+N=$(newrow "$PRIYA" "probe row f4")
+push "$SECRET" "$N" >/dev/null & P1=$!
+push "$SECRET" "$N" >/dev/null & P2=$!
+wait "$P1" "$P2"
+check "two calls at once -> one request" "1" "$(tries "good-twice-$R")"
+mark() { sql "update public.notifications set delivered_at=null, delivery_error='sending-'||to_char((now() - interval '$1 minutes') at time zone 'utc', 'YYYY-MM-DD\"T\"HH24:MI:SS.MS\"Z\"') where id='$N'" >/dev/null; }
+mark 1; out=$(push "$SECRET" "$N")
+check "a row another call is sending -> skipped" "in_progress" "$(echo "${out#* }" | field "['skipped']")"
+mark 6; out=$(push "$SECRET" "$N")
+check "a mark six minutes old no longer holds it" "1 2" "$(echo "${out#* }" | field "['sent']") $(tries "good-twice-$R")"
+sql "delete from public.devices where account_id='$PRIYA'" >/dev/null
+
+# ---- (g) A delivered row is never sent twice
 M2=$(mockcount)
 out=$(push "$SECRET" "$KEN_ROW")
 check "second call for a delivered row -> skipped" "already_delivered" "$(echo "${out#* }" | field "['skipped']")"
@@ -224,8 +254,17 @@ done
 check "trigger -> pg_net -> push delivered the row" "t" "$(sql "select delivered_at is not null from public.notifications where id='$N'")"
 check "mock saw the trigger's request" "$((M3 + 1)) $N" "$(mockcount) $(mocklast "['headers']['apns-collapse-id']")"
 
+# ---- (k) The retry and the claim again, request by request, with no server
+if command -v deno >/dev/null 2>&1; then
+  unit=$(NO_COLOR=1 deno test --allow-env --allow-read tests/push/ 2>&1)
+  echo "$unit" | grep -E '\.\.\. (ok|FAILED)' | sed 's/^/        /'
+  check "retry and claim (deno test)" "ok" "$(echo "$unit" | grep -qE '^ok \|' && echo ok || echo "$(echo "$unit" | tail -1)")"
+else
+  check "retry and claim (deno test)" "ok" "deno is not installed"
+fi
+
 cleanup
-check "fixtures removed" "0 0 0" "$(sql "select (select count(*) from public.notifications where type='push_test' or body like 'push probe %')||' '||(select count(*) from public.devices where apns_token ~ '^(good|gone|bad)-')||' '||(select count(*) from vault.secrets where name like 'push_%')")"
+check "fixtures removed" "0 0 0" "$(sql "select (select count(*) from public.notifications where type='push_test' or body like 'push probe %')||' '||(select count(*) from public.devices where apns_token ~ '^(good|gone|bad|busy|down)-')||' '||(select count(*) from vault.secrets where name like 'push_%')")"
 
 echo ""
 if [ $FAILED -eq 0 ]; then echo "PASS: Push pipeline"; else echo "FAIL: Push pipeline"; exit 1; fi
