@@ -205,9 +205,9 @@ struct CardOnFileView: View {
     /// loadProfile() blanks the whole session on any failed read, and one
     /// bar of signal at the courts is exactly when this runs.
     private func refreshAccount() async throws -> Bool {
-        guard let fresh = try await ProfileRepository.myAccount() else { return false }
-        session.account = fresh
-        session.saveSnapshot()
+        let started = session.generation
+        guard let fresh = try await ProfileRepository.myAccount(),
+              session.refreshed(fresh, from: started) else { return false }
         return CardSavePoll.arrived(fresh, replacing: replacing)
     }
 }

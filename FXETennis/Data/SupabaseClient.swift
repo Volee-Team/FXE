@@ -46,5 +46,5 @@ let supabaseProjectURL = SupabaseConfig.url
 let supabase = SupabaseClient(
     supabaseURL: SupabaseConfig.url,
     supabaseKey: SupabaseConfig.anonKey,
-    options: SupabaseClientOptions(auth: .init(flowType: .implicit))
+    options: SupabaseClientOptions(auth: .init(storage: LoginStorage(), flowType: .implicit))
 )

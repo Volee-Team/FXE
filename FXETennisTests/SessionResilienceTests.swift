@@ -119,6 +119,16 @@ final class SessionResilienceTests: XCTestCase {
             return true
         }
         XCTAssertFalse(hung)
+        // Work that does not hear the cancellation, as a token refresh.
+        let started = ContinuousClock.now
+        let deaf = await SessionStore.finishes(within: .milliseconds(50)) {
+            await withCheckedContinuation { done in
+                DispatchQueue.global().asyncAfter(deadline: .now() + 6) { done.resume() }
+            }
+            return true
+        }
+        XCTAssertFalse(deaf)
+        XCTAssertLessThan(ContinuousClock.now - started, .seconds(3))
         let quick = await SessionStore.finishes(within: .seconds(60)) { true }
         XCTAssertTrue(quick)
     }

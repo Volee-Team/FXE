@@ -68,6 +68,18 @@ final class WaiverWallTests: XCTestCase {
         XCTAssertNil(session.stepSheet)
     }
 
+    /// iOS refuses a sheet from a screen that is under one already.
+    func testOnlyTheScreenOnTopShowsTheStep() async {
+        let session = SessionStore()
+        let app = UUID(), bell = UUID()
+        session.stepHosts = [app, bell]
+        await session.reopen(.waiver)
+        XCTAssertNil(session.stepSheet(on: app))
+        XCTAssertEqual(session.stepSheet(on: bell), .waiver)
+        session.stepHosts = [app]
+        XCTAssertEqual(session.stepSheet(on: app), .waiver, "the bell was closed")
+    }
+
     /// Both asked for: the waiver, then the card.
     func testTheWaiverComesBeforeTheCard() async {
         let session = SessionStore()

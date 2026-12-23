@@ -55,7 +55,7 @@ private struct StepGates: ViewModifier {
     @State private var id = UUID()
 
     func body(content: Content) -> some View {
-        let step = session.stepHosts.last == id ? session.stepSheet : nil
+        let step = session.stepSheet(on: id)
         content
             .onAppear { if !session.stepHosts.contains(id) { session.stepHosts.append(id) } }
             .onDisappear { session.stepHosts.removeAll { $0 == id } }

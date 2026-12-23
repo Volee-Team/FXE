@@ -155,6 +155,8 @@ final class SessionStore {
     /// a sheet from a screen that is already under one, so the bell and a
     /// tapped push show it themselves.
     var stepHosts: [UUID] = []
+    /// The step this screen should show: only the one on top shows it.
+    func stepSheet(on host: UUID) -> StepSheet? { stepHosts.last == host ? stepSheet : nil }
     /// How many of the steps are done. Going up means what a refusal said is
     /// no longer true, and the page that said it clears its line.
     var stepsPassed: Int {
@@ -255,6 +257,11 @@ final class SessionStore {
 
     /// Restores the stored session and loads who it belongs to.
     private func restore() async {
+        // The app was closed in the middle of a sign-out: finish it.
+        if EndedLogin.matches(supabase.auth.currentSession) {
+            await signOut()
+            return
+        }
         let started = generation
         showSnapshotIfAny()
         do {
@@ -274,7 +281,7 @@ final class SessionStore {
                 // signOut() never runs on this path, and with no session the
                 // server cannot be asked to forget this phone, so the phone
                 // stops taking pushes itself until someone signs in.
-                PushRegistrar.shared.stopReceiving()
+                stopReceiving()
                 await clearThisPhone()
                 guard started == generation else { return }
                 forgetIdentity()
@@ -363,6 +370,15 @@ final class SessionStore {
     func waiverSigned(user: UUID? = SnapshotStore.currentUserId, in store: SnapshotStore = .shared) {
         waiverAccepted = true
         saveSnapshot(user: user, in: store)
+    }
+
+    /// The account re-read alone, while a saved card is waited for. False,
+    /// and nothing changed, when a sign-out happened while it was asked.
+    func refreshed(_ fresh: Account, from started: Int) -> Bool {
+        guard started == generation else { return false }
+        account = fresh
+        saveSnapshot()
+        return true
     }
 
     /// Keeps who this is and the three gates for the next launch.
@@ -517,7 +533,7 @@ final class SessionStore {
             // Trimmed: iOS autofill often leaves a trailing space, and the
             // server then answers "That email or password didn't work." to a
             // member with the right password (review, 2026-10-04).
-            try await supabase.auth.signIn(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
+            try await requestSignIn(email.trimmingCharacters(in: .whitespacesAndNewlines), password)
         } catch {
             authError = Self.friendly(error)
             return
@@ -638,8 +654,12 @@ final class SessionStore {
     /// Sign out of this phone only: the person's other phones, and Tara's
     /// laptop, stay signed in. The sign-in screen shows first, because on bad
     /// signal the two requests can take seconds; each gets `signOutLimit`,
-    /// and a sign-in meanwhile waits for them (`leaving`).
+    /// and a sign-in meanwhile waits for them (`leaving`). If the app is
+    /// closed before they end, the next launch finishes (`EndedLogin`).
     func signOut() async {
+        EndedLogin.mark(supabase.auth.currentSession)
+        let hold = BackgroundHold("sign-out")
+        defer { hold.end() }
         // Anything in flight now belongs to the person leaving.
         generation &+= 1
         NotificationRouter.shared.reset()
@@ -653,7 +673,7 @@ final class SessionStore {
             // While the session still exists: the server needs it.
             let unregister = unregisterPhone
             if await !Self.finishes(within: Self.signOutLimit, unregister) {
-                PushRegistrar.shared.stopReceiving()
+                stopReceiving()
             }
             // The stored session goes before the request is sent, so stopping
             // the request early still leaves this phone signed out.
@@ -686,17 +706,24 @@ final class SessionStore {
     @ObservationIgnored var unregisterPhone: @Sendable () async -> Bool = {
         await PushRegistrar.shared.unregisterForSignOut()
     }
+    /// This phone stops taking alerts by itself. A test replaces it.
+    @ObservationIgnored var stopReceiving: () -> Void = { PushRegistrar.shared.stopReceiving() }
+    /// A test replaces it.
+    @ObservationIgnored var requestSignIn: @Sendable (_ email: String, _ password: String) async throws -> Void = {
+        try await supabase.auth.signIn(email: $0, password: $1)
+    }
 
-    /// The work's own answer, or false once `limit` has passed (the work is
-    /// cancelled then; supabase-swift's requests stop with their task).
+    /// The work's own answer, or false once `limit` has passed. The work is
+    /// cancelled then and not waited for: a request stops with its task, but
+    /// supabase-swift refreshing an expired login does not (`LoginStorage`
+    /// drops what that brings back).
     nonisolated static func finishes(within limit: Duration, _ work: @escaping @Sendable () async -> Bool) async -> Bool {
-        await withTaskGroup(of: Bool.self) { group in
-            group.addTask { await work() }
-            group.addTask { try? await Task.sleep(for: limit); return false }
-            let first = await group.next() ?? false
-            group.cancelAll()
-            return first
-        }
+        let (answers, answer) = AsyncStream<Bool>.makeStream(bufferingPolicy: .bufferingOldest(1))
+        let running = Task { answer.yield(await work()) }
+        let timer = Task { try? await Task.sleep(for: limit); answer.yield(false) }
+        defer { running.cancel(); timer.cancel() }
+        for await first in answers { return first }
+        return false
     }
 
     /// A failed password reset. GoTrue's reset-email limit is hourly, so it
