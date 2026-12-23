@@ -14,6 +14,9 @@ pro_clinic_messages           J9
 admin_app_versions            J9
 reset_my_calendar_feed        J9
 admin_charge_registration     internal: Tara's per-person Charge calls admin_charge_player since decision 0037; kept on the server
+admin_charge_clinic           internal: charging is one person at a time since decision 0037; kept for the shipped apps until it is dropped
+pro_today                     internal: pro_week replaced it; kept for apps before 1.0.4
+payments_enabled              internal: read inside the money functions; clients read the app_settings row
 admin_app_diagnostics         internal: no screen; crash reports are read from the table directly
 admin_delete_template         internal: never called by any client; a hard delete (hard rule 4 says archive), Tara only through require_admin; admin_set_template_archived replaced it
 create_clinic_from_template   internal: the laptop fills the form from a template and saves through admin_upsert_clinic
@@ -40,4 +43,3 @@ court_day                     J12
 book_court                    J12
 cancel_court_booking          J12
 my_court_bookings             J12
-admin_cancel_dropin           internal: Tara's laptop gets its button in the same batch of audit fixes; remove this line with it
