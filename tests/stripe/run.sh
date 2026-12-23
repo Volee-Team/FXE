@@ -241,6 +241,22 @@ check "dashboard refund recorded against its charge" "refund 500 succeeded $PAY"
 webhook "$(event charge.refunded "$OBJ")" >/dev/null
 check "a redelivered dashboard refund is recorded once" "1" "$(sql "select count(*) from public.payments where stripe_refund_id='re_dash_probe'")"
 
+# Two partial refunds in the dashboard that add up to the fee: the first
+# leaves Paid alone, the one that finishes it clears it.
+REG_P=$(reg "$CLINIC4" "$PRIYA_P" 2300 false 60)
+PI_P="pi_parts_$RANDOM$RANDOM"
+PAY_P=$(sql "with i as (insert into public.payments (registration_id, account_id, kind, amount_cents, status, livemode, stripe_payment_intent_id) values ('$REG_P','$PRIYA','clinic_fee',2300,'processing',true,'$PI_P') returning id) select id from i")
+OBJ="{\"id\":\"$PI_P\",\"object\":\"payment_intent\",\"status\":\"succeeded\"}"
+webhook "$(event payment_intent.succeeded "$OBJ")" >/dev/null
+part() { echo "{\"id\":\"$1\",\"object\":\"refund\",\"status\":\"succeeded\",\"amount\":$2,\"currency\":\"usd\",\"payment_intent\":\"$PI_P\",\"metadata\":{}}"; }
+webhook "$(event refund.updated "$(part re_part_1 1500)")" >/dev/null
+check "a partial dashboard refund leaves Paid alone" "t" "$(sql "select paid from public.registrations where id='$REG_P'")"
+webhook "$(event refund.updated "$(part re_part_2 800)")" >/dev/null
+check "the partial refund that finishes the fee clears Paid" "f" "$(sql "select paid from public.registrations where id='$REG_P'")"
+webhook "$(event refund.updated "$(part re_part_2 800)")" >/dev/null
+check "both parts recorded, once each" "2 2300" "$(sql "select count(*)||' '||sum(amount_cents) from public.payments where refunds_payment_id='$PAY_P' and status='succeeded'")"
+sql "delete from public.payments where refunds_payment_id='$PAY_P'; delete from public.payments where id='$PAY_P'; delete from public.registrations where id='$REG_P'" >/dev/null
+
 # ---- 7. Test mode is not money (20260927200001, audit item 3). A sandbox
 #         success is recorded as test mode, marks nobody paid, and the board
 #         report does not count it; Tara still sees it listed before the switch.
@@ -324,6 +340,11 @@ OBJ="{\"id\":\"pi_other_$RANDOM\",\"object\":\"payment_intent\",\"status\":\"suc
 check "an event for our row that records nothing answers 500" "500" "$(webhookcode "$(event payment_intent.succeeded "$OBJ")")"
 OBJ="{\"id\":\"pi_foreign_$RANDOM\",\"object\":\"payment_intent\",\"status\":\"succeeded\",\"metadata\":{}}"
 check "a PaymentIntent this app did not make is still answered 200" "200" "$(webhookcode "$(event payment_intent.succeeded "$OBJ")")"
+# Money taken is final: a "failed" for a fee already recorded as succeeded is
+# answered 200 (nothing to retry) and changes nothing.
+OBJ="{\"id\":\"$PI_W1\",\"object\":\"payment_intent\",\"status\":\"requires_payment_method\",\"last_payment_error\":{\"type\":\"card_error\",\"code\":\"card_declined\",\"message\":\"Your card was declined.\"},\"metadata\":{\"fxe_payment_id\":\"$PAY_W1\"}}"
+check "a failure delivered after the success is answered 200" "200" "$(webhookcode "$(event payment_intent.payment_failed "$OBJ")")"
+check "and the fee stays succeeded, the card not declined" "succeeded NULL NULL" "$(sql "select status||' '||coalesce(failure_code,'NULL') from public.payments where id='$PAY_W1'") $(declined "$DANA")"
 # Dana takes clinic 3 again further down; this spot has done its job.
 sql "update public.registrations set status='canceled' where id='$REG_W1'" >/dev/null
 
@@ -347,6 +368,20 @@ PAY_S4=$(sql "with i as (insert into public.payments (registration_id, account_i
 fn stripe-charge "$TARA_JWT" '{}' >/dev/null
 check "a stuck refund is retried as the same row" "processing re_" "$(sql "select status||' '||coalesce(left(stripe_refund_id,3),'NULL') from public.payments where id='$PAY_S4'")"
 check "a charge claimed moments ago is left to its call" "processing NULL NULL" "$(sql "select status||' '||coalesce(stripe_payment_intent_id,'NULL')||' '||coalesce(failure_reason,'NULL') from public.payments where id='$PAY_S3'")"
+
+# ---- 9a. A fee whose webhook never came. Its PaymentIntent is stored and
+#          nothing was heard: past ten minutes stripe-charge asks Stripe.
+#          One stored moments ago is not asked about. What the answer then
+#          writes is in functions.test.ts: the mock never says "succeeded".
+REG_U1=$(reg "$CLINIC2" "$ROB_P" 2300 false 60); REG_U2=$(reg "$CLINIC2" "$DANA_P" 1800 true 60)
+unheard() { # registration account pi minutes -> the payment's id
+  sql "with i as (insert into public.payments (registration_id, account_id, kind, amount_cents, status, stripe_payment_intent_id, updated_at) values ('$1','$2','clinic_fee',1800,'processing','$3', now() - interval '$4 minutes') returning id) select id from i"; }
+PI_U1="pi_unheard_$RANDOM$RANDOM"; PI_U2="pi_unheard_$RANDOM$RANDOM"
+PAY_U1=$(unheard "$REG_U1" "$ROB" "$PI_U1" 20); PAY_U2=$(unheard "$REG_U2" "$DANA" "$PI_U2" 2)
+fn stripe-charge "$TARA_JWT" '{}' >/dev/null
+[ -n "$MOCK" ] && check "a fee unheard of for ten minutes is asked about once, one stored moments ago is not" "1 0" "$(docker logs "$MOCK" 2>&1 | grep -c "GET /v1/payment_intents/$PI_U1") $(docker logs "$MOCK" 2>&1 | grep -c "GET /v1/payment_intents/$PI_U2")"
+check "one stored moments ago still waits for its webhook" "processing" "$(sql "select status from public.payments where id='$PAY_U2'")"
+sql "delete from public.payments where id in ('$PAY_U1','$PAY_U2'); delete from public.registrations where id in ('$REG_U1','$REG_U2')" >/dev/null
 
 # ---- 9b. A row that went back to pending after an attempt (section 10's
 #          dropped connection) is repeated under the same key only while
@@ -528,7 +563,7 @@ clinic() { # name starts-in-hours
 DC_PLAYED=$(clinic "Harness Declined Played" -26); DC_OPEN=$(clinic "Harness Declined Open" 72)
 CUS16=$(sql "select stripe_customer_id from public.accounts where id='$MARIA'")
 SI16="{\"id\":\"seti_16a\",\"object\":\"setup_intent\",\"customer\":\"$CUS16\",\"payment_method\":\"pm_card_visa\",\"status\":\"succeeded\",\"metadata\":{\"fxe_account_id\":\"harness\"}}"
-webhook "$(event setup_intent.succeeded "$SI16")" >/dev/null
+webhook "$(event setup_intent.succeeded "$SI16" true $(($(date +%s) - 60)))" >/dev/null   # a minute ago, so SI16B below is the newer save
 check "her card is saved through the webhook" "4242 NULL" "$(sql "select coalesce(card_last4,'NULL') from public.accounts where id='$MARIA'") $(declined "$MARIA")"
 REG16=$(reg "$DC_PLAYED" "$MARIA_P" 1800 true 60); REGS="$REGS,'$REG16'"
 PAY16=$(rpc admin_charge_registration "$TARA_JWT" "{\"p_registration\":\"$REG16\",\"p_kind\":\"clinic_fee\"}" | field "['id']")
@@ -556,6 +591,17 @@ SI16B="{\"id\":\"seti_16b\",\"object\":\"setup_intent\",\"customer\":\"$CUS16\",
 webhook "$(event setup_intent.succeeded "$SI16B")" >/dev/null
 check "a new card saved through the webhook clears it" "NULL" "$(declined "$MARIA")"
 check "and she registers" "$DC_OPEN" "$(rpc register_for_clinic "$MARIA_JWT" "$BODY16" | field "['clinic_id']")"
+# Stripe resends an event for days. The older save must not put back the card
+# she replaced, and the newer one again must not clear a decline that came
+# after it: only a save newer than card_added_at is recorded.
+cardof() { sql "select coalesce(card_payment_method_id,'NULL')||' '||coalesce(card_decline_code,'NULL') from public.accounts where id='$MARIA'"; }
+sql "update public.accounts set card_declined_at=now(), card_decline_code='expired_card' where id='$MARIA'" >/dev/null
+check "an older card save, delivered late, is accepted" "200" "$(webhookcode "$(event setup_intent.succeeded "$SI16" true $(($(date +%s) - 3600)))")"
+check "and neither puts back the old card nor clears the decline" "pm_card_mastercard expired_card" "$(cardof)"
+SAVED16=$(sql "select extract(epoch from card_added_at)::bigint from public.accounts where id='$MARIA'")
+webhook "$(event setup_intent.succeeded "$SI16B" true "$SAVED16")" >/dev/null
+check "the same save delivered twice clears no decline either" "pm_card_mastercard expired_card" "$(cardof)"
+sql "update public.accounts set card_declined_at=null, card_decline_code=null where id='$MARIA'" >/dev/null
 # A request Stripe refused (our parameters: nothing reached the bank) is not a
 # declined card: the row keeps Stripe's sentence and no code, and nobody is
 # blocked (sql-auditor, 2026-09-28). Real events always carry the error's type.
@@ -649,14 +695,16 @@ check "payments_disabled once the switch is off" "payments_disabled" "$(rpc admi
 sql "delete from public.card_consents where account_id='$MARIA'; delete from public.payments; delete from public.registrations where id in ('$REG','$REG2'$REGS); update public.accounts set stripe_customer_id=null, card_brand=null, card_last4=null, card_added_at=null, deleted_at=null where id in ($HARNESS_PEOPLE); delete from auth.users where id in (${SIGNED:-'00000000-0000-0000-0000-000000000000'}); delete from public.app_settings where key='stripe_live_since'; delete from public.clinics where id in ('${DC_PLAYED:-00000000-0000-0000-0000-000000000000}','${DC_OPEN:-00000000-0000-0000-0000-000000000000}');" >/dev/null
 sql "update public.accounts set card_declined_at=null, card_decline_code=null where id in ($HARNESS_PEOPLE)" >/dev/null 2>&1
 
-# ---- E. The error rule stripe-mock cannot exercise, with the Stripe SDK's
-#         own error objects (tests/stripe/errors.test.ts).
+# ---- E. What stripe-mock cannot exercise: the error rule, with the Stripe
+#         SDK's own error objects (errors.test.ts), and stripe-charge and
+#         stripe-webhook when a charge is taken on the spot, a reply is lost,
+#         or an event comes late (functions.test.ts, over fake-backend.ts).
 if command -v deno >/dev/null 2>&1; then
-  unit=$(NO_COLOR=1 deno test --allow-env --allow-read tests/stripe/errors.test.ts 2>&1)
+  unit=$(NO_COLOR=1 deno test --allow-env --allow-read tests/stripe/ 2>&1)
   echo "$unit" | grep -E '\.\.\. (ok|FAILED)' | sed 's/^/        /'
-  check "error rule, SDK error objects (deno test)" "ok" "$(echo "$unit" | grep -qE '^ok \|' && echo ok || echo "$(echo "$unit" | tail -1)")"
+  check "error rule and lost, late or repeated answers (deno test)" "ok" "$(echo "$unit" | grep -qE '^ok \|' && echo ok || echo "$(echo "$unit" | tail -1)")"
 else
-  check "error rule, SDK error objects (deno test)" "ok" "deno is not installed"
+  check "error rule and lost, late or repeated answers (deno test)" "ok" "deno is not installed"
 fi
 
 echo ""

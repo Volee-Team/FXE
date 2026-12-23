@@ -62,6 +62,88 @@ async function deliver(type: string, object: Any, created = Math.floor(Date.now(
 const row = (n: number) => b.db.payments.find((p) => p.id === uuid(n)) as Any;
 const statuses = (id: unknown) => b.writes.filter((w) => w.id === id && w.patch.status).map((w) => w.patch.status);
 
+// ------------------------------------------------------------ stripe-charge
+
+Deno.test({ name: "a charge Stripe takes on the spot is recorded without a webhook", ...quiet, fn: async () => {
+  reset([fee(1)]); stripe("succeeded");
+  eq((await tap()).body, { processed: { [uuid(1)]: "succeeded" } });
+  eq([row(1).status, row(1).stripe_payment_intent_id, row(1).livemode], ["succeeded", "pi_1", true]);
+  // Its webhook, late, and then again: the same answer, no second change.
+  eq(await deliver("payment_intent.succeeded", taken.get(`fxe-pay-${uuid(1)}`)), 200);
+  eq(await deliver("payment_intent.succeeded", taken.get(`fxe-pay-${uuid(1)}`)), 200);
+  eq([row(1).status, taken.size], ["succeeded", 1]);
+} });
+
+Deno.test({ name: "a charge Stripe has not decided stays processing", ...quiet, fn: async () => {
+  reset([fee(1)]); stripe("processing");
+  await tap();
+  eq([row(1).status, row(1).stripe_payment_intent_id], ["processing", "pi_1"]);
+} });
+
+Deno.test({ name: "the webhook's outcome, recorded first, stands", ...quiet, fn: async () => {
+  reset([fee(1)]);
+  // The decline lands while stripe-charge is still waiting for its reply.
+  stripe("succeeded", (pi) => { Object.assign(row(1), { status: "failed", stripe_payment_intent_id: pi.id }); return null; });
+  await tap();
+  eq(row(1).status, "failed");
+} });
+
+Deno.test({ name: "a fee whose webhook never came is asked about, once it is ten minutes old", ...quiet, fn: async () => {
+  const waiting = (n: number, pi: string, minutes: number, more: Any = {}) =>
+    fee(n, { status: "processing", stripe_payment_intent_id: pi, updated_at: ago(minutes), ...more });
+  reset([waiting(1, "pi_paid", 20), waiting(2, "pi_no", 20), waiting(3, "pi_moving", 20), waiting(4, "pi_new", 2),
+    waiting(5, "pi_held", 20, { failure_reason: "idempotency_error" }), waiting(6, "pi_gone", 30)]);
+  stripe("succeeded");
+  taken.set("a", { id: "pi_paid", status: "succeeded", livemode: true });
+  taken.set("b", { id: "pi_no", status: "requires_payment_method", livemode: true,
+    last_payment_error: { type: "card_error", code: "card_declined", decline_code: "expired_card", message: "Your card has expired." } });
+  taken.set("c", { id: "pi_moving", status: "processing", livemode: true });
+  taken.set("d", { id: "pi_new", status: "succeeded", livemode: true });
+  taken.set("e", { id: "pi_held", status: "succeeded", livemode: true });
+  await tap();
+  eq([1, 2, 3, 4, 5, 6].map((n) => row(n).status), ["succeeded", "failed", "processing", "processing", "processing", "processing"]);
+  eq([row(2).failure_code, row(2).failure_reason], ["expired_card", "Your card has expired."]);
+  // It reads and never charges.
+  eq(b.calls.filter((c) => c.startsWith("POST")), []);
+} });
+
+Deno.test({ name: "more than 25 pending rows are all sent in one call, each once", ...quiet, fn: async () => {
+  reset(Array.from({ length: 60 }, (_, i) => fee(i + 1))); stripe("succeeded");
+  const out = await tap();
+  eq([Object.keys(out.body.processed).length, taken.size], [60, 60]);
+  eq(b.calls.filter((c) => c === "POST /v1/payment_intents").length, 60);
+  eq(b.db.payments.every((p) => p.status === "succeeded"), true);
+} });
+
+Deno.test({ name: "a reply that is lost: no second batch, nothing failed, and the next call does not charge again", ...quiet, fn: async () => {
+  reset(Array.from({ length: 30 }, (_, i) => fee(i + 1)));
+  // Row 1 is charged and Stripe's answer never arrives.
+  const lost = (pi: Any) => pi.metadata.fxe_payment_id === uuid(1) ? reply({ error: { type: "api_error", message: "down" } }, 500) : null;
+  stripe("succeeded", lost);
+  eq((await tap()).body.processed[uuid(1)], "pending");
+  eq([row(1).status, row(25).status, row(26).status, taken.size], ["pending", "succeeded", "pending", 25]);
+  const first = taken;
+  stripe("succeeded"); taken = first;
+  await tap();
+  eq([taken.size, b.db.payments.every((p) => p.status === "succeeded")], [30, true]);
+} });
+
+Deno.test({ name: "a reply that is lost after the webhook landed leaves the fee paid", ...quiet, fn: async () => {
+  reset([fee(1)]);
+  stripe("succeeded", (pi) => {
+    Object.assign(row(1), { status: "succeeded", stripe_payment_intent_id: pi.id });
+    return reply({ error: { type: "api_error", message: "down" } }, 500);
+  });
+  await tap(); await tap();
+  eq([row(1).status, taken.size], ["succeeded", 1]);
+} });
+
+Deno.test({ name: "only an admin, as the database sees it", ...quiet, fn: async () => {
+  reset([fee(1)], {}, { deleted_at: ago(5) }); stripe("succeeded"); b.isAdmin = false;
+  const out = await tap();
+  eq([out.status, out.body, taken.size, row(1).status], [403, { error: "not_authorized" }, 0, "pending"]);
+} });
+
 // ----------------------------------------------------------- stripe-webhook
 
 const T = Math.floor(Date.now() / 1000) - 3600;
