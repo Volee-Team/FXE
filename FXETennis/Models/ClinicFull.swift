@@ -41,13 +41,13 @@ enum ClinicFull {
     /// The server's refusals to an invite of someone not on the Waitlist
     /// (admin_invite_player), in words.
     static func inviteError(_ error: Error, name: String) -> String {
-        let e = String(describing: error)
-        if e.contains("already_registered") { return "\(name) is already on this clinic." }
-        if e.contains("clinic_not_published") { return "Publish the clinic first." }
-        if e.contains("clinic_ended") { return "That clinic is over." }
-        if e.contains("clinic_canceled") { return "That clinic is canceled." }
-        if e.contains("player_not_found") { return "That player's account was deleted." }
-        if e.contains("waiver_required") { return "\(name) hasn't signed the waiver yet." }
-        return "That didn't go through. Check your connection and try again."
+        ServerRefusal.line(for: error, [
+            "already_registered": "\(name) is already on this clinic.",
+            "clinic_not_published": "Publish the clinic first.",
+            "clinic_ended": "That clinic is over.",
+            "clinic_canceled": "That clinic is canceled.",
+            "player_not_found": "That player's account was deleted.",
+            "waiver_required": "\(name) hasn't signed the waiver yet.",
+        ])
     }
 }
