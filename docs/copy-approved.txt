@@ -53,6 +53,7 @@ Are you sure you want to ${what}? Your clinic is full (${n}/${c.internal_capacit
 Are you sure you want to \(what)? Your clinic is full (\(inCount)/\(capacity)).
 Ask Tara for approval first.
 At least 6 characters.
+AuthRetryableFetchError
 Awesome! Your spot is confirmed. See you soon!
 Back
 Birthday
@@ -98,6 +99,7 @@ Charged 1 card.
 Charged \(paid) cards.
 Check the box to continue
 Check the dates, times and prices.
+Check the first and last name.
 Check these bookings
 Check this charge in Stripe.
 Check your email for a reset link. It can take a few minutes.
@@ -141,11 +143,13 @@ Couldn't load card payments.
 Couldn't load charges.
 Couldn't load children.
 Couldn't load clinics.
+Couldn't load everything.
 Couldn't load guests.
 Couldn't load notifications.
 Couldn't load payouts.
 Couldn't load programs.
 Couldn't load saved answers, still on this phone
+Couldn't load templates.
 Couldn't load the note.
 Couldn't load the numbers.
 Couldn't load the phone number.
@@ -154,6 +158,7 @@ Couldn't load the roster.
 Couldn't load the rounds.
 Couldn't load the waiver.
 Couldn't load this clinic.
+Couldn't load your account. Try again.
 Couldn't load your calendar link.
 Couldn't load your children.
 Couldn't make a reset link.
@@ -537,6 +542,7 @@ Show inactive players
 Side \(side)
 Sign Out
 Sign agreement
+Sign in again.
 Sign in on the admin page first.
 Sign out
 Sign the waiver
@@ -594,6 +600,7 @@ That didn’t save. Try again.
 That email already has an account. Sign in instead.
 That email or password didn't work.
 That guest is already on this clinic.
+That is too long. Shorten it.
 That is your own account.
 That just changed. Here's the latest.
 That just changed. Try again.

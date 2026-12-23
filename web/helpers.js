@@ -43,6 +43,14 @@ export function opened(dialog) {
   return () => dialog.open && dialog.dataset.opening === mine;
 }
 
+// The refusals that mean the page was out of date.
+const CHANGED = ["nothing_owed", "not_in_clinic", "already_in_round", "decline_not_open", "not_owed", "not_waivable",
+  "account_changed", "invitation_already_answered", "invitation_no_longer_available", "not_in_pool", "not_draft",
+  "registration_not_found", "clinic_not_found", "template_not_found", "payment_not_found", "guest_not_found"];
+const changed = (m) => CHANGED.some(code => m.includes(code));
+// No answer at all, in Chrome's, Safari's and Firefox's words.
+export const offline = (e) => /failed to fetch|load failed|networkerror when attempting/i.test(e?.message || String(e));
+
 // Postgres raises named errors (not_authorized, capacity_full, ...). Show the
 // human sentence, never the raw code.
 export function friendly(e) {
@@ -61,6 +69,7 @@ export function friendly(e) {
       || m.includes("email rate limit") || m.includes("sms");
   if (!sendLimit && (code === "over_request_rate_limit" || m.includes("request rate limit") || e?.status === 429))
     return "Too many attempts. Try again in a minute.";
+  if (m.includes("jwt expired")) return "Sign in again.";
   if (m.includes("not_authorized") || m.includes("permission denied"))
     return "That account is not an administrator.";
   if (m.includes("invalid login")) return "That email or password didn't work.";
@@ -71,7 +80,10 @@ export function friendly(e) {
   // Decision 0054: one person's price and the 105 rounds.
   if (m.includes("invalid_price")) return "Enter a price above $0.";
   if (m.includes("already_paid")) return "Already marked paid.";
-  if (m.includes("nothing_owed") || m.includes("not_in_clinic") || m.includes("already_in_round")) return "That just changed. Here's the latest.";
+  // Someone else, or another tab, got there first (hard rule 3). Whoever shows
+  // this line reads the page again with it (`changed` below).
+  if (changed(m)) return "That just changed. Here's the latest.";
+  if (m.includes("message_too_long") || m.includes("note_too_long")) return "That is too long. Shorten it.";
   if (m.includes("request_not_pending")) return "Someone already handled that one.";
   if (m.includes("already_canceled")) return "That clinic is already canceled.";
   // 20260927100001/2: one fee per player per clinic, and Tara's late cancel.
@@ -80,15 +92,10 @@ export function friendly(e) {
   // 20260927300001/3: nothing before card payments; a held charge resolved once.
   if (m.includes("clinic_before_payments")) return "That clinic ended before card payments were on.";
   if (m.includes("payment_not_held")) return "That charge is no longer held.";
-  // 20260928700001: Resolved on a decline that went through, or was already
-  // resolved, meanwhile. CLAUDE.md's own line for hard rule 3.
-  if (m.includes("decline_not_open")) return "That just changed. Here's the latest.";
   if (m.includes("not_late_yet")) return "Not late yet.";
   if (m.includes("payments_disabled")) return "Payments are switched off.";
   if (m.includes("no_card_on_file")) return "No card on file for that player.";
   if (m.includes("already_charged")) return "That one is already charged.";
-  if (m.includes("not_owed")) return "That just changed. Here's the latest.";
-  if (m.includes("not_waivable")) return "That just changed. Here's the latest.";
   if (m.includes("already_refunded")) return "That one is already refunded.";
   if (m.includes("card_required")) return "That player has no card on file.";
   if (m.includes("clinic_not_over")) return "The clinic hasn't ended yet.";
@@ -103,7 +110,8 @@ export function friendly(e) {
   if (m.includes("cannot_change_own_role")) return "That is your own account.";
   if (m.includes("account_deleted")) return "That account was deleted.";
   if (m.includes("account_not_found")) return "Couldn't find that account.";
-  if (m.includes("account_changed")) return "That just changed. Here's the latest.";
-  if (m.includes("failed to fetch")) return "Couldn't reach the server. Check your connection.";
+  if (offline(e)) return "Couldn't reach the server. Check your connection.";
+  // A code nobody has worded yet is for the console, not for Tara.
+  if (/^[a-z0-9]+(_[a-z0-9]+)+$/.test(m.trim())) { console.error(m); return "Something went wrong."; }
   return e?.message || "Something went wrong.";
 }

@@ -12,6 +12,7 @@
 // The same open requests are an Action Needed card on This week
 // (requestRows below, drawn by index.html's loadActionNeeded).
 
+import { readAll } from "./read.js";
 import { esc, dialable, friendly } from "./helpers.js";
 
 // A program's refusals in words, then the page's own friendly(). Program
@@ -66,7 +67,10 @@ export function wireJuniors(sb, { $, note, reloadWeek, reloadPlayers }) {
   let seq = 0;
 
   async function readApprovals() {
-    const { data, error } = await sb.rpc("admin_program_approvals");
+    // Requests first, oldest first; a page at a time (read.js).
+    const { data, error } = await readAll(() => sb.rpc("admin_program_approvals")
+      .order("status", { ascending: false }).order("requested_at", { nullsFirst: false })
+      .order("child_last_name").order("child_first_name").order("player_id").order("program_id"));
     return { rows: data || [], error };
   }
 

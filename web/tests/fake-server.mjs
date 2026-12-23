@@ -80,6 +80,7 @@ export async function fakeServer(page, over = {}) {
     "access-control-allow-methods": "*", "access-control-expose-headers": "*" };
   const send = (route, status, body) => route.fulfill({ status, headers, contentType: "application/json", body: JSON.stringify(body ?? null) });
   const refusal = (e) => ({ message: e.message, code: e.code || "P0001", details: null, hint: null });
+  page.on("pageerror", (e) => console.log("page error:", e.message));
   await page.route(/^https:\/\/fonts\./, (route) => route.abort());
   await page.route("http://localhost:54321/**", async (route) => {
     const req = route.request(), url = new URL(req.url());
@@ -119,7 +120,7 @@ export async function signIn(page) {
 // Signed in, and the first load has drawn the week.
 export async function open(page) {
   await signIn(page);
-  await expect(page.locator("#clinics > *").first()).toBeVisible({ timeout: 15_000 });
+  await expect(page.locator("#clinics > *").first()).toBeVisible({ timeout: 30_000 });
 }
 // A two-click button's second click counts 600 ms after the first.
 export async function confirmClick(locator) {

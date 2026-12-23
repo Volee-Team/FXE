@@ -18,6 +18,7 @@
 // typed and shown on New York's clock whatever zone the laptop is in
 // (decision 0038, nyFromInput / nyInputValue in week.js).
 import { nyInstant, nyFromInput, nyInputValue } from "./week.js";
+import { readAll } from "./read.js";
 import { esc, dialable, money, askTwice, friendly } from "./helpers.js";
 
 // A session's refusals in words, then the page's own friendly().
@@ -393,12 +394,15 @@ export function wireJuniorSessions(sb, d) {
   // declined, disputed, a refund held or failed). Read leniently, like the
   // other Action Needed cards: an error shows nothing rather than a blank week.
   async function readAction() {
-    const [drops, fees, walkins] = await Promise.all([sb.rpc("admin_junior_dropins"), sb.rpc("admin_junior_fees_to_follow_up"),
+    const [drops, fees, walkins] = await Promise.all([
+      readAll(() => sb.rpc("admin_junior_dropins").order("class_date").order("child_last_name").order("child_first_name").order("dropin_id")),
+      sb.rpc("admin_junior_fees_to_follow_up"),
       sb.rpc("admin_junior_walkins")]);
     return {
       asks: (drops.data || []).filter(r => r.status === "requested"),
       fees: fees.data || [],
       walkins: walkins.data || [],
+      error: drops.error || fees.error || walkins.error,
     };
   }
 
