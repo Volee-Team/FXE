@@ -131,8 +131,8 @@ struct RoundsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(canEdit ? "Cancel" : "Done") { if unsaved { confirmDiscard = true } else { dismiss() } }
-                        .tint(Brand.textOnNavy)
+                    SheetCancelButton(title: canEdit ? "Cancel" : "Done", unsaved: unsaved, sending: saving,
+                                      asking: $confirmDiscard) { dismiss() }
                 }
                 .onNavy()
                 if canEdit {

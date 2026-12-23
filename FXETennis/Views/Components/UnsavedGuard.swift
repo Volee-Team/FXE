@@ -16,6 +16,34 @@ struct UnsavedKey: PreferenceKey {
     static func reduce(value: inout Bool, nextValue: () -> Bool) { value = value || nextValue() }
 }
 
+/// A sheet's Cancel. Off while the sheet is sending: closing then would not
+/// stop it, and Discard would say it did.
+struct SheetCancelButton: View {
+    var title = "Cancel"
+    let unsaved: Bool
+    let sending: Bool
+    @Binding var asking: Bool
+    let close: () -> Void
+
+    enum Tap { case nothing, ask, close }
+    static func tap(unsaved: Bool, sending: Bool) -> Tap {
+        sending ? .nothing : (unsaved ? .ask : .close)
+    }
+    private var tap: Tap { Self.tap(unsaved: unsaved, sending: sending) }
+
+    var body: some View {
+        Button(title) {
+            switch tap {
+            case .nothing: break
+            case .ask: asking = true
+            case .close: close()
+            }
+        }
+        .disabled(tap == .nothing)
+        .tint(Brand.textOnNavy)
+    }
+}
+
 extension View {
     /// `asking`: set by the sheet's own Cancel when there is something to lose.
     func keepsUnsaved(_ unsaved: Bool, asking: Binding<Bool>, question: String, discard: @escaping () -> Void) -> some View {
