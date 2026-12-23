@@ -4,8 +4,8 @@
 // A session is one program on one weekday over a date range, with her cap,
 // four prices and two opening times. On the laptop she makes, edits,
 // publishes and cancels one, takes days off, opens it to see each class
-// against the cap, the children signed up (add, remove, price, Charge) and
-// the drop-ins (Approve or Decline, No-show, price, Charge).
+// against the cap, the children signed up (add, remove, price, Charge,
+// Refund) and the drop-ins (Approve or Decline, No-show, price, Charge, Refund).
 //
 // The server decides everything, as in juniors.js: who may be added, whether
 // a request is still open, whether a fee is owed. Every button calls one
@@ -19,7 +19,7 @@
 // (decision 0038, nyFromInput / nyInputValue in week.js).
 import { nyInstant, nyFromInput, nyInputValue } from "./week.js";
 import { readAll } from "./read.js";
-import { esc, dialable, money, askTwice, friendly } from "./helpers.js";
+import { esc, dialable, money, askTwice, twoClick, show, opened, friendly } from "./helpers.js";
 
 // A session's refusals in words, then the page's own friendly().
 function sessionLine(e) {
@@ -90,6 +90,10 @@ export function wireJuniorSessions(sb, d) {
     return `Parent: ${esc(parent)}${phone}`;
   };
   const feeWords = (r) => FEE[r.fee_state] + (r.fee_state === "failed" && r.failure_code ? `: ${esc(declineLabel(r.failure_code))}` : "");
+  // Paid money goes back from the row it was charged on: the Money tab lists
+  // adults' payments only. A paid child is refunded first, then removed.
+  const isPaid = (r) => r.fee_state === "paid" && !!r.payment_id;
+  const refundButton = (r) => isPaid(r) && paymentsOn() ? `<button class="small" data-jsrefund="${esc(r.payment_id)}">Refund</button>` : "";
   const childName = (r) => `<span class="name">${esc(r.child_first_name + " " + r.child_last_name)}</span>${r.age != null ? ` <span class="muted">(age ${esc(r.age)})</span>` : ""}`;
 
   // ---------------------------------------------------------------- the list
@@ -157,8 +161,9 @@ export function wireJuniorSessions(sb, d) {
           <span class="muted">${money(r.price_cents)}, ${priceWhy}. ${feeWords(r)}.${(r.cant_attend || []).length ? ` Can't attend: ${esc(r.cant_attend.map(x => dateWords(x, false)).join(", "))}.` : ""}${(r.no_shows || []).length ? ` No-show: ${esc(r.no_shows.map(x => dateWords(x, false)).join(", "))}.` : ""}</span></span>
         ${isIn && CHARGEABLE.has(r.fee_state)
           ? `<button class="small" data-jsprice="${esc(r.signup_id)}" data-kind="signup" data-cents="${r.price_cents}" data-who="${esc(r.child_first_name + " " + r.child_last_name)}">Set price</button>` : ""}
-        ${owes ? `<button class="small charge" data-jscharge="${esc(r.signup_id)}">Charge ${money(r.price_cents)}</button>` : ""}
-        ${isIn && live ? `<button class="small" data-jsremove="${esc(r.signup_id)}">Remove</button>` : ""}
+        ${owes ? `<button class="small charge" data-jscharge="${esc(r.signup_id)}" data-cents="${r.price_cents}">Charge ${money(r.price_cents)}</button>` : ""}
+        ${refundButton(r)}
+        ${isIn && live && !isPaid(r) ? `<button class="small" data-jsremove="${esc(r.signup_id)}">Remove</button>` : ""}
       </div>`;
     }).join("") || `<p class="muted">Nobody is signed up yet.</p>`;
 
@@ -171,11 +176,12 @@ export function wireJuniorSessions(sb, d) {
       return `<div class="row" data-dropin="${esc(r.dropin_id)}">
         <span class="grow">${childName(r)} <span class="muted">on ${esc(dateWords(r.class_date))}</span><br>
           <span class="muted">${parentLine(r)}</span><br>
-          <span class="muted">${DROPIN[r.status]}. ${money(r.price_cents)}${r.price_set_by_admin ? ", set by you" : ""}${approved ? `. ${feeWords(r)}` : ""}${r.no_show ? ". No-show" : ""}.</span></span>
+          <span class="muted">${DROPIN[r.status]}. ${money(r.price_cents)}${r.price_set_by_admin ? ", set by you" : ""}${approved || r.payment_id ? `. ${feeWords(r)}` : ""}${r.no_show ? ". No-show" : ""}.</span></span>
         ${r.status === "requested" ? `<button class="small primary" data-dropapprove="${esc(r.dropin_id)}">Approve</button><button class="small" data-dropdecline="${esc(r.dropin_id)}">Decline</button>` : ""}
         ${approved && started ? `<button class="small${r.no_show ? " danger" : ""}" data-dropnoshow="${esc(r.dropin_id)}" data-now="${r.no_show}">${r.no_show ? "No-show" : "Came"}</button>` : ""}
         ${(r.status === "requested" || approved) && chargeable ? `<button class="small" data-jsprice="${esc(r.dropin_id)}" data-kind="dropin" data-cents="${r.price_cents}" data-who="${esc(r.child_first_name + " " + r.child_last_name)}">Set price</button>` : ""}
-        ${owes ? `<button class="small charge" data-dropcharge="${esc(r.dropin_id)}">Charge ${money(r.price_cents)}</button>` : ""}
+        ${owes ? `<button class="small charge" data-dropcharge="${esc(r.dropin_id)}" data-cents="${r.price_cents}">Charge ${money(r.price_cents)}</button>` : ""}
+        ${refundButton(r)}
       </div>`;
     }).join("") || `<p class="muted">No drop-ins yet.</p>`;
 
@@ -196,7 +202,11 @@ export function wireJuniorSessions(sb, d) {
     const gen = ++seq;
     const [list, progs] = await Promise.all([sb.rpc("admin_junior_sessions"), sb.rpc("admin_junior_programs")]);
     if (gen !== seq) return;
-    if (list.error || progs.error) return note($("js-msg"), sessionLine(list.error || progs.error));
+    if (list.error || progs.error) {
+      const failed = sessionLine(list.error || progs.error);
+      note($("js-msg"), failed);
+      return failed;
+    }
     sessions = list.data || [];
     programs = progs.data || [];
     drawList();
@@ -241,7 +251,7 @@ export function wireJuniorSessions(sb, d) {
     $("se-popens").value = s ? nyInputValue(s.public_opens_at) : "";
     $("se-signup").checked = s ? s.signup_open : true;
     note($("session-msg"), "");
-    $("session").showModal(); $("se-title").focus();
+    show($("session")); $("se-title").focus();
   }
 
   // What the form says before the server is asked; the server checks again.
@@ -270,20 +280,22 @@ export function wireJuniorSessions(sb, d) {
       p_signup_open: $("se-signup").checked } };
   }
 
-  $("js-new").addEventListener("click", () => openDialog(null));
+  let opening = 0;   // the last Edit or New clicked is the one that opens
+  $("js-new").addEventListener("click", () => { opening++; openDialog(null); });
   $("js-show-canceled").addEventListener("change", drawList);
   $("se-cancel").addEventListener("click", () => $("session").close());
   $("se-save").addEventListener("click", async () => {
     const f = readForm();
     if (f.say) return note($("session-msg"), f.say);
+    const still = opened($("session")), creating = !editing;
     $("se-save").disabled = true;
     try {
       const { data, error } = await sb.rpc("admin_save_junior_session", f.args);
       if (error) throw error;
-      $("session").close();
-      if (!editing && data?.id) openId = data.id;
+      if (still()) $("session").close();
+      if (creating && data?.id) openId = data.id;
       await load();
-    } catch (err) { note($("session-msg"), sessionLine(err)); }
+    } catch (err) { note(still() ? $("session-msg") : $("js-msg"), sessionLine(err)); }
     finally { $("se-save").disabled = false; }
   });
 
@@ -292,21 +304,34 @@ export function wireJuniorSessions(sb, d) {
   $("jp-save").addEventListener("click", async () => {
     const cents = toCents($("jp-amount").value);
     if (cents == null) return note($("jrprice-msg"), "Enter a price of $0 or more.");
+    const { kind, id } = pricing, still = opened($("jrprice"));
     $("jp-save").disabled = true;
     try {
-      const { error } = pricing.kind === "signup"
-        ? await sb.rpc("admin_set_signup_price", { p_signup: pricing.id, p_price_cents: cents })
-        : await sb.rpc("admin_set_dropin_price", { p_dropin: pricing.id, p_price_cents: cents });
+      const { error } = kind === "signup"
+        ? await sb.rpc("admin_set_signup_price", { p_signup: id, p_price_cents: cents })
+        : await sb.rpc("admin_set_dropin_price", { p_dropin: id, p_price_cents: cents });
       if (error) throw error;
-      $("jrprice").close();
+      if (still()) $("jrprice").close();
       await Promise.all([load(), reloadWeek()]);
-    } catch (err) { note($("jrprice-msg"), sessionLine(err)); }
+    } catch (err) { note(still() ? $("jrprice-msg") : $("js-msg"), sessionLine(err)); }
     finally { $("jp-save").disabled = false; }
   });
 
+  // Canceling a session gives no money back by itself, so say who has paid
+  // while the button asks.
+  async function sayPaid(session) {
+    const [signups, drops] = await Promise.all([sb.rpc("admin_junior_session_roster", { p_session: session }),
+      sb.rpc("admin_junior_dropins", { p_session: session })]);
+    if (signups.error || drops.error) return note($("js-msg"), sessionLine(signups.error || drops.error));
+    // A drop-in already played stays played, and stays paid.
+    const n = (signups.data || []).filter(r => r.status === "in" && isPaid(r)).length
+      + (drops.data || []).filter(r => r.status === "approved" && isPaid(r) && new Date(r.starts_at) > new Date()).length;
+    if (n) note($("js-msg"), `${n} ${n === 1 ? "child has" : "children have"} paid. Refund each one after you cancel.`);
+  }
+
   // --------------------------------------------------------- every button
   const MINE = ["jsopen", "jsclose", "jsedit", "jspublish", "jscancel", "jsskip", "jsunskip", "jsadd", "jsremove",
-                "jsprice", "jscharge", "dropapprove", "dropdecline", "dropnoshow", "dropcharge", "walkinopen", "walkinlink", "walkinremove"];
+                "jsprice", "jscharge", "jsrefund", "dropapprove", "dropdecline", "dropnoshow", "dropcharge", "walkinopen", "walkinlink", "walkinremove"];
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
     const ds = b.dataset;
@@ -325,32 +350,48 @@ export function wireJuniorSessions(sb, d) {
       if (!box.classList.contains("hide")) box.querySelector("input").focus();
       return;
     }
-    if (ds.jsedit) return openDialog(sessions.find(s => s.id === ds.jsedit));
+    if (ds.jsedit) {
+      // As it is now: Save sends every field back, and the list on screen can
+      // be hours old.
+      const mine = ++opening;
+      b.disabled = true;
+      const { data, error } = await sb.rpc("admin_junior_sessions");
+      b.disabled = false;
+      if (mine !== opening) return;
+      const s = (data || []).find(x => x.id === ds.jsedit);
+      return s ? openDialog(s) : note($("js-msg"), sessionLine(error || "session_not_found"));
+    }
     if (ds.jsprice) {
       pricing = { kind: ds.kind, id: ds.jsprice };
       $("jp-title").textContent = `Set price for ${ds.who}`;
       $("jp-amount").value = toDollars(Number(ds.cents));
       note($("jrprice-msg"), "");
-      $("jrprice").showModal(); $("jp-amount").focus();
+      show($("jrprice")); $("jp-amount").focus();
       return;
     }
-    // Remove and Cancel session take a second click, as Remove and Cancel
-    // clinic do on This week.
-    if (ds.jsremove || ds.jscancel || ds.walkinremove) {
-      if (!askTwice(b, e, ds.jscancel ? "Really cancel?" : "Really remove?")) return;
+    // Remove, Refund and Cancel session take a second click, as they do on
+    // This week and Money.
+    if (ds.jsremove || ds.jscancel || ds.walkinremove || ds.jsrefund) {
+      const first = ds.armed !== "1";
+      if (!askTwice(b, e, ds.jscancel ? "Really cancel?" : ds.jsrefund ? "Really refund?" : "Really remove?")) {
+        if (first && ds.jscancel) sayPaid(ds.jscancel);
+        return;
+      }
     }
+    const session = openId;   // she may open another while this is on its way
     // Decision 0065: a child outside the program's ages is hidden from the
     // parent, and only Tara adds one, after saying so here. Her Add asks the
     // server first; outside the ages it becomes "Add anyway" until clicked.
     // If the check itself fails, the Add goes ahead: it never blocks her.
+    if (ds.jsadd && ds.armed === "1" && twoClick(b, e) === "wait") return;
     if (ds.jsadd && ds.armed !== "1") {
       b.disabled = true;
-      const { data, error } = await sb.rpc("admin_junior_age_check", { p_session: openId, p_child: ds.jsadd });
+      const { data, error } = await sb.rpc("admin_junior_age_check", { p_session: session, p_child: ds.jsadd });
       b.disabled = false;
       const c = !error && (data || [])[0];
       if (c && c.fits === false) {
         const who = b.closest("[data-add-child]")?.querySelector(".name")?.textContent || "This child";
-        ds.armed = "1"; b.textContent = "Add anyway"; b.classList.add("danger");
+        twoClick(b, null); ds.armed = "1"; b.textContent = "Add anyway"; b.classList.add("danger");
         note($("js-msg"), `${who} is ${c.age}, outside ${c.program_name}'s ages (${c.age_guidance}).`);
         return;
       }
@@ -363,9 +404,9 @@ export function wireJuniorSessions(sb, d) {
       let r;
       if (ds.jspublish) r = await sb.rpc("admin_publish_junior_session", { p_session: ds.jspublish });
       else if (ds.jscancel) r = await sb.rpc("admin_cancel_junior_session", { p_session: ds.jscancel });
-      else if (ds.jsskip) r = await sb.rpc("admin_add_session_skip", { p_session: openId, p_date: ds.jsskip });
-      else if (ds.jsunskip) r = await sb.rpc("admin_remove_session_skip", { p_session: openId, p_date: ds.jsunskip });
-      else if (ds.jsadd) r = await sb.rpc("admin_add_to_session", { p_session: openId, p_child: ds.jsadd });
+      else if (ds.jsskip) r = await sb.rpc("admin_add_session_skip", { p_session: session, p_date: ds.jsskip });
+      else if (ds.jsunskip) r = await sb.rpc("admin_remove_session_skip", { p_session: session, p_date: ds.jsunskip });
+      else if (ds.jsadd) r = await sb.rpc("admin_add_to_session", { p_session: session, p_child: ds.jsadd });
       else if (ds.jsremove) r = await sb.rpc("admin_cancel_signup", { p_signup: ds.jsremove });
       else if (ds.dropapprove || ds.dropdecline)
         r = await sb.rpc("admin_decide_dropin", { p_dropin: ds.dropapprove || ds.dropdecline, p_approve: !!ds.dropapprove });
@@ -376,17 +417,29 @@ export function wireJuniorSessions(sb, d) {
       // the adult Charge on This week (decision 0063 §4). If Stripe cannot be
       // reached the fee waits as Processing and the next Charge sends it.
       else if (ds.jscharge || ds.dropcharge) {
+        // Charge what the button says or nothing: the price can have changed
+        // on the phone since this was drawn.
+        const due = await sb.rpc(ds.jscharge ? "admin_junior_session_roster" : "admin_junior_dropins", { p_session: session });
+        if (due.error) throw due.error;
+        const now = (due.data || []).find(x => (ds.jscharge ? x.signup_id : x.dropin_id) === (ds.jscharge || ds.dropcharge));
+        if (!now || now.price_cents !== Number(ds.cents) || !CHARGEABLE.has(now.fee_state)) throw new Error("not_owed");
         r = ds.jscharge
           ? await sb.rpc("admin_charge_junior_signup", { p_signup: ds.jscharge })
           : await sb.rpc("admin_charge_junior_dropin", { p_dropin: ds.dropcharge });
         if (!r.error) try { await settleLedger(); } catch (err) { said = sessionLine(err); }
       }
+      else if (ds.jsrefund) {
+        r = await sb.rpc("admin_refund_payment", { p_payment: ds.jsrefund });
+        if (!r.error) try { await settleLedger(); } catch (err) { said = sessionLine(err); }
+      }
       if (r?.error) throw r.error;
+      if (ds.jscancel) openId = ds.jscancel;   // anyone who paid is on it, to refund
     } catch (err) { said = sessionLine(err); }
     // Read everything again first: the week's reload clears its message line.
-    await Promise.all([load(), reloadWeek()]);
+    const [failed] = await Promise.all([load(), reloadWeek()]);
     b.disabled = false;
-    note(msg, said);
+    // The week says its own failed reads on its line: leave those standing.
+    if (said || !onWeek) note(msg, said || failed || "");
   });
 
   // --------------------------------------------------------- Action Needed
