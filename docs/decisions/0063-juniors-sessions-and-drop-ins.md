@@ -1,5 +1,10 @@
 # 0063. Juniors phase 2, the server: school-year sessions, drop-ins, Elite by the day (2026-11-30)
 
+**Narrowed by 0070 (2026-12-13, forward note):** "each date needs Tara's
+approval" now holds only for a program that needs approval (Elite, Junior
+Elite). In any other program a drop-in date with space is approved when
+asked; a full date still waits for her.
+
 **Status:** accepted by John, 2026-11-30. Built in
 `supabase/migrations/20261203000001_juniors_payment_kinds.sql`,
 `20261203000002_juniors_sessions.sql` and the review fixes

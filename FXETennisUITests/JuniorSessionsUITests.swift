@@ -4,7 +4,8 @@
 //
 //  Juniors phase 2 for parents (decision 0063), driven as a parent drives it:
 //  Profile → My Children → the child → Sessions. Register for Session, ask
-//  for drop-in dates (Tara approves one, the parent cancels the other), Can't
+//  for drop-in dates on Junior Elite (Tara approves one, the parent cancels
+//  the other), a Red Dot Drop In approved at once (decision 0070), Can't
 //  Attend, and the card step with Tara's junior sentence. The cap (93) must
 //  never appear on screen (hard rule 1).
 //
@@ -55,7 +56,8 @@ final class JuniorSessionsUITests: XCTestCase {
         return (f.string(from: d), d)
     }
 
-    private func fixture(signedUp: Bool = false, paymentsOn: Bool = false, card: Bool = true) throws -> Fixture {
+    private func fixture(signedUp: Bool = false, paymentsOn: Bool = false, card: Bool = true,
+                         program programName: String = "Red Dot") throws -> Fixture {
         guard let key = ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"], !key.isEmpty else {
             throw XCTSkip("Needs the local stack's service key (TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY)")
         }
@@ -92,7 +94,8 @@ final class JuniorSessionsUITests: XCTestCase {
                                                            "version": fixtureVersion, "legal_name": "Priya Raman",
                                                            "email": parentEmail, "child_first_name": childFirst,
                                                            "child_last_name": "Raman", "child_date_of_birth": redDotBirthday])
-        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Red%20Dot").first, "No Red Dot program")
+        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.\(programName.replacingOccurrences(of: " ", with: "%20"))").first,
+                                    "No \(programName) program")
         let (first, firstDate) = nyDay(14), (last, _) = nyDay(35)
         let session = try stack.insert("junior_sessions", [
             "program_id": program, "title": "UI test session", "first_date": first, "last_date": last,
@@ -166,7 +169,10 @@ final class JuniorSessionsUITests: XCTestCase {
     }
 
     func testDropinsAskedApprovedAndCanceled() throws {
-        let fx = try fixture()
+        // Junior Elite needs Tara's approval, so both dates wait for her
+        // (decision 0070: Red Dot's would be approved at once). Its ages are
+        // blank, so the child sees it.
+        let fx = try fixture(program: "Junior Elite")
         openChild()
         let card = sessionCard()
         XCTAssertTrue(scrollTo(card.staticTexts["session.dropinSpace"]), "Tara's space line is missing")
@@ -178,7 +184,10 @@ final class JuniorSessionsUITests: XCTestCase {
         XCTAssertTrue(scrollTo(dates.element(boundBy: 0))); dates.element(boundBy: 0).tap()
         XCTAssertTrue(scrollTo(dates.element(boundBy: 1))); dates.element(boundBy: 1).tap()
         let request = card.buttons["session.requestDropins"]
-        XCTAssertTrue(scrollTo(request)); request.tap()
+        XCTAssertTrue(scrollTo(request))
+        XCTAssertEqual(request.label, "Request Drop-In")
+        XCTAssertTrue(card.staticTexts["session.dropinConfirm"].exists, "Junior Elite lost \"Tara will confirm each date.\"")
+        request.tap()
         let rows = app.descendants(matching: .any).matching(identifier: "session.dropinRow")
         let appeared = waitForCount(rows, 2, timeout: 15)
         snap("after Request Drop-In")
@@ -202,6 +211,34 @@ final class JuniorSessionsUITests: XCTestCase {
         yes.tap()
         XCTAssertTrue(waitForLabel(chips.element(boundBy: 1), contains: "Canceled", timeout: 30), "The second date was not canceled")
         XCTAssertEqual(try fx.stack.ids("junior_dropins?session_id=eq.\(fx.session)&status=eq.canceled").count, 1)
+    }
+
+    /// Decision 0070 (Tara, 2026-12-13): Red Dot needs no approval. The
+    /// fixture's Red Dot session (cap 93, nobody on it) says Drop In with no
+    /// "Tara will confirm each date.", and a date picked comes back Approved
+    /// at once, in the app and in the database.
+    func testRedDotDropInIsApprovedAtOnce() throws {
+        let fx = try fixture()
+        openChild()
+        let card = sessionCard()
+        XCTAssertTrue(scrollTo(card.staticTexts["session.dropinSpace"]), "Tara's space line is missing")
+        XCTAssertFalse(card.staticTexts["session.dropinConfirm"].exists, "Red Dot shows Tara's confirm line")
+        let dates = card.buttons.matching(identifier: "session.dropinDate")
+        XCTAssertTrue(dates.firstMatch.waitForExistence(timeout: 10), "No dates to pick")
+        XCTAssertTrue(scrollTo(dates.element(boundBy: 0))); dates.element(boundBy: 0).tap()
+        let dropIn = card.buttons["session.requestDropins"]
+        XCTAssertTrue(scrollTo(dropIn))
+        XCTAssertEqual(dropIn.label, "Drop In")
+        dropIn.tap()
+        let chips = app.descendants(matching: .any).matching(identifier: "dropin.status")
+        let appeared = waitForCount(chips, 1, timeout: 15)
+        snap("after Drop In")
+        XCTAssertTrue(appeared, "The date did not appear")
+        XCTAssertTrue(waitForLabel(chips.element(boundBy: 0), contains: "Approved", timeout: 15),
+                      "The date is not Approved: '\(chips.element(boundBy: 0).label)'")
+        XCTAssertFalse(card.staticTexts["session.dropinConfirm"].exists, "The confirm line came with an approved date")
+        XCTAssertEqual(try fx.stack.ids("junior_dropins?session_id=eq.\(fx.session)&status=eq.approved").count, 1,
+                       "the database agrees: approved when asked")
     }
 
     func testCantAttendIsRecorded() throws {

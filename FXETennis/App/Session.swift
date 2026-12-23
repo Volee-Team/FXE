@@ -4,8 +4,8 @@
 //
 //  Auth state and the signed-in identity, in one observable store injected at
 //  the root. Screens read `session.activePlayer` / `session.account` rather than
-//  reaching for the client. Adults only in v1, so `activePlayer` is simply the
-//  account's single player.
+//  reaching for the client. `activePlayer` is "me": the account's adult
+//  player, never one of its children (`me(in:)`, audit S1, 2026-12-21).
 //
 //  "NO ROW" IS NOT "NO ANSWER" (MVP audit item 9, 2026-09-27). A profile load
 //  that worked and found no `accounts` row means sign-up is unfinished, and
@@ -298,18 +298,36 @@ final class SessionStore {
         phase = .loadFailed
     }
 
+    /// Which of the account's players is "me": the adult row, else the first
+    /// (the members' site's rule, web/play/play.js). Audit S1, 2026-12-21:
+    /// since juniors (decision 0057) a parent's children are `players` rows
+    /// under the same account, and Postgres returns rows in no fixed order,
+    /// so `players.first` could be the child after the parent's row was
+    /// updated. The app would then greet, price, register and save Edit
+    /// Profile as the child. RLS already returns only the adult to a member;
+    /// an admin with children, and a snapshot saved before that policy, still
+    /// hold the junior rows, so the choice is made here, at read time.
+    nonisolated static func me(in players: [PlayerProfile]) -> PlayerProfile? {
+        players.first { $0.kind == "adult" } ?? players.first
+    }
+
     /// Instant open: at launch, with nobody known yet, the snapshot of the
     /// person whose session is stored on this phone. Only a snapshot with an
     /// account counts: an unfinished sign-up still goes through the load.
     private func showSnapshotIfAny() {
         guard account == nil,
               let user = supabase.auth.currentUser,
-              let snapshot = SnapshotStore.shared.load(for: user.id),
-              let known = snapshot.account
+              let snapshot = SnapshotStore.shared.load(for: user.id)
         else { return }
+        show(snapshot)
+    }
+
+    /// Internal, not private, so a test can open a snapshot without a network.
+    func show(_ snapshot: Snapshot) {
+        guard let known = snapshot.account else { return }
         account = known
         players = snapshot.players
-        activePlayer = snapshot.players.first
+        activePlayer = Self.me(in: snapshot.players)
         waiverAccepted = snapshot.waiverAccepted
         cardConsent = snapshot.cardConsent
         cardsRequired = snapshot.cardsRequired
@@ -406,8 +424,8 @@ final class SessionStore {
         case .success(let found):
             account = found.account
             players = found.players
-            // v1 is adults-only: the account's own player is the active one.
-            activePlayer = found.players.first
+            // The account's adult, never a child that happened to come first.
+            activePlayer = Self.me(in: found.players)
             foregroundThrottle.recordLoad()
             return found.account == nil ? .noProfile : .loaded
         }
@@ -522,14 +540,14 @@ final class SessionStore {
             if case .failed(let failure) = load {
                 // Saved, most likely, but not read back. Continue again is
                 // safe: create_my_account is idempotent.
-                authError = failure.line ?? "Your profile didn't save. Please try again."
+                authError = failure.line ?? "Your profile didn't save."
                 return false
             }
             guard account != nil, activePlayer != nil else {
                 // The RPC returned without error but the rows are not readable.
                 // Report it rather than proceeding into a broken session: this
                 // silent-success case IS the bug being fixed.
-                authError = "Your profile didn't save. Please try again."
+                authError = "Your profile didn't save."
                 return false
             }
             phase = .signedIn

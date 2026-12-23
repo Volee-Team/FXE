@@ -18,6 +18,23 @@ async function signIn(page, who) {
   await page.getByLabel("Password").fill(who.password);
   await page.getByRole("button", { name: "Sign In" }).click();
 }
+// A two-click guard's second click (Really cancel?, Really remove?, Really
+// refund?, Yes, send) counts only as a click of its own: the page ignores
+// one within 600 ms of the arming click, which is what the second half of a
+// double-click is (audit C1, 2026-12-21). A person reads the new label before
+// confirming; this waits 700 ms, deliberately, for the same reason.
+async function confirmClick(locator) {
+  await locator.page().waitForTimeout(700);
+  await locator.click();
+}
+// The Players tab once the sign-in list has drawn. The tabs show before
+// showApp's own searchPlayers() runs (it waits for loadClinics), so a search
+// typed sooner is redrawn by that late list, which closes a note box the test
+// has opened (the juniors.spec flake on CI, 2026-12-21, audit D1).
+async function playersTab(page) {
+  await page.getByRole("tab", { name: "Players" }).click();
+  await expect(page.locator("#p-results [data-player-row]").first()).toBeVisible({ timeout: 15_000 });
+}
 
 test.describe("sign-in", () => {
   test("Tara lands on this week's clinics", async ({ page }) => {
@@ -92,7 +109,7 @@ test.describe("the week", () => {
 test.describe("the directory", () => {
   test("the directory lists everyone before any typing, ratings with their decimal", async ({ page }) => {
     await signIn(page, TARA);
-    await page.getByRole("tab", { name: "Players" }).click();
+    await playersTab(page);
     // Rob's seeded rating is 3.0; before 2026-09-28 the laptop wrote "3".
     const rob = page.locator("[data-player-row]", { hasText: "Rob Delgado" });
     await expect(rob).toBeVisible();
@@ -106,7 +123,7 @@ test.describe("the directory", () => {
 
   test("search finds a player and a note round-trips", async ({ page }) => {
     await signIn(page, TARA);
-    await page.getByRole("tab", { name: "Players" }).click();
+    await playersTab(page);
     await page.getByLabel("Search players by name").fill("Mar");
     // The whole directory shows first (2026-09-28); wait for the search to
     // narrow it, or the click lands on a row the redraw replaces.
@@ -126,7 +143,7 @@ test.describe("the directory", () => {
     await expect(page.getByText("Saved.")).toBeVisible();
     // Reload and read it back: the database has it, not the page.
     await page.reload();
-    await page.getByRole("tab", { name: "Players" }).click();
+    await playersTab(page);
     await page.getByLabel("Search players by name").fill("Mar");
     await expect(page.locator("[data-player-row]", { hasText: "Rob Delgado" })).toHaveCount(0);
     await page.locator("[data-player-row]", { hasText: "Maria Alvarez" }).getByRole("button", { name: "Note" }).click();
@@ -145,7 +162,7 @@ test.describe("level approval on the Players tab", () => {
   const THEO_P = "a0000000-0000-0000-0000-000000000008";
   const theo = (page) => page.locator("[data-player-row]", { hasText: "Theo Grant" });
   const findTheo = async (page) => {
-    await page.getByRole("tab", { name: "Players" }).click();
+    await playersTab(page);
     await page.getByLabel("Search players by name").fill("Theo");
     await expect(page.locator("[data-player-row]", { hasText: "Rob Delgado" })).toHaveCount(0);
     await expect(theo(page)).toBeVisible();
@@ -195,7 +212,7 @@ test.describe("pros", () => {
   const lenaBox = (page) => page.locator("[data-player-row]", { hasText: "Lena Brooks" })
     .getByRole("checkbox", { name: "Pro" });
   const findLena = async (page) => {
-    await page.getByRole("tab", { name: "Players" }).click();
+    await playersTab(page);
     await page.getByLabel("Search players by name").fill("Lena");
     await expect(page.locator("[data-player-row]", { hasText: "Lena Brooks" })).toBeVisible();
   };
@@ -349,9 +366,10 @@ test.describe("payments switch", () => {
 test.describe("review links", () => {
   test("Tara makes a review link and gets a URL carrying a long token", async ({ page }) => {
     await signIn(page, TARA);
-    // Testing is not a tab (Alex, 2026-09-27): five tabs since Juniors
-    // (2026-11-18, decision 0061), and a small link at the foot.
-    await expect(page.getByRole("tab")).toHaveText(["This week", "Players", "Juniors", "Sign-ups", "Money"]);
+    // Testing is not a tab (Alex, 2026-09-27): six tabs since Courts
+    // (2026-11-16, decision 0058) and Juniors (2026-11-18, decision 0061),
+    // and a small link at the foot.
+    await expect(page.getByRole("tab")).toHaveText(["This week", "Courts", "Players", "Juniors", "Sign-ups", "Money"]);
     await page.getByRole("button", { name: "Testing" }).click();
     await page.getByLabel("Link label").fill(`Playwright ${Date.now()}`);
     await page.getByRole("button", { name: "Make link" }).click();
@@ -395,7 +413,7 @@ test.describe("cancel clinic", () => {
     await expect(card.getByRole("button", { name: /Really cancel/ })).toBeVisible();
     // Her own message goes with the notice (Tara, 2026-11-23).
     await card.getByLabel("Message to players (optional)").fill("Courts are wet");
-    await card.getByRole("button", { name: /Really cancel/ }).click();
+    await confirmClick(card.getByRole("button", { name: /Really cancel/ }));
     // Hidden by default once canceled; the toggle brings it back with its chip.
     await expect(page.getByText(/1 canceled clinic hidden/)).toBeVisible();
     await page.getByLabel("Show canceled").check();
@@ -527,7 +545,7 @@ test.describe("remove from a clinic", () => {
       const rob = card.locator(".row", { hasText: "Rob Delgado" });
       await expect(rob.getByRole("button", { name: "Move in" })).toBeVisible({ timeout: 15_000 });
       await rob.getByRole("button", { name: "Remove" }).click();
-      await rob.getByRole("button", { name: "Really remove?" }).click();
+      await confirmClick(rob.getByRole("button", { name: "Really remove?" }));
       await expect(rob.getByRole("button", { name: "Move in" })).toHaveCount(0, { timeout: 15_000 });
       const [row] = await db.get(`registrations?id=eq.${reg.id}&select=status`);
       expect(row.status).toBe("canceled");
@@ -688,7 +706,7 @@ test.describe("fix round", () => {
       // Two clicks since 2026-10-04: the first only arms it.
       await heldRow.getByRole("button", { name: "Did not go through" }).click();
       await expect(page.locator(`#ledger [data-held="${held.id}"]`)).toBeVisible();
-      await heldRow.getByRole("button", { name: "Really?" }).click();
+      await confirmClick(heldRow.getByRole("button", { name: "Really?" }));
       await expect(page.locator(`#ledger [data-held="${held.id}"]`)).toHaveCount(0, { timeout: 15_000 });
       await expect(page.locator("#ledger")).toContainText("Canceled");
     } finally {
@@ -870,7 +888,7 @@ test.describe("charging each person", () => {
 
       // Lena was sick: Remove, confirmed, and she owes nothing.
       await row("Lena Brooks").getByRole("button", { name: "Remove" }).click();
-      await row("Lena Brooks").getByRole("button", { name: "Really remove?" }).click();
+      await confirmClick(row("Lena Brooks").getByRole("button", { name: "Really remove?" }));
       await expect(card.locator(".row", { hasText: "Lena Brooks" }).getByRole("button", { name: /^Charge/ })).toHaveCount(0, { timeout: 15_000 });
 
       // One tap charges Maria and nobody else. Locally Stripe is not set up,
@@ -1011,7 +1029,7 @@ test.describe("Tara's next update (2026-11-06)", () => {
       // Nothing goes until she has read it back (Tara, 2026-11-23).
       await expect(dialog.locator("#message-recap")).toContainText(`To Maria Alvarez:\n\n${stamp}`);
       expect(await db.get(`notifications?body=eq.${encodeURIComponent(stamp)}&select=id`)).toEqual([]);
-      await dialog.getByRole("button", { name: "Yes, send" }).click();
+      await confirmClick(dialog.getByRole("button", { name: "Yes, send" }));
       await expect(dialog).toBeHidden({ timeout: 15_000 });
 
       const enc = encodeURIComponent(stamp);
@@ -1032,7 +1050,7 @@ test.describe("Tara's next update (2026-11-06)", () => {
     const stamp = `Playwright Players tab ${Date.now()}`;
     try {
       await signIn(page, TARA);
-      await page.getByRole("tab", { name: "Players" }).click();
+      await playersTab(page);
       await page.getByLabel("Search players by name").fill("Gina");
       await expect(page.locator("[data-player-row]", { hasText: "Rob Delgado" })).toHaveCount(0);
       const gina = page.locator("[data-player-row]", { hasText: "Gina Moreau" });
@@ -1048,7 +1066,7 @@ test.describe("Tara's next update (2026-11-06)", () => {
       await dialog.getByLabel("Message", { exact: true }).fill(stamp);
       await expect(dialog.getByRole("button", { name: "Yes, send" })).toHaveCount(0);
       await dialog.getByRole("button", { name: "Send" }).click();
-      await dialog.getByRole("button", { name: "Yes, send" }).click();
+      await confirmClick(dialog.getByRole("button", { name: "Yes, send" }));
       await expect(dialog).toBeHidden({ timeout: 15_000 });
       expect(await db.get(`notifications?body=eq.${encodeURIComponent(stamp)}&select=account_id,type,entity_type,entity_id`))
         .toEqual([{ account_id: GINA_ACCT, type: "clinic_message", entity_type: "player", entity_id: GINA_P }]);
@@ -1083,12 +1101,17 @@ test.describe("Tara's next update (2026-11-06)", () => {
       await to.selectOption({ label: "Members" });
       await expect(dialog.getByRole("button", { name: "Yes, send" })).toHaveCount(0);
       await expect(recap).toBeHidden();
-      await dialog.getByRole("button", { name: "Send" }).click();
+      // A second click the moment the recap opens is not her confirming it.
+      await dialog.locator("#messageeveryone-send").evaluate(async (b) => {
+        b.click();
+        while (b.dataset.recapped !== "1" || b.disabled) await new Promise((r) => setTimeout(r, 5));
+        b.click();
+      });
       await expect(recap).toContainText(new RegExp(`To members \\(\\d+ people\\):\\n\\n${stamp}`));
       const shown = Number((await recap.textContent()).match(/\((\d+) people\)/)[1]);
       // Nothing goes until she has read it back.
       expect(await db.get(`notifications?body=eq.${enc}&select=id`)).toEqual([]);
-      await dialog.getByRole("button", { name: "Yes, send" }).click();
+      await confirmClick(dialog.getByRole("button", { name: "Yes, send" }));
       await expect(dialog).toBeHidden({ timeout: 15_000 });
 
       const rows = await db.get(`notifications?body=eq.${enc}&select=account_id,type,entity_type,entity_id`);
@@ -1289,7 +1312,7 @@ test.describe("guests", () => {
       const again = page.locator("#clinics .card", { hasText: "Browser Guest Clinic" });
       const g2 = again.locator("[data-guest-row]", { hasText: "Pat Visitor" });
       await g2.getByRole("button", { name: "Remove" }).click();
-      await g2.getByRole("button", { name: "Really remove?" }).click();
+      await confirmClick(g2.getByRole("button", { name: "Really remove?" }));
       await expect(again.locator("[data-guest-row]")).toHaveCount(0, { timeout: 15_000 });
       await expect(again.locator(`[data-taken="${clinic.id}"]`)).toHaveText("1/8");
       const [kept] = await db.get(`clinic_guests?id=eq.${row.id}&select=removed_at`);
@@ -1765,6 +1788,188 @@ test.describe("Elite days", () => {
       await expect(page.locator("#f-program")).toHaveValue("");
     } finally {
       await db.del(`clinics?name=eq.${encodeURIComponent(name)}`);
+    }
+  });
+});
+
+// Audit C1, 2026-12-21: every "click twice" guard on this page fired on a
+// double-click, because a double-click is two clicks about 100 ms apart and
+// the second found the button already armed. Cancel clinic tells every
+// player; Refund sends money back through Stripe. The rule: the confirming
+// click counts only as a click of its own (not event.detail > 1, and not
+// within 600 ms of the arming click). Each test double-clicks, reads the
+// network and the database for "nothing happened", then confirms with a
+// separate click, which must still work.
+test.describe("a double-click only arms a two-click button", () => {
+  const soonClinic = (name) => ({
+    name, audience: "coed", category: "Clinic", description: "browser test",
+    starts_at: daysAgo(-2), ends_at: daysAgo(-2, 1),
+    member_opens_at: daysAgo(3), public_opens_at: daysAgo(2),
+    internal_capacity: 8, status: "published", duration_minutes: 60,
+  });
+  const putIn = (db, clinic, player, status = "in") => db.insert("registrations", {
+    clinic_id: clinic.id, player_id: player, status, source: "self", price_cents_charged: 1800, was_member: true,
+    duration_minutes: 60 });
+  // Calls the page makes to one RPC, counted from the network: a write that
+  // a slow runner has not landed yet still shows up here.
+  const rpcCalls = (page, fn) => {
+    const seen = { n: 0 };
+    page.on("request", (r) => { if (r.url().includes(`/rest/v1/rpc/${fn}`)) seen.n++; });
+    return seen;
+  };
+  const cleanup = async (db, clinic) => {
+    const regs = await db.get(`registrations?clinic_id=eq.${clinic.id}&select=id`);
+    if (regs.length) {
+      const ids = regs.map(r => r.id).join(",");
+      await db.del(`notifications?entity_id=in.(${ids})`);
+      await db.del(`payments?registration_id=in.(${ids})`);
+    }
+    await db.del(`notifications?entity_id=eq.${clinic.id}`);
+    await db.del(`registrations?clinic_id=eq.${clinic.id}`);
+    await db.del(`clinics?id=eq.${clinic.id}`);   // its messages go with it
+  };
+
+  test("Cancel clinic", async ({ page, request }) => {
+    const db = service(request);
+    const clinic = await db.insert("clinics", soonClinic("Browser Double Cancel Clinic"));
+    try {
+      await putIn(db, clinic, KEN_P);
+      const calls = rpcCalls(page, "cancel_clinic");
+      await signIn(page, TARA);
+      const card = page.locator("#clinics .card", { hasText: "Browser Double Cancel Clinic" });
+      await card.getByRole("button", { name: "Cancel clinic" }).dblclick();
+      await expect(card.getByRole("button", { name: /Really cancel/ })).toBeVisible();
+      // Deliberate: past the 600 ms in which a stray second click is ignored,
+      // so the database below has had time to show a cancel if one was sent.
+      await page.waitForTimeout(700);
+      expect(calls.n).toBe(0);
+      expect((await db.get(`clinics?id=eq.${clinic.id}&select=status`))[0].status).toBe("published");
+      await card.getByRole("button", { name: /Really cancel/ }).click();
+      await expect.poll(async () => (await db.get(`clinics?id=eq.${clinic.id}&select=status`))[0].status,
+        { timeout: 15_000 }).toBe("canceled");
+      expect(calls.n).toBe(1);
+    } finally {
+      await cleanup(db, clinic);
+    }
+  });
+
+  test("Remove", async ({ page, request }) => {
+    const db = service(request);
+    const clinic = await db.insert("clinics", soonClinic("Browser Double Remove Clinic"));
+    try {
+      const reg = await putIn(db, clinic, ROB_P, "pool");
+      const calls = rpcCalls(page, "cancel_registration");
+      await signIn(page, TARA);
+      const rob = page.locator("#clinics .card", { hasText: "Browser Double Remove Clinic" }).locator(".row", { hasText: "Rob Delgado" });
+      await rob.getByRole("button", { name: "Remove" }).dblclick();
+      await expect(rob.getByRole("button", { name: "Really remove?" })).toBeVisible();
+      await page.waitForTimeout(700);   // deliberate, as in Cancel clinic
+      expect(calls.n).toBe(0);
+      expect((await db.get(`registrations?id=eq.${reg.id}&select=status`))[0].status).toBe("pool");
+      await rob.getByRole("button", { name: "Really remove?" }).click();
+      await expect.poll(async () => (await db.get(`registrations?id=eq.${reg.id}&select=status`))[0].status,
+        { timeout: 15_000 }).toBe("canceled");
+    } finally {
+      await cleanup(db, clinic);
+    }
+  });
+
+  test("the clinic Message's Send recap", async ({ page, request }) => {
+    const db = service(request);
+    const clinic = await db.insert("clinics", soonClinic("Browser Double Message Clinic"));
+    const stamp = `Playwright double send ${Date.now()}`;
+    try {
+      await putIn(db, clinic, KEN_P);
+      const calls = rpcCalls(page, "send_clinic_message");
+      await signIn(page, TARA);
+      const card = page.locator("#clinics .card", { hasText: "Browser Double Message Clinic" });
+      await expect(card).toContainText("Ken Whitfield", { timeout: 15_000 });
+      await card.getByRole("button", { name: "Message", exact: true }).click();
+      const dialog = page.locator("dialog#message");
+      await expect(dialog).toBeVisible();
+      await dialog.getByLabel("Message", { exact: true }).fill(stamp);
+      // Two clicks on the button itself, not dblclick(): the recap opens above
+      // Send and moves it, so a mouse's second click lands beside the button and
+      // this test passed on the unguarded page (CI, 2026-12-21).
+      await dialog.locator("#message-send").evaluate((b) => { b.click(); b.click(); });
+      await expect(dialog.locator("#message-recap")).toContainText(stamp);
+      await expect(dialog.getByRole("button", { name: "Yes, send" })).toBeVisible();
+      await page.waitForTimeout(700);   // deliberate, as in Cancel clinic
+      expect(calls.n).toBe(0);
+      expect(await db.get(`clinic_messages?clinic_id=eq.${clinic.id}&select=id`)).toEqual([]);
+      await dialog.getByRole("button", { name: "Yes, send" }).click();
+      await expect(dialog).toBeHidden({ timeout: 15_000 });
+      expect(await db.get(`clinic_messages?clinic_id=eq.${clinic.id}&select=body`)).toEqual([{ body: stamp }]);
+    } finally {
+      await cleanup(db, clinic);
+    }
+  });
+
+  // Refund needs payments on and a paid charge on the ledger, as the
+  // "refunded charge" test above sets up. CI runs no edge runtime, and a
+  // local one could reach Stripe, so stripe-charge is answered here: the
+  // refund row is queued, and Stripe "cannot be reached".
+  const refundable = async (db, page, name) => {
+    await db.patch("app_settings?key=eq.payments_enabled", { value: "true" });
+    await db.patch("app_settings?key=eq.payments_enabled_at", { value: daysAgo(5) });
+    const clinic = await db.insert("clinics", pastClinic(name, 2));
+    const reg = await putIn(db, clinic, KEN_P);
+    const paid = await db.insert("payments", { registration_id: reg.id, account_id: KEN_ACCT, kind: "clinic_fee", amount_cents: 1800, status: "succeeded" });
+    await page.route("**/functions/v1/stripe-charge", (route) => route.fulfill({
+      status: 500, contentType: "application/json", body: "{}" }));
+    return { clinic, paid };
+  };
+  const paymentsOff = async (db) => {
+    await db.patch("app_settings?key=eq.payments_enabled", { value: "false" });
+    await db.patch("app_settings?key=eq.payments_enabled_at", { value: "" });
+  };
+
+  test("Refund", async ({ page, request }) => {
+    const db = service(request);
+    const { clinic, paid } = await refundable(db, page, "Browser Double Refund Clinic");
+    try {
+      const calls = rpcCalls(page, "admin_refund_payment");
+      await signIn(page, TARA);
+      await page.getByRole("tab", { name: "Money" }).click();
+      const refund = page.locator(`#ledger [data-refund="${paid.id}"]`);
+      await expect(refund).toHaveText("Refund", { timeout: 15_000 });
+      await refund.dblclick();
+      await expect(refund).toHaveText("Really refund?");
+      await page.waitForTimeout(700);   // deliberate, as in Cancel clinic
+      expect(calls.n).toBe(0);
+      expect(await db.get(`payments?refunds_payment_id=eq.${paid.id}&select=id`)).toEqual([]);
+      await refund.click();
+      await expect.poll(async () => (await db.get(`payments?refunds_payment_id=eq.${paid.id}&select=kind`)).length,
+        { timeout: 15_000 }).toBe(1);
+      expect(calls.n).toBe(1);
+    } finally {
+      await cleanup(db, clinic);
+      await paymentsOff(db);
+    }
+  });
+
+  // Audit C5, 2026-12-21: a refund queued while Stripe cannot be reached left
+  // the Money tab unreloaded, still showing Paid with a live Refund button.
+  // Charge already reloads whatever happened and then says the problem.
+  test("a refund Stripe cannot be reached for still reloads the ledger, then says so", async ({ page, request }) => {
+    const db = service(request);
+    const { clinic, paid } = await refundable(db, page, "Browser Unreached Refund Clinic");
+    try {
+      await signIn(page, TARA);
+      await page.getByRole("tab", { name: "Money" }).click();
+      const refund = page.locator(`#ledger [data-refund="${paid.id}"]`);
+      await expect(refund).toHaveText("Refund", { timeout: 15_000 });
+      await refund.click();
+      await confirmClick(page.locator(`#ledger [data-refund="${paid.id}"]`, { hasText: "Really refund?" }));
+      await expect.poll(async () => (await db.get(`payments?refunds_payment_id=eq.${paid.id}&select=status`)).map(r => r.status),
+        { timeout: 15_000 }).toEqual(["pending"]);
+      // The refund is under way, so the charge offers no second Refund...
+      await expect(page.locator(`#ledger [data-refund="${paid.id}"]`)).toHaveCount(0, { timeout: 15_000 });
+      // ...and the reason is said after the reload, not wiped by it.
+      await expect(page.locator("#msg")).toHaveText("Couldn't reach Stripe. Try again.");
+    } finally {
+      await cleanup(db, clinic);
+      await paymentsOff(db);
     }
   });
 });
