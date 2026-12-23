@@ -55,3 +55,14 @@ her page once.
 Order on the day: merge, save the backup, `supabase db push`, then the edge
 functions (`stripe-charge`, `stripe-webhook`, `push`, `review-submit`), then
 the tick for `refund.failed` in Stripe.
+
+## The last reader
+
+A fresh reviewer read the two review rounds nobody else had seen. Nothing
+serious; five small things, all fixed the same day: Move In, Invite a player and
+Add guest wait until the guests are counted, so "your clinic is full" is never
+skipped; a list asked for by one person is not saved for the next one to sign
+in; an older answer no longer clears the line of a newer failed load; a cancel
+whose answer was lost reads the page again; Add Walk-In and Rounds close as soon
+as they have saved. The first four have a test each, seen red with the fix
+undone; the button states and the closing order do not.
