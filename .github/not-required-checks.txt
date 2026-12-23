@@ -1,0 +1,7 @@
+# Jobs in probes.yml and ui-tests.yml that main's branch protection does not
+# require, one per line as "job name | why". Every other job must be in
+# required-checks.txt (scripts/check-required-checks.sh), so a new job is
+# never red without stopping a merge by accident.
+Clinic photos | not in GitHub's setting yet: add it there, then move this line to required-checks.txt
+Did the app change? (UI tests) | the required "UI tests passed on this pull request" fails when this one does
+iOS 26 UI tests on a CI project | the required iOS 27 job fails when this one does
