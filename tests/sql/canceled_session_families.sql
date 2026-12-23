@@ -7,9 +7,12 @@
 --
 --   n  who is told: a signed-up family (once for two children), a family
 --      with a drop-in still to come, asked or approved, and the pro. Not a
---      family whose drop-in is over, not one taken off, not Tara.
+--      family whose drop-in is over, not one taken off, not a deleted
+--      account, not Tara.
 --   f  a paid fee of a canceled session waits on Tara's list as
 --      paid_canceled until a refund is made; an unpaid or refunded one never.
+--      A fee queued and never sent is canceled; one that may have reached
+--      Stripe is held for her to look up, never sent again.
 --   c  a paid child is not removed (charged_refund_first); an unpaid one is.
 --      A queued fee never sent goes with the child; one that may have
 --      reached Stripe counts as live.
@@ -146,28 +149,34 @@ begin
   insert into _probe_result values ('d6_and_still_approved', 'approved', pg_temp.q(format('select status from public.junior_dropins where id = %L', dn)));
 
   -- ------------------------------------------------------------ n
+  -- Dana's account is gone, with her child's place left behind.
+  alter table public.accounts disable trigger user;
+  update public.accounts set deleted_at = now() where id = DANA;
+  alter table public.accounts enable trigger user;
+  -- Bea's fee: queued, never sent.
+  insert into public.payments (junior_signup_id, account_id, kind, amount_cents, status) values (g_m2, MARIA, 'session_fee', 14500, 'pending');
   delete from public.notifications;
   insert into _probe_result values ('f0_nothing_to_refund_while_it_runs', 'ok:0',
     pg_temp.as_user(TARA, 'select count(*) from public.admin_junior_fees_to_follow_up() where state = ''paid_canceled'''));
   insert into _probe_result values ('n1_canceled', 'ok:canceled',
     pg_temp.as_user(TARA, format('select status from public.admin_cancel_junior_session(%L)', s)));
-  insert into _probe_result values ('n2_each_family_and_the_pro_once', 'Casey, Dana, Ken, Maria, Rob',
+  insert into _probe_result values ('n2_each_family_and_the_pro_once', 'Casey, Ken, Maria, Rob',
     pg_temp.q('select string_agg(a.first_name, '', '' order by a.first_name) from public.notifications n join public.accounts a on a.id = n.account_id'));
   insert into _probe_result values ('n3_the_words', 'clinic_canceled|player|Winter Orange has been canceled.',
     pg_temp.q('select string_agg(distinct type || ''|'' || entity_type || ''|'' || body, '' ; '') from public.notifications'));
   insert into _probe_result values ('n4_opens_their_own_child', 'true',
     pg_temp.q('select bool_and(p.account_id = n.account_id)::text from public.notifications n join public.players p on p.id = n.entity_id'));
-  insert into _probe_result values ('n5_again_is_refused_and_silent', 'err:session_canceled|5',
+  insert into _probe_result values ('n5_again_is_refused_and_silent', 'err:session_canceled|4',
     pg_temp.as_user(TARA, format('select id from public.admin_cancel_junior_session(%L)', s)) || '|' || pg_temp.q('select count(*) from public.notifications'));
   insert into public.junior_sessions (program_id, title, first_date, last_date, start_time, end_time, capacity,
       member_price_cents, nonmember_price_cents, dropin_member_price_cents, dropin_nonmember_price_cents,
       member_opens_at, public_opens_at, status)
   values (orange, 'Draft', today + 7, today + 14, '18:00', '19:00', 8, 14500, 18000, 2000, 2500, now(), now(), 'draft') returning id into s_draft;
   perform pg_temp.as_user(TARA, format('select id from public.admin_cancel_junior_session(%L)', s_draft));
-  insert into _probe_result values ('n6_a_draft_tells_nobody', '5', pg_temp.q('select count(*) from public.notifications'));
+  insert into _probe_result values ('n6_a_draft_tells_nobody', '4', pg_temp.q('select count(*) from public.notifications'));
 
   -- ------------------------------------------------------------ f
-  -- Maria paid for Ann; Bea never charged; Priya's class was played, so hers stands.
+  -- Maria paid for Ann; Bea's fee never left; Priya's class was played, so hers stands.
   insert into _probe_result values ('f1_paid_and_canceled_waits_on_her_list', 'ok:Ann/14500',
     pg_temp.as_user(TARA, 'select string_agg(child_first_name || ''/'' || amount_cents, '','') from public.admin_junior_fees_to_follow_up() where state = ''paid_canceled'''));
   perform pg_temp.as_user(TARA, format('select id from public.admin_refund_payment(%L)', pay));
@@ -177,12 +186,20 @@ begin
   update public.payments set status = 'failed' where refunds_payment_id = pay;
   insert into _probe_result values ('f3_a_failed_refund_is_back_as_such', 'ok:paid_canceled, refund_failed',
     pg_temp.as_user(TARA, 'select string_agg(state, '', '' order by state) from public.admin_junior_fees_to_follow_up() where child_first_name = ''Ann'''));
+  insert into _probe_result values ('f4_an_unsent_fee_is_canceled', 'canceled/session_canceled',
+    pg_temp.q(format('select status || ''/'' || failure_reason from public.payments where junior_signup_id = %L', g_m2)));
+  insert into _probe_result values ('f5_one_that_may_have_gone_is_held', 'ok:Fay/held',
+    pg_temp.as_user(TARA, 'select string_agg(child_first_name || ''/'' || state, '','') from public.admin_junior_fees_to_follow_up() where state = ''held'''));
+  insert into _probe_result values ('f6_and_nothing_is_left_to_send', '0',
+    pg_temp.q(format('select count(*) from public.payments x join public.junior_session_signups g on g.id = x.junior_signup_id where g.session_id = %L and x.kind <> ''refund'' and x.status = ''pending''', s)));
+  perform pg_temp.as_user(TARA, format('select id from public.admin_resolve_held_payment((select payment_id from public.admin_junior_fees_to_follow_up() where state = ''held''), ''succeeded'')'));
+  insert into _probe_result values ('f7_went_through_is_then_hers_to_refund', 'ok:paid_canceled',
+    pg_temp.as_user(TARA, 'select state from public.admin_junior_fees_to_follow_up() where child_first_name = ''Fay'''));
 end $$;
 
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

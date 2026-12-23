@@ -11,7 +11,8 @@
 --      0039: Tara's notes stay).
 --   l  a late request still waiting is closed; Tara can no longer place the
 --      account, by approving or by hand.
---   k  linking a walk-in drops the parent's typed name and phone.
+--   k  linking a walk-in keeps the parent's typed name and phone, the only
+--      record of them if the wrong child was picked.
 --   b  running the same cleaning over an account deleted earlier (what the
 --      migration does once) blanks it and touches nobody else.
 --   x  nobody may call the cleaning.
@@ -86,7 +87,7 @@ begin
 
   -- ------------------------------------------------------------ k
   perform pg_temp.as_user(TARA, format('select public.admin_link_walkin(%L, %L)', w_new, k_m));
-  insert into _probe_result values ('k1_linked_without_the_parents_details', 'true|[]|[]',
+  insert into _probe_result values ('k1_linking_keeps_the_parents_details', 'true|[Maria A]|[704-555-0101]',
     pg_temp.q(format('select (player_id = %L) || ''|['' || parent_name || '']|['' || parent_phone || '']'' from public.junior_walkins where id = %L', k_m, w_new)));
 
   -- ------------------------------------------------------------ x
@@ -123,7 +124,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

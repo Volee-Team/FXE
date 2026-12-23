@@ -4,14 +4,13 @@
 --
 -- forget_account_words blanks them, from a deleted_at trigger like the others.
 -- Rows stay (hard rule 4). A late-cancel note Tara or a pro wrote is hers and
--- stays (decision 0039). Linking a walk-in now drops the parent's typed name
--- and phone: the child's own account has them.
+-- stays (decision 0039).
 --
--- The deletion also closes the member's waiting late requests, and
+-- It also closes the member's waiting late requests, telling nobody, and
 -- place_player refuses a deleted account, as admin_invite_player does.
 --
--- The last statement blanks the same fields for accounts deleted before
--- today. Take the backup in this session's changelog entry first.
+-- The last statement does the same for accounts deleted before today. Take the
+-- backup in this session's changelog entry first.
 
 create function public.forget_account_words(p_account uuid)
 returns void
@@ -32,6 +31,10 @@ begin
    where p.id = l.player_id and p.account_id = p_account and l.message is not null;
   update public.court_bookings b set playing_with = null
    where b.account_id = p_account and b.playing_with is not null;
+  update public.late_requests l
+     set status = 'declined', resolved_at = now(), resolved_by = p_account
+    from public.players p
+   where p.id = l.player_id and p.account_id = p_account and l.status = 'pending';
 end;
 $$;
 
@@ -41,10 +44,6 @@ language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
   perform public.forget_account_words(new.id);
-  update public.late_requests l
-     set status = 'declined', resolved_at = now(), resolved_by = new.id
-    from public.players p
-   where p.id = l.player_id and p.account_id = new.id and l.status = 'pending';
   return null;
 end;
 $$;
@@ -52,37 +51,6 @@ create trigger accounts_deleted_forget_words
   after update of deleted_at on public.accounts
   for each row when (old.deleted_at is null and new.deleted_at is not null)
   execute function public.accounts_deleted_forget_words();
-
-create or replace function public.admin_link_walkin(p_walkin uuid, p_child uuid)
-returns uuid
-language plpgsql security definer set search_path = public, pg_temp
-as $$
-declare
-  w public.junior_walkins;
-  v_dropin uuid;
-begin
-  perform public.require_admin();
-  select * into w from public.junior_walkins where id = p_walkin for update;
-  if not found or w.removed_at is not null then
-    raise exception 'walkin_not_found' using errcode = 'P0002';
-  end if;
-  -- Linked once, never twice (spec 05): someone got there first.
-  if w.player_id is not null then
-    raise exception 'walkin_already_linked' using errcode = 'P0001';
-  end if;
-  perform 1 from public.junior_sessions j where j.id = w.session_id for share;
-  if exists (select 1 from public.junior_walkins x
-              where x.session_id = w.session_id and x.class_date = w.class_date
-                and x.player_id = p_child and x.removed_at is null) then
-    raise exception 'walkin_already_added' using errcode = 'P0001';
-  end if;
-  v_dropin := public.junior_walkin_dropin(w.session_id, w.class_date, p_child);
-  update public.junior_walkins
-     set player_id = p_child, dropin_id = v_dropin, parent_name = '', parent_phone = '', linked_by = auth.uid(), linked_at = now()
-   where id = p_walkin and player_id is null and removed_at is null;
-  return v_dropin;
-end;
-$$;
 
 create or replace function public.place_player(p_clinic uuid, p_player uuid, p_status registration_status DEFAULT 'in'::registration_status)
  RETURNS registrations
@@ -169,4 +137,5 @@ $function$;
 revoke all on function public.forget_account_words(uuid) from public, anon, authenticated;
 revoke all on function public.accounts_deleted_forget_words() from public, anon, authenticated;
 
+-- tests/sql/deletion_backfill.sh runs everything below this line.
 select public.forget_account_words(a.id) from public.accounts a where a.deleted_at is not null;

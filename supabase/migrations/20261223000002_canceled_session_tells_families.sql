@@ -75,6 +75,17 @@ begin
   update public.payments p
      set status = 'canceled', failure_reason = 'session_canceled'
    where p.status = 'pending' and p.kind <> 'refund' and p.stripe_payment_intent_id is null
+     and p.first_attempted_at is null
+     and (p.junior_signup_id in (select s.id from public.junior_session_signups s
+                                  where s.session_id = p_session and s.status = 'canceled')
+       or p.junior_dropin_id in (select d.id from public.junior_dropins d
+                                  where d.session_id = p_session and d.status = 'canceled'));
+  -- One already tried may have reached Stripe. Left pending, the next Charge
+  -- would send it again, so it is held for her to look up: Went through or
+  -- Did not go through (admin_resolve_held_payment).
+  update public.payments p
+     set status = 'processing', failure_reason = 'retry_window_passed'
+   where p.status = 'pending' and p.kind <> 'refund'
      and (p.junior_signup_id in (select s.id from public.junior_session_signups s
                                   where s.session_id = p_session and s.status = 'canceled')
        or p.junior_dropin_id in (select d.id from public.junior_dropins d
