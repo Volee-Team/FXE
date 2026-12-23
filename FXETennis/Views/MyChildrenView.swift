@@ -102,7 +102,7 @@ final class JuniorsModel {
                 sessionsError[child] = nil
                 return
             }
-            sessionsError[child] = failure.line ?? JuniorCopy.loadFailedLine
+            sessionsError[child] = failure.line ?? JuniorCopy.programsLoadFailedLine
         }
     }
 }
@@ -198,6 +198,9 @@ struct MyChildrenView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
         .refreshable { await model.load() }
+        // Tara's answer (an approval, a drop-in) shows without a pull.
+        .reloadOnForeground { await model.load() }
+        .onChange(of: NotificationRouter.shared.reloads) { Task { await model.load() } }
         .sheet(isPresented: $adding, onDismiss: { Task { await model.load() } }) {
             ChildFormView(child: nil)
         }
@@ -237,9 +240,10 @@ extension MyChildrenView {
 /// "Ava, Red Dot" over "Mondays at 4:00 PM", and You're In! or the drop-in's chip.
 private struct BookingRow: View {
     let booking: JuniorBooking
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .center, spacing: Brand.Spacing.sm) {
+        typeSize.rowOrStack(spacing: Brand.Spacing.sm) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(JuniorSessionWords.bookingTitle(booking))
                     .brandFont(.bodyEmphasis)

@@ -703,6 +703,7 @@ Who is it for?
 Write a message first.
 Write it the way you'd say it
 Yes, cancel
+Yes, cancel my spot
 Yes, leave the waitlist
 You can add up to 10 children.
 You can still ask Tara to fit you in.

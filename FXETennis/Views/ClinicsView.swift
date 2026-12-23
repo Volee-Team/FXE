@@ -252,6 +252,16 @@ struct CenteredScroll<Content: View>: View {
     }
 }
 
+extension DynamicTypeSize {
+    /// Side by side, or one under the other at the accessibility text sizes,
+    /// where a chip or a second button leaves the first a sliver.
+    func rowOrStack<Content: View>(spacing: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+        let layout = isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+                                         : AnyLayout(HStackLayout(alignment: .center, spacing: spacing))
+        return layout { content() }
+    }
+}
+
 /// "Try again" under a screen's failed load.
 struct TryAgainButton: View {
     let id: String

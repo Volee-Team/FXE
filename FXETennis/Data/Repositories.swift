@@ -206,8 +206,8 @@ enum RegistrationRepository {
             .execute()
     }
 
-    /// `note` is the player's own concise message, required by the server
-    /// inside the cutoff (decision 0010); nil otherwise.
+    /// `note` is the player's own message with a late cancel, optional
+    /// (decision 0013); nil otherwise.
     static func cancelRegistration(registrationId: UUID, note: String? = nil) async throws {
         try await supabase
             .rpc("cancel_registration", params: CancelParams(p_registration: registrationId, p_note: note))
@@ -223,8 +223,8 @@ enum RegistrationRepository {
         return value
     }
 
-    /// Hours before a clinic after which a cancellation needs a note.
-    /// `app_settings.cancel_cutoff_hours`, 4 by Tara's word.
+    /// Hours before a clinic after which a cancellation costs the full fee.
+    /// `app_settings.cancel_cutoff_hours`, 3 by Tara's word (decision 0013).
     static func cancelCutoffHours() async throws -> Int {
         let value: Int = try await supabase.rpc("cancel_cutoff_hours").execute().value
         return value

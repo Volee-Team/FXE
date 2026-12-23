@@ -49,15 +49,6 @@ enum CardPolicy: Equatable, Sendable {
     static let juniorsLine = "Your card will be charged on the first day of your scheduled clinic(s) you have registered for"
 
     var line: String { self == .juniors ? Self.juniorsLine : Self.clinicsLine }
-
-    /// Which sentence the card step shows after a juniors refusal sends the
-    /// parent there.
-    static func forJuniorRefusal(_ reopens: JuniorSessionPlan.Reopen) -> CardPolicy? {
-        switch reopens {
-        case .card, .cardDeclined: return .juniors
-        case .waiver: return nil
-        }
-    }
 }
 
 enum PaymentsRepository {

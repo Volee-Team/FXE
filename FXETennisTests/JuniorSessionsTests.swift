@@ -458,12 +458,20 @@ final class JuniorSessionsTests: XCTestCase {
         XCTAssertNil(JuniorSessionPlan.outcome(for: CancellationError()).notice)
     }
 
+    /// The card redraws at the opening and at each class's start, 4:00 PM
+    /// New York (21:00 UTC in January).
+    func testTheCardRedrawsAtTheOpeningAndEachClass() throws {
+        let s = try session(sessionJSON(classDates: ["2027-01-11", "2027-03-08"]))
+        let iso = ISO8601DateFormatter()
+        let opens = iso.date(from: "2026-12-15T13:00:00Z")!, first = iso.date(from: "2027-01-11T21:00:00Z")!
+        let moments = JuniorSessionPlan.moments(s, after: iso.date(from: "2026-12-01T00:00:00Z")!)
+        XCTAssertEqual(Array(moments.prefix(2)), [opens, first])
+        XCTAssertEqual(JuniorSessionPlan.moments(s, after: iso.date(from: "2027-06-01T00:00:00Z")!), [])
+    }
+
     // MARK: - the card step's sentence (Tara, 2026-12-02)
 
-    func testTheCardStepFromAJuniorRefusalReadsTarasJuniorsSentence() {
-        XCTAssertEqual(CardPolicy.forJuniorRefusal(.card), .juniors)
-        XCTAssertEqual(CardPolicy.forJuniorRefusal(.cardDeclined), .juniors)
-        XCTAssertNil(CardPolicy.forJuniorRefusal(.waiver), "the waiver is not the card step")
+    func testTheJuniorsSentenceIsTaras() {
         XCTAssertEqual(CardPolicy.juniors.line,
                        "Your card will be charged on the first day of your scheduled clinic(s) you have registered for")
     }

@@ -19,21 +19,22 @@ struct NotificationPermissionView: View {
 
     var body: some View {
         VStack(spacing: Brand.Spacing.lg) {
-            Spacer(minLength: 0)
-            Image(systemName: "bell.badge")
-                .font(.system(size: 44))
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Brand.accent, Brand.navy)
-            Text("Clinic updates come through the app. Keep notifications on so you don't miss them.")
-                .brandFont(.body)
-                .foregroundStyle(Brand.textPrimary)
-                .multilineTextAlignment(.center)
-                // Its full height always: on an iPhone SE at the medium
-                // detent the spacers squeezed it to one line ending "...."
-                // (seen on iOS 18.6, 2026-10-01).
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Brand.Spacing.pageMargin)
-            Spacer(minLength: 0)
+            // Scrolls, with Continue outside it: Continue is the only way
+            // out, so it must be on screen at any text size.
+            CenteredScroll {
+                VStack(spacing: Brand.Spacing.lg) {
+                    Image(systemName: "bell.badge")
+                        .font(.system(size: 44))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(Brand.accent, Brand.navy)
+                    Text("Clinic updates come through the app. Keep notifications on so you don't miss them.")
+                        .brandFont(.body)
+                        .foregroundStyle(Brand.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Brand.Spacing.pageMargin)
+                }
+            }
 
             Button {
                 Task { await registrar.requestPermission(); dismiss() }

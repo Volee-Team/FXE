@@ -109,10 +109,10 @@ enum JuniorClinicPlan {
         return nil
     }
 
-    /// Inside the cutoff the full fee applies (decision 0013), and the
-    /// parent is told before the cancel, as on an adult clinic.
-    static func isLateCancel(_ c: JuniorClinic, cutoffHours: Int, now: Date) -> Bool {
-        c.startsAt.timeIntervalSince(now) < Double(cutoffHours) * 3600
+    /// When the card changes on its own: the opening, the close, the start.
+    static func moments(_ c: JuniorClinic, after now: Date = .now) -> [Date] {
+        guard !c.isCanceled else { return [] }
+        return [c.opensAt, c.closesAt, c.startsAt].compactMap { $0 }.filter { $0 > now }.sorted()
     }
 
     /// A juniors refusal in the juniors words (waiver, card, approval, ages);
@@ -151,6 +151,4 @@ enum JuniorClinicWords {
         let length = c.durationMinutes.map { "\($0) min" } ?? "Clinic"
         return "\(length), \(cents.centsAsPrice)"
     }
-
-    static let lateCancelLine = "This cancellation is within 3 hours of clinic and the full clinic fee will apply."
 }
