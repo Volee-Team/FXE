@@ -262,11 +262,37 @@ final class AdminModelTests: XCTestCase {
         await wait("the roster is drawn") { model.loaded }
         XCTAssertEqual(model.youreIn.count, 1)
         XCTAssertTrue(model.feesDue.isEmpty)
-        XCTAssertFalse(model.countsKnown)
+        await wait("the guests are counted") { model.countsKnown }
+        XCTAssertEqual(model.taken, 2)
+        XCTAssertTrue(model.feesDue.isEmpty)
         await gate.open()
         await load.value
         XCTAssertEqual(model.feesDue.count, 1)
+    }
+
+    /// 1 player and 1 guest in a clinic of 2. Until the guests are here it
+    /// looks like 1 of 2, and Move In would not ask.
+    func testTheCountWaitsForTheGuests() async {
+        let gate = Gate(), c = clinic(capacity: 2)
+        var reads = pageReads(Switch(), c, roster: [entry(c.id)])
+        let guest = ClinicGuest(id: UUID(), clinicId: c.id, firstName: "Gia", lastName: "X", courtNumber: nil)
+        reads.guests = { _ in await gate.pass(); return [guest] }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        let load = Task { await model.load() }
+        await wait("the roster is drawn") { model.loaded }
+        XCTAssertFalse(model.countsKnown)
+        await gate.open()
+        await load.value
         XCTAssertTrue(model.countsKnown)
+        XCTAssertTrue(model.isFull)
+    }
+
+    /// The cancel may have gone through: the page is read again.
+    func testALostCancelReadsThePageAgain() async {
+        let c = clinic()
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), clinic(c.id, status: "canceled"), roster: []))
+        _ = await model.cancelClinic { throw URLError(.timedOut) }
+        await wait("read again") { model.clinic.isCanceled }
     }
 
     /// Ken was charged on the laptop. The new roster is here and the new fees

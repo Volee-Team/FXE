@@ -74,7 +74,9 @@ final class OverlappingLoadsTests: XCTestCase {
         XCTAssertEqual(model.clinics.map(\.name), ["new"])
     }
 
-    /// The other way round: the newer load failed, the older one did not.
+    /// The other way round: the newer load failed, the older one did not. Its
+    /// list is better than none, but it may be from before a sign-up, so the
+    /// line stays until a load that started later answers.
     func testAnOlderAnswerStillCountsWhenTheNewerLoadFailed() async {
         let waits = FirstWaits()
         let old = clinic("old")
@@ -83,8 +85,51 @@ final class OverlappingLoadsTests: XCTestCase {
             return [old]
         }, registrations: { [] }, beyond: { [] }))
         await overlap(waits) { await model.load() }
-        XCTAssertNil(model.loadError)
+        XCTAssertNotNil(model.loadError)
         XCTAssertEqual(model.clinics.map(\.name), ["old"])
+        await model.load()
+        XCTAssertNil(model.loadError)
+    }
+
+    func testAChildsPageKeepsTheLineWhenAnOlderAnswerLands() async {
+        let family = FirstWaits(), page = FirstWaits(), sam = UUID()
+        var reads = juniors()
+        reads.children = { if await family.turn() == 2 { throw URLError(.timedOut) } else { return [] } }
+        reads.sessions = { _ in if await page.turn() == 2 { throw URLError(.timedOut) } else { return [] } }
+        let model = JuniorsModel(reads: reads)
+        await overlap(family) { await model.load() }
+        await overlap(page) { await model.loadSessions(for: sam) }
+        XCTAssertNotNil(model.loadError)
+        XCTAssertNotNil(model.sessionsError[sam])
+        XCTAssertNotNil(model.sessions[sam])
+        await model.load()
+        await model.loadSessions(for: sam)
+        XCTAssertNil(model.loadError)
+        XCTAssertNil(model.sessionsError[sam])
+    }
+
+    /// Ann's answer lands after she signed out and Ben signed in: it is not
+    /// kept for him, nor for her.
+    func testAListAskedForByOnePersonIsNotKeptForAnother() async {
+        let waits = FirstWaits()
+        let ann = UUID(), ben = UUID()
+        let hers = clinic("hers")
+        var signedIn = ann
+        let store = SnapshotStore(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent("overlap-\(UUID().uuidString)"))
+        defer { store.removeAll() }
+        let model = ClinicsViewModel(reads: .init(clinics: { _ = await waits.turn(); return [hers] },
+                                                  registrations: { [] }, beyond: { [] },
+                                                  user: { signedIn }, store: store))
+        let load = Task { await model.load() }
+        while !waits.started { await Task.yield() }
+        signedIn = ben
+        waits.release()
+        await load.value
+        XCTAssertNil(store.load(for: ben))
+        XCTAssertNil(store.load(for: ann))
+        await model.load()
+        XCTAssertEqual(store.load(for: ben)?.clinics.map(\.name), ["hers"])
     }
 
     private func juniors() -> JuniorsModel.Reads {

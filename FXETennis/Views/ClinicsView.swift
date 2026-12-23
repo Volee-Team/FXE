@@ -29,6 +29,8 @@ final class ClinicsViewModel {
         var clinics: @MainActor () async throws -> [ClinicPublic] = { try await ClinicRepository.upcoming() }
         var registrations: @MainActor () async throws -> [MyRegistration] = { try await RegistrationRepository.mine() }
         var beyond: @MainActor () async throws -> [ClinicPublic] = { try await ClinicRepository.beyondHorizon() }
+        var user: @MainActor () -> UUID? = { SnapshotStore.currentUserId }
+        var store = SnapshotStore.shared
     }
 
     init(reads: Reads = Reads()) { self.reads = reads }
@@ -49,6 +51,7 @@ final class ClinicsViewModel {
         loading = true; loadError = nil
         let mine = loads.start()
         let reads = reads
+        let asker = reads.user()
         do {
             async let clinics = reads.clinics()
             async let regs = reads.registrations()
@@ -69,17 +72,16 @@ final class ClinicsViewModel {
                 live.map { ($0.clinicId, $0) }, uniquingKeysWith: { a, _ in a }
             )
             hasLoaded = true
-            loadError = nil
-            if let userId = SnapshotStore.currentUserId {
+            if !loads.isBehind(.list) { loadError = nil }
+            // Kept for whoever asked: by now someone else may be signed in.
+            if let asker, asker == reads.user() {
                 let (shown, held) = (self.clinics, live)
-                SnapshotStore.shared.update(for: userId) { $0.clinics = shown; $0.registrations = held }
+                reads.store.update(for: asker) { $0.clinics = shown; $0.registrations = held }
             }
         } catch {
-            // A failed load speaks only over older ones, and an older answer
-            // still to come may replace what it says.
-            guard mine > loads.shownLoad(.list) else { return }
             let failure = RequestFailure(error)
             if failure != .cancelled {
+                guard loads.fail(mine, .list) else { return }
                 loadError = failure.line ?? "Couldn't load clinics."
                 hasLoaded = true
             }

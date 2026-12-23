@@ -136,8 +136,9 @@ struct ProWalkInSheet: View {
                 try await ProRepository.addWalkin(session: juniorClass.sessionId, classDate: juniorClass.classDate,
                                                   child: child, first: first, last: last,
                                                   parent: parent, phone: phone, note: child == nil ? note : "")
-                await onAdded()
+                // Closed first: she must not wait here for the page to reload.
                 dismiss()
+                await onAdded()
             } catch {
                 self.error = ProJuniors.walkinLine(for: error)
             }

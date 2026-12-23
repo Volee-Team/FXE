@@ -164,7 +164,8 @@ final class AdminClinicModel {
         let needsRounds = is105
         async let rosterRead = try? reads.roster(id)
         async let clinicRead = try? reads.clinic(id)
-        async let guestsRead = try? reads.guests(id)
+        // On its own: Move In asks "your clinic is full" from this count.
+        async let guestsDone: Void = readGuests(mine)
         async let roundsRead = needsRounds ? try? reads.rounds(id) : []
         async let asksRead = try? reads.lateRequests(id)
         async let feesRead = try? reads.feesDue(id)
@@ -194,14 +195,14 @@ final class AdminClinicModel {
         async let historyRead = waiting.isEmpty ? [] : try? reads.history(waiting)
         async let askersRead = askers.isEmpty ? [] : try? reads.players(askers)
         let (newHistory, newAskers) = await (historyRead, askersRead)
-        let (newClinic, newGuests, newRounds, newFees) = await (clinicRead, guestsRead, roundsRead, feesRead)
+        let (newClinic, newRounds, newFees) = await (clinicRead, roundsRead, feesRead)
+        await guestsDone
         let (newZelle, newCutoff) = await (zelleRead, cutoffRead)
 
         guard loads.isLive(mine) else { return }
         defer { loadCount &+= 1 }
 
         // A read that failed keeps what was on screen, and is said (loadLine).
-        if let rows = loads.take(mine, .guests, newGuests) { guests = rows }
         // Fees older than the roster on screen could name someone charged
         // between the two.
         if mine >= loads.shownLoad(.roster) {
@@ -230,6 +231,11 @@ final class AdminClinicModel {
             if newZelle != nil && newCutoff != nil { settingsRead = true }
         }
         _ = loads.take(mine, .settings, settingsRead ? true : nil)
+    }
+
+    private func readGuests(_ load: Int) async {
+        let answer = try? await reads.guests(clinic.id)
+        if let rows = loads.take(load, .guests, answer) { guests = rows }
     }
 
     /// Runs one action on one row, then reads it all again: the server
@@ -279,7 +285,11 @@ final class AdminClinicModel {
         defer { busy.remove(clinic.id) }
         do { try await work() } catch {
             if ServerRefusal.code(error) != "already_canceled" {
-                if ServerRefusal.mayHaveLanded(error) { didChange(clinic.id) }
+                if ServerRefusal.mayHaveLanded(error) {
+                    didChange(clinic.id)
+                    // Not waited for: she reads what went wrong meanwhile.
+                    Task { await load() }
+                }
                 return ServerRefusal.line(for: error, ["message_too_long": "Keep the message under 500 characters."])
             }
         }
@@ -495,9 +505,11 @@ struct AdminClinicDetailView: View {
                         // can see it and it has not ended.
                         if clinic.status == "published" && !model.isOver() {
                             Button("Invite a player") { invitingAnyone = true }
+                                .disabled(!model.countsKnown)
                         }
                         // Someone who isn't in the app (decision 0052).
                         Button("Add guest") { guestFirst = ""; guestLast = ""; addingGuest = true }
+                            .disabled(!model.countsKnown)
                         // Her rate, any time, and the rain half (decision
                         // 0053): the laptop's two buttons.
                         Button("Change price") {
@@ -1224,7 +1236,7 @@ struct AdminClinicDetailView: View {
                 .background(Capsule().fill(Brand.navy))
         }
         .buttonStyle(.plain)
-        .disabled(model.busy.contains(entry.id))
+        .disabled(!model.countsKnown || model.busy.contains(entry.id))
         .accessibilityIdentifier("admin.invite")
         .accessibilityLabel(movesIn ? "Move \(entry.displayName) in" : "Invite \(entry.displayName)")
     }

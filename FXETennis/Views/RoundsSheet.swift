@@ -274,8 +274,8 @@ struct RoundsSheet: View {
                         }
                     }
                 }
-                await onSaved()
                 dismiss()
+                await onSaved()
             } catch {
                 // Reload first: load() clears the error line when the rounds
                 // read back, which used to wipe this one straight away.

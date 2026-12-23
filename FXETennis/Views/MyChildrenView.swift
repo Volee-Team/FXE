@@ -82,14 +82,12 @@ final class JuniorsModel {
             programs = p
             approvals = a
             bookings = loads.take(mine, .bookings, b) ?? bookings
-            loadError = nil
+            if !loads.isBehind(.family) { loadError = nil }
             loaded = true
         } catch {
-            // A failed load speaks only over older ones, and an older answer
-            // still to come may replace what it says.
-            guard mine > loads.shownLoad(.family) else { return }
             let failure = RequestFailure(error)
             if failure == .cancelled { return }
+            guard loads.fail(mine, .family) else { return }
             loadError = failure.line ?? JuniorCopy.loadFailedLine
         }
     }
@@ -121,17 +119,18 @@ final class JuniorsModel {
             childPrograms[child] = fits ?? childPrograms[child] ?? programs
             sessions[child] = rows
             bookings = loads.take(mine, .bookings, books) ?? bookings
-            sessionsError[child] = nil
+            if !loads.isBehind(.child(child)) { sessionsError[child] = nil }
         } catch {
-            guard mine > loads.shownLoad(.child(child)) else { return }
             let failure = RequestFailure(error)
             if failure == .cancelled { return }
             if failure == .other, String(describing: error).contains("not_your_child") {
+                guard loads.take(mine, .child(child), ()) != nil else { return }
                 sessions[child] = []
                 clinics[child] = []
                 sessionsError[child] = nil
                 return
             }
+            guard loads.fail(mine, .child(child)) else { return }
             sessionsError[child] = failure.line ?? JuniorCopy.programsLoadFailedLine
         }
     }
