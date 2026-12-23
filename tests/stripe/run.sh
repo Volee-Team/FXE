@@ -340,13 +340,52 @@ OBJ="{\"id\":\"pi_other_$RANDOM\",\"object\":\"payment_intent\",\"status\":\"suc
 check "an event for our row that records nothing answers 500" "500" "$(webhookcode "$(event payment_intent.succeeded "$OBJ")")"
 OBJ="{\"id\":\"pi_foreign_$RANDOM\",\"object\":\"payment_intent\",\"status\":\"succeeded\",\"metadata\":{}}"
 check "a PaymentIntent this app did not make is still answered 200" "200" "$(webhookcode "$(event payment_intent.succeeded "$OBJ")")"
-# Money taken is final: a "failed" for a fee already recorded as succeeded is
-# answered 200 (nothing to retry) and changes nothing.
-OBJ="{\"id\":\"$PI_W1\",\"object\":\"payment_intent\",\"status\":\"requires_payment_method\",\"last_payment_error\":{\"type\":\"card_error\",\"code\":\"card_declined\",\"message\":\"Your card was declined.\"},\"metadata\":{\"fxe_payment_id\":\"$PAY_W1\"}}"
-check "a failure delivered after the success is answered 200" "200" "$(webhookcode "$(event payment_intent.payment_failed "$OBJ")")"
-check "and the fee stays succeeded, the card not declined" "succeeded NULL NULL" "$(sql "select status||' '||coalesce(failure_code,'NULL') from public.payments where id='$PAY_W1'") $(declined "$DANA")"
-# Dana takes clinic 3 again further down; this spot has done its job.
+# A held charge Tara marked "Went through" that Stripe never took. The row has
+# no PaymentIntent id, so the event finds it by metadata, and the function asks
+# Stripe, where the mock always says the try failed. The fee is failed and the
+# Paid mark comes off. (Stripe saying "succeeded", and the late failure then
+# changing nothing, is in functions.test.ts: the mock never says it.)
 sql "update public.registrations set status='canceled' where id='$REG_W1'" >/dev/null
+REG_H=$(reg "$CLINIC3" "$DANA_P" 1800 true 60)
+PAY_H=$(sql "with i as (insert into public.payments (registration_id, account_id, kind, amount_cents, status, failure_reason) values ('$REG_H','$DANA','clinic_fee',1800,'processing','retry_window_passed') returning id) select id from i")
+rpc admin_resolve_held_payment "$TARA_JWT" "{\"p_payment\":\"$PAY_H\",\"p_outcome\":\"succeeded\"}" >/dev/null
+hand() { sql "select p.status||' '||coalesce(p.failure_code,'NULL')||' '||coalesce(p.stripe_payment_intent_id,'NULL')||' '||r.paid from public.payments p join public.registrations r on r.id=p.registration_id where p.id='$PAY_H'"; }
+check "Went through marks the fee and the registration paid, with no PaymentIntent" "succeeded NULL NULL true" "$(hand)"
+PI_H="pi_hand_$RANDOM$RANDOM"
+OBJ="{\"id\":\"$PI_H\",\"object\":\"payment_intent\",\"status\":\"requires_payment_method\",\"last_payment_error\":{\"type\":\"card_error\",\"code\":\"card_declined\",\"message\":\"Your card was declined.\"},\"metadata\":{\"fxe_payment_id\":\"$PAY_H\"}}"
+check "a failure Stripe stands by is recorded over it" "200" "$(webhookcode "$(event payment_intent.payment_failed "$OBJ")")"
+check "the fee is failed and Paid comes off" "failed card_declined $PI_H false" "$(hand)"
+check "the same event twice is answered 200 and changes nothing" "200 failed card_declined $PI_H false" "$(webhookcode "$(event payment_intent.payment_failed "$OBJ")") $(hand)"
+sql "delete from public.payments where id='$PAY_H'; delete from public.registrations where id='$REG_H'" >/dev/null
+
+# ---- 8c. Refund, new price, new charge, and then the refund fails (the money
+#          came back to the club). The first fee stands again, the new one,
+#          not yet sent, is canceled, and the refund's old success delivered
+#          once more must not undo any of it: that would free the slot for a
+#          second charge (20260927100001, 20261223000001).
+card "$PRIYA" cus_harness_priya
+REG_E=$(reg "$CLINIC3" "$PRIYA_P" 2300 false 60)
+FEE_E="{\"p_registration\":\"$REG_E\",\"p_kind\":\"clinic_fee\"}"
+PAY_E1=$(rpc admin_charge_registration "$TARA_JWT" "$FEE_E" | field "['id']")
+fn stripe-charge "$TARA_JWT" '{}' >/dev/null
+PI_E=$(sql "select stripe_payment_intent_id from public.payments where id='$PAY_E1'")
+webhook "$(event payment_intent.succeeded "{\"id\":\"$PI_E\",\"object\":\"payment_intent\",\"status\":\"succeeded\",\"metadata\":{\"fxe_payment_id\":\"$PAY_E1\"}}")" >/dev/null
+REF_E=$(rpc admin_refund_payment "$TARA_JWT" "{\"p_payment\":\"$PAY_E1\"}" | field "['id']")
+fn stripe-charge "$TARA_JWT" '{}' >/dev/null
+RE_E=$(sql "select stripe_refund_id from public.payments where id='$REF_E'")
+sent() { echo "{\"id\":\"$RE_E\",\"object\":\"refund\",\"status\":\"$1\",\"amount\":2300,\"currency\":\"usd\",\"payment_intent\":\"$PI_E\",\"metadata\":{\"fxe_payment_id\":\"$REF_E\"}}"; }
+webhook "$(event refund.updated "$(sent succeeded)")" >/dev/null
+rpc admin_set_registration_price "$TARA_JWT" "{\"p_registration\":\"$REG_E\",\"p_cents\":1500}" >/dev/null
+PAY_E2=$(rpc admin_charge_registration "$TARA_JWT" "$FEE_E" | field "['id']")
+books() { sql "select string_agg(status||' '||amount_cents||' '||coalesce(failure_reason,'-')||' '||case when replaced_at is null then 'stands' else 'replaced' end, ', ' order by case id when '$PAY_E1' then 1 when '$REF_E' then 2 else 3 end) from public.payments where registration_id='$REG_E'"; }
+check "refunded, repriced and charged again" "succeeded 2300 - replaced, succeeded 2300 - stands, pending 1500 - stands" "$(books)"
+webhook "$(event refund.failed "$(sent failed)")" >/dev/null
+UNDONE="succeeded 2300 - stands, failed 2300 failed stands, canceled 1500 refund_failed stands"
+check "the refund fails: the first fee stands, the unsent new one is canceled" "$UNDONE" "$(books)"
+check "the refund's old success delivered again is answered 200" "200" "$(webhookcode "$(event refund.updated "$(sent succeeded)")")"
+check "and changes nothing" "$UNDONE" "$(books)"
+check "so there is no second charge" "already_charged" "$(rpc admin_charge_registration "$TARA_JWT" "$FEE_E" | field "['message']")"
+sql "delete from public.payments where registration_id='$REG_E' and kind='refund'; delete from public.payments where registration_id='$REG_E'; delete from public.registrations where id='$REG_E'" >/dev/null
 
 # ---- 9. A call that died between the claim and storing the id left its row
 #         in processing with no id. Inside Stripe's 24-hour idempotency window

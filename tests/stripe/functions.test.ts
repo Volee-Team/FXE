@@ -107,6 +107,30 @@ Deno.test({ name: "a fee whose webhook never came is asked about, once it is ten
   eq(b.calls.filter((c) => c.startsWith("POST")), []);
 } });
 
+const unheard = (n: number, minutes: number) => fee(n, { status: "processing", stripe_payment_intent_id: `pi_${n}`, updated_at: ago(minutes) });
+Deno.test({ name: "a canceled PaymentIntent took nothing: its fee fails, and is not a declined card", ...quiet, fn: async () => {
+  reset([unheard(1, 20)]);
+  b.outside = () => reply({ id: "pi_1", status: "canceled", livemode: true });
+  await tap();
+  eq([row(1).status, row(1).failure_reason, row(1).failure_code], ["failed", "canceled", null]);
+} });
+
+Deno.test({ name: "one odd answer skips that fee; three, or no connection, end the asking", ...quiet, fn: async () => {
+  const asked = () => new Set(b.calls.filter((c) => c.startsWith("GET /v1/payment_intents/"))).size;
+  const odd = () => reply({ error: { type: "invalid_request_error", message: "odd" } }, 400);
+  const five = () => reset([1, 2, 3, 4, 5].map((n) => unheard(n, 60 - n)));
+  five();
+  b.outside = (_req, url) => url.pathname.endsWith("pi_1") ? odd() : reply({ id: url.pathname.split("/").pop(), status: "succeeded", livemode: true });
+  await tap();
+  eq([1, 2, 3, 4, 5].map((n) => row(n).status), ["processing", "succeeded", "succeeded", "succeeded", "succeeded"]);
+  five(); b.outside = odd;
+  await tap();
+  eq(asked(), 3, "odd answers");
+  five(); b.outside = () => { throw new TypeError("no connection"); };
+  await tap();
+  eq(asked(), 1, "no connection");
+} });
+
 Deno.test({ name: "more than 25 pending rows are all sent in one call, each once", ...quiet, fn: async () => {
   reset(Array.from({ length: 60 }, (_, i) => fee(i + 1))); stripe("succeeded");
   const out = await tap();
@@ -173,10 +197,58 @@ Deno.test({ name: "an older card save arriving late, or the same one twice, touc
 const intent = (more: Any = {}) => ({ id: "pi_9", object: "payment_intent", status: "succeeded", metadata: { fxe_payment_id: uuid(9) }, ...more });
 const declined = intent({ status: "requires_payment_method", last_payment_error: { type: "card_error", code: "card_declined", message: "Your card was declined." } });
 
-Deno.test({ name: "a late failed never overwrites a succeeded, and is answered 200", ...quiet, fn: async () => {
-  reset([fee(9, { status: "succeeded", stripe_payment_intent_id: "pi_9" })]);
-  eq(await deliver("payment_intent.payment_failed", declined), 200);
-  eq([row(9).status, row(9).failure_code ?? null, b.writes.length], ["succeeded", null, 0]);
+// What Stripe says pi_9 is when it is asked.
+const stripeSays = (status: string) => { b.outside = () => reply({ ...declined, status }); };
+
+Deno.test({ name: "a late failed never overwrites money Stripe took, and is answered 200", ...quiet, fn: async () => {
+  // With its id stored, and marked by hand with none: Stripe took both.
+  for (const pi of ["pi_9", null]) {
+    reset([fee(9, { status: "succeeded", stripe_payment_intent_id: pi })]); stripeSays("succeeded");
+    eq(await deliver("payment_intent.payment_failed", declined), 200);
+    eq([row(9).status, row(9).failure_code ?? null, b.writes.length], ["succeeded", null, 0]);
+    eq(b.calls, ["GET /v1/payment_intents/pi_9"]);
+  }
+} });
+
+// A held fee Tara marked "Went through": succeeded, and no PaymentIntent id.
+const wentThrough = (more: Any = {}) => {
+  reset([fee(9, { status: "succeeded", stripe_payment_intent_id: null, livemode: null, failure_reason: "retry_window_passed", ...more })]);
+  b.db.registrations = [{ id: "reg9", paid: true }, { id: "reg8", paid: true }];
+  b.db.junior_session_signups = [{ id: "sign9", paid_at: at(T) }];
+  b.db.junior_dropins = [{ id: "drop9", paid_at: at(T) }];
+};
+const marks = () => [b.db.registrations[0].paid, b.db.registrations[1].paid, b.db.junior_session_signups[0].paid_at, b.db.junior_dropins[0].paid_at];
+
+Deno.test({ name: "a fee marked Went through that Stripe never took is failed, and its Paid mark comes off", ...quiet, fn: async () => {
+  for (const status of ["requires_payment_method", "canceled"]) {
+    wentThrough(); stripeSays(status);
+    eq(await deliver("payment_intent.payment_failed", declined), 200);
+    eq([row(9).status, row(9).failure_code, row(9).stripe_payment_intent_id], ["failed", "card_declined", "pi_9"]);
+    eq(marks(), [false, true, at(T), at(T)]);
+    // The mark first: cut off in between, the event comes again and finds the row.
+    eq(b.writes.map((w) => w.table), ["registrations", "payments"]);
+    // Again: the same row, still one.
+    eq(await deliver("payment_intent.payment_failed", declined), 200);
+    eq([row(9).status, b.db.payments.length], ["failed", 1]);
+  }
+  for (const [more, want] of [
+    [{ kind: "session_fee", registration_id: null, junior_signup_id: "sign9" }, [true, true, null, at(T)]],
+    [{ kind: "dropin_fee", registration_id: null, junior_dropin_id: "drop9" }, [true, true, at(T), null]],
+    [{ kind: "late_cancel" }, [true, true, at(T), at(T)]],
+    [{ livemode: false }, [true, true, at(T), at(T)]],
+  ] as [Any, Any][]) {
+    wentThrough(more); stripeSays("requires_payment_method");
+    await deliver("payment_intent.payment_failed", declined);
+    eq([row(9).status, marks()], ["failed", want]);
+  }
+} });
+
+Deno.test({ name: "no clear answer from Stripe: 500, and a fee that reads paid is left alone", ...quiet, fn: async () => {
+  wentThrough(); b.outside = () => reply({ error: { type: "api_error", message: "down" } }, 500);
+  eq(await deliver("payment_intent.payment_failed", declined), 500);
+  stripeSays("processing");
+  eq(await deliver("payment_intent.payment_failed", declined), 500);
+  eq([row(9).status, b.writes.length], ["succeeded", 0]);
 } });
 
 Deno.test({ name: "failed still lands on a fee in flight, and a success after it still wins", ...quiet, fn: async () => {
@@ -191,9 +263,37 @@ Deno.test({ name: "failed still lands on a fee in flight, and a success after it
 
 const refund = (id: string, amount: number) => ({ id, object: "refund", status: "succeeded", amount, payment_intent: "pi_9", metadata: {} });
 const refundRow = (id: string) => b.db.payments.find((p) => p.stripe_refund_id === id) as Any;
+const refundIsNow = (status: string) => { b.outside = (_req, url) => reply({ id: url.pathname.split("/").pop(), object: "refund", status }); };
+
+Deno.test({ name: "a refund that failed stays failed when its old success is delivered again", ...quiet, fn: async () => {
+  const good = { ...refund("re_9", 1800), metadata: { fxe_payment_id: uuid(8) } };
+  const bad = { ...good, status: "failed", failure_reason: "expired_or_canceled_card" };
+  reset([fee(9, { status: "succeeded", stripe_payment_intent_id: "pi_9" }), fee(8, { kind: "refund", status: "processing", refunds_payment_id: uuid(9) })]);
+  refundIsNow("failed");
+  eq(await deliver("refund.updated", good), 200);
+  eq(row(8).status, "succeeded");
+  eq(await deliver("refund.failed", bad), 200);
+  eq([row(8).status, row(8).failure_reason], ["failed", "expired_or_canceled_card"]);
+  eq(await deliver("refund.updated", good), 200);
+  eq(await deliver("refund.updated", { ...good, metadata: {} }), 200);
+  eq([row(8).status, statuses(uuid(8)), b.db.payments.length], ["failed", ["succeeded", "failed"], 2]);
+} });
+
+Deno.test({ name: "a refund row our side gave up on still takes Stripe's success", ...quiet, fn: async () => {
+  reset([fee(8, { kind: "refund", status: "failed", stripe_refund_id: null })]);
+  eq(await deliver("refund.updated", { ...refund("re_9", 1800), metadata: { fxe_payment_id: uuid(8) } }), 200);
+  eq([row(8).status, row(8).stripe_refund_id], ["succeeded", "re_9"]);
+} });
+
+Deno.test({ name: "a dashboard refund whose failure came first is never recorded as money sent back", ...quiet, fn: async () => {
+  reset([fee(9, { status: "succeeded", stripe_payment_intent_id: "pi_9" })]); refundIsNow("failed");
+  eq(await deliver("refund.failed", { ...refund("re_9", 1800), status: "failed" }), 200);
+  eq(await deliver("refund.updated", refund("re_9", 1800)), 200);
+  eq(b.db.payments.length, 1);
+} });
 
 Deno.test({ name: "the partial refund that finishes the fee goes through processing, so Paid is cleared", ...quiet, fn: async () => {
-  reset([fee(9, { status: "succeeded", stripe_payment_intent_id: "pi_9" })]);
+  reset([fee(9, { status: "succeeded", stripe_payment_intent_id: "pi_9" })]); refundIsNow("succeeded");
   await deliver("refund.updated", refund("re_1", 1000));
   eq(statuses(refundRow("re_1").id), ["succeeded"], "a part leaves Paid alone");
   await deliver("refund.updated", refund("re_2", 800));
@@ -205,7 +305,7 @@ Deno.test({ name: "the partial refund that finishes the fee goes through process
 } });
 
 Deno.test({ name: "two parts that leave something of the fee clear nothing", ...quiet, fn: async () => {
-  reset([fee(9, { status: "succeeded", stripe_payment_intent_id: "pi_9" })]);
+  reset([fee(9, { status: "succeeded", stripe_payment_intent_id: "pi_9" })]); refundIsNow("succeeded");
   await deliver("refund.updated", refund("re_1", 1000));
   await deliver("refund.updated", refund("re_2", 799));
   eq(statuses(refundRow("re_2").id), ["succeeded"]);

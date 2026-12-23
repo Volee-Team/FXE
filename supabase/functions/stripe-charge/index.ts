@@ -240,15 +240,17 @@ async function sweepUnheard() {
     .lt("updated_at", new Date(Date.now() - UNHEARD_AFTER_MS).toISOString())
     .order("updated_at").limit(BATCH);
   if (error) console.error("stripe-charge: unheard sweep", error.message);
+  let odd = 0;
   for (const row of rows ?? []) {
     try {
       await recordSettled(row.id, await getStripe().paymentIntents.retrieve(row.stripe_payment_intent_id));
     } catch (e) {
       // Not in this Stripe mode: the next one may be.
       if (isMissingCustomer(e)) continue;
-      // Stripe is not answering. Tara's own charge must not wait on this.
-      console.error("stripe-charge: unheard sweep", String((e as Error)?.message ?? e));
-      return;
+      // One odd answer costs its own row only. No connection, or a third odd
+      // answer, is Stripe not answering: Tara's own charge must not wait on this.
+      console.error("stripe-charge: unheard sweep", row.id, String((e as Error)?.message ?? e));
+      if (e instanceof Stripe.errors.StripeConnectionError || ++odd >= 3) return;
     }
   }
 }

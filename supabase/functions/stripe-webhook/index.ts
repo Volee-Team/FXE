@@ -14,6 +14,7 @@
 //   payment_intent.payment_failed   -> payments.status = failed, failure_reason, and
 //                                      failure_code for a card_error only (20260928700001)
 //   charge.refunded / refund.updated -> refund row succeeded (when it clears)
+//   refund.failed -> refund row failed: the money came back to the club
 //   charge.dispute.created / .updated / .closed
 //                                   -> the dispute columns on the disputed fee
 //                                      (stripe_record_dispute, 20260928200001)
@@ -139,6 +140,7 @@ async function handle(req: Request): Promise<Response> {
       break;
     }
     case "refund.updated":
+    case "refund.failed":   // Stripe names this one for a failure, not refund.updated
     case "charge.refunded": {
       const obj = event.data.object as Stripe.Refund | Stripe.Charge;
       // Since API 2022-11-15 a Charge does not carry its refunds unless
@@ -282,8 +284,10 @@ function mode(event: Stripe.Event): { livemode?: boolean } {
 // Stripe sends it again instead of the outcome being lost.
 // tests/stripe/run.sh section 8b holds the store open while the event lands.
 //
-// Money taken is final: a "failed" delivered after a "succeeded" is an older
-// try, and the row keeps the success.
+// A "failed" for a row that reads succeeded is one of two things: an older try,
+// or a held charge Tara marked "Went through" that never did. Only Stripe
+// knows which, so it is asked, and money it took is never turned into failed.
+// No answer is a 500: the event comes again.
 async function recordPaymentOutcome(pi: Stripe.PaymentIntent, outcome: Record<string, unknown>) {
   if (!STRIPE_ID.test(pi.id)) return;
   const mine = ourRow(pi.metadata);
@@ -294,11 +298,32 @@ async function recordPaymentOutcome(pi: Stripe.PaymentIntent, outcome: Record<st
   const { data } = ok(await (failed ? q.neq("status", "succeeded") : q).select("id"));
   if (data && data.length) return;
   if (failed) {
-    const { data: paid } = ok(await admin.from("payments").select("id").or(match).eq("status", "succeeded"));
-    if (paid && paid.length) return;
+    const { data: rows } = ok(await admin.from("payments")
+      .select("id, kind, livemode, registration_id, junior_signup_id, junior_dropin_id").or(match).eq("status", "succeeded"));
+    const paid = rows?.[0];
+    if (paid) {
+      const now = (await getStripe().paymentIntents.retrieve(pi.id)).status;
+      if (now === "succeeded") return;
+      if (now !== "requires_payment_method" && now !== "canceled") throw new Error(`payment_undecided: ${pi.id} is ${now}`);
+      await unmarkPaid(paid);
+      const { data: fixed } = ok(await admin.from("payments").update({ stripe_payment_intent_id: pi.id, ...outcome })
+        .eq("id", paid.id).eq("status", "succeeded").or(match).select("id"));
+      if (fixed && fixed.length) return;
+    }
   }
   if (mine) throw new Error(`payment_not_recorded: ${pi.id} names ${mine}`);
   // No metadata and no row: not a PaymentIntent this app made.
+}
+
+// The Paid mark a success put on, taken off again: the ledger's triggers do
+// that for a refund only, and a row that reads Paid is never charged again.
+// Called before the row is failed, so an event cut off in between finds the
+// row still succeeded and does both again. Test money never marked anyone.
+async function unmarkPaid(p: { kind: string; livemode: boolean | null; registration_id: string | null; junior_signup_id: string | null; junior_dropin_id: string | null }) {
+  if (p.livemode === false) return;
+  if (p.kind === "clinic_fee") ok(await admin.from("registrations").update({ paid: false }).eq("id", p.registration_id));
+  if (p.kind === "session_fee") ok(await admin.from("junior_session_signups").update({ paid_at: null }).eq("id", p.junior_signup_id));
+  if (p.kind === "dropin_fee") ok(await admin.from("junior_dropins").update({ paid_at: null }).eq("id", p.junior_dropin_id));
 }
 
 // The values interpolated into a PostgREST or() filter are checked first, so
@@ -327,6 +352,11 @@ function ourRow(meta: Stripe.Metadata | null | undefined): string | null {
 //     processing -> succeeded, the same path as an in-app refund, so the
 //     trigger clears the Paid flag; a partial one is recorded as succeeded
 //     directly and leaves Paid alone.
+//
+// Order does not matter. A refund Stripe has failed or canceled stays so, and
+// the money is sent back only by a new refund, so an old "succeeded" that
+// arrives after the failure changes nothing: it would free the fee's slot for
+// a second charge while the first one's money was kept.
 async function recordRefund(r: Stripe.Refund, live: { livemode?: boolean }) {
   const outcome = r.status === "succeeded" ? { status: "succeeded", ...live }
     : (r.status === "failed" || r.status === "canceled") ? { status: "failed", failure_reason: r.failure_reason ?? r.status, ...live }
@@ -337,11 +367,12 @@ async function recordRefund(r: Stripe.Refund, live: { livemode?: boolean }) {
   // store landing between a lookup and a guarded update matched neither.
   if (!STRIPE_ID.test(r.id)) return;
   const mine = ourRow(r.metadata);
-  const q = admin.from("payments").update({ stripe_refund_id: r.id, ...(outcome ?? live) });
-  const { data: hit } = ok(await (mine
-    ? q.or(`stripe_refund_id.eq.${r.id},and(id.eq.${mine},kind.eq.refund,stripe_refund_id.is.null)`)
-    : q.eq("stripe_refund_id", r.id)).select("id"));
+  const known = r.status === "succeeded" ? `and(stripe_refund_id.eq.${r.id},status.neq.failed)` : `stripe_refund_id.eq.${r.id}`;
+  const { data: hit } = ok(await admin.from("payments").update({ stripe_refund_id: r.id, ...(outcome ?? live) })
+    .or(known + (mine ? `,and(id.eq.${mine},kind.eq.refund,stripe_refund_id.is.null)` : "")).select("id"));
   if (hit && hit.length) return;
+  const { data: over } = ok(await admin.from("payments").select("id").eq("stripe_refund_id", r.id).eq("status", "failed"));
+  if (over && over.length) return;
   if (mine) throw new Error(`refund_not_recorded: ${r.id} names ${mine}`);
 
   if (r.status !== "succeeded") return;   // recorded when it clears
@@ -351,6 +382,8 @@ async function recordRefund(r: Stripe.Refund, live: { livemode?: boolean }) {
     .select("id, registration_id, account_id, amount_cents, currency")
     .eq("stripe_payment_intent_id", piId).neq("kind", "refund").maybeSingle());
   if (!orig) return;   // not a charge this app made
+  // A failure that came first found no row to mark, so ask before making one.
+  if ((await getStripe().refunds.retrieve(r.id)).status !== "succeeded") return;
   const { data: earlier } = ok(await admin.from("payments").select("amount_cents")
     .eq("refunds_payment_id", orig.id).eq("kind", "refund").eq("status", "succeeded"));
   const back = (earlier ?? []).reduce((n, x) => n + x.amount_cents, r.amount);
