@@ -14,6 +14,7 @@
 // about every overlap it can see.
 
 import { nyInstant } from "./week.js";
+import { esc, friendly } from "./helpers.js";
 
 const NY = "America/New_York";
 const MIN = 60_000;
@@ -89,7 +90,7 @@ const COURT_ERRORS = [
   ["courts_live_locked", "Court booking for members can't be turned on from here yet."],
 ];
 
-export function wireCourts(sb, { $, esc, friendly, note }) {
+export function wireCourts(sb, { $, note }) {
   const words = (e) => {
     const m = (e?.message || String(e)).toLowerCase();
     const hit = COURT_ERRORS.find(([code]) => m.includes(code));

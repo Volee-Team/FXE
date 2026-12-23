@@ -18,22 +18,10 @@
 // typed and shown on New York's clock whatever zone the laptop is in
 // (decision 0038, nyFromInput / nyInputValue in week.js).
 import { nyInstant, nyFromInput, nyInputValue } from "./week.js";
-
-// The second click of a two-click button counts only as a click of its own,
-// as on This week (index.html's twoClick, the same rule; this module has its
-// own copy). A double-click is two clicks about 100 ms apart, so until
-// 2026-12-21 it armed Cancel session and canceled it in one gesture (audit
-// C1). "arm" on the first click, and the caller arms the button; "go" on a
-// click of its own; "wait", which does nothing, on the second half of a
-// double-click (event.detail > 1) or any click within 600 ms of arming.
-function twoClick(el, e) {
-  if (el.dataset.armed !== "1") { el.dataset.armedAt = String(Date.now()); return "arm"; }
-  if ((e && e.detail > 1) || Date.now() - Number(el.dataset.armedAt || 0) < 600) return "wait";
-  return "go";
-}
+import { esc, dialable, money, askTwice, friendly } from "./helpers.js";
 
 // A session's refusals in words, then the page's own friendly().
-function sessionLine(e, friendly) {
+function sessionLine(e) {
   const m = (e?.message || String(e || "")).toLowerCase();
   if (m.includes("missing_required_field")) return "Fill in every field.";
   if (m.includes("invalid_session")) return "Check the dates, times and prices.";
@@ -75,11 +63,6 @@ const classEnds = (date, endTime) => {
   const [y, m, d] = date.split("-").map(Number), [h, mi] = endTime.split(":").map(Number);
   return nyInstant(y, m, d, h, mi);
 };
-const dialable = (phone) => {
-  const v = (phone || "").trim(), digits = v.replace(/\D/g, "");
-  return digits.length >= 7 ? (v.startsWith("+") ? "+" : "") + digits : null;
-};
-
 const STATUS = { draft: ["Draft", "done"], published: ["Published", "guest"], canceled: ["Canceled", "canc"] };
 const DROPIN = { requested: "Asking", approved: "Approved", declined: "Declined", canceled: "Canceled" };
 // junior_fee_state in words (20261203000003).
@@ -91,7 +74,7 @@ const FEE = {
 const CHARGEABLE = new Set(["not_charged", "failed", "resolved"]);
 
 export function wireJuniorSessions(sb, d) {
-  const { $, esc, friendly, note, money, toCents, toDollars, declineLabel, settleLedger, paymentsOn, reloadWeek, showJuniors } = d;
+  const { $, note, toCents, toDollars, declineLabel, settleLedger, paymentsOn, reloadWeek, showJuniors } = d;
   let sessions = [], programs = [];
   let openId = null;
   let editing = null;
@@ -148,7 +131,7 @@ export function wireJuniorSessions(sb, d) {
       sb.rpc("admin_junior_dropins", { p_session: s.id })]);
     if (gen !== seq) return;
     const err = days.error || roster.error || drops.error;
-    if (err) { box.classList.remove("hide"); box.innerHTML = `<div class="err">${esc(sessionLine(err, friendly))}</div>`; return; }
+    if (err) { box.classList.remove("hide"); box.innerHTML = `<div class="err">${esc(sessionLine(err))}</div>`; return; }
     const live = s.status !== "canceled";
     const now = Date.now();
 
@@ -212,7 +195,7 @@ export function wireJuniorSessions(sb, d) {
     const gen = ++seq;
     const [list, progs] = await Promise.all([sb.rpc("admin_junior_sessions"), sb.rpc("admin_junior_programs")]);
     if (gen !== seq) return;
-    if (list.error || progs.error) return note($("js-msg"), sessionLine(list.error || progs.error, friendly));
+    if (list.error || progs.error) return note($("js-msg"), sessionLine(list.error || progs.error));
     sessions = list.data || [];
     programs = progs.data || [];
     drawList();
@@ -299,7 +282,7 @@ export function wireJuniorSessions(sb, d) {
       $("session").close();
       if (!editing && data?.id) openId = data.id;
       await load();
-    } catch (err) { note($("session-msg"), sessionLine(err, friendly)); }
+    } catch (err) { note($("session-msg"), sessionLine(err)); }
     finally { $("se-save").disabled = false; }
   });
 
@@ -316,7 +299,7 @@ export function wireJuniorSessions(sb, d) {
       if (error) throw error;
       $("jrprice").close();
       await Promise.all([load(), reloadWeek()]);
-    } catch (err) { note($("jrprice-msg"), sessionLine(err, friendly)); }
+    } catch (err) { note($("jrprice-msg"), sessionLine(err)); }
     finally { $("jp-save").disabled = false; }
   });
 
@@ -353,13 +336,7 @@ export function wireJuniorSessions(sb, d) {
     // Remove and Cancel session take a second click, as Remove and Cancel
     // clinic do on This week.
     if (ds.jsremove || ds.jscancel || ds.walkinremove) {
-      const step = twoClick(b, e);
-      if (step === "arm") {
-        const label = b.textContent;
-        ds.armed = "1"; b.textContent = ds.jscancel ? "Really cancel?" : "Really remove?"; b.classList.add("danger");
-        setTimeout(() => { if (b.isConnected) { ds.armed = ""; b.textContent = label; b.classList.remove("danger"); } }, 5000);
-      }
-      if (step !== "go") return;
+      if (!askTwice(b, e, ds.jscancel ? "Really cancel?" : "Really remove?")) return;
     }
     // Decision 0065: a child outside the program's ages is hidden from the
     // parent, and only Tara adds one, after saying so here. Her Add asks the
@@ -401,10 +378,10 @@ export function wireJuniorSessions(sb, d) {
         r = ds.jscharge
           ? await sb.rpc("admin_charge_junior_signup", { p_signup: ds.jscharge })
           : await sb.rpc("admin_charge_junior_dropin", { p_dropin: ds.dropcharge });
-        if (!r.error) try { await settleLedger(); } catch (err) { said = sessionLine(err, friendly); }
+        if (!r.error) try { await settleLedger(); } catch (err) { said = sessionLine(err); }
       }
       if (r?.error) throw r.error;
-    } catch (err) { said = sessionLine(err, friendly); }
+    } catch (err) { said = sessionLine(err); }
     // Read everything again first: the week's reload clears its message line.
     await Promise.all([load(), reloadWeek()]);
     b.disabled = false;

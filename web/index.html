@@ -897,6 +897,7 @@ import { createClient } from "./vendor/supabase-js.js";
 import { CONFIG, ENV } from "./config.js";
 import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, nyInputValue } from "./week.js";
 import { readAll, readByIds } from "./read.js";
+import { esc, dialable, money, twoClick, askTwice, friendly } from "./helpers.js";
 import { wireSavedMessages } from "./saved-messages.js";
 import { wireCourts } from "./courts.js";
 import { wireJuniors, requestRow, approvalWords } from "./juniors.js";
@@ -926,7 +927,6 @@ const fmtDate = (iso) => new Date(iso).toLocaleString(undefined,
 const nyDay = (d) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const beforeClinicDay = (c) => nyDay(new Date(c.starts_at)) > nyDay(new Date())
   && new Date(c.starts_at) - Date.now() >= 3 * 3600_000; // and outside the 3-hour cancel cutoff
-const money = (c) => c == null ? "" : "$" + (c % 100 === 0 ? c / 100 : (c / 100).toFixed(2));
 // Rain, half price (decision 0053): what reprice_clinic charges, half of the
 // price rounded to the cent (Postgres round(), half up, as Math.round for
 // these positive amounts).
@@ -1134,8 +1134,6 @@ const byWeek = (clinics) => {
   }
   return groups;
 };
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 // NTRP is always written with one decimal ("3.0"), as the phone shows it;
 // PostgREST sends numeric(2,1) as a JSON number, so 3.0 arrived as "3".
 const ntrp = (r) => r == null ? "—" : Number(r).toFixed(1);
@@ -1180,71 +1178,6 @@ async function readHistory() {
 
 function note(el, text, ok = false) {
   el.innerHTML = text ? `<div class="${ok ? "ok" : "err"}">${esc(text)}</div>` : "";
-}
-
-// Postgres raises named errors (not_authorized, capacity_full, ...). Show the
-// human sentence, never the raw code.
-function friendly(e) {
-  const m = (e?.message || String(e)).toLowerCase();
-  // Supabase Auth allows 30 sign-ins and sign-ups per 5 minutes per IP, and a
-  // room on one Wi-Fi is one IP (MVP audit 2026-09-27, item 15). A refusal is
-  // HTTP 429 with over_request_rate_limit; the code can arrive empty, since a
-  // cross-origin page may not read the header that carries its format. Email
-  // and SMS send limits are also 429 but last up to an hour, so they keep
-  // their own message rather than a promise that a minute is enough.
-  // When the version header cannot be read, the code is empty and only the
-  // message tells an hourly send limit from the per-minute one, so the
-  // message is checked too (MVP fix round, 2026-09-27).
-  const code = String(e?.code || "");
-  const sendLimit = /^over_(email|sms)_send_rate_limit$/.test(code)
-      || m.includes("email rate limit") || m.includes("sms");
-  if (!sendLimit && (code === "over_request_rate_limit" || m.includes("request rate limit") || e?.status === 429))
-    return "Too many attempts. Try again in a minute.";
-  if (m.includes("not_authorized") || m.includes("permission denied"))
-    return "That account is not an administrator.";
-  if (m.includes("invalid login")) return "That email or password didn't work.";
-  if (m.includes("name_required")) return "A clinic needs a name.";
-  if (m.includes("capacity_must_be_positive")) return "Max players must be at least 1.";
-  if (m.includes("duration_must_be_positive")) return "Length must be more than 0 minutes.";
-  if (m.includes("clinic_full")) return "That clinic is full now.";
-  // Decision 0054: one person's price and the 105 rounds.
-  if (m.includes("invalid_price")) return "Enter a price above $0.";
-  if (m.includes("already_paid")) return "Already marked paid.";
-  if (m.includes("nothing_owed") || m.includes("not_in_clinic") || m.includes("already_in_round")) return "That just changed. Here's the latest.";
-  if (m.includes("request_not_pending")) return "Someone already handled that one.";
-  if (m.includes("already_canceled")) return "That clinic is already canceled.";
-  // 20260927100001/2: one fee per player per clinic, and Tara's late cancel.
-  if (m.includes("charged_refund_first")) return "Already charged: refund it first.";
-  if (m.includes("clinic_canceled")) return "That clinic is canceled.";
-  // 20260927300001/3: nothing before card payments; a held charge resolved once.
-  if (m.includes("clinic_before_payments")) return "That clinic ended before card payments were on.";
-  if (m.includes("payment_not_held")) return "That charge is no longer held.";
-  // 20260928700001: Resolved on a decline that went through, or was already
-  // resolved, meanwhile. CLAUDE.md's own line for hard rule 3.
-  if (m.includes("decline_not_open")) return "That just changed. Here's the latest.";
-  if (m.includes("not_late_yet")) return "Not late yet.";
-  if (m.includes("payments_disabled")) return "Payments are switched off.";
-  if (m.includes("no_card_on_file")) return "No card on file for that player.";
-  if (m.includes("already_charged")) return "That one is already charged.";
-  if (m.includes("not_owed")) return "That just changed. Here's the latest.";
-  if (m.includes("not_waivable")) return "That just changed. Here's the latest.";
-  if (m.includes("already_refunded")) return "That one is already refunded.";
-  if (m.includes("card_required")) return "That player has no card on file.";
-  if (m.includes("clinic_not_over")) return "The clinic hasn't ended yet.";
-  if (m.includes("registration_not_in")) return "Only a You're In! player can be a no-show.";
-  if (m.includes("not_refundable")) return "Only a paid charge can be refunded.";
-  if (m.includes("stripe_not_configured")) return "Stripe isn't connected yet.";
-  if (m.includes("stripe_unreachable") || m.includes("stripe_error")) return "Couldn't reach Stripe. Try again.";
-  if (m.includes("label_required")) return "Give the link a label.";
-  // 20260928600001: admin_set_pro. The page only offers the box where it
-  // would work, so these are a stale page or a second tab.
-  if (m.includes("cannot_change_an_admin")) return "That account is an administrator.";
-  if (m.includes("cannot_change_own_role")) return "That is your own account.";
-  if (m.includes("account_deleted")) return "That account was deleted.";
-  if (m.includes("account_not_found")) return "Couldn't find that account.";
-  if (m.includes("account_changed")) return "That just changed. Here's the latest.";
-  if (m.includes("failed to fetch")) return "Couldn't reach the server. Check your connection.";
-  return e?.message || "Something went wrong.";
 }
 
 let editingId = null;
@@ -1421,7 +1354,7 @@ async function loadActionNeeded(clinics, byPlayer, owed, stale = () => false) {
   const programEl = $("program-asks");
   programEl.classList.toggle("hide", !programAsks.length);
   programEl.innerHTML = programAsks.length
-    ? `<div class="name">Program requests</div>` + programAsks.map(r => requestRow(r, esc)).join("") : "";
+    ? `<div class="name">Program requests</div>` + programAsks.map(r => requestRow(r)).join("") : "";
   const juniorRows = jrSessions.drawAction(juniorAction);
   $("action").classList.toggle("hide", !(late || []).length && !(notes || []).length && !moneyRows.length && !asks.length && !programAsks.length && !juniorRows);
 
@@ -2012,13 +1945,13 @@ async function loadClinics() {
 // Tabs. The last one opened is remembered per browser; a reload lands where
 // she was. Everything still loads on sign-in, so switching is instant.
 // The Courts tab (decision 0058): its own module, drawn when the tab opens.
-const courts = wireCourts(sb, { $, esc, friendly, note });
+const courts = wireCourts(sb, { $, note });
 // The Juniors tab (decision 0061). Its buttons, here and on Action Needed,
 // read the week and the Players tab again after each change.
-const juniors = wireJuniors(sb, { $, esc, friendly, note, reloadWeek: () => loadClinics(), reloadPlayers: () => searchPlayers() });
+const juniors = wireJuniors(sb, { $, note, reloadWeek: () => loadClinics(), reloadPlayers: () => searchPlayers() });
 // Sessions and drop-ins (decision 0063): on the same tab, and two cards on
 // Action Needed. Charge uses this page's settleLedger, as the adult Charge.
-const jrSessions = wireJuniorSessions(sb, { $, esc, friendly, note, money, toCents, toDollars, declineLabel, settleLedger,
+const jrSessions = wireJuniorSessions(sb, { $, note, toCents, toDollars, declineLabel, settleLedger,
   paymentsOn: () => paymentsOn, reloadWeek: () => loadClinics(),
   showJuniors: () => { showTab("juniors"); juniors.load(); } });
 // A read never writes over the box while she is in it, or over a save made
@@ -2166,20 +2099,6 @@ document.addEventListener("change", async (e) => {
   } catch (err) { note($("msg"), guestError(err)); sel.disabled = false; }
 });
 
-// Every "click twice" button here (Cancel clinic, Refund, the held-charge
-// answers, Remove, Remove guest, the message recaps) asks this first. A
-// double-click is two clicks about 100 ms apart, so until 2026-12-21 its
-// second click found the button armed and did the thing (audit C1): Cancel
-// clinic told every player, Refund sent money back. "arm" on the first click,
-// and the caller arms the button; "go" on a click of its own; "wait", which
-// does nothing, on the second half of a double-click (event.detail > 1) or
-// any click within 600 ms of arming.
-function twoClick(el, e, flag = "armed") {
-  if (el.dataset[flag] !== "1") { el.dataset[flag + "At"] = String(Date.now()); return "arm"; }
-  if ((e && e.detail > 1) || Date.now() - Number(el.dataset[flag + "At"] || 0) < 600) return "wait";
-  return "go";
-}
-
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const run = async (fn) => {
@@ -2234,15 +2153,7 @@ document.addEventListener("click", async (e) => {
   }
   // Refund and the held-charge answers move money or decide whether someone
   // can be charged again: two clicks, like Remove (review, 2026-10-04).
-  if (b.dataset.refund || b.dataset.resolve) {
-    const step = twoClick(b, e);
-    if (step === "arm") {
-      const label = b.textContent;
-      b.dataset.armed = "1"; b.textContent = b.dataset.refund ? "Really refund?" : "Really?"; b.classList.add("danger");
-      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = label; b.classList.remove("danger"); } }, 5000);
-    }
-    if (step !== "go") return;
-  }
+  if ((b.dataset.refund || b.dataset.resolve) && !askTwice(b, e, b.dataset.refund ? "Really refund?" : "Really?")) return;
   // A refund reloads whatever happened, then says any problem, as Charge
   // does: until 2026-12-21 a refund queued while Stripe could not be reached
   // skipped the reload and left Paid with a live Refund button (audit C5).
@@ -2322,23 +2233,13 @@ document.addEventListener("click", async (e) => {
     // #6 (decision 0022). Two clicks, like Cancel clinic: until 2026-09-28 the
     // laptop could not remove anyone at all. Not on a charged spot: the
     // server refuses it until the fee is refunded (charged_refund_first).
-    const step = twoClick(b, e);
-    if (step === "arm") {
-      b.dataset.armed = "1"; b.textContent = "Really remove?"; b.classList.add("danger");
-      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Remove"; b.classList.remove("danger"); } }, 5000);
-    }
-    if (step !== "go") return;
+    if (!askTwice(b, e, "Really remove?")) return;
     return run(() => call("cancel_registration", { p_registration: b.dataset.remove }));
   }
   if (b.dataset.removeguest) {
     // Two clicks, like a player's Remove. Kept with removed_at, never deleted
     // (hard rule 4).
-    const step = twoClick(b, e);
-    if (step === "arm") {
-      b.dataset.armed = "1"; b.textContent = "Really remove?"; b.classList.add("danger");
-      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Remove"; b.classList.remove("danger"); } }, 5000);
-    }
-    if (step !== "go") return;
+    if (!askTwice(b, e, "Really remove?")) return;
     b.disabled = true;
     try {
       const { error } = await sb.rpc("admin_remove_guest", { p_guest: b.dataset.removeguest });
@@ -2821,10 +2722,6 @@ function phoneLabel(pl, who) {
   if (same || !holder) return "Phone";
   return `Phone on ${holder}'s account`;
 }
-function dialable(phone) {
-  const v = (phone || "").trim(), digits = v.replace(/\D/g, "");
-  return digits.length >= 7 ? (v.startsWith("+") ? "+" : "") + digits : null;
-}
 function phoneHtml(pl, who) {
   if (!who) return "";
   const phone = (who.phone || "").trim(), dial = dialable(phone);
@@ -2918,7 +2815,7 @@ async function searchPlayers() {
   const adultOn = new Set((data || []).filter(pl => pl.kind !== "junior").map(pl => roles.get(pl.id)?.account).filter(Boolean));
   const kidsOf = {};
   for (const k of kids) { const acc = roles.get(k.id)?.account; if (adultOn.has(acc)) (kidsOf[acc] ||= []).push(k); }
-  const kidRow = (k, under) => juniorRow(k, roles.get(k.id), waiverOf[k.id], approvalWords(programsOf[k.id], esc), under);
+  const kidRow = (k, under) => juniorRow(k, roles.get(k.id), waiverOf[k.id], approvalWords(programsOf[k.id]), under);
   $("p-results").innerHTML = (data || []).length
     ? data.map(pl => {
         if (pl.kind === "junior") return adultOn.has(roles.get(pl.id)?.account) ? "" : kidRow(pl, false);
@@ -3333,15 +3230,15 @@ $("messageeveryone-send").onclick = async (e) => {
 
 wireSavedMessages(sb, {
   dialog: $("message"), box: $("m-body"), list: $("m-saved"), save: $("m-save"),
-  say: (text) => note($("message-msg"), text), friendly,
+  say: (text) => note($("message-msg"), text),
 });
 wireSavedMessages(sb, {
   dialog: $("messageplayer"), box: $("mp-body"), list: $("mp-saved"), save: $("mp-save"),
-  say: (text) => note($("messageplayer-msg"), text), friendly, idPrefix: "mp-saved-",
+  say: (text) => note($("messageplayer-msg"), text), idPrefix: "mp-saved-",
 });
 wireSavedMessages(sb, {
   dialog: $("messageeveryone"), box: $("me-body"), list: $("me-saved"), save: $("me-save"),
-  say: (text) => note($("messageeveryone-msg"), text), friendly, idPrefix: "me-saved-",
+  say: (text) => note($("messageeveryone-msg"), text), idPrefix: "me-saved-",
 });
 
 $("forgot").onclick = async () => {

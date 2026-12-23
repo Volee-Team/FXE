@@ -8,6 +8,8 @@
 // reads the list fresh every time the dialog opens (a MutationObserver on the
 // dialog's `open` attribute), so it does not depend on which button opened it.
 
+import { friendly } from "./helpers.js";
+
 // The server keeps 1 to 1000 characters after trimming (20260928900001).
 // Postgres length() counts code points, so count them the same way here: a
 // string's .length counts UTF-16 units and would call an emoji two.
@@ -18,11 +20,11 @@ export const savable = (text) => {
   return n >= 1 && n <= MAX ? t : null;
 };
 
-// dialog, box (textarea), list (container), save (button), say(text, ok) for
-// the dialog's message line, friendly(err) for server errors in words.
+// dialog, box (textarea), list (container), save (button), say(text) for the
+// dialog's message line.
 // idPrefix keeps each saved row's id unique when two dialogs carry the list
 // (the clinic's Message players and the Players tab's one-player message).
-export function wireSavedMessages(sb, { dialog, box, list, save, say, friendly, idPrefix = "saved-" }) {
+export function wireSavedMessages(sb, { dialog, box, list, save, say, idPrefix = "saved-" }) {
   let generation = 0;
 
   const refreshSave = () => { save.disabled = savable(box.value) === null; };

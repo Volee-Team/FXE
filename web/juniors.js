@@ -12,9 +12,11 @@
 // The same open requests are an Action Needed card on This week
 // (requestRows below, drawn by index.html's loadActionNeeded).
 
+import { esc, dialable, friendly } from "./helpers.js";
+
 // A program's refusals in words, then the page's own friendly(). Program
 // errors come first because friendly() reads name_required as a clinic's.
-function programLine(e, friendly) {
+function programLine(e) {
   const m = (e?.message || String(e || "")).toLowerCase();
   if (m.includes("name_required")) return "A program needs a name.";
   if (m.includes("program_name_taken")) return "A program already has that name.";
@@ -28,13 +30,9 @@ function programLine(e, friendly) {
 
 const day = (iso) => new Date(iso).toLocaleDateString("en-US",
   { timeZone: "America/New_York", month: "short", day: "numeric" });
-const dialable = (phone) => {
-  const v = (phone || "").trim(), digits = v.replace(/\D/g, "");
-  return digits.length >= 7 ? (v.startsWith("+") ? "+" : "") + digits : null;
-};
 
 // One parent's request, the same row on Action Needed and on the Juniors tab.
-export function requestRow(r, esc) {
+export function requestRow(r) {
   const parent = [r.parent_first_name, r.parent_last_name].filter(Boolean).join(" ");
   const dial = dialable(r.parent_phone);
   const phone = r.parent_phone
@@ -51,7 +49,7 @@ export function requestRow(r, esc) {
 }
 
 // What the Players tab says about a child's programs.
-export function approvalWords(rows, esc) {
+export function approvalWords(rows) {
   const by = { approved: [], requested: [], declined: [] };
   for (const r of rows || []) by[r.status]?.push(r.program_name);
   return [
@@ -61,7 +59,7 @@ export function approvalWords(rows, esc) {
   ].filter(Boolean);
 }
 
-export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlayers }) {
+export function wireJuniors(sb, { $, note, reloadWeek, reloadPlayers }) {
   let programs = [];
   let approvals = [];
   let editing = null;
@@ -88,7 +86,7 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
       </div>`;
     };
     $("jr-approvals").innerHTML =
-      (open.length ? open.map(r => requestRow(r, esc)).join("") : `<p class="muted">No requests waiting.</p>`)
+      (open.length ? open.map(r => requestRow(r)).join("") : `<p class="muted">No requests waiting.</p>`)
       + (done.length ? `<p class="name" style="margin:16px 0 4px">Decided</p>` + done.map(decided).join("") : "");
   }
 
@@ -115,7 +113,7 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
     const gen = ++seq;
     const [a, g] = await Promise.all([readApprovals(), sb.rpc("admin_junior_programs")]);
     if (gen !== seq) return;
-    if (a.error || g.error) return note($("jr-msg"), programLine(a.error || g.error, friendly));
+    if (a.error || g.error) return note($("jr-msg"), programLine(a.error || g.error));
     note($("jr-msg"), "");
     programs = g.data || [];
     approvals = a.rows;
@@ -180,7 +178,7 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
       if (error) throw error;
       $("program").close();
       await load();
-    } catch (err) { note($("program-msg"), programLine(err, friendly)); }
+    } catch (err) { note($("program-msg"), programLine(err)); }
     finally { $("pg-save").disabled = false; }
   });
 
@@ -212,7 +210,7 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
       }
       if (r.error) throw r.error;
       if (d.progpre && b.closest("#jr-results")) { said = "Approved."; ok = true; }
-    } catch (err) { said = programLine(err, friendly); }
+    } catch (err) { said = programLine(err); }
     // Read everything again first: the week's reload clears its message line.
     await Promise.all([load(), reloadWeek(), reloadPlayers()]);
     b.disabled = false;
