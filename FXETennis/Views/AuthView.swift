@@ -154,9 +154,15 @@ struct AuthView: View {
 
                 if mode == .signIn {
                     Button(resetSent ? "Check your email for a reset link. It can take a few minutes." : "Forgot password?") {
-                        guard !resetSent else { return }
-                        Task { resetSent = await session.sendPasswordReset(email: email) }
+                        guard !resetSent, !working else { return }
+                        Task {
+                            working = true
+                            resetSent = await session.sendPasswordReset(email: email)
+                            working = false
+                        }
                     }
+                    // A corrected address can be sent its own link.
+                    .onChange(of: email) { resetSent = false }
                     .brandFont(.caption)
                     .foregroundStyle(resetSent ? Brand.Status.youreIn.ink : Brand.textPrimary)
                     .buttonStyle(QuietLinkButtonStyle())
