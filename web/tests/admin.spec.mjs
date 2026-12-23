@@ -116,13 +116,13 @@ test.describe("the week", () => {
 
   // Decision 0013 (Tara, 2026-09-21): "Everyone using the app has to input a
   // credit card." zelle_allowed is false in the seed, so the Paid toggle and
-  // the unpaid reminder are not rendered; Came/No-show still is. The code for
+  // the unpaid reminder are not rendered. The code for
   // both stays behind the setting (hard rule 6), and this test is the one to
   // invert if she ever turns Zelle back on.
   test("the Zelle controls are hidden while the card is the only way to pay", async ({ page }) => {
     await signIn(page, TARA);
     const card = page.locator("#clinics .card", { hasText: "Thursday Morning Cardio" });
-    await expect(card.getByRole("button", { name: "Came" }).first()).toBeVisible();
+    await expect(card).toContainText("Ken Whitfield");
     await expect(card.getByRole("button", { name: /Remind unpaid/ })).toHaveCount(0);
     await expect(card.getByRole("button", { name: /^(Paid|Unpaid)$/ })).toHaveCount(0);
     // Tara's Late cancel (20260927100002) is offered only inside the 3-hour
@@ -379,9 +379,9 @@ test.describe("payments switch", () => {
     // A fee button reads "Charge $18". Charge half (rain) (decision 0053) is
     // a price change, not a charge, and is on every card either way.
     await expect(page.getByRole("button", { name: /^Charge \$/ })).toHaveCount(0);
-    // Decision 0012: no-shows are Tara's to mark, switch or no switch. The
-    // seed has Ken in Thursday Morning Cardio, so one row offers it.
-    await expect(page.getByRole("button", { name: "Came" }).first()).toBeVisible();
+    // Came waits for a clinic's start (faults-forms.spec.mjs), and the seed's
+    // are all still to come.
+    await expect(page.getByRole("button", { name: "Came" })).toHaveCount(0);
     await page.getByRole("tab", { name: "Money" }).click();
     await expect(page.locator("#ledger")).toContainText("Card payments");
     await expect(page.getByRole("button", { name: "Refund" })).toHaveCount(0);

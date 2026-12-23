@@ -102,6 +102,10 @@
   .saved-use { flex: 1; min-width: 0; text-align: left; font-weight: 400; white-space: pre-line;
                overflow-wrap: anywhere; }
   .saved-empty { margin: 4px 0; }
+  /* A message line stays in sight however far down she tapped. */
+  :is(#msg, #players-msg, #js-msg, #jr-msg, #ct-msg):not(:empty) { position: sticky; top: 8px; bottom: 8px; z-index: 5; }
+  :is(#msg, #players-msg, #js-msg, #jr-msg, #ct-msg) > div { background: var(--fxe-surface-raised);
+    border: 1px solid var(--fxe-border); border-radius: 10px; padding: 10px 14px; }
   .hide { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
              clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
@@ -127,10 +131,9 @@
   .ct-item.lane1   { margin-left: 50%; }
   #ct-warn { border-color: var(--fxe-status-canceled-ink); }
   .signin { max-width: 380px; margin: 12vh auto; }
-select.court { width: auto; flex: 0 0 auto; margin: 0; font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--border, #d8d3c7); border-radius: 6px; background: #fff; color: inherit; }
+select.court { width: auto; flex: 0 0 auto; margin: 0; font: inherit; font-size: 13px; padding: 4px 6px; border: 1px solid var(--fxe-border); border-radius: 6px; background: #fff; color: inherit; }
 button.danger { border-color: #9B2C2C; color: #9B2C2C; }
-.chip.canceled { background: #F3E1E1; color: #7A1F1F; }
-.tabs { display: flex; gap: 6px; margin: 0 0 14px 0; border-bottom: 1px solid var(--border, #d8d3c7); }
+.tabs { display: flex; gap: 6px; margin: 0 0 14px 0; border-bottom: 1px solid var(--fxe-border); }
 .tabs [role=tab] { background: none; border: none; border-bottom: 2px solid transparent; border-radius: 0; padding: 8px 12px; font: inherit; font-weight: 600; color: #6E6552; cursor: pointer; min-height: 40px; }
 .tabs [role=tab][aria-selected=true] { color: #16264C; border-bottom-color: #16264C; }
 .devlink { text-align: right; margin: 48px 0 8px; }
@@ -140,21 +143,20 @@ button.danger { border-color: #9B2C2C; color: #9B2C2C; }
 #br-report { margin-top: 12px; overflow-x: auto; }
 #br-report .print-only { display: none; }
 table.signups { width: 100%; border-collapse: collapse; font-size: 14px; }
-table.signups th, table.signups td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--border, #d8d3c7); }
+table.signups th, table.signups td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--fxe-border); }
 table.signups th { font-weight: 600; color: #6E6552; }
 #br-report table { width: 100%; border-collapse: collapse; margin-top: 12px; font-size: 14px; }
 #br-report th, #br-report td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--fxe-hairline); }
 #br-report th { color: var(--fxe-text-secondary); font-weight: 600; }
 #br-report td.num, #br-report th.num { text-align: right; white-space: nowrap; }
 #br-report tr.total td { font-weight: 600; }
-/* Print shows the report and nothing else: the board gets numbers, not tabs,
-   buttons or the week's rosters. */
+/* With a report open on the Money tab, print shows it and nothing else: the
+   board gets numbers, not tabs, buttons or the week's rosters. Any other tab
+   prints as it is. */
 @media print {
-  body * { visibility: hidden; }
-  #br-report, #br-report * { visibility: visible; }
-  #br-report { position: absolute; left: 0; top: 0; width: 100%; margin-top: 0; }
-  #br-report .print-only { display: block; }
   body { background: #fff; }
+  #br-report .print-only { display: block; }
+  body:has(#tab-money:not(.hide) #br-report:not(.hide)) :is(body > *, main > *, #app > *, #tab-money > *, #board > *):not(:has(#br-report), #br-report) { display: none; }
 }
 </style>
 </head>
@@ -190,9 +192,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
   </section>
 
   <section id="app" class="hide">
-    <!-- Three panels, one page. Tara's first question on a Monday is money,
-         and it used to sit at the bottom of a list that grew every week
-         (docs/feature-review-2026-09-02.md). -->
+    <!-- One panel per tab. -->
     <nav class="tabs" role="tablist" aria-label="Sections">
       <button role="tab" data-tab="week" aria-selected="true">This week</button>
       <button role="tab" data-tab="courts" aria-selected="false">Courts</button>
@@ -216,6 +216,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
     </div>
     <div id="action" class="hide">
       <h2>Action Needed</h2>
+      <div id="action-msg"></div>
       <div id="late" class="card hide"></div>
       <!-- Decision 0048: players asking to attend clinics above their rating. -->
       <div id="levels" class="card hide"></div>
@@ -282,7 +283,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
     <!-- The QR code for members (question 75, decision 0024): a card to print
          or drop into her email. It points at /app, which forwards to wherever
          the app installs from, so it never needs reprinting. -->
-    <p class="muted" style="margin-top:14px"><a href="qr.html" target="_blank" rel="noopener" id="open-qr">QR code for the app</a> <span class="muted" id="qr-visits"></span></p>
+    <p class="muted" style="margin-top:14px"><a href="qr.html" target="_blank" rel="noopener">QR code for the app</a> <span class="muted" id="qr-visits"></span></p>
 
     </div>
 
@@ -393,7 +394,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
       <!-- v1 (Kat, 2026-09-22): card management lives in Stripe's own dashboard.
            Refunds, expired cards and disputes are handled there until the ledger
            grows those controls. -->
-      <p class="muted" style="margin:10px 0 0"><a href="https://dashboard.stripe.com" target="_blank" rel="noopener" id="stripe-link">Manage payments in Stripe</a></p>
+      <p class="muted" style="margin:10px 0 0"><a href="https://dashboard.stripe.com" target="_blank" rel="noopener">Manage payments in Stripe</a></p>
     </div>
     <div id="money" class="card muted">Loading…</div>
     </div>
@@ -638,11 +639,9 @@ table.signups th { font-weight: 600; color: #6E6552; }
       <input type="checkbox" id="f-save-template" style="width:18px;height:18px;min-height:0">
       Save these details as a template for next week
     </label>
-    <p class="muted" style="margin-top:10px">
-      Registration opens automatically: members Thursday 8am, everyone else
-      Friday noon, for the whole week this clinic falls in. Prices come from the
-      clinic length.
-    </p>
+    <!-- When sign-up opens for this clinic, by the week it falls in. -->
+    <p id="edit-opens" class="muted" style="margin-top:10px"></p>
+    <p id="length-price" class="muted hide">Saving a new length sets the price for that length again.</p>
     <p id="program-price" class="muted hide">For juniors, set the price with Change price after saving.</p>
     <div id="edit-msg"></div>
     <div class="row" style="margin-top:14px">
@@ -717,10 +716,6 @@ table.signups th { font-weight: 600; color: #6E6552; }
   </div>
 </dialog>
 
-<!-- Tara's guests (20261107000003). Her words, 2026-11-07: "If somebody
-     isn't in the app, I just want the capability of inputting their name
-     first and last. And then I would just take care of the payment". A name
-     on this clinic, not a player: never messaged, never charged by the app. -->
 <!-- Her rate, any time (decision 0053; admin_set_clinic_prices). Tara,
      2026-11-07: "It might just be easiest if I have the option to change the
      clinic rate always, even though I hardly will ever do that unless it
@@ -757,6 +752,10 @@ table.signups th { font-weight: 600; color: #6E6552; }
   </div>
 </dialog>
 
+<!-- Tara's guests (20261107000003). Her words, 2026-11-07: "If somebody
+     isn't in the app, I just want the capability of inputting their name
+     first and last. And then I would just take care of the payment". A name
+     on this clinic, not a player: never messaged, never charged by the app. -->
 <dialog id="guest">
   <h3 style="margin-top:0">Add a guest</h3>
   <p class="muted" style="margin-top:0">For someone who isn't in the app. They get no messages and the app never charges them.</p>
@@ -896,7 +895,8 @@ table.signups th { font-weight: 600; color: #6E6552; }
 import { createClient } from "./vendor/supabase-js.js";
 import { CONFIG, ENV } from "./config.js";
 import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, nyInputValue } from "./week.js";
-import { readAll, readByIds } from "./read.js";
+import { readAll, readByIds, readUpTo } from "./read.js";
+import { esc, dialable, money, twoClick, askTwice, show, opened, offline, friendly } from "./helpers.js";
 import { wireSavedMessages } from "./saved-messages.js";
 import { wireCourts } from "./courts.js";
 import { wireJuniors, requestRow, approvalWords } from "./juniors.js";
@@ -926,7 +926,6 @@ const fmtDate = (iso) => new Date(iso).toLocaleString(undefined,
 const nyDay = (d) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const beforeClinicDay = (c) => nyDay(new Date(c.starts_at)) > nyDay(new Date())
   && new Date(c.starts_at) - Date.now() >= 3 * 3600_000; // and outside the 3-hour cancel cutoff
-const money = (c) => c == null ? "" : "$" + (c % 100 === 0 ? c / 100 : (c / 100).toFixed(2));
 // Rain, half price (decision 0053): what reprice_clinic charges, half of the
 // price rounded to the cent (Postgres round(), half up, as Math.round for
 // these positive amounts).
@@ -948,10 +947,6 @@ const toDollars = (c) => c == null ? "" : c % 100 === 0 ? String(c / 100) : (c /
 // dropdown is the path that ships first and stays as the keyboard path.
 const COURTS = [1, 2, 3, 4, 5];
 
-// One-tap unpaid reminder. The body is assembled from things Tara owns: the
-// clinic name, its date, and her own payment line from payment_instructions().
-// The connective words are ours and sit in docs/copy-review.md until Alex ticks
-// them. Audience 'unpaid' is resolved server-side by send_clinic_message.
 let clinicIndex = {};
 let regsByClinic = {};
 // Tara's guests by clinic (admin_clinic_guests, 20261107000003): names on
@@ -1007,14 +1002,13 @@ const inviteError = (err, name) => {
   if (m.includes("not_authorized") || m.includes("permission denied")) return friendly(err);
   return "Couldn't reach the server. Check your connection.";
 };
-// Tara's tap (decision 0010): a charge is never automatic. The button exists
-// only while payments are on; without a card there is nothing to charge and
-// the row says so instead.
 let cutoffHours = 3;
 // Who owes a fee now, by registration id (admin_fees_due, 20261002000001),
 // for the ended clinics on screen.
 let feesDue = {};
-// Decision 0012: cards are charged after the clinic, on Tara's tap. Since
+// Tara's tap (decision 0010): a charge is never automatic. The button exists
+// only while payments are on; without a card there is nothing to charge and
+// the row says so instead. Decision 0012: cards are charged after the clinic, on Tara's tap. Since
 // decision 0037 (2026-10-02) the tap is per person, on the row; a row that
 // owes nothing only shows where its charge stands.
 const chargeState = (r) => {
@@ -1030,10 +1024,14 @@ const chargeOne = (r) => {
   const d = feesDue[r.id];
   if (!d) return chargeState(r);
   if (!d.has_card) return `<span class="muted">No card</span>`;
-  return `${r.charge_status === "failed" ? chargeState(r) : ""}<button class="small charge" data-chargeone="${r.id}">Charge ${money(d.amount_cents)}</button>`;
+  return `${r.charge_status === "failed" ? chargeState(r) : ""}<button class="small charge" data-chargeone="${r.id}" data-clinic="${r.clinic_id}" data-cents="${d.amount_cents}">Charge ${money(d.amount_cents)}</button>`;
 };
 // Tara's payment line has no closing period; give it one so the sentences read.
 const endSentence = (t) => /[.!?]$/.test(t.trim()) ? t.trim() : t.trim() + ".";
+// One-tap unpaid reminder. The body is assembled from things Tara owns: the
+// clinic name, its date, and her own payment line from payment_instructions().
+// The connective words are ours and sit in docs/copy-review.md until Alex ticks
+// them. Audience 'unpaid' is resolved server-side by send_clinic_message.
 const reminderBody = (c, paymentLine) =>
   `Just a reminder that ${c.name} (${fmtDate(c.starts_at)}) hasn't been paid yet. ${endSentence(paymentLine)} Thanks!`;
 const courtSelect = (r, attr = "court") => `<select class="court" data-${attr}="${r.id}" aria-label="Court">
@@ -1077,8 +1075,6 @@ const renderRounds = () => {
     </div>`;
   }).join("");
 };
-// Consecutive clinics (the list is in time order) folded under their service
-// week, so a published season reads in weeks the way the phone shows it.
 // A week's sign-up times (Tara, 2026-12-22, for Christmas week). The database
 // fills them in by the Thursday/Friday rule; Sign-up times on a week's heading
 // changes them on every adult clinic of that week at once. Juniors clinics
@@ -1124,6 +1120,8 @@ function weekHead(start, thisWeek) {
       ? `Members open ${opensAt(list[0].member_opens_at)}. Everyone else opens ${opensAt(list[0].public_opens_at)}.`
       : "Sign-up times differ by clinic."}</p>`;
 }
+// Consecutive clinics (the list is in time order) folded under their service
+// week, so a published season reads in weeks the way the phone shows it.
 const byWeek = (clinics) => {
   const groups = [];
   for (const c of clinics) {
@@ -1134,8 +1132,6 @@ const byWeek = (clinics) => {
   }
   return groups;
 };
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 // NTRP is always written with one decimal ("3.0"), as the phone shows it;
 // PostgREST sends numeric(2,1) as a JSON number, so 3.0 arrived as "3".
 const ntrp = (r) => r == null ? "—" : Number(r).toFixed(1);
@@ -1182,71 +1178,6 @@ function note(el, text, ok = false) {
   el.innerHTML = text ? `<div class="${ok ? "ok" : "err"}">${esc(text)}</div>` : "";
 }
 
-// Postgres raises named errors (not_authorized, capacity_full, ...). Show the
-// human sentence, never the raw code.
-function friendly(e) {
-  const m = (e?.message || String(e)).toLowerCase();
-  // Supabase Auth allows 30 sign-ins and sign-ups per 5 minutes per IP, and a
-  // room on one Wi-Fi is one IP (MVP audit 2026-09-27, item 15). A refusal is
-  // HTTP 429 with over_request_rate_limit; the code can arrive empty, since a
-  // cross-origin page may not read the header that carries its format. Email
-  // and SMS send limits are also 429 but last up to an hour, so they keep
-  // their own message rather than a promise that a minute is enough.
-  // When the version header cannot be read, the code is empty and only the
-  // message tells an hourly send limit from the per-minute one, so the
-  // message is checked too (MVP fix round, 2026-09-27).
-  const code = String(e?.code || "");
-  const sendLimit = /^over_(email|sms)_send_rate_limit$/.test(code)
-      || m.includes("email rate limit") || m.includes("sms");
-  if (!sendLimit && (code === "over_request_rate_limit" || m.includes("request rate limit") || e?.status === 429))
-    return "Too many attempts. Try again in a minute.";
-  if (m.includes("not_authorized") || m.includes("permission denied"))
-    return "That account is not an administrator.";
-  if (m.includes("invalid login")) return "That email or password didn't work.";
-  if (m.includes("name_required")) return "A clinic needs a name.";
-  if (m.includes("capacity_must_be_positive")) return "Max players must be at least 1.";
-  if (m.includes("duration_must_be_positive")) return "Length must be more than 0 minutes.";
-  if (m.includes("clinic_full")) return "That clinic is full now.";
-  // Decision 0054: one person's price and the 105 rounds.
-  if (m.includes("invalid_price")) return "Enter a price above $0.";
-  if (m.includes("already_paid")) return "Already marked paid.";
-  if (m.includes("nothing_owed") || m.includes("not_in_clinic") || m.includes("already_in_round")) return "That just changed. Here's the latest.";
-  if (m.includes("request_not_pending")) return "Someone already handled that one.";
-  if (m.includes("already_canceled")) return "That clinic is already canceled.";
-  // 20260927100001/2: one fee per player per clinic, and Tara's late cancel.
-  if (m.includes("charged_refund_first")) return "Already charged: refund it first.";
-  if (m.includes("clinic_canceled")) return "That clinic is canceled.";
-  // 20260927300001/3: nothing before card payments; a held charge resolved once.
-  if (m.includes("clinic_before_payments")) return "That clinic ended before card payments were on.";
-  if (m.includes("payment_not_held")) return "That charge is no longer held.";
-  // 20260928700001: Resolved on a decline that went through, or was already
-  // resolved, meanwhile. CLAUDE.md's own line for hard rule 3.
-  if (m.includes("decline_not_open")) return "That just changed. Here's the latest.";
-  if (m.includes("not_late_yet")) return "Not late yet.";
-  if (m.includes("payments_disabled")) return "Payments are switched off.";
-  if (m.includes("no_card_on_file")) return "No card on file for that player.";
-  if (m.includes("already_charged")) return "That one is already charged.";
-  if (m.includes("not_owed")) return "That just changed. Here's the latest.";
-  if (m.includes("not_waivable")) return "That just changed. Here's the latest.";
-  if (m.includes("already_refunded")) return "That one is already refunded.";
-  if (m.includes("card_required")) return "That player has no card on file.";
-  if (m.includes("clinic_not_over")) return "The clinic hasn't ended yet.";
-  if (m.includes("registration_not_in")) return "Only a You're In! player can be a no-show.";
-  if (m.includes("not_refundable")) return "Only a paid charge can be refunded.";
-  if (m.includes("stripe_not_configured")) return "Stripe isn't connected yet.";
-  if (m.includes("stripe_unreachable") || m.includes("stripe_error")) return "Couldn't reach Stripe. Try again.";
-  if (m.includes("label_required")) return "Give the link a label.";
-  // 20260928600001: admin_set_pro. The page only offers the box where it
-  // would work, so these are a stale page or a second tab.
-  if (m.includes("cannot_change_an_admin")) return "That account is an administrator.";
-  if (m.includes("cannot_change_own_role")) return "That is your own account.";
-  if (m.includes("account_deleted")) return "That account was deleted.";
-  if (m.includes("account_not_found")) return "Couldn't find that account.";
-  if (m.includes("account_changed")) return "That just changed. Here's the latest.";
-  if (m.includes("failed to fetch")) return "Couldn't reach the server. Check your connection.";
-  return e?.message || "Something went wrong.";
-}
-
 let editingId = null;
 // Juniors clinics and their program (J8): clinic id -> { id, name }.
 let clinicProgram = {};
@@ -1275,18 +1206,37 @@ async function boot() {
   const { data: { session } } = await sb.auth.getSession();
   session ? await showApp() : showSignIn();
 }
+// This laptop only. The library's own default ends every session she has, the
+// phone's too.
+let signingOut = false;
+const signOutHere = async () => { signingOut = true; await sb.auth.signOut({ scope: "local" }); signingOut = false; };
+// The session ended by itself (expired, or signed out in another tab).
+sb.auth.onAuthStateChange((event) => {
+  if (event !== "SIGNED_OUT" || signingOut || $("app").classList.contains("hide")) return;
+  for (const d of document.querySelectorAll("dialog[open]")) d.close();
+  showSignIn();
+  note($("signin-msg"), "Sign in again.");
+});
 function showSignIn() { $("signin").classList.remove("hide"); $("app").classList.add("hide"); $("bar").classList.add("hide"); }
 
 async function showApp() {
-  const { data: { user } } = await sb.auth.getUser();
   // The tab is not the control: is_admin() is enforced inside every RPC and
   // clinics_admin returns zero rows to a non-admin. This only decides what to
-  // render.
-  const { data: acct } = await sb.from("accounts").select("first_name,last_name,role").eq("id", user.id).maybeSingle();
+  // render. An answer that did not come is not "not an administrator": she
+  // stays signed in and is told what happened.
+  const { data: { user }, error: ue } = await sb.auth.getUser();
+  const { data: acct, error } = user
+    ? await sb.from("accounts").select("first_name,last_name,role").eq("id", user.id).maybeSingle() : { error: ue };
+  if (!user || error) {
+    showSignIn();
+    note($("signin-msg"), offline(error) ? "Couldn't reach the server. Check your connection."
+      : !user || /jwt/i.test(error.message) ? "Sign in again." : "Couldn't load your account. Try again.");
+    return;
+  }
   if (!acct || acct.role !== "admin") {
     showSignIn();
     note($("signin-msg"), "That account is not an administrator.");
-    await sb.auth.signOut();
+    await signOutHere();
     return;
   }
   $("who").textContent = `${acct.first_name} ${acct.last_name}`;
@@ -1302,14 +1252,19 @@ async function showApp() {
   loadAppLinkVisits();
 }
 
+let templateSeq = 0;
 async function loadTemplates() {
-  const { data } = await sb.from("templates_admin").select("*").order("name");
-  const all = data || [];
+  const gen = ++templateSeq;
+  const { data, error } = await sb.from("templates_admin").select("*").order("name");
+  if (gen !== templateSeq) return;
+  if (error) { $("tpl-list").innerHTML = `<p class="err">Couldn't load templates.</p>`; return; }
+  const all = data || [], picked = $("f-template").value;
   // The picker offers only live templates; archived ones stay in the
   // database (hard rule 4) and come back with Restore.
   templates = all.filter(t => !t.archived_at);
   $("f-template").innerHTML = '<option value="">Blank</option>'
     + templates.map(t => `<option value="${t.id}">${esc(t.name)}</option>`).join("");
+  $("f-template").value = templates.some(t => t.id === picked) ? picked : "";
   const shown = $("show-archived").checked ? all : templates;
   $("tpl-list").innerHTML = shown.length ? shown.map(t => `<div class="row" data-template-row="${t.id}">
     <span class="grow"><span class="name">${esc(t.name)}</span>${t.archived_at ? ' <span class="muted">(archived)</span>' : ""}<br>
@@ -1329,47 +1284,46 @@ $("show-archived").addEventListener("change", () => loadTemplates());
 // the money() formatter below, so the first open decline threw "money is not
 // a function" and the week never drew (found 2026-09-28; pinned by the
 // browser test "an open dispute and a declined card are in Action Needed").
-async function loadActionNeeded(clinics, byPlayer, owed, stale = () => false) {
+// The reads that need nothing else first, all at once. Any that fails says so
+// on Action Needed: until 2026-12-23 a failed read looked like nothing to do.
+async function readActionNeeded() {
+  const [late, notes, levels, programs, junior, held] = await Promise.all([
+    sb.from("late_requests").select("*").eq("status", "pending").order("created_at"),
+    // Named columns, never "*": authenticated holds SELECT on eight columns
+    // only (20260923000001), so "*" names the push audit columns and is refused.
+    sb.from("notifications").select("id,type,entity_type,entity_id,body,created_at,read_at")
+      .is("read_at", null)
+      .in("type", ["player_canceled", "invitation_declined", "invitation_accepted"])
+      .order("created_at", { ascending: false }).limit(30),
+    // Level requests (decision 0048), parents asking for Junior Elite or Elite
+    // (0061), then drop-in requests and junior fees to follow up (0063).
+    readLevels(), juniors.readApprovals(), jrSessions.readAction(),
+    // Held charges (20260927300003): Stripe may or may not have taken them, and
+    // only Tara, looking in Stripe, can say. Every held row, however old, is
+    // listed here until she answers.
+    sb.from("payments_ledger")
+      .select("id,amount_cents,first_name,last_name,clinic_name,clinic_starts_at")
+      .eq("status", "processing").in("failure_reason", HELD).order("created_at"),
+  ]);
+  return { late: late.data, notes: notes.data, levels: levels.data, programRows: programs.rows, junior, held: held.data,
+    missed: [late, notes, levels, programs, junior, held].some(r => r.error) };
+}
+async function loadActionNeeded(clinics, byPlayer, owed, read, missed, stale = () => false) {
   const byClinic = Object.fromEntries(clinics.map(c => [c.id, c]));
-  const { data: late } = await sb.from("late_requests").select("*")
-    .eq("status", "pending").order("created_at");
-  if (stale()) return;
+  const { late, notes, held: heldRows, junior: juniorAction } = read;
+  missed ||= read.missed;
   // A late request can be for a clinic not on the This week list (Show
   // earlier off, or a clinic further out): read those by id so the row names
   // its clinic instead of "a clinic".
   const missing = [...new Set((late || []).map(r => r.clinic_id).filter(id => !byClinic[id]))];
   if (missing.length) {
-    const { data: extra } = await readByIds(missing, (part) => sb.from("clinics_admin").select("*").in("id", part).order("id"));
+    const { data: extra, error } = await readByIds(missing, (part) => sb.from("clinics_admin").select("*").in("id", part).order("id"));
     if (stale()) return;
+    if (error) missed = true;
     for (const c of (extra || [])) byClinic[c.id] = c;
   }
-  // Named columns, never "*": authenticated holds SELECT on eight columns
-  // only (20260923000001), so "*" names the push audit columns and is refused.
-  const { data: notes } = await sb.from("notifications").select("id,type,entity_type,entity_id,body,created_at,read_at")
-    .is("read_at", null)
-    .in("type", ["player_canceled", "invitation_declined", "invitation_accepted"])
-    .order("created_at", { ascending: false }).limit(30);
-  if (stale()) return;
-  // Level requests (decision 0048). Read leniently, like the disputes list:
-  // the page can reach Vercel before its migration reaches hosted.
-  const { data: levelRows } = await sb.rpc("admin_level_approvals");
-  if (stale()) return;
-  const asks = (levelRows || []).filter(r => r.status === "requested");
-  // Parents asking for Junior Elite or Elite (decision 0061), leniently too.
-  const { rows: programRows } = await juniors.readApprovals();
-  if (stale()) return;
-  const programAsks = programRows.filter(r => r.status === "requested");
-  // Drop-in requests and junior fees to follow up (decision 0063).
-  const juniorAction = await jrSessions.readAction();
-  if (stale()) return;
-  // Held charges (20260927300003): Stripe may or may not have taken them, and
-  // only Tara, looking in Stripe, can say. Until 2026-10-12 they were only on
-  // the Money tab's newest 50 rows, and a busy week pushed them off it (audit).
-  // Every held row, however old, is listed here until she answers.
-  const { data: heldRows } = await sb.from("payments_ledger")
-    .select("id,amount_cents,first_name,last_name,clinic_name,clinic_starts_at")
-    .eq("status", "processing").in("failure_reason", HELD).order("created_at");
-  if (stale()) return;
+  const asks = (read.levels || []).filter(r => r.status === "requested");
+  const programAsks = read.programRows.filter(r => r.status === "requested");
 
   // Money work (20260927100003): a clinic that has ended with players Charge
   // clinic would charge now (only while payments are on, since the tap is
@@ -1421,9 +1375,10 @@ async function loadActionNeeded(clinics, byPlayer, owed, stale = () => false) {
   const programEl = $("program-asks");
   programEl.classList.toggle("hide", !programAsks.length);
   programEl.innerHTML = programAsks.length
-    ? `<div class="name">Program requests</div>` + programAsks.map(r => requestRow(r, esc)).join("") : "";
+    ? `<div class="name">Program requests</div>` + programAsks.map(r => requestRow(r)).join("") : "";
   const juniorRows = jrSessions.drawAction(juniorAction);
-  $("action").classList.toggle("hide", !(late || []).length && !(notes || []).length && !moneyRows.length && !asks.length && !programAsks.length && !juniorRows);
+  note($("action-msg"), missed ? "Couldn't load everything." : "");
+  $("action").classList.toggle("hide", !missed && !(late || []).length && !(notes || []).length && !moneyRows.length && !asks.length && !programAsks.length && !juniorRows);
 
   // Approve lets them sign up for every clinic at that level and below, for
   // good, and tells them; Decline drops the request and they may ask again.
@@ -1438,7 +1393,7 @@ async function loadActionNeeded(clinics, byPlayer, owed, stale = () => false) {
     const p = byPlayer[r.player_id], c = byClinic[r.clinic_id];
     return `<div class="row">
       <span class="grow"><span class="name">${esc(p ? p.first_name + " " + p.last_name : "Unknown player")}</span>
-        <span class="muted"> asked to join </span><span class="name">${esc(c ? c.name : "a clinic")}</span>
+        <span class="muted"> asked to join </span><span class="name">${esc(c ? c.name : "a clinic")}</span>${c ? `<span class="muted"> on ${fmtDate(c.starts_at)}</span>` : ""}
         ${r.message ? `<br><span class="muted">“${esc(r.message)}”</span>` : ""}</span>
       ${c && c.status === "canceled" ? "" : `<button class="small primary" data-approve="${r.id}">Put them in</button>`}
       <button class="small" data-decline="${r.id}">No room</button>
@@ -1451,16 +1406,18 @@ async function loadActionNeeded(clinics, byPlayer, owed, stale = () => false) {
     </div>`).join("");
 }
 
+// Every level approval and request, a page at a time (read.js).
+const readLevels = () => readAll(() => sb.rpc("admin_level_approvals").order("requested_at").order("player_id").order("level"));
+// The directory search the same way, by last name.
+const readPlayers = (q, inactive) => readAll(() => sb.rpc("search_players", { p_query: q, p_include_inactive: inactive })
+  .order("last_name").order("first_name").order("id"));
 // The four counts Tara asked for come from revenue_summary() (2026-08-10).
-// The money does not: its Expected / Collected / Not charged yet read the
-// Zelle-era Paid flag over every booking, future and rained-out clinics
-// included (MVP audit, 2026-09-27). Charged, Declined and Not charged yet now
-// come from the ledger (admin_money_*, 20260927100003): charged is the board
-// report's "Collected by card" over all time, so the two cannot disagree.
+// The money comes from the ledger (admin_money_*, 20260927100003), not from
+// revenue_summary's: that reads the Zelle-era Paid flag over every booking.
 let moneySeq = 0;
 async function loadMoney() {
   const gen = ++moneySeq;
-  const [{ data: sum, error: e1 }, { data: ms, error: e2 }, { data: perClinic }, { data: declined }] = await Promise.all([
+  const [{ data: sum, error: e1 }, { data: ms, error: e2 }, { data: perClinic, error: e3 }, { data: declined, error: e4 }] = await Promise.all([
     sb.rpc("revenue_summary"), sb.rpc("admin_money_summary"),
     sb.rpc("admin_money_clinics"), sb.rpc("admin_money_declined")]);
   if (gen !== moneySeq) return;
@@ -1479,6 +1436,7 @@ async function loadMoney() {
       <span class="grow"><span class="muted">Declined</span> <span class="name"${m.declined_count ? ` style="color:#992E22"` : ""}>${m.declined_count}</span></span>
       <span class="grow"><span class="muted">Not charged yet</span> <span class="name">${money(m.not_charged_cents)}</span></span>
     </div>
+    ${e3 || e4 ? `<div class="err">Couldn't load everything.</div>` : ""}
     ${(declined || []).map(d => `<div class="row">
       <span class="grow"><span class="name" style="font-weight:700">${esc(d.first_name + " " + d.last_name)}</span> <span class="muted" style="color:#992E22">Declined</span><br>
         <span class="muted">${esc(d.clinic_name)} on ${fmtDate(d.clinic_starts_at)}${d.failure_code ? ": " + esc(declineLabel(d.failure_code)) : ""}</span></span>
@@ -1492,10 +1450,9 @@ async function loadMoney() {
   loadLedger(gen);
 }
 
-// Card payments (decision 0009). Read-only until Tara answers questions 27–37:
-// nothing charges while app_settings.payments_enabled is 'false', so today
-// this list is empty and says so. Zelle payments are not in this ledger; they
-// are the Paid checkbox on the roster.
+// Card payments (decision 0009): adult clinics' charges and refunds. Juniors'
+// are on their session's page. Zelle payments are not in this ledger; they are
+// the Paid checkbox on the roster.
 const KIND = { clinic_fee: "Clinic fee", late_cancel: "Late cancel", no_show: "No-show", refund: "Refund" };
 const PAY_STATUS = { pending: "Pending", processing: "Processing", succeeded: "Paid", failed: "Failed", canceled: "Canceled", refunded: "Refunded" };
 // Stripe's decline codes (payments.failure_code, 20260926000010) in words.
@@ -1547,15 +1504,20 @@ async function settleLedger() {
 // 24-hour retry window).
 let settledOnLoad = false;
 
+// The newest 50, and 50 more at each Show more: Refund is only here, and a
+// busy fortnight pushed older charges off the end (audit 2026-12-23).
+let ledgerShown = 50;
 async function loadLedger(gen = moneySeq) {
   const box = $("ledger");
   if (!box) return;
-  const { data: rows, error } = await sb.from("payments_ledger").select("*")
-    .order("created_at", { ascending: false }).limit(50);
+  const want = ledgerShown;
+  const { data: read, error } = await readUpTo(want + 1, () => sb.from("payments_ledger").select("*")
+    .order("created_at", { ascending: false }).order("id"));
   if (gen !== moneySeq) return;
   const head = `<div class="row" style="border-top:1px solid var(--fxe-hairline);margin-top:10px;padding-top:10px"><span class="grow name">Card payments</span></div>`;
-  if (error) { box.innerHTML = head + `<div class="muted">Couldn't load card payments.</div>`; return; }
-  if (!rows || !rows.length) { box.innerHTML = head + `<div class="muted">No card payments yet.</div>`; return; }
+  if (error) { box.innerHTML = head + `<div class="err">Couldn't load card payments.</div>`; return; }
+  const rows = read.slice(0, want), more = read.length > want;
+  if (!rows.length) { box.innerHTML = head + `<div class="muted">No card payments yet.</div>`; return; }
   if (paymentsOn && !settledOnLoad && rows.some(r => r.status === "pending")) {
     settledOnLoad = true;
     try { await settleLedger(); } catch { /* the rows say Pending; the next tap retries */ }
@@ -1565,7 +1527,7 @@ async function loadLedger(gen = moneySeq) {
   // once the refund has gone through both lines read Refunded (the first
   // real charge, 2026-10-14, kept reading Paid with a live button). The
   // server already refuses a second refund; this makes the screen agree.
-  const refunding = new Map(rows
+  const refunding = new Map(read
     .filter(r => r.kind === "refund" && r.refunds_payment_id && ["pending", "processing", "succeeded"].includes(r.status))
     .map(r => [r.refunds_payment_id, r.status]));
   box.innerHTML = head + rows.map(r => {
@@ -1601,8 +1563,14 @@ async function loadLedger(gen = moneySeq) {
       <button class="small" data-resolve="${r.id}" data-outcome="succeeded">Went through</button>
       <button class="small" data-resolve="${r.id}" data-outcome="canceled">Did not go through</button>
     </div>` : ""}`;
-  }).join("");
+  }).join("") + (more ? `<div class="row"><span class="grow"></span><button class="small" id="ledger-more">Show more</button></div>` : "");
 }
+$("money").addEventListener("click", async (e) => {
+  const b = e.target.closest("#ledger-more"); if (!b) return;
+  b.disabled = true;
+  ledgerShown += 50;
+  await loadLedger();
+});
 
 // ---------------------------------------------------------------- payouts
 // What Stripe holds for the club and what is on its way to Tara's bank
@@ -1707,11 +1675,13 @@ async function runBoardReport() {
   $("br-run").disabled = true;
   try {
     const args = { p_from: from || null, p_to: to || null };
-    const [{ data: sum, error: e1 }, { data: rows, error: e2 }] = await Promise.all([
-      sb.rpc("admin_board_report", args), sb.rpc("admin_board_report_clinics", args)]);
-    if (e1 || e2) throw (e1 || e2);
+    // The rate with the report, so the label and the amount are the same rate.
+    const [{ data: sum, error: e1 }, { data: rows, error: e2 }, { data: rate, error: e3 }] = await Promise.all([
+      sb.rpc("admin_board_report", args), sb.rpc("admin_board_report_clinics", args), sb.rpc("admin_board_share_percent")]);
+    if (e1 || e2 || e3) throw (e1 || e2 || e3);
     const t = sum[0];
-    boardRun = { from, to, sum: t, rows: rows || [] };
+    boardRate = Number(rate);
+    boardRun = { from, to, rate: boardRate, sum: t, rows: rows || [] };
     const line = (label, value) => `<tr><td>${label}</td><td class="num">${value}</td></tr>`;
     $("br-report").innerHTML = `
       <div class="name print-only">Board report</div>
@@ -1728,7 +1698,7 @@ async function runBoardReport() {
       <table>
         <tr><th>Clinic</th><th>Date</th><th class="num">Members attended</th><th class="num">Non-members attended</th>
             <th class="num">Fees at clinic prices</th><th class="num">Collected by card</th></tr>
-        ${boardRun.rows.map(r => `<tr><td>${esc(r.clinic_name)}</td><td>${esc(nyDateTime(r.starts_at))}</td>
+        ${boardRun.rows.map(r => `<tr><td>${esc(r.clinic_name)}</td><td>${r.starts_at ? esc(nyDateTime(r.starts_at)) : ""}</td>
             <td class="num">${r.member_attendances}</td><td class="num">${r.nonmember_attendances}</td>
             <td class="num">${usd(r.fees_due_cents)}</td><td class="num">${usd(r.collected_cents)}</td></tr>`).join("")}
         <tr class="total"><td>Total</td><td></td><td class="num">${t.member_attendances}</td><td class="num">${t.nonmember_attendances}</td>
@@ -1744,6 +1714,10 @@ async function runBoardReport() {
   }
 }
 
+// A phone loses its leading + in the sign-ups file: csvCell would put an
+// apostrophe before it.
+// Without this mark Excel reads the file as an old encoding and spoils accents.
+const BOM = "\uFEFF";
 // One CSV cell. Quoted always; a leading = + - @ is defused so a spreadsheet
 // never runs a clinic name as a formula (CSV injection).
 const csvCell = (v) => {
@@ -1754,14 +1728,16 @@ const csvCell = (v) => {
 const dollars = (c) => (Number(c || 0) / 100).toFixed(2);
 function downloadBoardCsv() {
   if (!boardRun) return;
-  const { from, to, sum: t, rows } = boardRun;
+  const { from, to, rate, sum: t, rows } = boardRun;
   const lines = [
     ["Clinic", "Date", "Members attended", "Non-members attended", "Fees at clinic prices", "Collected by card"],
-    ...rows.map(r => [r.clinic_name, nyDateTime(r.starts_at), r.member_attendances, r.nonmember_attendances,
+    ...rows.map(r => [r.clinic_name, r.starts_at ? nyDateTime(r.starts_at) : "", r.member_attendances, r.nonmember_attendances,
                       dollars(r.fees_due_cents), dollars(r.collected_cents)]),
     ["Total", "", t.member_attendances, t.nonmember_attendances, dollars(t.fees_due_cents), dollars(t.collected_cents)],
+    [`${rate}% of collected`, "", "", "", "", dollars(t.board_share_cents)],
+    [`${rate}% of fees`, "", "", "", dollars(t.board_share_of_due_cents), ""],
   ];
-  const csv = lines.map(l => l.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  const csv = BOM + lines.map(l => l.map(csvCell).join(",")).join("\r\n") + "\r\n";
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const a = document.createElement("a");
   a.href = url; a.download = `fxe-board-report-${from}-to-${to}.csv`;
@@ -1780,12 +1756,16 @@ let paymentsOn = false;
 // 'false' the Paid toggle and the unpaid reminder are not rendered; flipping
 // the setting brings them back without a deploy (hard rule 6).
 let zelleOn = false;
-async function loadPaymentsSwitch() {
-  const { data } = await sb.from("app_settings").select("key, value").in("key", ["payments_enabled", "cancel_cutoff_hours", "zelle_allowed"]);
+async function loadPaymentsSwitch(stale) {
+  const { data, error } = await sb.from("app_settings").select("key, value").in("key", ["payments_enabled", "cancel_cutoff_hours", "zelle_allowed"]);
+  // The last known switches stay on a failed read: "off" would take every
+  // Charge button and every unpaid clinic off the page without a word.
+  if (error || stale()) return { error };
   const byKey = Object.fromEntries((data || []).map(r => [r.key, r.value]));
   paymentsOn = byKey.payments_enabled === "true";
   zelleOn = byKey.zelle_allowed === "true";
   cutoffHours = parseInt(byKey.cancel_cutoff_hours, 10) || 3;
+  return {};
 }
 
 // What is still owed, by the database's one definition (money_rows, read
@@ -1803,14 +1783,9 @@ async function readMoneyOwed() {
     sb.rpc("admin_money_disputes")]);
   if (a.error || b.error) return { error: a.error || b.error };
   const clinics = a.data || [], declined = b.data || [];
-  // Disputes are read leniently: an unreadable list shows none rather than
-  // blanking the week (the page can reach Vercel before its migration reaches
-  // hosted, and without the migration no dispute can have been recorded).
-  const disputes = c.error ? [] : (c.data || []);
-  const ids = paymentsOn
-    ? [...new Set([...chargeableClinics(clinics).map(r => r.clinic_id), ...openDeclines(declined).map(d => d.clinic_id)])]
-    : [];
-  return { data: ids, clinics, declined, disputes };
+  // An unreadable list of disputes never blanks the week: Action Needed says
+  // something is missing instead.
+  return { clinics, declined, disputes: c.data || [], missed: !!c.error };
 }
 
 // This week (MVP audit 2026-09-27, item 14). It used to list every clinic
@@ -1826,27 +1801,38 @@ async function readMoneyOwed() {
 // checks it is still the newest and stops if not, so an older, slower load
 // can never draw over a newer one (MVP fix round, 2026-09-27).
 let loadSeq = 0;
+// When the week on screen was read, and which week it is: a page left open
+// overnight is of another day (audit 2026-12-23).
+let loadedAt = 0, drawnWeek = 0;
 async function loadClinics() {
   const gen = ++loadSeq;
   const stale = () => gen !== loadSeq;
   note($("msg"), "");
-  await loadTemplates();
-  if (stale()) return;
-  await loadPaymentsSwitch();
-  if (stale()) return;
   const weekStart = serviceWeekStart();
   const since = weekStart.toISOString();
   const showEarlier = $("show-earlier").checked;
-  const [cur, owed, past] = await Promise.all([
+  loadTemplates();
+  // Everything that waits on nothing, at once.
+  const [switches, cur, owed, past, progs, action] = await Promise.all([
+    loadPaymentsSwitch(stale),
     readAll(() => sb.from("clinics_admin").select("*").gt("ends_at", since).order("starts_at").order("id")),
     readMoneyOwed(),
     showEarlier
       ? readAll(() => sb.from("clinics_admin").select("*").lte("ends_at", since).order("starts_at", { ascending: false }).order("id"))
       : { data: [] },
+    // Which clinics are an Elite day or another juniors program (J8).
+    sb.rpc("admin_junior_clinic_programs"),
+    readActionNeeded(),
   ]);
   if (stale()) return;
   const failed = cur.error || owed.error || past.error;
   if (failed) return note($("msg"), friendly(failed));
+  const missed = !!(switches.error || progs.error || owed.missed);
+  // What still owes money: a clinic someone can be charged for, or a declined
+  // card.
+  owed.data = paymentsOn
+    ? [...new Set([...chargeableClinics(owed.clinics).map(r => r.clinic_id), ...openDeclines(owed.declined).map(d => d.clinic_id)])]
+    : [];
   // An owed clinic from before this week, read by id unless Show earlier has it.
   const have = new Set([...cur.data, ...past.data].map(c => c.id));
   const owedOld = await readByIds(owed.data.filter(id => !have.has(id)),
@@ -1854,12 +1840,11 @@ async function loadClinics() {
   if (stale()) return;
   if (owedOld.error) return note($("msg"), friendly(owedOld.error));
   const clinics = [...cur.data, ...owedOld.data, ...past.data];
-  // Which clinics are an Elite day or another juniors program (J8). A failed
-  // read only hides the chip; the week still shows.
-  const progs = await sb.rpc("admin_junior_clinic_programs");
-  if (stale()) return;
-  clinicProgram = {};
-  for (const r of progs.data || []) clinicProgram[r.clinic_id] = { id: r.program_id, name: r.program_name };
+  // A failed read keeps the last chips; the week still shows.
+  if (!progs.error) {
+    clinicProgram = {};
+    for (const r of progs.data || []) clinicProgram[r.clinic_id] = { id: r.program_id, name: r.program_name };
+  }
   // The tab starts today (Tara, 2026-11-07); earlier days of this week wait
   // behind Show earlier with the rest.
   const { current, earlier } = splitThisWeek(clinics, { since: nyDayStart(), paymentsOn, owed: new Set(owed.data) });
@@ -1889,17 +1874,19 @@ async function loadClinics() {
     return note($("msg"), "Couldn't load clinics.");
   }
   // Who owes, read only for the clinics the Money numbers say owe something
-  // (owed.data: someone not charged, or a declined card), not every ended
-  // clinic on screen: each read computes the clinic's whole money picture
-  // (review, 2026-10-04). A failed read is said, not swallowed: the Charge
+  // (owed.data: someone not charged, or a declined card) and those with a
+  // failed charge, not every ended clinic on screen: each read computes the
+  // clinic's whole money picture (review, 2026-10-04). A decline she marked
+  // Resolved is in neither Money list and can still be charged
+  // (20261120000001). A failed read is said, not swallowed: the Charge
   // buttons would vanish while Action Needed still says "not charged yet".
-  const owedIds = new Set(owed.data || []);
+  const owedIds = new Set([...owed.data, ...(regs || []).filter(r => r.charge_status === "failed").map(r => r.clinic_id)]);
   const ended = [...visible, ...visibleEarlier].filter(c => owedIds.has(c.id) && new Date(c.ends_at) < new Date());
   const dueLists = paymentsOn ? await Promise.all(ended.map(c => sb.rpc("admin_fees_due", { p_clinic: c.id }))) : [];
   if (stale()) return;
   const dueFailed = dueLists.some(x => x.error);
   feesDue = Object.fromEntries(dueLists.flatMap(x => x.data || []).map(d => [d.registration_id, d]));
-  if (dueFailed) queueMicrotask(() => note($("msg"), "Couldn't load charges."));
+  if (dueFailed) note($("msg"), "Couldn't load charges.");
   const byPlayer = Object.fromEntries((players || []).map(p => [p.id, p]));
   clinicIndex = Object.fromEntries(clinics.map(c => [c.id, c]));
   playerIndex = byPlayer;
@@ -1907,8 +1894,9 @@ async function loadClinics() {
   for (const r of (regs || [])) (regsByClinic[r.clinic_id] ||= []).push(r);
   guestsByClinic = {};
   for (const g of (guests || [])) (guestsByClinic[g.clinic_id] ||= []).push(g);
-  await loadActionNeeded(clinics, byPlayer, owed, stale);
+  await loadActionNeeded(clinics, byPlayer, owed, action, missed || dueFailed, stale);
   if (stale()) return;
+  loadedAt = Date.now(); drawnWeek = weekStart.getTime();
   loadMoney();
 
   const renderCard = (c) => {
@@ -1924,6 +1912,8 @@ async function loadClinics() {
     // clinic that is not canceled, while the row holds no live charge. The
     // server enforces all three; this only decides what to render.
     const lateOpen = c.status !== "canceled" && Date.now() >= new Date(c.starts_at).getTime() - cutoffHours * 3600_000;
+    // Nobody has come, or not, before it starts.
+    const started = Date.now() >= new Date(c.starts_at).getTime();
     const liveCharge = (r) => ["pending", "processing", "succeeded"].includes(r.charge_status);
     const nameOf = (r) => { const p = byPlayer[r.player_id]; return p ? `${p.first_name} ${p.last_name}` : "this player"; };
     // Guests read after the players in You're In!, in the order she added
@@ -1972,7 +1962,7 @@ async function loadClinics() {
         <span class="muted" data-taken="${c.id}">${group("in").length + guests.length}/${c.internal_capacity}</span>
         <button class="small" data-edit="${c.id}">Edit</button>
         <button class="small" data-message="${c.id}">Message</button>
-        <button class="small" data-walkup="${c.id}">Add player</button>
+        ${c.status !== "canceled" ? `<button class="small" data-walkup="${c.id}">Add player</button>` : ""}
         ${c.status === "published" && new Date(c.ends_at) > new Date() ? `<button class="small" data-inviteany="${c.id}">Invite player</button>` : ""}
         ${c.status !== "canceled" ? `<button class="small" data-addguest="${c.id}">Add guest</button>` : ""}
         ${c.status !== "canceled" && is105(c) ? `<button class="small" data-rounds="${c.id}">Rounds</button>` : ""}
@@ -1982,9 +1972,9 @@ async function loadClinics() {
         ${c.status !== "canceled" ? `<label class="muted" style="display:inline-flex;align-items:center;gap:6px;margin:0"><input type="checkbox" data-private="${c.id}"${c.is_private ? " checked" : ""} style="width:auto;margin:0"> Private: only people you invite or add see it</label>` : ""}
         ${zelleOn && unpaidIn(c).length ? `<button class="small" data-remind="${c.id}" data-n="${unpaidIn(c).length}">Remind unpaid (${unpaidIn(c).length})</button>` : ""}
         ${c.status === "draft" ? `<button class="small primary" data-publish="${c.id}">Publish</button>` : ""}
-        ${c.status !== "canceled" ? `<button class="small" data-cancelclinic="${c.id}">Cancel clinic</button>` : `<span class="chip canceled">Canceled</span>`}
+        ${c.status !== "canceled" ? `<button class="small" data-cancelclinic="${c.id}">Cancel clinic</button>` : `<span class="chip canc">Canceled</span>`}
       </div>
-      ${section("in", r => `${courtSelect(r)}${zelleOn ? `<button class="small" data-paid="${r.id}" data-now="${r.paid}">${r.paid ? "Paid" : "Unpaid"}</button>` : ""}<button class="small${r.no_show ? " danger" : ""}" data-noshow="${r.id}" data-now="${r.no_show}">${r.no_show ? "No-show" : "Came"}</button>${lateOpen && !liveCharge(r) ? `<button class="small" data-latecancel="${r.id}" data-who="${esc(nameOf(r))}">Late cancel</button>` : ""}${!liveCharge(r) && c.status !== "canceled" ? `<button class="small" data-remove="${r.id}">Remove</button>` : ""}${!r.paid && !liveCharge(r) && c.status !== "canceled" ? `<button class="small" data-regprice="${r.id}" data-who="${esc(nameOf(r))}">Set price</button>` : ""}${chargeOne(r)}`)}
+      ${section("in", r => `${courtSelect(r)}${zelleOn ? `<button class="small" data-paid="${r.id}" data-now="${r.paid}">${r.paid ? "Paid" : "Unpaid"}</button>` : ""}${started || r.no_show ? `<button class="small${r.no_show ? " danger" : ""}" data-noshow="${r.id}" data-now="${r.no_show}">${r.no_show ? "No-show" : "Came"}</button>` : ""}${lateOpen && !liveCharge(r) ? `<button class="small" data-latecancel="${r.id}" data-who="${esc(nameOf(r))}">Late cancel</button>` : ""}${!liveCharge(r) && c.status !== "canceled" ? `<button class="small" data-remove="${r.id}">Remove</button>` : ""}${!r.paid && !liveCharge(r) && c.status !== "canceled" ? `<button class="small" data-regprice="${r.id}" data-who="${esc(nameOf(r))}">Set price</button>` : ""}${chargeOne(r)}`)}
       ${section("pool", r => c.status !== "canceled" ? `<button class="small primary" data-invite="${r.id}" data-clinic="${c.id}" data-who="${esc(nameOf(r))}" data-movein="${beforeClinicDay(c) ? "1" : ""}">${beforeClinicDay(c) ? "Move in" : "Invite"}</button><button class="small" data-remove="${r.id}">Remove</button>` : "")}
       ${section("response_needed", r => `<button class="small" data-uninvite="${r.id}">Cancel invite</button>`)}
       ${section("canceled", r => r.late_cancel
@@ -1997,28 +1987,124 @@ async function loadClinics() {
     </div>`;
   };
 
-  $("clinics").innerHTML = (hiddenCount && !showCanceled
+  drawClinics((hiddenCount && !showCanceled
     ? `<p class="muted">${hiddenCount} canceled ${hiddenCount === 1 ? "clinic" : "clinics"} hidden.</p>` : "")
     + (visible.length ? byWeek(visible).map(g => (g.start.getTime() === weekStart.getTime() ? "" : weekHead(g.start, weekStart)) + g.items.map(renderCard).join("")).join("")
       : `<div class="card muted">No clinics this week or later. Use “New clinic” to add one.</div>`)
     + (showEarlier ? `<h2>Earlier</h2>` + (visibleEarlier.length ? visibleEarlier.map(renderCard).join("")
-      : `<p class="muted">No earlier clinics.</p>`) : "");
+      : `<p class="muted">No earlier clinics.</p>`) : ""));
 }
 
-// One delegated listener. Every action reloads from the server rather than
-// patching the DOM: the server decides the resulting status (a player accepting
-// while Tara invites is a real race), so guessing locally would show her a state
-// the database disagrees with.
+// A refused tap: the latest from the server, then why, because a reload clears
+// the message line. With no connection there is nothing to read again.
+async function saidAfterReload(err, words = friendly) {
+  if (!offline(err)) await loadClinics();
+  note($("msg"), words(err));
+}
+// Cancel clinic, armed: the question, and the box for her message.
+function armCancel(b, text = "") {
+  b.dataset.armed = "1"; b.textContent = "Really cancel? Everyone is told."; b.classList.add("danger");
+  const box = document.createElement("input");
+  box.type = "text"; box.maxLength = 500; box.className = "cancel-message";
+  box.placeholder = "Message to players (optional)";
+  box.setAttribute("aria-label", "Message to players (optional)");
+  box.value = text;
+  b.after(box);
+  const disarm = () => {
+    if (!b.isConnected) return;
+    if (box.value.trim() || document.activeElement === box) { setTimeout(disarm, 5000); return; }
+    b.dataset.armed = ""; b.textContent = "Cancel clinic"; b.classList.remove("danger"); box.remove();
+  };
+  setTimeout(disarm, 5000);
+  return box;
+}
+// Every reload draws the lists again, which would drop her keyboard place and a
+// cancel message half typed. `focused` is the last control she was on in these
+// lists, as a selector that finds the same one in the new HTML.
+const LISTS = "#clinics, #action, #p-results, #js-list, #js-detail, #jr-approvals, #jr-programs, #money, #tpl-list";
+const NAMES_IT = (a) => a.name.startsWith("data-") && !/^data-(now|on|armed|armed-at|n|movein|cents|who|name|clinic|label|title)$/.test(a.name);
+const selectorOf = (el) => {
+  const names = [...el.attributes].filter(NAMES_IT).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join("");
+  return names && el.tagName + names;
+};
+let focused = null;
+document.addEventListener("focusin", (e) => {
+  if (e.target.closest("dialog")) return;   // the control that opened it, for when it closes
+  focused = e.target.closest(LISTS) ? selectorOf(e.target) || null : null;
+});
+document.addEventListener("pointerdown", (e) => { if (!e.target.closest("button, a, input, select, textarea, label")) focused = null; });
+const refocus = () => {
+  if (focused && (!document.activeElement || document.activeElement === document.body))
+    document.querySelector(focused)?.focus({ preventScroll: true });
+};
+new MutationObserver(refocus).observe($("app"), { childList: true, subtree: true });
+function drawClinics(html) {
+  const typed = [...document.querySelectorAll("#clinics .cancel-message")].map(box => ({
+    id: box.previousElementSibling?.dataset.cancelclinic, text: box.value, at: box === document.activeElement ? box.selectionStart : null }));
+  $("clinics").innerHTML = html;
+  for (const t of typed) {
+    const b = document.querySelector(`button[data-cancelclinic="${t.id}"]`);
+    if (!b || (!t.text && t.at === null)) continue;
+    b.dataset.armedAt = String(Date.now());
+    const box = armCancel(b, t.text);
+    if (t.at !== null) { box.focus({ preventScroll: true }); box.setSelectionRange(t.at, t.at); }
+  }
+}
+// A page left open: read again when she comes back to it, or changes tab,
+// unless she is in the middle of something.
+const inTheMiddle = () => !!document.querySelector('dialog[open], #app [data-armed="1"], .cancel-message, #p-results div[id^="note-"]:not(.hide)')
+  || !!document.activeElement?.matches("input:not([type=checkbox]), textarea, select");
+function refreshIfOld(minutes) {
+  if ($("app").classList.contains("hide") || document.hidden || !loadedAt || Date.now() - loadedAt < minutes * 60_000 || inTheMiddle()) return;
+  loadClinics();
+  if (!$("tab-players").classList.contains("hide")) searchPlayers();
+  if (!$("tab-juniors").classList.contains("hide")) loadJuniorsTab();
+}
+document.addEventListener("visibilitychange", () => refreshIfOld(5));
+window.addEventListener("focus", () => refreshIfOld(5));
+const JUST_CHANGED = "That just changed. Here's the latest.";
+// A dialog's Save. The buttons rest while it runs, the answer never touches a
+// dialog opened since, and a refusal brings the latest behind the box, then
+// says why in it. `words` puts the refusal in words; `refused` runs after that
+// reload, for a dialog that shows something the reload changed.
+const callRpc = async (fn, params) => { const { error } = await sb.rpc(fn, params); if (error) throw error; };
+async function saveDialog(dialog, btns, work, { words = friendly, said = "Saved.", refused } = {}) {
+  const el = $(dialog), still = opened(el);
+  btns.forEach(x => x.disabled = true);
+  try {
+    await work();
+    if (still()) el.close();
+    await loadClinics();
+    if (said) note($("msg"), said, true);   // after the reload, which clears the line
+  } catch (err) {
+    if (!offline(err)) { await loadClinics(); await refused?.(err, still); }
+    note(still() ? $(`${dialog}-msg`) : $("msg"), words(err));
+  } finally { btns.forEach(x => x.disabled = false); }
+}
+// What a dialog shows is read as it opens, never taken from a page that may be
+// hours old: these save every field, so an old one would go back over a newer
+// (audit 2026-12-23). Null when it failed, which is said, or when she has
+// opened another since.
+let asked = 0;
+async function fresh(b, query) {
+  const mine = ++asked;
+  b.disabled = true;
+  const { data, error } = await query;
+  b.disabled = false;
+  if (mine !== asked) return null;
+  if (error) { note($("msg"), friendly(error)); return null; }
+  return data;
+}
 // Tabs. The last one opened is remembered per browser; a reload lands where
-// she was. Everything still loads on sign-in, so switching is instant.
+// she was.
 // The Courts tab (decision 0058): its own module, drawn when the tab opens.
-const courts = wireCourts(sb, { $, esc, friendly, note });
+const courts = wireCourts(sb, { $, note });
 // The Juniors tab (decision 0061). Its buttons, here and on Action Needed,
 // read the week and the Players tab again after each change.
-const juniors = wireJuniors(sb, { $, esc, friendly, note, reloadWeek: () => loadClinics(), reloadPlayers: () => searchPlayers() });
+const juniors = wireJuniors(sb, { $, note, reloadWeek: () => loadClinics(), reloadPlayers: () => searchPlayers() });
 // Sessions and drop-ins (decision 0063): on the same tab, and two cards on
 // Action Needed. Charge uses this page's settleLedger, as the adult Charge.
-const jrSessions = wireJuniorSessions(sb, { $, esc, friendly, note, money, toCents, toDollars, declineLabel, settleLedger,
+const jrSessions = wireJuniorSessions(sb, { $, note, toCents, toDollars, declineLabel, settleLedger,
   paymentsOn: () => paymentsOn, reloadWeek: () => loadClinics(),
   showJuniors: () => { showTab("juniors"); juniors.load(); } });
 // A read never writes over the box while she is in it, or over a save made
@@ -2050,6 +2136,70 @@ $("tara-phone-save").onclick = async () => {
     note($("tara-phone-msg"), String(err?.message || err).includes("invalid_phone") ? "Enter a 10-digit phone number." : friendly(err));
   } finally { btn.disabled = false; }
 };
+// Every message she writes goes through here. Tara, 2026-11-23: "are you sure
+// you want to send this message with a recap of the message to players". Send's
+// first click shows who gets it and the message, and the button becomes "Yes,
+// send"; the second click sends. In the dialog, not confirm(): a native dialog
+// is not styleable and blocks tests.
+//
+// What is sent is what was read back: `read` gives the dialog as it is now, and
+// words or people that are not the ones on the recap are read back again first,
+// however they changed (audit 2026-12-23: a saved message chosen after the
+// recap, or an audience changed while the count loaded, went unread).
+// `inputs` are the dialog's boxes; `read` gives { key, body, to, send, line,
+// refused }, or null when there is nobody to send to yet.
+const readBack = {};
+function unrecap(dialog) {
+  const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
+  btn.dataset.recapped = ""; btn.textContent = "Send"; readBack[dialog] = null;
+  box.classList.add("hide"); box.innerHTML = "";
+}
+// "everyone (212 people)"; a count that fails to load leaves the number out.
+async function withCount(who, fn, args) {
+  const { data, error } = await sb.rpc(fn, args);
+  return error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`;
+}
+function wireSend(dialog, inputs, read) {
+  const btn = $(`${dialog}-send`);
+  const keyOf = (m) => m && JSON.stringify([...m.key, m.body]);
+  for (const id of inputs) $(id).addEventListener("input", () => unrecap(dialog));
+  btn.onclick = async (e) => {
+    if (btn.dataset.recapped === "1" && twoClick(btn, e, "recapped") === "wait") return;
+    const still = opened($(dialog)), say = (text) => note($(`${dialog}-msg`), text);
+    let m = read();
+    if (!m) return;
+    if (!m.body) return say("Write a message first.");
+    btn.disabled = true; say("");
+    try {
+      if (keyOf(m) !== readBack[dialog]) {
+        unrecap(dialog);
+        let to, asked;
+        do {
+          asked = keyOf(m); to = await m.to();
+          if (!still()) return;
+          m = read();
+          if (!m?.body) return;
+        } while (keyOf(m) !== asked);
+        $(`${dialog}-recap`).innerHTML = `<strong>Send this message?</strong>\nTo ${esc(to)}:\n\n${esc(m.body)}`;
+        $(`${dialog}-recap`).classList.remove("hide");
+        twoClick(btn, null, "recapped");
+        btn.dataset.recapped = "1"; btn.textContent = "Yes, send"; readBack[dialog] = asked;
+        return;
+      }
+      const { error } = await m.send(m.body);
+      if (error) throw error;
+      if (still()) { unrecap(dialog); $(dialog).close(); }
+      note($(m.line), "Sent.", true);
+    } catch (err) {
+      const words = m.refused?.(String(err?.message || err)) || friendly(err);
+      if (still()) say(words); else note($(m.line), words);
+      if (String(err?.message || err).includes("player_not_on_clinic")) {
+        await loadClinics();
+        if (still()) fillOnePlayer();   // they were canceled since it opened
+      }
+    } finally { btn.disabled = false; }
+  };
+}
 // Message the group, from a session's own page.
 let groupSession = null;
 document.addEventListener("click", (e) => {
@@ -2057,37 +2207,17 @@ document.addEventListener("click", (e) => {
   groupSession = { id: b.dataset.jsmessage, title: b.dataset.title };
   $("sm-body").value = "";
   note($("sessionmessage-msg"), ""); unrecap("sessionmessage");
-  $("sessionmessage").showModal();
+  show($("sessionmessage"));
 });
 $("sessionmessage-cancel").onclick = () => $("sessionmessage").close();
-$("sm-body").addEventListener("input", () => unrecap("sessionmessage"));
-$("sessionmessage-send").onclick = async (e) => {
-  const btn = $("sessionmessage-send");
-  if (btn.dataset.recapped === "1" && twoClick(btn, e, "recapped") === "wait") return;
-  const body = $("sm-body").value.trim();
-  btn.disabled = true;
-  try {
-    if (!body) throw new Error("Write a message first.");
-    // The words read back are the words sent: changed since, read back again.
-    if (btn.dataset.recapped === "1" && body !== groupSession.recapped) unrecap("sessionmessage");
-    if (btn.dataset.recapped !== "1") {
-      groupSession.recapped = body;
-      const { data, error } = await sb.rpc("admin_junior_session_message_count", { p_session: groupSession.id });
-      const who = `the ${groupSession.title} group`;
-      recapFirst("sessionmessage", error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`, body);
-      return;
-    }
-    const { error } = await sb.rpc("admin_message_junior_session", { p_session: groupSession.id, p_body: body });
-    if (error) throw error;
-    unrecap("sessionmessage");
-    $("sessionmessage").close();
-  } catch (err) {
-    const m = String(err?.message || err);
-    note($("sessionmessage-msg"), m.includes("session_not_live") || m.includes("session_not_found")
-      ? "That session isn't published anymore." : friendly(err));
-  }
-  finally { btn.disabled = false; }
-};
+wireSend("sessionmessage", ["sm-body"], () => {
+  const { id, title } = groupSession;
+  return { key: [id], body: $("sm-body").value.trim(),
+    to: () => withCount(`the ${title} group`, "admin_junior_session_message_count", { p_session: id }),
+    send: (body) => sb.rpc("admin_message_junior_session", { p_session: id, p_body: body }),
+    line: "js-msg",
+    refused: (m) => m.includes("session_not_live") || m.includes("session_not_found") ? "That session isn't published anymore." : null };
+});
 // Tara, 2026-12-10: "allow user to minimize the box. So if I don't want to
 // see the 20 kids I approved, I have the option to just minimize." Each
 // Juniors heading folds the card under it; this laptop remembers the fold.
@@ -2106,20 +2236,55 @@ for (const h of document.querySelectorAll("#tab-juniors h2[data-fold]")) {
     try { localStorage.setItem(key, now ? "open" : "closed"); } catch {}
   });
 }
+// For a screen reader: every message line is read out as it changes, every
+// dialog has its heading for a name, and a row's button or menu says whose row
+// it is in ("Remove", then the name).
+for (const line of document.querySelectorAll('#msg, [id$="-msg"]')) line.setAttribute("role", "status");
+for (const d of document.querySelectorAll("dialog")) {
+  const h = d.querySelector("h3");
+  h.id ||= `${d.id}-heading`;
+  d.setAttribute("aria-labelledby", h.id);
+}
+let rowNames = 0;
+const nameRows = () => {
+  for (const el of document.querySelectorAll(":is(#clinics, #action, #p-results, #tab-juniors, #tab-money, #tpl-list) .row :is(button, select, a.button):not([aria-describedby], .name-link)")) {
+    const name = el.closest(".row").querySelector(".name");
+    if (!name || el.contains(name)) continue;
+    name.id ||= `row-name-${++rowNames}`;
+    el.setAttribute("aria-describedby", name.id);
+  }
+};
+new MutationObserver(nameRows).observe($("app"), { childList: true, subtree: true });
 const TABS = ["week", "courts", "players", "juniors", "signups", "money"];
 const showTab = (name) => {
-  for (const b of document.querySelectorAll(".tabs [role=tab]")) b.setAttribute("aria-selected", String(b.dataset.tab === name));
+  for (const b of document.querySelectorAll(".tabs [role=tab]")) {
+    b.setAttribute("aria-selected", String(b.dataset.tab === name));
+    b.tabIndex = b.dataset.tab === name || (name === "testing" && b.dataset.tab === "week") ? 0 : -1;
+  }
   for (const n of [...TABS, "testing"]) $("tab-" + n).classList.toggle("hide", n !== name);
   // Testing is never the page a reload lands on.
   if (TABS.includes(name)) try { localStorage.setItem("fxe.tab", name); } catch {}
 };
 for (const b of document.querySelectorAll(".tabs [role=tab]")) b.addEventListener("click", () => {
   showTab(b.dataset.tab);
-  if (b.dataset.tab === "money") loadPayouts();
+  if (b.dataset.tab === "week" || b.dataset.tab === "players") refreshIfOld(2);
+  if (b.dataset.tab === "money") { loadPayouts(); loadMoney(); }
   if (b.dataset.tab === "signups") loadSignups();
   if (b.dataset.tab === "courts") courts.load();
   if (b.dataset.tab === "juniors") loadJuniorsTab();
 });
+// Left and Right move between the tabs, as the tab role promises.
+document.querySelector(".tabs").addEventListener("keydown", (e) => {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key], from = TABS.indexOf(e.target.dataset?.tab);
+  if (!step || from < 0) return;
+  const next = document.querySelector(`.tabs [data-tab="${TABS[(from + step + TABS.length) % TABS.length]}"]`);
+  next.focus(); next.click();
+});
+for (const b of document.querySelectorAll(".tabs [role=tab]")) {
+  b.id = `tabname-${b.dataset.tab}`;
+  b.setAttribute("aria-controls", `tab-${b.dataset.tab}`);
+  $(`tab-${b.dataset.tab}`).setAttribute("aria-labelledby", b.id);
+}
 $("open-testing").addEventListener("click", () => { showTab("testing"); window.scrollTo(0, 0); });
 try { const t = localStorage.getItem("fxe.tab"); if (TABS.includes(t)) showTab(t); } catch {}
 
@@ -2136,7 +2301,7 @@ document.addEventListener("change", async (e) => {
     });
     if (error) throw error;
     await loadClinics();
-  } catch (err) { note($("msg"), friendly(err)); sel.disabled = false; }
+  } catch (err) { await saidAfterReload(err); sel.disabled = false; }
 });
 
 // Private (decision 0062, Tara 2026-11-23: "private events/clinics and allow
@@ -2149,7 +2314,7 @@ document.addEventListener("change", async (e) => {
     const { error } = await sb.rpc("admin_set_clinic_private", { p_clinic: box.dataset.private, p_private: box.checked });
     if (error) throw error;
     await loadClinics();
-  } catch (err) { note($("msg"), friendly(err)); box.checked = !box.checked; box.disabled = false; }
+  } catch (err) { await saidAfterReload(err); box.checked = !box.checked; box.disabled = false; }
 });
 
 // A guest's court, the same five courts (admin_set_guest_court).
@@ -2163,40 +2328,34 @@ document.addEventListener("change", async (e) => {
     });
     if (error) throw error;
     await loadClinics();
-  } catch (err) { note($("msg"), guestError(err)); sel.disabled = false; }
+  } catch (err) { await saidAfterReload(err, guestError); sel.disabled = false; }
 });
 
-// Every "click twice" button here (Cancel clinic, Refund, the held-charge
-// answers, Remove, Remove guest, the message recaps) asks this first. A
-// double-click is two clicks about 100 ms apart, so until 2026-12-21 its
-// second click found the button armed and did the thing (audit C1): Cancel
-// clinic told every player, Refund sent money back. "arm" on the first click,
-// and the caller arms the button; "go" on a click of its own; "wait", which
-// does nothing, on the second half of a double-click (event.detail > 1) or
-// any click within 600 ms of arming.
-function twoClick(el, e, flag = "armed") {
-  if (el.dataset[flag] !== "1") { el.dataset[flag + "At"] = String(Date.now()); return "arm"; }
-  if ((e && e.detail > 1) || Date.now() - Number(el.dataset[flag + "At"] || 0) < 600) return "wait";
-  return "go";
-}
-
+// One delegated listener. Every action reloads from the server rather than
+// patching the DOM: the server decides the resulting status (a player accepting
+// while Tara invites is a real race), so guessing locally would show her a state
+// the database disagrees with.
 document.addEventListener("click", async (e) => {
   const b = e.target.closest("button"); if (!b) return;
   const run = async (fn) => {
     b.disabled = true;
     try { await fn(); await loadClinics(); }
-    catch (err) { note($("msg"), friendly(err)); }
+    catch (err) { await saidAfterReload(err); }
     finally { b.disabled = false; }
   };
-  const call = async (fn, params) => {
-    const { error } = await sb.rpc(fn, params); if (error) throw error;
-  };
+  const call = callRpc;
 
   // Item 5: on a full clinic, her question first; Cancel does nothing.
   if (b.dataset.invite) {
+    // Drawn before clinic day and tapped on it (or the reverse): the button
+    // would do the other thing now, so show her the one it is.
+    const c = clinicIndex[b.dataset.clinic];
+    if (!c || beforeClinicDay(c) !== (b.dataset.movein === "1")) { await loadClinics(); return note($("msg"), JUST_CHANGED); }
     if (!goAheadIfFull(b.dataset.clinic, b.dataset.movein ? `move ${b.dataset.who} in` : `invite ${b.dataset.who}`)) return;
     return run(() => call("invite_from_pool", { p_registration: b.dataset.invite }));
   }
+  // Tells the player at once, so two clicks, like Remove.
+  if (b.dataset.uninvite && !askTwice(b, e, "Really cancel?")) return;
   if (b.dataset.uninvite) return run(() => call("cancel_invitation",  { p_registration: b.dataset.uninvite }));
   if (b.dataset.paid)     return run(() => call("set_paid", { p_registration: b.dataset.paid, p_paid: b.dataset.now !== "true" }));
   if (b.dataset.noshow)   return run(() => call("admin_set_no_show", { p_registration: b.dataset.noshow, p_no_show: b.dataset.now !== "true" }));
@@ -2212,10 +2371,17 @@ document.addEventListener("click", async (e) => {
     b.disabled = true;
     let problem = null;
     try {
+      // The price can have changed on the phone since this was drawn: charge
+      // what the button says or nothing.
+      const { data: due, error } = await sb.rpc("admin_fees_due", { p_clinic: b.dataset.clinic });
+      if (error) throw error;
+      const now = (due || []).find(d => d.registration_id === b.dataset.chargeone);
+      if (!now || now.amount_cents !== Number(b.dataset.cents)) throw new Error("not_owed");
       await call("admin_charge_player", { p_registration: b.dataset.chargeone });
       try { await settleLedger(); } catch (err) { problem = err; }
     } catch (err) { problem = err; }
     await loadClinics();
+    if (b.isConnected) b.disabled = false;
     if (problem) note($("msg"), friendly(problem));
     return;
   }
@@ -2229,20 +2395,12 @@ document.addEventListener("click", async (e) => {
     lateCancelReg = b.dataset.latecancel;
     $("lc-title").textContent = `Late cancel ${b.dataset.who}?`;
     $("lc-note").value = ""; note($("latecancel-msg"), "");
-    $("latecancel").showModal();
+    show($("latecancel"));
     return;
   }
   // Refund and the held-charge answers move money or decide whether someone
   // can be charged again: two clicks, like Remove (review, 2026-10-04).
-  if (b.dataset.refund || b.dataset.resolve) {
-    const step = twoClick(b, e);
-    if (step === "arm") {
-      const label = b.textContent;
-      b.dataset.armed = "1"; b.textContent = b.dataset.refund ? "Really refund?" : "Really?"; b.classList.add("danger");
-      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = label; b.classList.remove("danger"); } }, 5000);
-    }
-    if (step !== "go") return;
-  }
+  if ((b.dataset.refund || b.dataset.resolve) && !askTwice(b, e, b.dataset.refund ? "Really refund?" : "Really?")) return;
   // A refund reloads whatever happened, then says any problem, as Charge
   // does: until 2026-12-21 a refund queued while Stripe could not be reached
   // skipped the reload and left Paid with a live Refund button (audit C5).
@@ -2276,7 +2434,7 @@ document.addEventListener("click", async (e) => {
       await loadClinics();
       await loadMoney();
       if (raced) note($("msg"), "That just changed. Here's the latest.");
-    } catch (err) { note($("msg"), friendly(err)); }
+    } catch (err) { await saidAfterReload(err); }
     finally { b.disabled = false; }
     return;
   }
@@ -2292,21 +2450,7 @@ document.addEventListener("click", async (e) => {
     // send a message when I cancel"); while she is typing in it, or it holds
     // text, the button stays armed.
     const step = twoClick(b, e);
-    if (step === "arm") {
-      b.dataset.armed = "1"; b.textContent = "Really cancel? Everyone is told."; b.classList.add("danger");
-      const box = document.createElement("input");
-      box.type = "text"; box.maxLength = 500; box.className = "cancel-message";
-      box.placeholder = "Message to players (optional)";
-      box.setAttribute("aria-label", "Message to players (optional)");
-      b.after(box);
-      const disarm = () => {
-        if (!b.isConnected) return;
-        if (box.value.trim() || document.activeElement === box) { setTimeout(disarm, 5000); return; }
-        b.dataset.armed = ""; b.textContent = "Cancel clinic"; b.classList.remove("danger"); box.remove();
-      };
-      setTimeout(disarm, 5000);
-      return;
-    }
+    if (step === "arm") { armCancel(b); return; }
     if (step === "wait") return;
     const box = b.nextElementSibling && b.nextElementSibling.classList.contains("cancel-message") ? b.nextElementSibling : null;
     const message = box ? box.value.trim() : "";
@@ -2322,38 +2466,29 @@ document.addEventListener("click", async (e) => {
     // #6 (decision 0022). Two clicks, like Cancel clinic: until 2026-09-28 the
     // laptop could not remove anyone at all. Not on a charged spot: the
     // server refuses it until the fee is refunded (charged_refund_first).
-    const step = twoClick(b, e);
-    if (step === "arm") {
-      b.dataset.armed = "1"; b.textContent = "Really remove?"; b.classList.add("danger");
-      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Remove"; b.classList.remove("danger"); } }, 5000);
-    }
-    if (step !== "go") return;
+    if (!askTwice(b, e, "Really remove?")) return;
     return run(() => call("cancel_registration", { p_registration: b.dataset.remove }));
   }
   if (b.dataset.removeguest) {
     // Two clicks, like a player's Remove. Kept with removed_at, never deleted
     // (hard rule 4).
-    const step = twoClick(b, e);
-    if (step === "arm") {
-      b.dataset.armed = "1"; b.textContent = "Really remove?"; b.classList.add("danger");
-      setTimeout(() => { if (b.isConnected) { b.dataset.armed = ""; b.textContent = "Remove"; b.classList.remove("danger"); } }, 5000);
-    }
-    if (step !== "go") return;
+    if (!askTwice(b, e, "Really remove?")) return;
     b.disabled = true;
     try {
       const { error } = await sb.rpc("admin_remove_guest", { p_guest: b.dataset.removeguest });
       if (error) throw error;
       await loadClinics();
-    } catch (err) { note($("msg"), guestError(err)); b.disabled = false; }
+    } catch (err) { await saidAfterReload(err, guestError); b.disabled = false; }
     return;
   }
   if (b.dataset.price) {
-    priceClinic = b.dataset.price;
-    const c = clinicIndex[priceClinic];
-    $("pr-member").value = toDollars(c && c.member_price_cents);
-    $("pr-nonmember").value = toDollars(c && c.nonmember_price_cents);
+    const c = await fresh(b, sb.from("clinics_admin").select("*").eq("id", b.dataset.price).single());
+    if (!c) return;
+    priceClinic = c.id;
+    $("pr-member").value = toDollars(c.member_price_cents);
+    $("pr-nonmember").value = toDollars(c.nonmember_price_cents);
     note($("price-msg"), "");
-    $("price").showModal(); $("pr-member").focus();
+    show($("price")); $("pr-member").focus();
     return;
   }
   // Tara, 2026-11-07: "if I could have the option to charge half, then that
@@ -2383,33 +2518,28 @@ document.addEventListener("click", async (e) => {
     $("rp-amount").value = r && r.price_set_by_admin ? toDollars(r.price_cents_charged) : "";
     $("regprice-reset").classList.toggle("hide", !(r && r.price_set_by_admin));
     note($("regprice-msg"), "");
-    $("regprice").showModal(); $("rp-amount").focus();
+    show($("regprice")); $("rp-amount").focus();
     return;
   }
   // The 105 rounds (decision 0054, item 8).
   if (b.dataset.rounds) {
-    roundsClinic = b.dataset.rounds;
+    const spots = await fresh(b, sb.rpc("clinic_rounds", { p_clinic: b.dataset.rounds }));
+    if (!spots) return;
+    roundsClinic = b.dataset.rounds; roundsSpots = spots;
     const c = clinicIndex[roundsClinic];
     $("rd-title").textContent = `Rounds: ${c ? c.name : ""}`;
     $("rd-round").value = "1";
     note($("rounds-msg"), "");
-    b.disabled = true;
-    try {
-      const { data, error } = await sb.rpc("clinic_rounds", { p_clinic: roundsClinic });
-      if (error) throw error;
-      roundsSpots = data || [];
-      roundsDraft = {};
-      for (const round of [1, 2, 3]) for (const court of COURTS) roundsDraft[`${round}-${court}`] = savedCourt(round, court, false);
-      renderRounds();
-      $("rounds").showModal();
-    } catch (err) { note($("msg"), friendly(err)); }
-    finally { b.disabled = false; }
+    roundsDraft = {};
+    for (const round of [1, 2, 3]) for (const court of COURTS) roundsDraft[`${round}-${court}`] = savedCourt(round, court, false);
+    renderRounds();
+    show($("rounds"));
     return;
   }
   if (b.dataset.addguest) {
     guestClinic = b.dataset.addguest;
     $("g-first").value = ""; $("g-last").value = ""; note($("guest-msg"), "");
-    $("guest").showModal(); $("g-first").focus();
+    show($("guest")); $("g-first").focus();
     return;
   }
   if (b.dataset.remind)   {
@@ -2452,15 +2582,15 @@ document.addEventListener("click", async (e) => {
     } else {
       $("m-audience").value = "everyone"; showOnePlayer();
     }
-    $("message").showModal(); return;
+    show($("message")); return;
   }
-  if (b.dataset.walkup)   { walkupClinic = b.dataset.walkup; $("w-query").value = ""; $("w-results").innerHTML = ""; note($("walkup-msg"), ""); $("walkup").showModal(); $("w-query").focus(); return; }
-  if (b.dataset.inviteany) { invitingClinic = b.dataset.inviteany; $("i-query").value = ""; $("i-results").innerHTML = ""; note($("inviteany-msg"), ""); $("inviteany").showModal(); $("i-query").focus(); return; }
+  if (b.dataset.walkup)   { walkupClinic = b.dataset.walkup; $("w-query").value = ""; $("w-results").innerHTML = ""; note($("walkup-msg"), ""); show($("walkup")); $("w-query").focus(); return; }
+  if (b.dataset.inviteany) { invitingClinic = b.dataset.inviteany; $("i-query").value = ""; $("i-results").innerHTML = ""; note($("inviteany-msg"), ""); show($("inviteany")); $("i-query").focus(); return; }
   if (b.dataset.messageplayer) {
     messagingPlayer = b.dataset.messageplayer;
     $("mp-to").textContent = `To ${b.dataset.name}`;
     $("mp-body").value = ""; note($("messageplayer-msg"), ""); unrecap("messageplayer");
-    $("messageplayer").showModal();
+    show($("messageplayer"));
     return;
   }
   // Add player puts them straight in, so on a full clinic it asks too (not
@@ -2468,19 +2598,14 @@ document.addEventListener("click", async (e) => {
   if (b.dataset.place) {
     const alreadyIn = (regsByClinic[walkupClinic] || []).some(r => r.player_id === b.dataset.place && r.status === "in");
     if (!alreadyIn && !goAheadIfFull(walkupClinic, `add ${b.dataset.name}`)) return;
-    return run(() => call("place_player", { p_clinic: walkupClinic, p_player: b.dataset.place, p_status: "in" }).then(() => $("walkup").close()));
+    const clinic = walkupClinic;
+    return saveDialog("walkup", [b], () => call("place_player", { p_clinic: clinic, p_player: b.dataset.place, p_status: "in" }), { said: "" });
   }
   if (b.dataset.inviteplayer) {
     if (!goAheadIfFull(invitingClinic, `invite ${b.dataset.name}`)) return;
-    b.disabled = true;
-    try {
-      const { error } = await sb.rpc("admin_invite_player", { p_clinic: invitingClinic, p_player: b.dataset.inviteplayer });
-      if (error) throw error;
-      $("inviteany").close();
-      await loadClinics();
-    } catch (err) { note($("inviteany-msg"), inviteError(err, b.dataset.name)); }
-    finally { b.disabled = false; }
-    return;
+    const clinic = invitingClinic;
+    return saveDialog("inviteany", [b], () => call("admin_invite_player", { p_clinic: clinic, p_player: b.dataset.inviteplayer }),
+      { said: "", words: (err) => inviteError(err, b.dataset.name) });
   }
   if (b.dataset.member || b.dataset.active || b.dataset.savenote || b.dataset.notes) {
     b.disabled = true;
@@ -2489,6 +2614,7 @@ document.addEventListener("click", async (e) => {
       if (b.dataset.active)   await call("set_player_active",    { p_player: b.dataset.active, p_active: b.dataset.now !== "true" });
       if (b.dataset.savenote) {
         await call("admin_set_player_note", { p_player: b.dataset.savenote, p_body: document.querySelector(`[data-notebody="${b.dataset.savenote}"]`).value });
+        $("note-" + b.dataset.savenote).classList.add("hide");   // saved: the redraw keeps only open notes
         note($("players-msg"), "Saved.", true);
       }
       if (b.dataset.notes) {
@@ -2570,9 +2696,38 @@ async function openEdit(id, { elite = false } = {}) {
     $("f-audience").value = "juniors";
     $("f-program").value = juniorPrograms.find(g => g.name === "Elite")?.id || "";
   }
-  showProgramRow();
-  $("edit").showModal();
+  showProgramRow(); showOpens();
+  show($("edit"));
 }
+
+// The sign-up times this clinic will get, in words: its own while it stays in
+// its week, else the ones Tara set for that week, else Thursday and Friday. A
+// juniors clinic follows its session's openings, so nothing is said there.
+const keepsTimes = (startsAt, juniors) => editingWas
+  && serviceWeekStart(new Date(editingWas.starts_at)).getTime() === serviceWeekStart(new Date(startsAt)).getTime()
+  && (editingWas.audience === "juniors") === juniors;
+let opensSeq = 0;
+async function showOpens() {
+  const line = $("edit-opens"), mine = ++opensSeq, starts = nyFromInput($("f-starts").value);
+  const juniors = $("f-audience").value === "juniors", prices = "Prices come from the clinic length.";
+  $("length-price").classList.toggle("hide", !editingWas || !!clinicProgram[editingWas.id]
+    || Number($("f-duration").value) === editingWas.duration_minutes);
+  line.classList.toggle("hide", juniors);
+  if (juniors) return;
+  line.textContent = prices;
+  if (!starts) return;
+  const at = starts.toISOString();
+  let member, everyone;
+  if (keepsTimes(at, false)) ({ member_opens_at: member, public_opens_at: everyone } = editingWas);
+  else try {
+    const set = await timesSetFor(at, editingId);
+    if (set) ({ p_member_opens_at: member, p_public_opens_at: everyone } = set);
+    else [member, everyone] = (await Promise.all(["member_opens_at", "public_opens_at"].map(fn => sb.rpc(fn, { p_starts_at: at })))).map(r => r.data);
+  } catch { /* the line keeps the price half */ }
+  if (mine !== opensSeq || !member || !everyone) return;
+  line.textContent = `Members open ${opensAt(member)}. Everyone else opens ${opensAt(everyone)}. ${prices}`;
+}
+for (const id of ["f-starts", "f-duration", "f-audience"]) $(id).addEventListener("change", showOpens);
 
 $("f-template").onchange = () => {
   const t = templates.find(x => x.id === $("f-template").value);
@@ -2580,7 +2735,7 @@ $("f-template").onchange = () => {
   $("f-name").value = t.name; $("f-audience").value = t.audience;
   $("f-duration").value = t.duration_minutes; $("f-capacity").value = t.internal_capacity;
   $("f-desc").value = t.description || "";
-  showProgramRow();
+  showProgramRow(); showOpens();
 };
 
 $("new-clinic").onclick = () => openEdit(null);
@@ -2613,6 +2768,12 @@ $("f-audience").addEventListener("change", showProgramRow);
 // server's answer, never the page's own.
 $("copy-week").addEventListener("click", async () => {
   const btn = $("copy-week"); btn.disabled = true;
+  // Last week still on screen on a Sunday morning: she would copy the week
+  // she is not looking at.
+  if (drawnWeek !== serviceWeekStart().getTime()) {
+    await loadClinics(); btn.disabled = false;
+    return note($("msg"), JUST_CHANGED);
+  }
   let result = null;
   try {
     const p = nyParts(serviceWeekStart());
@@ -2648,54 +2809,44 @@ $("walkup-cancel").onclick = () => $("walkup").close();
 $("inviteany-cancel").onclick = () => $("inviteany").close();
 $("guest-cancel").onclick = () => $("guest").close();
 let timesWeek = null;
-$("clinics").addEventListener("click", (e) => {
+const readTimesWeek = async (weekMs) => {
+  const { data, error } = await readAdultWeek(new Date(weekMs + 12 * 3600_000).toISOString());
+  return { data: (data || []).filter(c => c.status !== "canceled"), error };
+};
+$("clinics").addEventListener("click", async (e) => {
   const b = e.target.closest("button[data-times]"); if (!b) return;
-  timesWeek = Number(b.dataset.times);
-  const list = adultClinicsOf(timesWeek), first = list[0];
+  const week = Number(b.dataset.times), list = await fresh(b, readTimesWeek(week));
+  if (!list) return;
+  if (!list.length) { await loadClinics(); return note($("msg"), JUST_CHANGED); }
+  timesWeek = week;
   $("times-week").textContent = `${b.dataset.label}: ${list.length} ${list.length === 1 ? "clinic" : "clinics"}`;
-  $("ti-member").value = nyInputValue(first.member_opens_at);
-  $("ti-public").value = nyInputValue(first.public_opens_at);
+  $("ti-member").value = nyInputValue(list[0].member_opens_at);
+  $("ti-public").value = nyInputValue(list[0].public_opens_at);
   note($("times-msg"), "");
-  $("times").showModal();
+  show($("times"));
 });
 $("times-cancel").onclick = () => $("times").close();
 $("times-save").onclick = async () => {
   // Charlotte's clock, like every time on this page (decision 0038).
-  const member = nyFromInput($("ti-member").value), everyone = nyFromInput($("ti-public").value);
+  const member = nyFromInput($("ti-member").value), everyone = nyFromInput($("ti-public").value), week = timesWeek;
   if (!member || !everyone) { note($("times-msg"), "Choose both times."); return; }
   if (everyone < member) { note($("times-msg"), "Everyone else can't open before members."); return; }
-  const btn = $("times-save"); btn.disabled = true;
-  try {
-    // One clinic at a time through the same function as Edit. A second Save
-    // after a failure sets them all again, to the same times.
-    for (const c of adultClinicsOf(timesWeek)) {
-      const { error } = await sb.rpc("admin_upsert_clinic", {
-        p_id: c.id, p_member_opens_at: member.toISOString(), p_public_opens_at: everyone.toISOString() });
-      if (error) throw error;
-    }
-    $("times").close(); await loadClinics();
-    note($("msg"), "Saved.", true);
-  } catch (err) {
-    // Some clinics may already have the new times, so the page reads them
-    // again behind the box; Save sets them all.
-    await loadClinics().catch(() => {});
-    note($("times-msg"), friendly(err));
-  }
-  finally { btn.disabled = false; }
+  await saveDialog("times", [$("times-save")], async () => {
+    // Read again, so a clinic added to the week since gets them too. One at a
+    // time through the same function as Edit. A second Save after a failure
+    // sets them all again, to the same times.
+    const { data: list, error: we } = await readTimesWeek(week);
+    if (we) throw we;
+    for (const c of list) await callRpc("admin_upsert_clinic", {
+      p_id: c.id, p_member_opens_at: member.toISOString(), p_public_opens_at: everyone.toISOString() });
+  });
 };
 $("price-cancel").onclick = () => $("price").close();
 $("regprice-cancel").onclick = () => $("regprice").close();
-const saveRegPrice = async (cents) => {
-  const btns = [$("regprice-save"), $("regprice-reset")];
-  btns.forEach(x => x.disabled = true);
-  try {
-    const { error } = await sb.rpc("admin_set_registration_price", { p_registration: regPriceId, p_cents: cents });
-    if (error) throw error;
-    $("regprice").close();
-    await loadClinics();
-    note($("msg"), "Saved.", true);
-  } catch (err) { note($("regprice-msg"), friendly(err)); }
-  finally { btns.forEach(x => x.disabled = false); }
+const saveRegPrice = (cents) => {
+  const reg = regPriceId;
+  return saveDialog("regprice", [$("regprice-save"), $("regprice-reset")], () =>
+    callRpc("admin_set_registration_price", { p_registration: reg, p_cents: cents }));
 };
 $("regprice-save").onclick = () => {
   const cents = toCents($("rp-amount").value);
@@ -2720,34 +2871,31 @@ $("rd-courts").addEventListener("change", (e) => {
 });
 // Only the courts she changed, one call each; a court still holding someone
 // who has left is sent too, which clears them.
-$("rounds-save").onclick = async () => {
-  const btn = $("rounds-save"); btn.disabled = true;
-  try {
+$("rounds-save").onclick = () => {
+  const clinic = roundsClinic;
+  return saveDialog("rounds", [$("rounds-save")], async () => {
     for (const round of [1, 2, 3]) for (const court of COURTS) {
       const six = roundsDraft[`${round}-${court}`];
       if (six.join(",") === savedCourt(round, court, true).join(",")) continue;
-      const { error } = await sb.rpc("admin_set_round_court", {
-        p_clinic: roundsClinic, p_round: round, p_court: court, p_people: six.map(x => x || null) });
-      if (error) throw error;
+      await callRpc("admin_set_round_court", {
+        p_clinic: clinic, p_round: round, p_court: court, p_people: six.map(x => x || null) });
     }
-    $("rounds").close();
-    note($("msg"), "Saved.", true);
-  } catch (err) { note($("rounds-msg"), friendly(err)); }
-  finally { btn.disabled = false; }
+  }, { refused: async (err, still) => {
+    // Someone left while it was open: the rounds as saved now, and nobody in
+    // her picks who is not on the clinic, or every Save would fail the same way.
+    const { data, error } = await sb.rpc("clinic_rounds", { p_clinic: clinic });
+    if (error || !still()) return;
+    roundsSpots = data || [];
+    const here = new Set(roundPeople(clinic).map(p => p.id));
+    for (const six of Object.values(roundsDraft)) six.forEach((id, i) => { if (!here.has(id)) six[i] = ""; });
+    renderRounds();
+  } });
 };
-$("price-save").onclick = async () => {
-  const member = toCents($("pr-member").value), nonmember = toCents($("pr-nonmember").value);
+$("price-save").onclick = () => {
+  const member = toCents($("pr-member").value), nonmember = toCents($("pr-nonmember").value), clinic = priceClinic;
   if (!member || !nonmember) return note($("price-msg"), "Enter a price above $0.");
-  const btn = $("price-save"); btn.disabled = true;
-  try {
-    const { error } = await sb.rpc("admin_set_clinic_prices", { p_clinic: priceClinic, p_member_cents: member, p_nonmember_cents: nonmember });
-    if (error) throw error;
-    $("price").close();
-    await loadClinics();
-    note($("msg"), "Saved.", true);   // after the reload, which clears the line
-  } catch (err) {
-    note($("price-msg"), (err?.message || "").includes("invalid_price") ? "Enter a price above $0." : friendly(err));
-  } finally { btn.disabled = false; }
+  return saveDialog("price", [$("price-save")], () =>
+    callRpc("admin_set_clinic_prices", { p_clinic: clinic, p_member_cents: member, p_nonmember_cents: nonmember }));
 };
 // Add guest. On a full clinic, the same question as Add player; Cancel does
 // nothing. Capacity never blocks her: the server takes the guest regardless.
@@ -2756,42 +2904,26 @@ $("guest-save").onclick = async () => {
   if (!first) return $("g-first").focus();
   if (!last) return $("g-last").focus();
   if (!goAheadIfFull(guestClinic, `add ${first} ${last}`)) return;
-  const btn = $("guest-save"); btn.disabled = true;
-  try {
-    const { error } = await sb.rpc("admin_add_guest", { p_clinic: guestClinic, p_first: first, p_last: last });
-    if (error) throw error;
-    $("guest").close();
-    await loadClinics();
-  } catch (err) {
-    // The page trims and caps both names first, so these are not expected;
-    // friendly() would call name_required "A clinic needs a name".
-    const m = err?.message || "";
-    if (m.includes("guest_already_added")) note($("guest-msg"), `${first} ${last} is already on this clinic.`);
-    else if (m.includes("name_required") || m.includes("name_too_long")) $("g-first").focus();
-    else note($("guest-msg"), guestError(err));
-  }
-  finally { btn.disabled = false; }
+  const clinic = guestClinic;
+  return saveDialog("guest", [$("guest-save")], () => callRpc("admin_add_guest", { p_clinic: clinic, p_first: first, p_last: last }),
+    { said: "", words: (err) => {
+      // friendly() would call name_required "A clinic needs a name".
+      const m = err?.message || "";
+      if (m.includes("guest_already_added")) return `${first} ${last} is already on this clinic.`;
+      if (m.includes("name_required") || m.includes("name_too_long")) return "Check the first and last name.";
+      return guestError(err);
+    } });
 };
-$("g-last").addEventListener("keydown", e => { if (e.key === "Enter") $("guest-save").click(); });
+$("g-last").addEventListener("keydown", e => { if (e.key === "Enter" && !$("guest-save").disabled) $("guest-save").click(); });
 $("messageplayer-cancel").onclick = () => $("messageplayer").close();
 $("latecancel-keep").onclick = () => $("latecancel").close();
-$("latecancel-save").onclick = async () => {
-  const btn = $("latecancel-save"); btn.disabled = true;
-  try {
-    const { error } = await sb.rpc("admin_mark_late_cancel", {
-      p_registration: lateCancelReg, p_note: $("lc-note").value.trim() || null });
-    if (error) throw error;
-    $("latecancel").close();
-    await loadClinics();
-  } catch (err) {
-    // Someone got there first (the player canceled, or another tap): hard
-    // rule 3's friendly sentence, then the latest state.
-    if ((err?.message || "").toLowerCase().includes("registration_not_in")) {
-      $("latecancel").close();
-      await loadClinics();
-      note($("msg"), "That just changed. Here's the latest.");
-    } else note($("latecancel-msg"), friendly(err));
-  } finally { btn.disabled = false; }
+$("latecancel-save").onclick = () => {
+  const reg = lateCancelReg, gone = (err) => (err?.message || "").toLowerCase().includes("registration_not_in");
+  return saveDialog("latecancel", [$("latecancel-save")], () =>
+    callRpc("admin_mark_late_cancel", { p_registration: reg, p_note: $("lc-note").value.trim() || null }),
+    { said: "", words: (err) => gone(err) ? JUST_CHANGED : friendly(err),
+      // The player canceled first, or another tap did: nothing left to mark.
+      refused: (err, still) => { if (gone(err) && still()) $("latecancel").close(); } });
 };
 
 // ── Player directory ──────────────────────────────────────────────────────
@@ -2820,10 +2952,6 @@ function phoneLabel(pl, who) {
   if (pl.kind === "junior") return holder ? `Parent's phone (${holder})` : "Parent's phone";
   if (same || !holder) return "Phone";
   return `Phone on ${holder}'s account`;
-}
-function dialable(phone) {
-  const v = (phone || "").trim(), digits = v.replace(/\D/g, "");
-  return digits.length >= 7 ? (v.startsWith("+") ? "+" : "") + digits : null;
 }
 function phoneHtml(pl, who) {
   if (!who) return "";
@@ -2893,10 +3021,9 @@ async function searchPlayers() {
   // the latest one may draw, or a slow full list would replace her results.
   const seq = ++playerSeq;
   const [{ data, error }, history, levels] = await Promise.all([
-    sb.rpc("search_players", { p_query: q, p_include_inactive: $("p-inactive").checked }),
+    readPlayers(q, $("p-inactive").checked),
     readHistory(),
-    // Leniently, like the history: no answer shows no approvals.
-    sb.rpc("admin_level_approvals")]);
+    readLevels()]);
   if (seq !== playerSeq) return;
   if (error) return note($("players-msg"), friendly(error));
   const roles = await playerRoles((data || []).map(pl => pl.id));
@@ -2918,7 +3045,11 @@ async function searchPlayers() {
   const adultOn = new Set((data || []).filter(pl => pl.kind !== "junior").map(pl => roles.get(pl.id)?.account).filter(Boolean));
   const kidsOf = {};
   for (const k of kids) { const acc = roles.get(k.id)?.account; if (adultOn.has(acc)) (kidsOf[acc] ||= []).push(k); }
-  const kidRow = (k, under) => juniorRow(k, roles.get(k.id), waiverOf[k.id], approvalWords(programsOf[k.id], esc), under);
+  const kidRow = (k, under) => juniorRow(k, roles.get(k.id), waiverOf[k.id], approvalWords(programsOf[k.id]), under);
+  // A note she is typing, and a reset link on screen, stay through the redraw.
+  const notes = [...document.querySelectorAll("#p-results div[id^='note-']:not(.hide) textarea")].map(t => [t.dataset.notebody, t.value,
+    t === document.activeElement ? t.selectionStart : null, document.querySelector(`[data-noteedited="${t.dataset.notebody}"]`).textContent]);
+  const links = [...document.querySelectorAll("#p-results div[id^='reset-']:not(.hide) [data-resetvalue]")].map(c => [c.dataset.resetvalue, c.textContent]);
   $("p-results").innerHTML = (data || []).length
     ? data.map(pl => {
         if (pl.kind === "junior") return adultOn.has(roles.get(pl.id)?.account) ? "" : kidRow(pl, false);
@@ -2929,6 +3060,20 @@ async function searchPlayers() {
       }).join("")
     : (q ? `<p class="muted">Nobody by that name yet. They may need to sign up in the app first.</p>`
          : `<p class="muted">No players yet.</p>`);
+  for (const [id, text, at, edited] of notes) {
+    const box = $("note-" + id); if (!box) continue;
+    const area = box.querySelector("textarea");
+    box.classList.remove("hide"); area.value = text;
+    document.querySelector(`[data-noteedited="${id}"]`).textContent = edited;
+    if (at !== null) { area.focus({ preventScroll: true }); area.setSelectionRange(at, at); }
+  }
+  for (const [id, link] of links) {
+    if (!$("reset-" + id)) continue;
+    document.querySelector(`[data-resetvalue="${id}"]`).textContent = link;
+    $("reset-" + id).classList.remove("hide");
+  }
+  const missed = levels.error || roles.failed || kidPrograms.error, line = $("players-msg");
+  if (missed || line.textContent === "Couldn't load everything.") note(line, missed ? "Couldn't load everything." : "");
 }
 // Each player's account and its role, for the Pro box (decision 0025). Tara
 // reads players and accounts under their is_admin() policies; nobody else
@@ -2939,7 +3084,7 @@ async function playerRoles(ids) {
   // In chunks (read.js): 700 ids in one URL is past what the gateway takes,
   // and a refusal hid the Pro box for everyone (review, 2026-10-04).
   const { data, error } = await readByIds(ids, (part) => sb.from("players").select("id,account_id,accounts(role,deleted_at,first_name,last_name,phone)").in("id", part).order("id"));
-  if (error) return out;
+  if (error) { out.failed = true; return out; }
   for (const r of data || []) out.set(r.id, { account: r.account_id, role: r.accounts?.role, deleted: !!r.accounts?.deleted_at,
     holderFirst: r.accounts?.first_name, holderLast: r.accounts?.last_name, phone: r.accounts?.phone });
   return out;
@@ -2968,8 +3113,8 @@ document.addEventListener("change", async (e) => {
   } catch (err) { note($("players-msg"), friendly(err)); }
   await searchPlayers();
 });
-// Her correction of a player's rating (decision 0048): the player cannot
-// change it once set. Read again after, like the gender.
+// Her correction of a player's rating (decision 0048). Read again after, like
+// the gender.
 document.addEventListener("change", async (e) => {
   const pick = e.target.closest("select[data-rating]"); if (!pick || !pick.value) return;
   pick.disabled = true;
@@ -3001,7 +3146,7 @@ async function loadSignups() {
       .select("id,first_name,last_name,email,phone,created_at,role,players(id,first_name,last_name,kind,is_member,is_active)")
       .is("deleted_at", null).neq("role", "admin")
       .order("created_at", { ascending: false }).order("id")),
-    sb.rpc("search_players", { p_query: "", p_include_inactive: true })]);
+    readPlayers("", true)]);
   if (seq !== signupSeq) return;
   if (acc.error) return note($("su-msg"), friendly(acc.error));
   // No waiver answer shows no waiver column, never a wrong one.
@@ -3045,9 +3190,9 @@ function downloadSignupsCsv() {
   const q = $("su-query").value.trim();
   const lines = [["First name", "Last name", "Players", "Email", "Phone", "Signed up", "Member", "Waiver"],
     ...signups.filter(a => signupMatches(a, q)).map(a => [a.first_name, a.last_name, signupPlayers(a).join("; "),
-      a.email, a.phone || "", signupDate(a.created_at), a.member ? "Member" : "Non-member",
+      a.email, (a.phone || "").replace(/^\+/, ""), signupDate(a.created_at), a.member ? "Member" : "Non-member",
       a.waiver == null ? "" : a.waiver ? "Signed" : "Not signed"])];
-  const csv = lines.map(l => l.map(csvCell).join(",")).join("\r\n") + "\r\n";
+  const csv = BOM + lines.map(l => l.map(csvCell).join(",")).join("\r\n") + "\r\n";
   const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
   const link = document.createElement("a");
   link.href = url; link.download = `fxe-sign-ups-${nyDateTime(new Date().toISOString()).slice(0, 10)}.csv`;
@@ -3115,9 +3260,11 @@ function wireNameSearch(input, results, msg, row) {
     }, 250);
   });
 }
+// A child reads as one here too: an unrated adult looked the same.
+const about = (pl) => pl.kind === "junior" ? `Junior, age ${esc(pl.age)}` : `${ntrp(pl.adult_rating)}, ${pl.is_member ? "Member" : "Non-member"}`;
 wireNameSearch($("w-query"), $("w-results"), $("walkup-msg"), pl => `<div class="row">
     <span class="grow"><span class="name">${esc(pl.first_name)} ${esc(pl.last_name)}</span><br>
-    <span class="muted">${ntrp(pl.adult_rating)}, ${pl.is_member ? "Member" : "Non-member"}</span></span>
+    <span class="muted">${about(pl)}</span></span>
     <button class="small primary" data-place="${pl.id}" data-name="${esc(pl.first_name + " " + pl.last_name)}">Put in clinic</button>
   </div>`);
 // Anyone already In, on the Waitlist or invited is marked, not offered: her
@@ -3127,82 +3274,74 @@ wireNameSearch($("i-query"), $("i-results"), $("inviteany-msg"), pl => {
   const name = `${pl.first_name} ${pl.last_name}`;
   return `<div class="row" data-invite-row="${pl.id}">
     <span class="grow"><span class="name">${esc(name)}</span><br>
-    <span class="muted">${already ? "Already on this clinic" : `${ntrp(pl.adult_rating)}, ${pl.is_member ? "Member" : "Non-member"}`}</span></span>
+    <span class="muted">${already ? "Already on this clinic" : about(pl)}</span></span>
     ${already ? "" : `<button class="small primary" data-inviteplayer="${pl.id}" data-name="${esc(name)}" aria-label="Invite ${esc(name)}">Invite</button>`}
   </div>`;
 });
 
 $("edit-save").onclick = async () => {
-  const btn = $("edit-save"); btn.disabled = true;
+  const btn = $("edit-save"), still = opened($("edit")), say = (text) => note($("edit-msg"), text);
+  // Everything the form says, before anything is awaited.
+  const name = $("f-name").value.trim(), starts = nyFromInput($("f-starts").value);   // Charlotte's clock (decision 0038)
+  const minutes = Number($("f-duration").value), max = Number($("f-capacity").value);
+  const juniors = $("f-audience").value === "juniors", program = $("f-program").value || null;
+  const creating = openedAsNew, asTemplate = creating && $("f-save-template").checked, was = editingWas;
+  let mine = editingId;
+  if (!name) return say("A clinic needs a name.");
+  if (!starts) return say("Choose a date and time.");
+  if (!(minutes > 0)) return say("Length must be more than 0 minutes.");
+  if (!Number.isInteger(max) || max < 1) return say("Max players must be at least 1.");
+  if (juniors && !program) return say("Choose a program.");
+  // Children and adults never share a clinic (guard_player_kind checks a
+  // registration only when it is made), so the audience does not cross
+  // between Juniors and adults while anyone is on the clinic.
+  const wasJuniors = was?.audience === "juniors";
+  const live = (regsByClinic[mine] || []).filter(r => r.status !== "canceled").length;
+  if (was && live && wasJuniors !== juniors)
+    return say("Remove everyone from this clinic before changing it between juniors and adults.");
+  // A template of that name already: replace it, or keep both.
+  const same = asTemplate && templates.find(t => t.name.trim().toLowerCase() === name.toLowerCase());
+  const replace = same && confirm(`Replace the template named ${same.name}? Cancel keeps both.`) ? same.id : null;
+  btn.disabled = true;
   try {
     const params = {
-      p_id: editingId,
-      p_name: $("f-name").value,
-      p_audience: $("f-audience").value,
-      // Read as Charlotte time, not the laptop's (decision 0038).
-      p_starts_at: nyFromInput($("f-starts").value).toISOString(),
-      p_duration_minutes: Number($("f-duration").value),
-      p_internal_capacity: Number($("f-capacity").value),
-      p_description: $("f-desc").value,
+      p_id: mine, p_name: name, p_audience: $("f-audience").value, p_starts_at: starts.toISOString(),
+      p_duration_minutes: minutes, p_internal_capacity: max, p_description: $("f-desc").value,
     };
     // A new start time makes the server work the sign-up times out again, so
-    // an edit inside the same week sends back the ones Tara set for it.
-    const weekOf = (iso) => serviceWeekStart(new Date(iso)).getTime();
-    // A juniors clinic follows its own, so one changed to adult takes the week's.
-    if (editingWas && weekOf(editingWas.starts_at) === weekOf(params.p_starts_at)
-        && (editingWas.audience === "juniors") === (params.p_audience === "juniors")) {
-      params.p_member_opens_at = editingWas.member_opens_at;
-      params.p_public_opens_at = editingWas.public_opens_at;
-    } else if (params.p_audience !== "juniors") {
-      Object.assign(params, await timesSetFor(params.p_starts_at, editingId));
-    }
-    const creating = openedAsNew;
-    const juniors = params.p_audience === "juniors";
-    const program = $("f-program").value || null;
-    if (juniors && !program) { note($("edit-msg"), "Choose a program."); return; }
-    // Children and adults never share a clinic (guard_player_kind checks a
-    // registration only when it is made), so the audience does not cross
-    // between Juniors and adults while anyone is on the clinic.
-    const wasJuniors = !!(editingId && clinicIndex[editingId]?.audience === "juniors");
-    const live = (regsByClinic[editingId] || []).filter(r => r.status !== "canceled").length;
-    if (editingId && live && wasJuniors !== juniors) {
-      note($("edit-msg"), "Remove everyone from this clinic before changing it between juniors and adults."); return;
+    // an edit inside the same week sends back the ones Tara set for it. A
+    // juniors clinic follows its own, so one changed to adult takes the week's.
+    if (keepsTimes(params.p_starts_at, juniors)) {
+      params.p_member_opens_at = was.member_opens_at;
+      params.p_public_opens_at = was.public_opens_at;
+    } else if (!juniors) {
+      Object.assign(params, await timesSetFor(params.p_starts_at, mine));
     }
     // Leaving Juniors: untie the program first, since only a juniors clinic
     // may carry one (clinics_program_is_juniors). If the save is then refused,
     // tie it back, so a published Elite day never drops off parents' lists.
-    const untied = editingId && !juniors && clinicProgram[editingId] ? clinicProgram[editingId].id : null;
-    if (untied) {
-      const { error: pe } = await sb.rpc("admin_set_clinic_program", { p_clinic: editingId, p_program: null });
-      if (pe) throw pe;
-    }
+    const untied = mine && !juniors && clinicProgram[mine] ? clinicProgram[mine].id : null;
+    if (untied) await callRpc("admin_set_clinic_program", { p_clinic: mine, p_program: null });
     const { data: saved, error } = await sb.rpc("admin_upsert_clinic", params);
     if (error) {
       if (untied) {
-        const { error: back } = await sb.rpc("admin_set_clinic_program", { p_clinic: editingId, p_program: untied });
-        if (back) { note($("edit-msg"), "Couldn't save. This clinic lost its program: choose Juniors and its program again."); return; }
+        const { error: back } = await sb.rpc("admin_set_clinic_program", { p_clinic: mine, p_program: untied });
+        if (back) throw new Error("Couldn't save. This clinic lost its program: choose Juniors and its program again.");
       }
       throw error;
     }
     // A new clinic is saved now: a second Save edits it rather than making
     // another, even if tying the program below fails (J8 review).
-    if (!editingId) editingId = saved.id;
-    if (juniors && program !== clinicProgram[editingId]?.id) {
-      const { error: pe } = await sb.rpc("admin_set_clinic_program", { p_clinic: saved.id, p_program: program });
-      if (pe) throw pe;
-    }
-    if (creating && $("f-save-template").checked) {
-      const { error: te } = await sb.rpc("admin_upsert_template", {
-        p_name: params.p_name, p_audience: params.p_audience,
-        p_duration_minutes: params.p_duration_minutes,
-        p_internal_capacity: params.p_internal_capacity,
-        p_description: params.p_description });
-      if (te) throw te;
-    }
-    $("edit").close(); await loadClinics();
+    if (!mine) { mine = saved.id; if (still()) editingId = mine; }
+    if (juniors && program !== clinicProgram[mine]?.id) await callRpc("admin_set_clinic_program", { p_clinic: mine, p_program: program });
+    if (asTemplate) await callRpc("admin_upsert_template", { ...(replace ? { p_id: replace } : {}),
+      p_name: name, p_audience: params.p_audience, p_duration_minutes: minutes,
+      p_internal_capacity: max, p_description: params.p_description });
+    if (still()) $("edit").close();
+    await loadClinics();
   } catch (err) {
     // Decision 0053: the half was taken of this length's price.
-    note($("edit-msg"), (err?.message || "").includes("rain_half_on")
+    note(still() ? $("edit-msg") : $("msg"), (err?.message || "").includes("rain_half_on")
       ? "Turn off Charge half (rain) before changing the length." : friendly(err));
   }
   finally { btn.disabled = false; }
@@ -3216,132 +3355,73 @@ function fillOnePlayer() {
     + people.map(r => `<option value="${r.player_id}">${esc(fullName(r.player_id))}</option>`).join("");
   const one = $("m-audience").querySelector('option[value="player"]');
   one.hidden = one.disabled = !people.length;
+  // Paid by card only while Zelle is off: Unpaid would name people who owe
+  // nothing yet (decision 0013).
+  const unpaid = $("m-audience").querySelector('option[value="unpaid"]');
+  unpaid.hidden = unpaid.disabled = !zelleOn;
   if (!people.length && $("m-audience").value === "player") $("m-audience").value = "everyone";
   showOnePlayer();
 }
 const showOnePlayer = () => $("m-player").classList.toggle("hide", $("m-audience").value !== "player");
 $("m-audience").addEventListener("change", showOnePlayer);
 
-// Tara, 2026-11-23: "are you sure you want to send this message with a recap
-// of the message to players". Send's first click shows who gets it and the
-// message, and the button becomes "Yes, send"; the second click sends. Any
-// change to the message or to who gets it takes it back to Send. In the
-// dialog, not confirm(): a native dialog is not styleable and blocks tests.
-// The click, when given, goes through twoClick, so the second half of a
-// double-click on Send does not send unread (audit C1, 2026-12-21).
-function recapFirst(dialog, to, body, e) {
-  const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
-  const step = twoClick(btn, e, "recapped");
-  if (step === "go") return true;
-  if (step === "wait") return false;
-  box.innerHTML = `<strong>Send this message?</strong>\nTo ${esc(to)}:\n\n${esc(body)}`;
-  box.classList.remove("hide");
-  btn.dataset.recapped = "1"; btn.textContent = "Yes, send";
-  return false;
-}
-function unrecap(dialog) {
-  const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
-  btn.dataset.recapped = ""; btn.textContent = "Send";
-  box.classList.add("hide"); box.innerHTML = "";
-}
-for (const id of ["m-body", "m-audience", "m-player"]) $(id).addEventListener("input", () => unrecap("message"));
-$("m-audience").addEventListener("change", () => unrecap("message"));
-$("m-player").addEventListener("change", () => unrecap("message"));
-$("mp-body").addEventListener("input", () => unrecap("messageplayer"));
-
-$("message-send").onclick = async (e) => {
-  const btn = $("message-send");
-  const toOne = $("m-audience").value === "player";
-  if (toOne && !$("m-player").value) { $("m-player").focus(); return; }
-  const body = $("m-body").value.trim();
-  if (body) {
-    const pick = toOne ? $("m-player") : $("m-audience");
-    if (!recapFirst("message", pick.options[pick.selectedIndex].text, body, e)) return;
-  }
-  btn.disabled = true;
-  try {
-    if (!body) throw new Error("Write a message first.");
+wireSend("message", ["m-body", "m-audience", "m-player"], () => {
+  const clinic = messagingClinic, audience = $("m-audience").value, player = $("m-player").value;
+  const toOne = audience === "player";
+  if (toOne && !player) { $("m-player").focus(); return null; }
+  const pick = toOne ? $("m-player") : $("m-audience"), who = pick.options[pick.selectedIndex].text;
+  // How many players the choice reaches, off the card: a Waitlist nobody is on
+  // would send to nobody and look sent.
+  const n = onClinic(clinic).filter(r => audience === "everyone"
+    || (audience === "unpaid" ? r.status === "in" && !r.paid : r.status === audience)).length;
+  return { key: [clinic, audience, toOne ? player : ""], body: $("m-body").value.trim(),
+    to: async () => toOne ? who : `${who} (${n} ${n === 1 ? "player" : "players"})`,
     // One player goes through admin_message_player and stays on this clinic
     // for them alone; send_clinic_message refuses 'player' (invalid_audience).
-    const { error } = toOne
-      ? await sb.rpc("admin_message_player", { p_player: $("m-player").value, p_body: body, p_clinic: messagingClinic })
-      : await sb.rpc("send_clinic_message", { p_clinic: messagingClinic, p_audience: $("m-audience").value, p_body: body });
-    if (error) throw error;
-    unrecap("message");
-    $("message").close();
-  } catch (err) {
-    // player_not_on_clinic: they were canceled since the dialog opened.
-    const m = err?.message || "";
-    note($("message-msg"), m.includes("player_not_found") ? "That player's account was deleted."
-      : m.includes("player_not_on_clinic") ? "That just changed. Here's the latest." : friendly(err));
-  }
-  finally { btn.disabled = false; }
-};
+    send: (body) => toOne
+      ? sb.rpc("admin_message_player", { p_player: player, p_body: body, p_clinic: clinic })
+      : sb.rpc("send_clinic_message", { p_clinic: clinic, p_audience: audience, p_body: body }),
+    line: "msg",
+    refused: (m) => m.includes("player_not_found") ? "That player's account was deleted."
+      : m.includes("player_not_on_clinic") ? "That just changed. Here's the latest." : null };
+});
 
 // The Players tab's message: a notification only, no clinic.
-$("messageplayer-send").onclick = async (e) => {
-  const btn = $("messageplayer-send");
-  const body = $("mp-body").value.trim();
-  if (body && !recapFirst("messageplayer", $("mp-to").textContent.replace(/^To /, ""), body, e)) return;
-  btn.disabled = true;
-  try {
-    if (!body) throw new Error("Write a message first.");
-    const { error } = await sb.rpc("admin_message_player", { p_player: messagingPlayer, p_body: body });
-    if (error) throw error;
-    unrecap("messageplayer");
-    $("messageplayer").close();
-  } catch (err) {
-    note($("messageplayer-msg"), (err?.message || "").includes("player_not_found") ? "That player's account was deleted." : friendly(err));
-  }
-  finally { btn.disabled = false; }
-};
+wireSend("messageplayer", ["mp-body"], () => {
+  const player = messagingPlayer, who = $("mp-to").textContent.replace(/^To /, "");
+  return { key: [player], body: $("mp-body").value.trim(), to: async () => who,
+    send: (body) => sb.rpc("admin_message_player", { p_player: player, p_body: body }),
+    line: "players-msg",
+    refused: (m) => m.includes("player_not_found") ? "That player's account was deleted." : null };
+});
 
-// Message everyone, from the Players tab. The recap names who and how many;
-// a count that fails to load leaves the number out ("To everyone:").
+// Message everyone, from the Players tab. The recap names who and how many.
 const EVERYONE_WHO = { everyone: "everyone", members: "members", nonmembers: "non-members" };
 $("open-messageeveryone").onclick = () => {
   $("me-audience").value = "everyone"; $("me-body").value = "";
   note($("messageeveryone-msg"), ""); unrecap("messageeveryone");
-  $("messageeveryone").showModal();
+  show($("messageeveryone"));
 };
 $("messageeveryone-cancel").onclick = () => $("messageeveryone").close();
-$("me-body").addEventListener("input", () => unrecap("messageeveryone"));
-$("me-audience").addEventListener("change", () => unrecap("messageeveryone"));
-$("messageeveryone-send").onclick = async (e) => {
-  const btn = $("messageeveryone-send");
-  if (btn.dataset.recapped === "1" && twoClick(btn, e, "recapped") === "wait") return;
+wireSend("messageeveryone", ["me-body", "me-audience"], () => {
   const audience = $("me-audience").value;
-  const body = $("me-body").value.trim();
-  btn.disabled = true;
-  try {
-    if (!body) throw new Error("Write a message first.");
-    if (btn.dataset.recapped !== "1") {
-      const { data, error } = await sb.rpc("admin_everyone_count", { p_audience: audience });
-      const who = EVERYONE_WHO[audience];
-      recapFirst("messageeveryone", error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`, body);
-      return;
-    }
-    const { error } = await sb.rpc("admin_message_everyone", { p_audience: audience, p_body: body });
-    if (error) throw error;
-    unrecap("messageeveryone");
-    $("messageeveryone").close();
-  } catch (err) {
-    note($("messageeveryone-msg"), friendly(err));
-  }
-  finally { btn.disabled = false; }
-};
+  return { key: [audience], body: $("me-body").value.trim(),
+    to: () => withCount(EVERYONE_WHO[audience], "admin_everyone_count", { p_audience: audience }),
+    send: (body) => sb.rpc("admin_message_everyone", { p_audience: audience, p_body: body }),
+    line: "players-msg" };
+});
 
 wireSavedMessages(sb, {
   dialog: $("message"), box: $("m-body"), list: $("m-saved"), save: $("m-save"),
-  say: (text) => note($("message-msg"), text), friendly,
+  say: (text) => note($("message-msg"), text),
 });
 wireSavedMessages(sb, {
   dialog: $("messageplayer"), box: $("mp-body"), list: $("mp-saved"), save: $("mp-save"),
-  say: (text) => note($("messageplayer-msg"), text), friendly, idPrefix: "mp-saved-",
+  say: (text) => note($("messageplayer-msg"), text), idPrefix: "mp-saved-",
 });
 wireSavedMessages(sb, {
   dialog: $("messageeveryone"), box: $("me-body"), list: $("me-saved"), save: $("me-save"),
-  say: (text) => note($("messageeveryone-msg"), text), friendly, idPrefix: "me-saved-",
+  say: (text) => note($("messageeveryone-msg"), text), idPrefix: "me-saved-",
 });
 
 $("forgot").onclick = async () => {
@@ -3384,7 +3464,7 @@ $("dosignin").onclick = async () => {
   finally { btn.disabled = false; }
 };
 $("password").addEventListener("keydown", e => { if (e.key === "Enter") $("dosignin").click(); });
-$("signout").onclick = async () => { await sb.auth.signOut(); location.reload(); };
+$("signout").onclick = async () => { await signOutHere(); location.reload(); };
 
 boot();
 </script>

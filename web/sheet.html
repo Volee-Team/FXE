@@ -61,6 +61,7 @@
 <script type="module">
 import { createClient } from "./vendor/supabase-js.js";
 import { CONFIG } from "./config.js";
+import { esc } from "./helpers.js";
 
 // The admin page's own client and session (same origin, same storage key), so
 // opening this from a clinic card needs no second sign-in. The reads are the
@@ -69,8 +70,6 @@ import { CONFIG } from "./config.js";
 // a member who opens this address reads nothing, and the page says so.
 const sb = createClient(CONFIG.url, CONFIG.key, { auth: { flowType: "implicit" } });
 const $ = (id) => document.getElementById(id);
-const esc = (s) => String(s ?? "").replace(/[&<>"']/g, m =>
-  ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[m]));
 const NY = "America/New_York";
 const day = (iso) => new Date(iso).toLocaleDateString(undefined, { timeZone: NY, weekday: "long", month: "short", day: "numeric" });
 const time = (iso) => new Date(iso).toLocaleTimeString(undefined, { timeZone: NY, hour: "numeric", minute: "2-digit" });

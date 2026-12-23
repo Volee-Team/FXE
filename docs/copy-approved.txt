@@ -65,7 +65,7 @@ Blocked. These bookings are under it.
 Board report
 Book a court
 Book up to (days ahead)
-Booked for ${bookFor.name}.
+Booked for ${who.name}.
 Booking canceled.
 Bookings
 Bookings a day, per person
@@ -103,6 +103,7 @@ Charge the full price again for \(clinic.name)?
 Charged
 Check the box to continue
 Check the dates, times and prices.
+Check the first and last name.
 Check these bookings
 Check this charge in Stripe.
 Check your email for a reset link. It can take a few minutes.
@@ -111,6 +112,7 @@ Child's first name
 Child's last name
 Children's privacy
 Choose ${esc(name)}
+Choose a date and time.
 Choose a new password
 Choose a player
 Choose a program
@@ -152,6 +154,7 @@ Couldn't load notifications.
 Couldn't load payouts.
 Couldn't load programs.
 Couldn't load saved answers, still on this phone
+Couldn't load templates.
 Couldn't load the note.
 Couldn't load the numbers.
 Couldn't load the phone number.
@@ -160,6 +163,7 @@ Couldn't load the roster.
 Couldn't load the rounds.
 Couldn't load the waiver.
 Couldn't load this clinic.
+Couldn't load your account. Try again.
 Couldn't load your calendar link.
 Couldn't load your children.
 Couldn't load your saved messages.
@@ -454,6 +458,8 @@ Payments are switched off.
 Pick a From date on or before the To date.
 Pick a birthday in the past.
 Pick a day.
+Pick a time.
+Pick both times.
 Pick something you'll remember. At least 8 characters.
 Player
 Players
@@ -462,6 +468,7 @@ Please update FXE Tennis to keep using it.
 Policy changes
 Previous day
 Price set: \(cents.centsAsPrice)
+Prices come from the clinic length.
 Privacy Policy
 Private
 Private note
@@ -521,6 +528,7 @@ Remove from clinic
 Remove guest
 Remove the block on ${unblock.dataset.when}? Members can book that time again.
 Replace
+Replace the template named ${same.name}? Cancel keeps both.
 Replace what you typed?
 Reply to Tara
 Request Approval
@@ -544,6 +552,7 @@ Saved
 Saved.
 Saved. It may take a moment to show here.
 Saved. You can sign in with it now, on your phone or here.
+Saving a new length sets the price for that length again.
 Saving\u2026
 Saving…
 Search by name
@@ -560,6 +569,7 @@ Send a payment reminder to \(model.unpaidCount) unpaid?
 Send reminder
 Send this message?
 Sending…
+Sent.
 Session program
 Sessions
 Set \(entry.displayName)'s price
@@ -573,6 +583,7 @@ Sign In
 Sign Out
 Sign agreement
 Sign in
+Sign in again.
 Sign in on the admin page first.
 Sign out
 Sign the waiver
@@ -632,6 +643,7 @@ That didn’t save. Try again.
 That email already has an account. Sign in instead.
 That email or password didn't work.
 That guest is already on this clinic.
+That is too long. Shorten it.
 That is your own account.
 That just changed. Here's the latest.
 That just changed. Try again.
