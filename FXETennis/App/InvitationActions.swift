@@ -271,10 +271,11 @@ enum InvitationActions {
     }
 
     /// The session first: with none, nothing may be sent (the RPC would go
-    /// out with only the publishable key).
-    private static func send(accept: Bool, registrationId: UUID) async -> InvitationAttempt {
+    /// out with only the publishable key). A login whose sign-out was cut
+    /// short is none.
+    static func send(accept: Bool, registrationId: UUID) async -> InvitationAttempt {
         do {
-            _ = try await supabase.auth.session
+            if EndedLogin.matches(try await supabase.auth.session) { return .noSession }
         } catch {
             return attempt(afterSessionError: error)
         }

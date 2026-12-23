@@ -239,6 +239,19 @@ final class DiagnosticsReporterTests: XCTestCase {
         XCTAssertEqual(store.load(), [])
     }
 
+    /// Too deep, or not a report at all: the ones around it still go out, and
+    /// so do the ones before a file's broken end.
+    func testOneUnreadableRowDoesNotLoseTheOthers() throws {
+        let good = [report(1), report(2)]
+        let texts = try good.map { String(decoding: try JSONEncoder().encode($0), as: UTF8.self) }
+        let deep = #"{"payload":"# + String(repeating: "[", count: 40) + String(repeating: "]", count: 40) + "}"
+        try FileManager.default.createDirectory(at: store.directory, withIntermediateDirectories: true)
+        for file in ["[\(texts[0]),\(deep),{\"a\":\"]}\"},\(texts[1])]", "[\(texts[0]),\(texts[1]),{\"id\":\"ab"] {
+            try Data(file.utf8).write(to: store.directory.appendingPathComponent("pending.json"))
+            XCTAssertEqual(store.load(), good)
+        }
+    }
+
     func testRepeatedUnreadableFailuresDropTheRow() {
         let row = report(1)
         store.append([row])

@@ -20,6 +20,17 @@ final class ClinicsViewModel {
     /// list means "not asked yet", not "none" (review, 2026-09-27: Home said
     /// "No clinics currently open for registration" while the first load ran).
     var hasLoaded = false
+    private var loads = LatestLoad()
+    private let reads: Reads
+
+    /// The list's reads, so a test can answer them without a network.
+    struct Reads {
+        var clinics: @MainActor () async throws -> [ClinicPublic] = { try await ClinicRepository.upcoming() }
+        var registrations: @MainActor () async throws -> [MyRegistration] = { try await RegistrationRepository.mine() }
+        var beyond: @MainActor () async throws -> [ClinicPublic] = { try await ClinicRepository.beyondHorizon() }
+    }
+
+    init(reads: Reads = Reads()) { self.reads = reads }
 
     /// Both lists land together or not at all: a half-applied load showed new
     /// clinics beside old registrations. A failure keeps what was shown and
@@ -35,9 +46,11 @@ final class ClinicsViewModel {
             hasLoaded = true
         }
         loading = true; loadError = nil
+        let mine = loads.start()
+        let reads = reads
         do {
-            async let clinics = ClinicRepository.upcoming()
-            async let regs = RegistrationRepository.mine()
+            async let clinics = reads.clinics()
+            async let regs = reads.registrations()
             let (fetchedClinics, fetchedRegs) = try await (clinics, regs)
             let live = fetchedRegs.filter { $0.status != .canceled }
             // A clinic the player holds a spot in stays on their screens even
@@ -48,17 +61,23 @@ final class ClinicsViewModel {
             // By date, not by id: the id list grew with every finished clinic
             // (audit 2026-10-12). `beyond` still decides whether to ask at all.
             let wanted = Set(beyond)
-            let extra = beyond.isEmpty ? [] : try await ClinicRepository.beyondHorizon().filter { wanted.contains($0.id) }
+            let extra = beyond.isEmpty ? [] : try await reads.beyond().filter { wanted.contains($0.id) }
+            guard loads.show(mine) else { return }
             self.clinics = Self.merged(fetchedClinics, extra)
             self.myRegistrationsByClinic = Dictionary(
                 live.map { ($0.clinicId, $0) }, uniquingKeysWith: { a, _ in a }
             )
             hasLoaded = true
+            loadError = nil
             if let userId = SnapshotStore.currentUserId {
                 let (shown, held) = (self.clinics, live)
                 SnapshotStore.shared.update(for: userId) { $0.clinics = shown; $0.registrations = held }
             }
         } catch {
+            // A copy: a failed load draws only over older ones, and an older
+            // answer still to come may replace what it says.
+            var newest = loads
+            guard newest.show(mine) else { return }
             let failure = RequestFailure(error)
             if failure != .cancelled {
                 loadError = failure.line ?? "Couldn't load clinics."

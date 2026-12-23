@@ -107,6 +107,11 @@ struct SnapshotStore {
 
 extension SnapshotStore {
     /// Whose snapshot applies now: the user of the session stored on this
-    /// phone, read without a network call; nil when signed out.
-    static var currentUserId: UUID? { supabase.auth.currentUser?.id }
+    /// phone, read without a network call; nil when signed out, and from the
+    /// moment Sign Out is tapped: an answer landing while the login is still
+    /// being ended must not save the leaving person's copy again.
+    static var currentUserId: UUID? {
+        guard let login = supabase.auth.currentSession, !EndedLogin.matches(login) else { return nil }
+        return login.user.id
+    }
 }

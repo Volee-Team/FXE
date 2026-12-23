@@ -71,6 +71,8 @@ final class ClinicDetailModel {
     /// dropped: a push landing mid-load can overlap two.
     private var asked = 0
     private var shown = 0
+    /// What the last failed load said, while it is what `notice` says.
+    private var loadLine: String?
     private let reads: Reads
 
     /// The page's reads, so a test can answer them without a network.
@@ -110,7 +112,8 @@ final class ClinicDetailModel {
     }
 
     /// `keepingNotice`: a reload nobody on this page asked for (a push, an
-    /// answer from a notification) leaves the line on screen alone.
+    /// answer from a notification) leaves the line on screen alone, unless it
+    /// only said that a load had failed.
     func load(clinicId: UUID, playerId: UUID? = nil, keepingNotice: Bool = false) async {
         asked += 1
         let request = asked
@@ -139,7 +142,8 @@ final class ClinicDetailModel {
             // A load that worked clears an old "Couldn't reach the server"
             // (review, 2026-09-27: it stayed after a pull that succeeded).
             // `act` sets its own notice after this, so a refusal still shows.
-            if !keepingNotice { notice = nil }
+            if !keepingNotice || notice == loadLine { notice = nil }
+            loadLine = nil
             loaded = true
         } catch {
             guard request >= shown else { return }
@@ -147,6 +151,7 @@ final class ClinicDetailModel {
             if failure != .cancelled {
                 loadFailed = true
                 notice = failure.line ?? "Couldn't load this clinic."
+                loadLine = notice
             }
         }
     }
@@ -302,6 +307,7 @@ final class ClinicDetailModel {
             await load(clinicId: clinicId)
             let outcome = Self.outcome(for: error)
             notice = outcome.notice
+            loadLine = nil
             feel(Self.haptic(landing: landing, landedIn: registration?.status, failure: outcome))
             if let gate = outcome.reopens { await reopen(gate) }
             return outcome

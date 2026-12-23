@@ -202,6 +202,8 @@ FXETennis/
 │   │                            shown at launch and refreshed behind; removed at sign-out (unit-tested)
 │   ├── SavedMessagesRepository.swift Tara's saved messages (decision 0030): list, save, remove,
 │   │                            three admin-only RPCs
+│   ├── EndedLogin.swift         the login Sign Out is ending: a launch after the app was closed mid sign-out
+│   │                            finishes it, and a late token refresh cannot store it again (unit-tested)
 │   ├── LatestLoad.swift        overlapping loads of one screen: the one that started last wins (unit-tested)
 │   ├── ServerRefusal.swift     a refused action on Tara's or a pro's screens, by its exact code, in words
 │   ├── AdminRepository.swift    every admin RPC + the roster/late-request/notice models, the money

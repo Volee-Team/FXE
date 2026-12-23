@@ -205,9 +205,9 @@ struct CardOnFileView: View {
     /// loadProfile() blanks the whole session on any failed read, and one
     /// bar of signal at the courts is exactly when this runs.
     private func refreshAccount() async throws -> Bool {
-        guard let fresh = try await ProfileRepository.myAccount() else { return false }
-        session.account = fresh
-        session.saveSnapshot()
+        let started = session.generation
+        guard let fresh = try await ProfileRepository.myAccount(),
+              session.refreshed(fresh, from: started) else { return false }
         return CardSavePoll.arrived(fresh, replacing: replacing)
     }
 }
@@ -222,14 +222,11 @@ enum CardSavePoll {
     static let interval: Duration = .seconds(2)
     static let attempts = 15   // 15 x 2 s = 30 s
 
-    /// Whether the account shows the card just saved. A first card: any card.
-    /// Replacing a declined one: the decline has cleared (the webhook clears
-    /// it with the new card). Replacing a working one: other digits, or the
-    /// old card would read as the new one at once.
+    /// Whether the account shows the card just saved: the webhook stamps every
+    /// save, so the stamp has moved (as web/play does). Not the digits: a
+    /// renewed card keeps its number. A new card also clears a decline.
     static func arrived(_ fresh: Account, replacing old: Account?) -> Bool {
-        guard fresh.hasCard, !fresh.isCardDeclined else { return false }
-        guard let old, old.hasCard, !old.isCardDeclined else { return true }
-        return fresh.cardLast4 != old.cardLast4 || fresh.cardBrand != old.cardBrand
+        fresh.hasCard && !fresh.isCardDeclined && fresh.cardAddedAt != old?.cardAddedAt
     }
 
     /// True as soon as `hasCard` says so; false once every attempt is spent

@@ -172,6 +172,31 @@ enum FlatStacks {
         return Data(out)
     }
 
+    /// Each row of a saved list as its own text, so one that cannot be read
+    /// costs only itself. What follows a broken end is left out.
+    static func rows(_ json: Data) -> [Data] {
+        let b = [UInt8](json)
+        var rows: [Data] = []
+        var start = 0, nesting = 0, i = 0
+        while i < b.count {
+            switch b[i] {
+            case UInt8(ascii: "\""):
+                guard let end = endOfString(b, i) else { return rows }
+                i = end
+                continue
+            case UInt8(ascii: "["), UInt8(ascii: "{"):
+                nesting += 1
+                if nesting == 2 { start = i }
+            case UInt8(ascii: "]"), UInt8(ascii: "}"):
+                nesting -= 1
+                if nesting == 1 { rows.append(Data(b[start...i])) }
+            default: break
+            }
+            i += 1
+        }
+        return rows
+    }
+
     /// The stack MetricKit blames, first: a report over the size limit keeps
     /// only its start.
     static func crashedFirst(_ payload: AnyJSON) -> AnyJSON {
@@ -305,10 +330,10 @@ struct PendingDiagnostics {
 
     /// Flat again on the way in: builds up to 24 saved the nested stacks.
     func load() -> [DiagnosticReport] {
-        guard let data = (try? Data(contentsOf: file)).flatMap(FlatStacks.rewrite),
-              let reports = try? JSONDecoder().decode([DiagnosticReport].self, from: data)
-        else { return [] }
-        return reports
+        guard let data = try? Data(contentsOf: file) else { return [] }
+        return FlatStacks.rows(data).compactMap {
+            FlatStacks.rewrite($0).flatMap { try? JSONDecoder().decode(DiagnosticReport.self, from: $0) }
+        }
     }
 
     func append(_ new: [DiagnosticReport]) {
