@@ -23,39 +23,25 @@ import SwiftUI
 struct WaiverView: View {
     @Environment(SessionStore.self) private var session
     @State private var waiver: Waiver?
-    @State private var agreed = false
-    @State private var legalName = ""
-    @State private var sending = false
     @State private var loading = false
     /// The text could not be loaded; shown with Try again.
     @State private var loadError: String?
-    /// The signature could not be saved; shown under the name field.
-    @State private var error: String?
-
-    private var trimmedName: String { legalName.trimmingCharacters(in: .whitespacesAndNewlines) }
-    private var nameLooksFull: Bool { trimmedName.count >= 3 && trimmedName.contains(" ") }
-    private var canSign: Bool { agreed && nameLooksFull && waiver != nil && !sending }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: Brand.Spacing.lg) {
                     if let w = waiver {
-                        VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
-                            Text(w.title)
-                                .brandFont(.title)
-                                .foregroundStyle(Brand.navy)
-                            Text(w.organizer)
-                                .brandFont(.subheadline)
-                                .foregroundStyle(Brand.textSecondary)
-                        }
-                        ForEach(Array(w.paragraphs.enumerated()), id: \.offset) { _, paragraph in
-                            Text(paragraph.text)
-                                .brandFont(paragraph.isHeading ? .bodyEmphasis : .body)
-                                .foregroundStyle(Brand.textPrimary)
-                                .fixedSize(horizontal: false, vertical: true)
-                        }
-                        signature(w)
+                        // Her required-checkbox sentence, verbatim.
+                        WaiverForm(waiver: w, id: "waiver",
+                                   agreement: "I have read and agree to the Adult Tennis Participation Waiver and Release.",
+                                   nameLabel: "Full legal name", signLabel: "Agree and sign",
+                                   sign: { name in
+                                       try await ProfileRepository.acceptWaiver(version: w.version, legalName: name,
+                                                                                appVersion: ProfileView.versionLine)
+                                       // Closes this screen, wall or sheet.
+                                       session.waiverSigned()
+                                   }, reload: load)
                     } else if let loadError, !loading {
                         // A failed load used to end here, with no button, on a
                         // sheet that cannot be swiped away (MVP audit item 7).
@@ -106,67 +92,6 @@ struct WaiverView: View {
         .interactiveDismissDisabled()
     }
 
-    private func signature(_ w: Waiver) -> some View {
-        VStack(alignment: .leading, spacing: Brand.Spacing.md) {
-            // A checkbox that reads as one on a phone: the box and her sentence
-            // share one tap target. A Button rather than a styled Toggle so the
-            // element is a button with this identifier to XCUITest and VoiceOver.
-            Button { agreed.toggle() } label: {
-                HStack(alignment: .top, spacing: Brand.Spacing.sm) {
-                    Image(systemName: agreed ? "checkmark.square.fill" : "square")
-                        .font(.title2)
-                        .foregroundStyle(agreed ? Brand.navy : Brand.textSecondary)
-                    // Her required-checkbox sentence, verbatim.
-                    Text("I have read and agree to the Adult Tennis Participation Waiver and Release.")
-                        .brandFont(.body)
-                        .foregroundStyle(Brand.textPrimary)
-                        .multilineTextAlignment(.leading)
-                    Spacer(minLength: 0)
-                }
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(agreed ? [.isSelected] : [])
-            .accessibilityIdentifier("waiver.agree")
-
-            VStack(alignment: .leading, spacing: Brand.Spacing.xxs) {
-                Text("Full legal name")
-                    .brandFont(.caption)
-                    .foregroundStyle(Brand.textSecondary)
-                TextField("First and last name", text: $legalName)
-                    .textContentType(.name)
-                    .autocorrectionDisabled()
-                    .textFieldStyle(.roundedBorder)
-                    .accessibilityIdentifier("waiver.name")
-            }
-
-            if let error {
-                Text(error)
-                    .brandFont(.caption)
-                    .foregroundStyle(Brand.Status.canceled.ink)
-            }
-
-            Button {
-                Task { await sign(w) }
-            } label: {
-                Group {
-                    if sending { ProgressView().tint(Brand.textOnNavy) }
-                    else { Text("Agree and sign").brandFont(.button) }
-                }
-                .frame(maxWidth: .infinity)
-                .frame(minHeight: Brand.Layout.comfortableTapTarget)
-                .foregroundStyle(Brand.textOnNavy)
-                .background(canSign ? Brand.navy : Brand.textSecondary, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
-            }
-            .buttonStyle(.plain)
-            .disabled(!canSign)
-            .accessibilityIdentifier("waiver.sign")
-        }
-        .padding(Brand.Spacing.cardPadding)
-        .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
-        .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md).stroke(Brand.hairline))
-    }
-
     /// No signal says so in the approved line; anything else, or no published
     /// waiver at all (which used to spin forever), says the waiver did not load.
     private func load() async {
@@ -182,32 +107,4 @@ struct WaiverView: View {
             loadError = failure.line ?? "Couldn't load the waiver."
         }
     }
-
-    private func sign(_ w: Waiver) async {
-        sending = true
-        defer { sending = false }
-        do {
-            try await ProfileRepository.acceptWaiver(version: w.version, legalName: trimmedName, appVersion: ProfileView.versionLine)
-            // Closes this screen, wall or sheet.
-            session.waiverSigned()
-        } catch {
-            // Say which refusal it was (2026-09-29: a generic "Couldn't save
-            // your signature." told Alex nothing when his local account had
-            // been wiped by a database reset underneath him).
-            let text = String(describing: error)
-            if text.contains("legal_name_required") {
-                self.error = "Type your first and last name."
-            } else if text.contains("waiver_version_stale") {
-                // Tara published a new version while this one was open.
-                self.error = "The waiver was updated. Read it again and sign."
-                agreed = false
-                await load()
-            } else if text.contains("account_not_found") || text.contains("not_authenticated") {
-                self.error = "Couldn't find your account. Sign out and sign in again."
-            } else {
-                self.error = RequestFailure(error).line ?? "Couldn't save your signature."
-            }
-        }
-    }
 }
-

@@ -1,4 +1,5 @@
 import XCTest
+import Supabase
 @testable import FXETennis
 
 /// The adult waiver before the app (decision 0013), and Tara's exception of
@@ -130,5 +131,17 @@ final class WaiverWallTests: XCTestCase {
         session.waiverAccepted = true
         session.waiverAccepted = false          // a new waiver version later
         XCTAssertNil(session.stepSheet, "the earlier ask does not linger")
+    }
+
+    // MARK: - signing, the adult's and the child's
+
+    func testARefusedSignatureSaysWhy() {
+        func line(_ code: String) -> String? { WaiverForm.line(for: PostgrestError(code: "P0001", message: code)) }
+        XCTAssertEqual(line("waiver_version_stale"), "The waiver was updated. Read it again and sign.")
+        XCTAssertEqual(line("legal_name_required"), "Type your first and last name.")
+        XCTAssertEqual(line("not_your_child"), "Couldn't find this child on your account.")
+        XCTAssertEqual(line("something_else"), "Couldn't save your signature.")
+        XCTAssertEqual(WaiverForm.line(for: URLError(.timedOut)), "Couldn't reach the server. Check your connection.")
+        XCTAssertNil(WaiverForm.line(for: CancellationError()))
     }
 }
