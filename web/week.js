@@ -65,8 +65,7 @@ export function nyDayStart(now = new Date()) {
 // starts: the start of today in New York (Tara, 2026-11-07: "Don't need to
 // see Nov 1 on my screen at all. Maybe in the past clinic history that has a
 // drop down IF I want to see it at all"). It was the start of the service
-// week until then, so Sunday's clinics stayed up all week. `weekStart` is the
-// old name and still works.
+// week until then, so Sunday's clinics stayed up all week.
 //   current: every clinic that ends after `since`, plus, while
 //            payments are on, any earlier clinic that Charge clinic would
 //            still charge someone for (`owed`: clinic ids), so a Saturday
@@ -74,8 +73,8 @@ export function nyDayStart(now = new Date()) {
 //            canceled one: Charge clinic is not offered on those.
 //   earlier: everything else, shown only behind Show earlier.
 // current reads forward in time; earlier reads back from `since`.
-export function splitThisWeek(clinics, { since, weekStart, paymentsOn = false, owed = new Set() }) {
-  const t0 = (since ?? weekStart).getTime();
+export function splitThisWeek(clinics, { since, paymentsOn = false, owed = new Set() }) {
+  const t0 = since.getTime();
   const current = [], earlier = [];
   for (const c of clinics) {
     const inWeek = new Date(c.ends_at).getTime() > t0;

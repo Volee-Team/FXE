@@ -68,12 +68,13 @@ menu beside the key, **Rotate key**.
 10. Stripe: Workbench, **Webhooks** tab (https://dashboard.stripe.com/test/webhooks),
     **Create an event destination**.
 11. Events from: **Your account**. API version: leave the default.
-12. Select these five events (search each name and tick it):
+12. Select these six events (search each name and tick it):
     - `setup_intent.succeeded`
     - `payment_intent.succeeded`
     - `payment_intent.payment_failed`
     - `charge.refunded`
     - `refund.updated`
+    - `refund.failed`
 13. **Continue**, choose **Webhook endpoint**, **Continue**.
 14. **Endpoint URL**, exactly:
     `https://amnaxvznkadkgzdxzegw.supabase.co/functions/v1/stripe-webhook`
@@ -177,12 +178,13 @@ in different modes (`keyModesAgree` in `stripe-setup-intent`).
 3. Stripe, **API keys**: copy the **Publishable key** (`pk_live_…`). Set
    `STRIPE_PUBLISHABLE_KEY` to it. **Save**.
 4. Stripe, Workbench → **Webhooks** → **Create an event destination**.
-   Events from **Your account**, API version the default. Tick these nine:
+   Events from **Your account**, API version the default. Tick these ten:
    - `setup_intent.succeeded`
    - `payment_intent.succeeded`
    - `payment_intent.payment_failed`
    - `charge.refunded`
    - `refund.updated`
+   - `refund.failed` (a refund that did not reach the member; without it the app keeps saying the money went back)
    - `charge.dispute.created`
    - `charge.dispute.updated`
    - `charge.dispute.closed`
@@ -212,7 +214,7 @@ in different modes (`keyModesAgree` in `stripe-setup-intent`).
    charge is then the first clinic that ends after that, and the model
    watches it.
 
-The nine events match the `case` lines in
+The ten events match the `case` lines in
 `supabase/functions/stripe-webhook/index.ts`; an event not ticked never
 reaches the app.
 
