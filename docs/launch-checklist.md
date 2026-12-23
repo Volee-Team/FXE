@@ -58,11 +58,11 @@ How this file works, so it can be trusted:
   #149 and #215 conflict with `main` (`gh pr list`, 2026-12-23).
 - **At Apple:** FXE Tennis is on **Volee LLC's** account (team `FBJXDTHTN4`)
   since 2026-11-11 (C12). **1.1.2** (build 25, tag `v1.1.2-25`) released
-  2026-12-17, after 1.1.1 (build 24) on 2026-12-09 and 1.1 (build 22) on
-  2026-12-05; 10 ratings (Apple's public lookup, 2026-12-23). 229 of the 333
+  2026-12-17, after 1.1.1 on 2026-12-09 and 1.1 on 2026-12-05
+  (C14); 10 ratings (Apple's public lookup, 2026-12-23). 229 of the 333
   accounts that have reported a version are on 1.1.2. The listing's
   description still says "Player Pool" (backlog).
-- **Hosted:** 122 migrations, every one on `main` paired, newest
+- **Hosted:** every migration on `main` applied and paired (122), newest
   `20261211000004` (`supabase migration list --linked`, 2026-12-23). Four more
   wait in #221 and are not on hosted: `20261211000005` (courts, decision
   0058), `20261211000006` (John an admin), `20261213000001` (drop-ins,
@@ -78,9 +78,9 @@ How this file works, so it can be trusted:
   level check are both off (J3).
 - **Tests:** 89 SQL probes plus 34 shell probes, 459 unit tests, 46
   XCUITests, 155 browser tests, 126 migrations (`scripts/check-doc-claims.sh`,
-  derived 2026-12-23 with #221 and #223 in the tree; `main` alone has 86 SQL
-  probes and 2715 checks, 443 unit and 139 browser tests, all green on its last
-  run). The UI suite runs on GitHub against `fxe-ci` on every PR that touches
+  derived 2026-12-23 with #221 and #223 in the tree; `main` alone, without
+  those two, was green on its last run: 2715 checks in its SQL probes, run
+  51227192269). The UI suite runs on GitHub against `fxe-ci` on every PR that touches
   the app (section F).
 - **Waiting on others:** Tara: the open questions in
   `docs/questions-for-tara.md` (adult ones from 101 to 172; juniors 168 to
@@ -231,7 +231,7 @@ Missing kinds of testing, in the order they matter:
 | G3 | Kat's calls: the tab bar colour, the green text contrast, the green line under the header; and her earlier "tag spec" line (release tags, answered by C10, or analytics tags, not built; `docs/kat-due-diligence.md`) | [Kat] | **DONE 2026-10-01**: keep the system tab bar, the darker green for text, keep the green line (decision 0036); her "tag spec" line is answered by the release tags (C10) |
 | G4 | Alex's ticks in `docs/copy-review.md` (sections G to J and the older open rows) | [John] | **OPEN** (Alex stepped back 2026-10-30; John approves): 338 rows unticked in the 48 sections still marked awaiting Alex or John in `docs/copy-review.md`, and 83 more in sections already approved or settled (counted 2026-12-23). Every section since 2026-11-27 is approved by John, or under his standing yes |
 | G5 | Tara's logo file and the original court photo | [Tara] | **DONE 2026-10-01**: the logo (the gator in colour, decision 0032, 2026-09-29) and the court photo, which is the one from her 2026-09-26 mockup, in the app since then (Alex, 2026-10-01: *"its legit in the app alr"*); a full-size original would only make it sharper |
-| G6 | GitHub: require the hosted smoke check and stop admins bypassing `main`'s protection. Dependabot alerts were on (verified 2026-09-27) | [Alex] | **DONE 2026-10-12**: `gh api repos/Volee-Team/FXE/branches/main/protection` (2026-12-23): `enforce_admins: true`, 15 required checks including "Hosted is closed to a signed-out caller" and "iOS 27 UI tests on a CI project". **Dependabot alerts are off** on 2026-12-23 (`gh api repos/Volee-Team/FXE/vulnerability-alerts`: "Vulnerability alerts are disabled"); when and why is not known (backlog) |
+| G6 | GitHub: require the hosted smoke check and stop admins bypassing `main`'s protection. Dependabot alerts were on (verified 2026-09-27) | [Alex] | **DONE 2026-10-12**: `gh api repos/Volee-Team/FXE/branches/main/protection` (2026-12-23): `enforce_admins: true`, 15 required checks including "Hosted is closed to a signed-out caller" and the UI tests on a CI project (`.github/required-checks.txt`). **Dependabot alerts are off** on 2026-12-23 (`gh api repos/Volee-Team/FXE/vulnerability-alerts`: "Vulnerability alerts are disabled"); when and why is not known (backlog) |
 | G7 | The soft launch: the date, and the first 20 to 30 testers who get the public link | [Alex]+[Tara] | **DONE 2026-11-06**: no separate soft launch; members install from the App Store (C14), 494 member accounts on hosted (`scripts/live-status.sh`, 2026-12-23) |
 | G8 | Tara's email to members with the QR code and the public link (question 75, I6); we check her steps before it goes | [Tara] | **OPEN**: her words (question 75, decision 0024). The QR link `/app` points at the App Store listing (I6). Since 1.0.5 she can also use Message everyone, and does: hosted shows one message to hundreds of accounts at once on 2026-12-10 (443), 12-22 (494) and 12-23 (373) (`scripts/hosted-read.sh`, 2026-12-23; what they said was not read). Her email itself is not visible to the model, so the word stays |
 ## H. The MVP audit of 2026-09-27
