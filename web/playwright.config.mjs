@@ -21,6 +21,7 @@ export default defineConfig({
   testDir: "./tests",
   timeout: 30_000,
   retries: 0,
+  forbidOnly: !!process.env.CI,   // a leftover test.only would skip every other test, green
   workers: 1,               // the tests share one database; keep them ordered
   reporter: process.env.CI ? "github" : "list",
   use: {
@@ -30,7 +31,9 @@ export default defineConfig({
   webServer: {
     command: "python3 -m http.server 8790",
     url: "http://localhost:8790/index.html",
-    reuseExistingServer: true,
+    // Never a server already on the port: it may be serving another worktree's
+    // page, and the tests would pass or fail on the wrong files.
+    reuseExistingServer: false,
     timeout: 10_000,
   },
   projects: [{ name: "chromium", use: { browserName: "chromium" } }],
