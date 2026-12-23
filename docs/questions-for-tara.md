@@ -760,13 +760,13 @@ From her answers to 145 to 155.
 *Default: yes. Each weekday has its own cap, and a child on both days counts once on each. Status: answered 2026-11-30 by John: yes, for example Red Dot takes 20 on Mondays and 20 on Wednesdays; you type each day's number (decision 0063).*
 
 **168. Siblings in summer: if one child is a regular camper and the other is in Elite on the same day, does anyone get $5 off?**
-*Default: no. The $5 applies only between two or more regular campers on the same day; Elite days are full price.*
+*Default: no. The $5 applies only between two or more regular campers on the same day; Elite days are full price. Status: open.*
 
 **169. Junior Elite and Elite: if you decline a child, may the parent ask again later?**
-*Default: no. The parent sees it was declined and cannot ask again; you can still approve the child yourself at any time (decision 0061).*
+*Default: no. The parent sees it was declined and cannot ask again; you can still approve the child yourself at any time (decision 0061). Status: open.*
 
 **170. Should you get a notification when a parent asks for Junior Elite or Elite approval, and the parent one when you answer?**
-*Default: no notification for now; requests show in your Action Needed list on the laptop. The wording would come to John to sign off (decision 0061).*
+*Default: no notification for now; requests show in your Action Needed list on the laptop. The wording would come to John to sign off (decision 0061). Status: open for the parent's half; you are notified since 2026-12-11 (issue #203; the words are question 196).*
 
 ## AL. Winter sign-ups and drop-ins (added 2026-11-30, decision 0063)
 
