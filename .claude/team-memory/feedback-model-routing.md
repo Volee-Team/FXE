@@ -13,4 +13,4 @@ Pick the model yourself; Alex and John should never have to (Alex, 2026-12-06: "
 
 **Why:** verification asymmetry (CLAUDE.md hard rule 12). The reviewer should be the stronger model and should not be the one that wrote the code. Cost is not the constraint; being wrong is.
 
-**How to apply:** route by delegating: spawn the subagent on the right model instead of doing deep work inline. Before merging anything that touches money, privileges, production data or the other person's work, run `deep-reviewer` (and `sql-auditor` for SQL). When unsure, use Fable for the review step. Related: [[project-team-coordination]].
+**How to apply:** route by delegating: spawn the subagent on the right model instead of doing deep work inline. Before merging anything that touches money, privileges, production data or the other person's work, run `deep-reviewer` (and `sql-auditor` for SQL). When unsure, use Fable for the review step.

@@ -12,4 +12,4 @@ Alex, 2026-10-02, after Tara asked for per-person charging and "everything from 
 
 **Why:** the launch party (2026-11-06) is judged by members opening the app; Tara's tools already work on the laptop.
 
-**How to apply:** record a Tara/admin ask in `docs/roadmap.md` (and a decision if it is decided), then don't start it. Default new work to player-facing polish and the launch blockers. Already-open admin work (PR #87, per-person charging) is finished only as far as it was promised, not extended. See [[feedback-extra-features-not-just-mvp]] and [[feedback-how-alex-works]].
+**How to apply:** record a Tara/admin ask in `docs/roadmap.md` (and a decision if it is decided), then don't start it. Default new work to player-facing polish and the launch blockers. Already-open admin work (PR #87, per-person charging) is finished only as far as it was promised, not extended. See [[feedback-extra-features-not-just-mvp]].

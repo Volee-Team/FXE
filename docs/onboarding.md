@@ -10,7 +10,9 @@ the four status files, below), so it does not go stale.
 | Thing | How it reaches you |
 |---|---|
 | `CLAUDE.md`: the rules, the hard-won lessons, who is who (the diary is `docs/changelog/`, one file per session) | Loaded into every Claude Code session in this folder |
-| Team memory: how to work with Alex and Tara, one lesson per file | `.claude/team-memory/`, its index printed by the session-start hook |
+| Team memory: lessons about this project, one per file. Your own preferences go in `~/.claude/rules/how-i-work.md` on your laptop | `.claude/team-memory/`, listed by the session-start hook; add with `scripts/lessons.py` |
+| A correction you type is queued until it is saved, and that chat's push waits for it | `scripts/lessons.py`, `.claude/hooks/gate.sh` |
+| A warning when the folder is behind `main`, your own open PRs with their age, and issues someone has claimed | `.claude/hooks/session-start.sh` |
 | Working state at session start: branch, uncommitted files, recent commits, overdue audits, unread Tara answers | `.claude/hooks/session-start.sh` |
 | Guardrails: no merge with a red check, no push that fails the doc checks, no database reset during a UI run | `.claude/hooks/gate.sh`, plus GitHub's 15 required checks on `main` |
 | Every doc, decision, question and probe | `git pull` before starting, every time |
