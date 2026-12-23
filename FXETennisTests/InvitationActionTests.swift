@@ -118,7 +118,8 @@ final class InvitationActionTests: XCTestCase {
     /// card or waiver moved nothing, so the invitation stays unread in the
     /// app; a refusal because the invitation changed is still read.
     func testARefusalAboutTheirOwnCardOrWaiverLeavesItUnread() {
-        for code in ["card_required", "card_declined", "waiver_required", "junior_waiver_required"] {
+        for code in ["card_required", "card_declined", "waiver_required", "junior_waiver_required",
+                     "junior_waiver_not_available", "clinic_full"] {
             let refusal = PostgrestError(code: "P0001", message: code)
             XCTAssertFalse(InvitationActions.plan(after: .failed(refusal)).markRead, code)
         }

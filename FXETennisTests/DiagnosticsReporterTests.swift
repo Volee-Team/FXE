@@ -152,6 +152,8 @@ final class DiagnosticsReporterTests: XCTestCase {
         XCTAssertEqual(DiagnosticSendOutcome.after(PostgrestError(code: "22023", message: "invalid_kind")), .drop)
         XCTAssertEqual(DiagnosticSendOutcome.after(PostgrestError(code: "42501", message: "not_authenticated")), .keep)
         XCTAssertEqual(DiagnosticSendOutcome.after(PostgrestError(code: "P0002", message: "account_not_found")), .keep)
+        // An expired login is "not signed in yet", not a refusal of the report.
+        XCTAssertEqual(DiagnosticSendOutcome.after(PostgrestError(code: "PGRST303", message: "JWT expired")), .keep)
         // A gateway body with no code never reached the database.
         XCTAssertEqual(DiagnosticSendOutcome.after(PostgrestError(message: "upstream timeout")), .keep)
     }

@@ -125,7 +125,6 @@ struct DiagnosticReport: Codable, Equatable, Sendable {
 // MARK: - What happens to a send
 
 enum DiagnosticSendOutcome: Equatable {
-    case sent
     /// The server answered and will never take this row: drop it.
     case drop
     /// No usable answer, or not signed in yet: keep it for next time, as
@@ -137,12 +136,13 @@ enum DiagnosticSendOutcome: Equatable {
     case retry
 
     /// Read from what the request met, never from guessing: no answer keeps
-    /// the row; the server's own refusals drop it, except the two that mean
-    /// "not yet" (no session, or an account still being made).
+    /// the row; the server's own refusals drop it, except those that mean
+    /// "not yet" (no session, an expired one, or an account still being made).
     static func after(_ error: Error) -> DiagnosticSendOutcome {
         let failure = RequestFailure(error)
         if failure.isNoAnswer || failure == .cancelled { return .keep }
         if let postgrest = error as? PostgrestError {
+            if let code = postgrest.code, InvitationActions.refusedLogin.contains(code) { return .keep }
             switch postgrest.message {
             case "not_authenticated", "account_not_found": return .keep
             default: return .drop   // too_many_reports, payload_too_large, invalid_kind
@@ -264,7 +264,7 @@ actor DiagnosticsOutbox {
                 store.remove(next.id)
             } catch {
                 switch DiagnosticSendOutcome.after(error) {
-                case .sent, .drop:
+                case .drop:
                     store.remove(next.id)
                 case .keep:
                     return
