@@ -11,7 +11,7 @@
 --   c  no new price and no charge while the refund is only on its way, or
 --      only part of the money went back.
 --   d  never twice: a second tap, a second live row written directly, a late
---      repeat of the first fee's or the refund's event.
+--      repeat of the first fee's or the refund's event, a lost dispute.
 --   e  the refund fails after Stripe had said it was done: the first fee is
 --      paid again, a new fee not yet sent is canceled, Charge is refused.
 --   j  the same for a juniors sign-up and a drop-in.
@@ -119,6 +119,14 @@ begin
     pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r)));
   insert into _probe_result values ('m1_every_row_counts', '2800',
     (pg_temp.q('select coalesce(sum(case when kind = ''refund'' then -amount_cents else amount_cents end), 0) from public.payments where status = ''succeeded''')::bigint - before)::text);
+
+  -- Disputed and lost, with no refund: the fee still stands.
+  update public.payments set stripe_dispute_id = 'dp_rca', dispute_status = 'lost', dispute_amount_cents = 2800,
+         dispute_withdrawn_cents = 2800, disputed_at = now(), dispute_event_at = now() where id = f2;
+  insert into _probe_result values ('d5_a_dispute_does_not_free_the_price', 'err:already_paid',
+    pg_temp.as_user(TARA, format('select id from public.admin_set_registration_price(%L, 3000)', r)));
+  insert into _probe_result values ('d6_nor_allow_a_charge', 'err:already_charged',
+    pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r)));
 
   -- ---------------------------------------------------------------- c2 part refund
   perform pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r2));
