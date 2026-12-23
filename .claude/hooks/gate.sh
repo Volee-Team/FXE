@@ -6,6 +6,9 @@
 #      gate" was a claim until now: PR #9 merged red through a `;` chain
 #      (2026-09-01). Since 2026-10-12 GitHub also requires all 15 checks on
 #      main, admins included; this refuses earlier, before the API call.
+#      It also refuses a `git push` while this chat has an unsaved
+#      correction (scripts/lessons.py), and if this script itself cannot run
+#      ("onFailure": "block" in settings.json) the command does not go through.
 #   2. `supabase db reset` (and psql against the main local database) while
 #      a UI test run holds /tmp/fxe-ui-tests.lock: a reset wipes the run's
 #      data mid-test (the run-probes.sh and browser-suite guards, 10-01 and
@@ -13,13 +16,26 @@
 #
 # Workflow audit, 2026-10-12: "mechanism over discipline".
 input=$(cat)
+# Without python3 nothing below can read the command. Refuse only what the
+# rules are about, so everything else still runs.
+if ! command -v python3 >/dev/null 2>&1; then
+  case "$input" in *"git push"*|*"git -C"*push*|*"gh pr merge"*|*"supabase db "*)
+    echo "gate: python3 is missing, so this command cannot be checked. Install it (xcode-select --install) and try again." >&2; exit 2;;
+  esac
+  exit 0
+fi
 cmd=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null)
 [ -n "$cmd" ] || exit 0
+# $bare is what the command runs, without comments, quoted text and heredoc
+# bodies (shell_text.py says why). It decides WHETHER a rule applies.
+hooks=$(cd "$(dirname "$0")" && pwd)
+bare=$(printf '%s' "$input" | python3 "$hooks/shell_text.py" bare 2>/dev/null)
+[ -n "$bare" ] || bare=$cmd
 
 # Only where a command starts (the line's start, or after &&, ||, ; or |),
 # never inside text: the first version refused a commit whose message
 # merely mentioned the command.
-if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*gh pr merge'; then
+if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*gh pr merge'; then
   pr=$(printf '%s' "$cmd" | grep -oE 'gh pr merge[[:space:]]+[0-9]+' | grep -oE '[0-9]+$' | head -1)
   if [ -z "$pr" ]; then
     echo "gate: name the PR number in gh pr merge so its checks can be read first." >&2; exit 2
@@ -47,14 +63,39 @@ fi
 #      named its files one by one and left that one out, the checks passed on
 #      the tree and CI failed on the commit. So a push with uncommitted
 #      changes to tracked files is refused: what is checked must be what goes.
-if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git push'; then
-  root=$(git rev-parse --show-toplevel 2>/dev/null)
+# The folder a command runs in: the last `cd` before $1 in the command, else
+# the session's cwd from the hook input, else this hook's own folder. A
+# PreToolUse hook runs in the project's main checkout, so from a worktree
+# session `git rev-parse` here named the main checkout's tree, not the one
+# being pushed (2026-12-13: the push of issue #211's branch was refused for
+# a checklist row fixed in its worktree and stale only in the main checkout).
+cmd_root() {
+  local dir
+  dir=$(printf '%s' "$input" | python3 "$hooks/shell_text.py" folder "$1" 2>/dev/null)
+  [ -n "$dir" ] && [ -d "$dir" ] || dir=.
+  (cd "$dir" && git rev-parse --show-toplevel 2>/dev/null)
+}
+
+if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git( -C [^ ]+)? push'; then
+  root=$(cmd_root 'git push')
+  # A correction this session was given and never saved (2026-12-22, Alex:
+  # "I dont wanna keep having to prod you"). Refused here and not when the
+  # reply ends, because a refused ending buries the answer he is waiting for.
+  # The lessons.py beside this hook, so an older worktree is held to it too;
+  # only for this repo (the same .git), never for another one.
+  ours=$(git -C "$hooks" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
+  if [ -n "$root" ] && [ -f "$hooks/../../scripts/lessons.py" ] \
+     && [ "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" = "$ours" ]; then
+    sid=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))' 2>/dev/null)
+    python3 "$hooks/../../scripts/lessons.py" gate "$sid" || exit 2
+  fi
   # Hooks run on every prompt and reply, and a shell-quoting slip (an
   # apostrophe inside a python -c '...' block) breaks one silently: it
   # happened 2026-10-04 and again 2026-12-06. Refuse a push while any hook
   # fails `bash -n`.
   if [ -n "$root" ]; then
     for h in "$root"/.claude/hooks/*.sh; do
+      [ -f "$h" ] || continue   # a repo with no hooks (the playbook, 2026-12-20) was refused
       if ! err=$(bash -n "$h" 2>&1); then
         echo "gate: ${h#$root/} has a shell syntax error, so it fails on every run. Fix it before pushing:" >&2
         printf '%s\n' "$err" | head -3 >&2
@@ -85,9 +126,9 @@ fi
 #      check, from an unmerged branch). A real emergency (Tara needs it live
 #      now) can still go: put FXE_PUSH_BEFORE_MERGE=1 in the command, and
 #      merge the PR the same day.
-if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*([A-Z_]+=[^ ]+ )*supabase db push'; then
+if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*([A-Z_]+=[^ ]+ )*supabase db push'; then
   case "$cmd" in *FXE_PUSH_BEFORE_MERGE=1*) ;; *)
-    root=$(git rev-parse --show-toplevel 2>/dev/null)
+    root=$(cmd_root 'supabase db push')
     if [ -n "$root" ]; then
       (cd "$root" && git fetch -q origin main 2>/dev/null)
       unmerged=$(cd "$root" && for f in supabase/migrations/*.sql; do git cat-file -e "origin/main:$f" 2>/dev/null || echo "$f"; done)
@@ -101,7 +142,7 @@ if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*([A-Z_]+=[^ ]+ )*s
   esac
 fi
 
-if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*(supabase db reset|docker exec[^|;]*supabase_db_FXE-Tennis[^|;]*psql)'; then
+if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*(supabase db reset|docker exec[^|;]*supabase_db_FXE-Tennis[^|;]*psql)'; then
   if [ -d /tmp/fxe-ui-tests.lock ] && kill -0 "$(cat /tmp/fxe-ui-tests.lock/pid 2>/dev/null)" 2>/dev/null; then
     case "$cmd" in *run-ui-tests.sh*) exit 0;; esac
     echo "gate: a UI test run holds the local database (/tmp/fxe-ui-tests.lock). Wait for it to finish." >&2; exit 2

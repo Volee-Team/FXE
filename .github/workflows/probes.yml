@@ -28,6 +28,12 @@ jobs:
       # locally is still named (pro_role, 2026-12-11).
       - name: New red rows are named
         run: bash tests/probe-new-failures-selftest.sh
+      # No database: the Claude Code hooks, fed what has broken them. The
+      # prompt log lost 116 of 128 messages in silence (2026-12-22).
+      - name: Claude hooks work
+        run: bash tests/hooks-selftest.sh
+      - name: Shared lessons are well formed and hold nothing private
+        run: python3 scripts/lessons.py check
 
       # Pinned to the SAME version as the laptop (2.115.0), which is the
       # whole point. This job was red for days while local was green, because
