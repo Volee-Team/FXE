@@ -31,6 +31,10 @@ struct NotificationsView: View {
     @State private var destination: NotificationDestination?
     @State private var loading = true
     @State private var error: String?
+    /// The last load failed: the list may be old, or empty for no reason.
+    @State private var loadFailed = false
+    /// The row being looked up; a second tap waits for it.
+    @State private var opening: UUID?
 
     /// Called whenever read state changes so the bell's badge can refresh.
     var onChange: () -> Void = {}
@@ -42,6 +46,15 @@ struct NotificationsView: View {
 
                 if loading && items.isEmpty {
                     ProgressView().tint(Brand.navy)
+                } else if items.isEmpty, let error {
+                    CenteredScroll {
+                        VStack(spacing: Brand.Spacing.sm) {
+                            errorLine(error)
+                            TryAgainButton(id: "notifications.retry") { await load() }
+                        }
+                        .padding(Brand.Spacing.pageMargin)
+                    }
+                    .refreshable { await load() }
                 } else if items.isEmpty {
                     VStack(spacing: Brand.Spacing.sm) {
                         Image(systemName: "bell.slash")
@@ -74,6 +87,16 @@ struct NotificationsView: View {
                             }
                             .padding(.horizontal, Brand.Spacing.pageMargin)
                             .padding(.top, Brand.Spacing.md)
+                        }
+                        // Above the rows: under fifty of them nobody saw it.
+                        if let error {
+                            VStack(alignment: .leading, spacing: 0) {
+                                errorLine(error)
+                                if loadFailed { TryAgainButton(id: "notifications.retry") { await load() } }
+                            }
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, Brand.Spacing.pageMargin)
+                            .padding(.top, Brand.Spacing.xs)
                         }
                         ScrollView {
                             VStack(spacing: 0) {
@@ -112,13 +135,6 @@ struct NotificationsView: View {
                             .padding(.horizontal, Brand.Spacing.pageMargin)
                             .padding(.top, Brand.Spacing.xs)
                             .padding(.bottom, Brand.Spacing.pageMargin)
-
-                            if let error {
-                                Text(error)
-                                    .brandFont(.subheadline)
-                                    .foregroundStyle(Brand.Status.canceled.ink)
-                                    .padding(.horizontal, Brand.Spacing.pageMargin)
-                            }
                         }
                         .refreshable { await load() }
                     }
@@ -145,6 +161,8 @@ struct NotificationsView: View {
                 .onNavy()
             }
         }
+        // An invitation accepted here can need the waiver or a card.
+        .stepGates()
         .task { await load() }
         // Taps and arrivals while the list is on screen (NotificationRouter).
         .onAppear { router.bellIsOpen = true }
@@ -158,6 +176,14 @@ struct NotificationsView: View {
 
     private let router = NotificationRouter.shared
     private var isAdmin: Bool { session.account?.isAdmin == true }
+
+    private func errorLine(_ text: String) -> some View {
+        Text(text)
+            .brandFont(.subheadline)
+            .foregroundStyle(Brand.Status.canceled.ink)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityIdentifier("notifications.error")
+    }
 
     private func row(_ item: PlayerNotification) -> some View {
         HStack(alignment: .top, spacing: Brand.Spacing.sm) {
@@ -185,34 +211,51 @@ struct NotificationsView: View {
         do {
             items = try await NotificationRepository.all()
             error = nil
+            loadFailed = false
         } catch {
-            self.error = "Couldn't load notifications."
+            let failure = RequestFailure(error)
+            if failure != .cancelled {
+                self.error = failure.line ?? "Couldn't load notifications."
+                loadFailed = true
+            }
         }
         loading = false
     }
 
-    /// Tap: mark read, then go to what the row is about, if there is still
-    /// something to go to. A notification about a clinic that has since ended
-    /// stays a note.
+    /// Tap: go to what the row is about, then mark it read. A row about a
+    /// clinic that has since ended stays a note. No signal says so and
+    /// leaves it unread.
     private func open(_ item: PlayerNotification) async {
-        if item.isUnread {
+        guard opening == nil else { return }
+        opening = item.id
+        defer { opening = nil }
+        if let target = NotificationTarget(entityType: item.entityType, entityId: item.entityId) {
             do {
-                try await NotificationRepository.markRead(item.id)
-                await load()
-                onChange()
+                destination = try await NotificationResolver.live.destination(for: target, isAdmin: isAdmin, type: item.type)
             } catch {
-                self.error = "That didn't save. Check your connection and try again."
+                self.error = RequestFailure(error).line
+                return
             }
         }
-        guard let target = NotificationTarget(entityType: item.entityType, entityId: item.entityId) else { return }
-        destination = await NotificationResolver.live.destination(for: target, isAdmin: isAdmin, type: item.type)
+        guard item.isUnread else { return }
+        do {
+            try await NotificationRepository.markRead(item.id)
+            await load()
+            onChange()
+        } catch {
+            self.error = "That didn't save. Check your connection and try again."
+        }
     }
 
     /// A push tapped while this list is open: it opens here, on this stack,
     /// rather than in a second sheet that iOS would refuse to present. Its
     /// row is marked read once the screen is set, not before.
     private func openTap(_ tap: PushTap) async {
-        let shown = await router.resolve(tap, isAdmin: isAdmin)
+        let shown: NotificationDestination?
+        do { shown = try await router.resolve(tap, isAdmin: isAdmin) } catch {
+            self.error = RequestFailure(error).line
+            return
+        }
         if let shown {
             // Already in a page opened from here, or deeper in it: setting a
             // new one does not leave it (seen on the simulator, 2026-12-11).
@@ -229,8 +272,9 @@ struct NotificationsView: View {
     }
 
     private func markAllRead() async {
+        guard let newest = items.first?.createdAt else { return }
         do {
-            try await NotificationRepository.markAllRead()
+            try await NotificationRepository.markAllRead(upTo: newest)
             await load()
             onChange()
         } catch {

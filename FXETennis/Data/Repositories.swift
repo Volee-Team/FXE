@@ -564,13 +564,12 @@ enum NotificationRepository {
     }
 
     static func unreadCount() async throws -> Int {
-        let rows: [PlayerNotification] = try await supabase
+        try await supabase
             .from("notifications")
-            .select("id,type,entity_type,entity_id,body,created_at,read_at")
+            .select("id", head: true, count: .exact)
             .is("read_at", value: nil)
             .execute()
-            .value
-        return rows.count
+            .count ?? 0
     }
 
     private struct ReadStamp: Encodable { let read_at: Date }
@@ -585,10 +584,14 @@ enum NotificationRepository {
             .execute()
     }
 
-    static func markAllRead() async throws {
+    /// Everything up to `newest`, the first row on screen: one that landed
+    /// since has not been seen. Two milliseconds over, because the server
+    /// keeps microseconds and a Date sent back does not.
+    static func markAllRead(upTo newest: Date) async throws {
         _ = try await supabase.from("notifications")
             .update(ReadStamp(read_at: Date()), returning: .minimal)
             .is("read_at", value: nil)
+            .lte("created_at", value: newest.addingTimeInterval(0.002))
             .execute()
     }
 }

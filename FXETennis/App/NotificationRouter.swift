@@ -15,6 +15,7 @@
 //  these two, and that each resolves with the recipient's own grants:
 //
 //    a player  registration -> my_registrations -> clinics_public -> ClinicDetailView
+//    a parent  player or registration of their own child -> ChildDetailView
 //    Tara      registration -> registrations_admin -> clinics_admin -> AdminClinicDetailView
 //    Tara      a parent's program or drop-in request -> AdminClinicsView, Action Needed
 //
@@ -37,8 +38,8 @@ enum NotificationTarget: Equatable, Sendable {
     case clinic(UUID)
     case registration(UUID)
     /// A player: Tara's level requests (decision 0048), a parent's program
-    /// and drop-in requests (issue #203), and her own message to a player
-    /// from the Players tab. Only Tara's side opens anything.
+    /// and drop-in requests (issue #203), her answers and messages about a
+    /// child, and her own message to a player from the Players tab.
     case player(UUID)
 
     init?(entityType: String?, entityId: UUID?) {
@@ -100,6 +101,8 @@ enum NotificationDestination: Identifiable, Hashable {
     /// Tara's Action Needed, where a parent's program or drop-in request is
     /// approved or declined (issue #203).
     case actionNeeded
+    /// A parent's page for their own child.
+    case child(Child)
 
     var id: UUID {
         switch self {
@@ -107,6 +110,7 @@ enum NotificationDestination: Identifiable, Hashable {
         case .adminClinic(let clinic, _): return clinic.id
         case .adminPlayer(let player): return player.id
         case .actionNeeded: return Self.actionNeededId
+        case .child(let child): return child.id
         }
     }
 
@@ -119,6 +123,7 @@ enum NotificationDestination: Identifiable, Hashable {
         case .adminClinic: return 1
         case .adminPlayer: return 2
         case .actionNeeded: return 3
+        case .child: return 4
         }
     }
 
@@ -128,7 +133,7 @@ enum NotificationDestination: Identifiable, Hashable {
 
 // MARK: - The one resolver
 
-/// Turns a target into a screen with the caller's own grants. The four reads
+/// Turns a target into a screen with the caller's own grants. The reads
 /// are parameters so the choice of branch is unit-tested without a network
 /// (FXETennisTests/NotificationRoutingTests.swift); `.live` is the app's.
 struct NotificationResolver: Sendable {
@@ -142,9 +147,16 @@ struct NotificationResolver: Sendable {
     var adminClinic: @Sendable (UUID) async throws -> ClinicAdmin?
     /// A player as Tara's Players tab lists them; answers only an admin.
     var adminPlayer: @Sendable (UUID) async throws -> PlayerSearchResult? = { _ in nil }
+    /// The caller's own child, by player id (my_children).
+    var myChild: @Sendable (UUID) async throws -> Child? = { _ in nil }
+    /// The caller's own child a registration is for: my_registrations lists
+    /// adults only (junior_clinics_for_child).
+    var childRegistered: @Sendable (UUID) async throws -> Child? = { _ in nil }
 
+    /// Nil when there is nothing to open. Throws only when the server could
+    /// not be asked, so no signal is never read as "nothing there".
     /// `type` is the notification's type: it picks the spot on Tara's page.
-    func destination(for target: NotificationTarget, isAdmin: Bool, type: String? = nil) async -> NotificationDestination? {
+    func destination(for target: NotificationTarget, isAdmin: Bool, type: String? = nil) async throws -> NotificationDestination? {
         switch target {
         // A parent's request about a child: answered in Action Needed, not
         // on the child's page, which holds only level requests.
@@ -153,30 +165,39 @@ struct NotificationResolver: Sendable {
 
         case .player(let id):
             // A level request opens the player's page, where she approves
-            // or declines it. A player's own message from Tara is a note.
-            guard isAdmin, let player = try? await adminPlayer(id) else { return nil }
-            return .adminPlayer(player)
+            // or declines it. Otherwise it is about the caller's child, or it
+            // is Tara's message to the caller, which is a note.
+            if isAdmin, let player = try await Self.answer({ try await adminPlayer(id) }) { return .adminPlayer(player) }
+            return try await Self.answer { try await myChild(id) }.map { .child($0) }
 
         case .clinic(let id):
             if isAdmin {
-                guard let clinic = try? await adminClinic(id) else { return nil }
-                return .adminClinic(clinic, focus: AdminClinicFocus(notificationType: type))
+                return try await Self.answer { try await adminClinic(id) }
+                    .map { .adminClinic($0, focus: AdminClinicFocus(notificationType: type)) }
             }
-            guard let clinic = try? await publicClinic(id) else { return nil }
-            return .playerClinic(clinic)
+            return try await Self.answer { try await publicClinic(id) }.map { .playerClinic($0) }
 
         case .registration(let id):
             // The caller's own first: an invitation, an answer, a cancellation.
-            if let clinicId = try? await myRegistrationClinic(id) {
-                guard let clinic = try? await publicClinic(clinicId) else { return nil }
-                return .playerClinic(clinic)
+            if let clinicId = try await Self.answer({ try await myRegistrationClinic(id) }) {
+                return try await Self.answer { try await publicClinic(clinicId) }.map { .playerClinic($0) }
             }
             // Someone else's registration only ever reaches an admin. A
             // player never asks the roster; it would answer nothing anyway.
-            guard isAdmin,
-                  let clinicId = try? await rosterRegistrationClinic(id),
-                  let clinic = try? await adminClinic(clinicId) else { return nil }
-            return .adminClinic(clinic, focus: AdminClinicFocus(notificationType: type))
+            if isAdmin, let clinicId = try await Self.answer({ try await rosterRegistrationClinic(id) }) {
+                return try await Self.answer { try await adminClinic(clinicId) }
+                    .map { .adminClinic($0, focus: AdminClinicFocus(notificationType: type)) }
+            }
+            return try await Self.answer { try await childRegistered(id) }.map { .child($0) }
+        }
+    }
+
+    /// A refusal is an answer (nothing there for this caller); no signal is not.
+    private static func answer<T>(_ read: () async throws -> T?) async throws -> T? {
+        do { return try await read() } catch {
+            let failure = RequestFailure(error)
+            if failure.isNoAnswer || failure == .cancelled { throw error }
+            return nil
         }
     }
 }
@@ -186,8 +207,17 @@ extension NotificationResolver {
         myRegistrationClinic: { try await RegistrationRepository.myRegistrationClinicId($0) },
         rosterRegistrationClinic: { try await AdminRepository.rosterRegistrationClinicId($0) },
         publicClinic: { try await ClinicRepository.clinic(id: $0) },
-        adminClinic: { try await AdminRepository.adminClinic(id: $0) },
-        adminPlayer: { try await AdminRepository.adminPlayer(id: $0) }
+        adminClinic: { try await AdminRepository.clinic($0) },
+        adminPlayer: { try await AdminRepository.adminPlayer(id: $0) },
+        myChild: { id in try await JuniorsRepository.myChildren().first { $0.id == id } },
+        childRegistered: { registration in
+            for child in try await JuniorsRepository.myChildren() {
+                if try await JuniorsRepository.clinics(child: child.id).contains(where: { $0.registrationId == registration }) {
+                    return child
+                }
+            }
+            return nil
+        }
     )
 }
 
@@ -232,17 +262,6 @@ extension AdminRepository {
         guard let ask = try await levelApprovals().first(where: { $0.playerId == id }) else { return nil }
         return try await searchPlayers(ask.name, includeInactive: true).first { $0.id == id }
     }
-
-    /// One clinic as Tara sees it, ended ones included. Zero rows to a non-admin.
-    static func adminClinic(id: UUID) async throws -> ClinicAdmin? {
-        let rows: [ClinicAdmin] = try await supabase
-            .from("clinics_admin")
-            .select("id,name,audience,category,starts_at,ends_at,status,internal_capacity,member_price_cents,nonmember_price_cents")
-            .eq("id", value: id)
-            .execute()
-            .value
-        return rows.first
-    }
 }
 
 // MARK: - Shared state between the push delegate and the screens
@@ -277,8 +296,12 @@ final class NotificationRouter {
         case wait           // another sheet or alert is up; iOS would refuse a second one
         case leaveForBell   // the bell opened meanwhile; it takes the tap
         case drop           // taken elsewhere, or cleared at sign-out
-        case markReadOnly   // nothing to open (a note, or a clinic that has ended)
+        case openList       // nothing to open (a note, or a clinic that has ended): the bell's list has the words
+        case sayUnreachable // no signal: say so and offer it again
     }
+
+    /// What the lookup came back with.
+    enum Lookup: Equatable, Sendable { case screen, nothing, unreachable }
 
     /// Review, 2026-09-27: the root used to take the tap, mark it read, look
     /// it up and then present, and iOS refuses a sheet while another is up
@@ -286,11 +309,15 @@ final class NotificationRouter {
     /// already read. Now it waits, re-checks the bell after the lookup, and
     /// is marked read only once its screen appears (`delivered`).
     nonisolated static func step(tapStillPending: Bool, bellIsOpen: Bool,
-                                 somethingPresented: Bool, hasDestination: Bool) -> TapStep {
+                                 somethingPresented: Bool, found: Lookup) -> TapStep {
         guard tapStillPending else { return .drop }
         if bellIsOpen { return .leaveForBell }
-        guard hasDestination else { return .markReadOnly }
-        return somethingPresented ? .wait : .present
+        if somethingPresented { return .wait }
+        switch found {
+        case .screen: return .present
+        case .nothing: return .openList
+        case .unreachable: return .sayUnreachable
+        }
     }
 
     /// A push landing while the app is open: a banner only while someone is
@@ -312,9 +339,9 @@ final class NotificationRouter {
 
     /// The screen a tapped push names, looked up with the caller's grants.
     /// Marks nothing read: that waits until the screen is shown.
-    func resolve(_ tap: PushTap, isAdmin: Bool) async -> NotificationDestination? {
+    func resolve(_ tap: PushTap, isAdmin: Bool) async throws -> NotificationDestination? {
         guard let target = tap.target else { return nil }
-        return await NotificationResolver.live.destination(for: target, isAdmin: isAdmin, type: tap.type)
+        return try await NotificationResolver.live.destination(for: target, isAdmin: isAdmin, type: tap.type)
     }
 
     /// The tap's screen is on screen, or it had none to open: it is no longer
@@ -349,7 +376,20 @@ struct NotificationDestinationView: View {
         case .actionNeeded:
             AdminClinicsView(inTab: false)
                 .onDisappear { NotificationRouter.shared.requestReload() }
+        case .child(let child):
+            OwnChildPage(childId: child.id)
         }
+    }
+}
+
+/// A child's page opened on its own, not from My Children.
+private struct OwnChildPage: View {
+    let childId: UUID
+    @State private var model = JuniorsModel()
+
+    var body: some View {
+        ChildDetailView(model: model, childId: childId)
+            .task { if !model.loaded { await model.load() } }
     }
 }
 
@@ -366,36 +406,52 @@ private struct PushTapRouting: ViewModifier {
     @State private var destination: NotificationDestination?
     /// The tap whose screen `destination` holds, until that screen appears.
     @State private var showing: PushTap?
+    /// Nothing to open for this tap: the bell's list, which takes the tap.
+    @State private var listOpen = false
+    @State private var unreachable = false
+    /// Moves on Try again.
+    @State private var attempt = 0
     private let router = NotificationRouter.shared
 
     private struct Trigger: Equatable {
         let tap: UUID?
         let bellIsOpen: Bool
+        let attempt: Int
     }
 
     func body(content: Content) -> some View {
         content
             // Keyed on the pending tap: `delivered` clears it, which ends this
             // task; the bell opening restarts it, and it steps aside.
-            .task(id: Trigger(tap: router.pendingTap?.token, bellIsOpen: router.bellIsOpen)) {
+            .task(id: Trigger(tap: router.pendingTap?.token, bellIsOpen: router.bellIsOpen, attempt: attempt)) {
                 guard !router.bellIsOpen, let tap = router.pendingTap else { return }
-                let found = await router.resolve(tap, isAdmin: session.account?.isAdmin == true)
+                var screen: NotificationDestination?
+                var found = NotificationRouter.Lookup.nothing
+                do {
+                    screen = try await router.resolve(tap, isAdmin: session.account?.isAdmin == true)
+                    if screen != nil { found = .screen }
+                } catch {
+                    found = .unreachable
+                }
                 while !Task.isCancelled {
                     let step = NotificationRouter.step(
                         tapStillPending: router.pendingTap?.token == tap.token,
                         bellIsOpen: router.bellIsOpen,
                         somethingPresented: Self.somethingIsPresented,
-                        hasDestination: found != nil)
+                        found: found)
                     switch step {
                     case .drop, .leaveForBell:
                         return
-                    case .markReadOnly:
-                        await router.delivered(tap)
+                    case .openList:
+                        listOpen = true
+                        return
+                    case .sayUnreachable:
+                        unreachable = true
                         return
                     case .present:
                         if destination == nil {
                             showing = tap
-                            destination = found
+                            destination = screen
                         } else {
                             // An earlier attempt iOS refused: clear it, then
                             // present again on the next look.
@@ -419,11 +475,18 @@ private struct PushTapRouting: ViewModifier {
                             .onNavy()
                         }
                 }
+                .stepGates()
                 .onAppear {
                     guard let tap = showing else { return }
                     showing = nil
                     Task { await router.delivered(tap) }
                 }
+            }
+            .sheet(isPresented: $listOpen) { NotificationsView() }
+            .alert("Couldn't reach the server. Check your connection.", isPresented: $unreachable) {
+                Button("Try again") { attempt += 1 }
+                // Still unread in the bell.
+                Button("Close", role: .cancel) { _ = router.take() }
             }
     }
 
