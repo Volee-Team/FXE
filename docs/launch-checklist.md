@@ -76,7 +76,7 @@ How this file works, so it can be trusted:
   approved, 9 declined), 111 active children; no junior fee charged yet and no
   Elite day entered (`scripts/hosted-read.sh`). The double-105 rule and the
   level check are both off (J3).
-- **Tests:** 96 SQL probes plus 36 shell probes, 541 unit tests, 46
+- **Tests:** 96 SQL probes plus 36 shell probes, 566 unit tests, 46
   XCUITests, 239 browser tests, 139 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-23 with #221 and #223 in the tree; `main` alone, without
   those two, was green on its last run: 2715 checks in its SQL probes, run
@@ -202,7 +202,7 @@ observer.
 | Stripe pipeline against stripe-mock | every PR | 138 checks plus the Deno error-rule tests (main CI, 2026-12-23) | no junior fee case (backlog). Real Stripe is live since 2026-10-14 (A10): 1033 charges succeeded, 3 failed, 3 refunds by 2026-12-23 |
 | Push pipeline against a mock APNs | every PR | 57 checks (main CI, 2026-12-23) | real APNs delivering since 2026-11-05 (C3) |
 | Web admin browser tests (Playwright, real sign-in) | every PR | 239 | a cold-start flake after a local reset (backlog) |
-| Swift unit tests (pure logic) | every PR | 541 | fine |
+| Swift unit tests (pure logic) | every PR | 566 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 294 targets, 0 open (hosted watch, 2026-12-23), including a browser preflight to each function the web admin calls | only the signed-out side |
 | XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 46 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 and 26 (`scripts/check-ui-test-record.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
 | Copy gate, secret scan (now Stripe keys too), migration immutability, icon gate, doc checks | every PR | – | none |
