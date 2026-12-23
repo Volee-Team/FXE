@@ -15,6 +15,7 @@
 //  typed out here as JSON so a change on either side shows up as a failure.
 //
 
+import SwiftUI
 import XCTest
 import Supabase
 import UserNotifications
@@ -349,4 +350,35 @@ final class NotificationRoutingTests: XCTestCase {
         let shown = try await refused.destination(for: .clinic(clinicId), isAdmin: false)
         XCTAssertNil(shown)
     }
+}
+
+@MainActor
+final class NotificationSheetTests: XCTestCase {
+    func testTheListIsNotCalledEmptyBeforeAnAnswer() {
+        XCTAssertEqual(NotificationsView.stage(answered: false, isEmpty: true, failed: false), .waiting)
+        XCTAssertEqual(NotificationsView.stage(answered: true, isEmpty: true, failed: false), .empty)
+        XCTAssertEqual(NotificationsView.stage(answered: true, isEmpty: true, failed: true), .failed)
+        XCTAssertEqual(NotificationsView.stage(answered: true, isEmpty: false, failed: true), .list)
+    }
+
+    /// The sheet around a page hears that its note is unsaved, so its Done
+    /// steps aside for the page's own Back.
+    func testAnUnsavedNoteReachesTheSheetAroundIt() async throws {
+        for unsaved in [true, false] {
+            let heard = Heard()
+            let page = Text("Player")
+                .keepsUnsaved(unsaved, asking: .constant(false), question: "") {}
+                .onPreferenceChange(UnsavedKey.self) { value in MainActor.assumeIsolated { heard.value = value } }
+            let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+            let window = UIWindow(windowScene: scene)
+            window.rootViewController = UIHostingController(rootView: page)
+            window.isHidden = false
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(200))
+            XCTAssertEqual(heard.value, unsaved)
+            window.isHidden = true
+        }
+    }
+
+    @MainActor private final class Heard { var value: Bool? }
 }

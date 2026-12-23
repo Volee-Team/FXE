@@ -29,7 +29,8 @@ struct NotificationsView: View {
     @State private var items: [PlayerNotification] = []
     /// The screen a tapped row (or a tapped push) resolved to; drives navigation.
     @State private var destination: NotificationDestination?
-    @State private var loading = true
+    /// The first load has an answer, good or bad.
+    @State private var answered = false
     @State private var error: String?
     /// The last load failed: the list may be old, or empty for no reason.
     @State private var loadFailed = false
@@ -44,18 +45,19 @@ struct NotificationsView: View {
             ZStack {
                 Brand.surfaceGradient.ignoresSafeArea()
 
-                if loading && items.isEmpty {
-                    ProgressView().tint(Brand.navy)
-                } else if items.isEmpty, let error {
+                switch Self.stage(answered: answered, isEmpty: items.isEmpty, failed: error != nil) {
+                case .waiting:
+                    ScrollView { PlaceholderRows().padding(Brand.Spacing.pageMargin) }
+                case .failed:
                     CenteredScroll {
                         VStack(spacing: Brand.Spacing.sm) {
-                            errorLine(error)
+                            errorLine(error ?? "Couldn't load notifications.")
                             TryAgainButton(id: "notifications.retry") { await load() }
                         }
                         .padding(Brand.Spacing.pageMargin)
                     }
                     .refreshable { await load() }
-                } else if items.isEmpty {
+                case .empty:
                     VStack(spacing: Brand.Spacing.sm) {
                         Image(systemName: "bell.slash")
                             .font(.system(size: 40))
@@ -66,7 +68,7 @@ struct NotificationsView: View {
                     }
                     .padding(Brand.Spacing.pageMargin)
                     .accessibilityIdentifier("notifications.empty")
-                } else {
+                case .list:
                     VStack(spacing: 0) {
                         // Only while something is unread: a greyed-out button
                         // failed the contrast audit, and a button with nothing to
@@ -177,6 +179,15 @@ struct NotificationsView: View {
     private let router = NotificationRouter.shared
     private var isAdmin: Bool { session.account?.isAdmin == true }
 
+    enum Stage { case waiting, failed, empty, list }
+
+    /// The empty message only after an answer that was empty.
+    nonisolated static func stage(answered: Bool, isEmpty: Bool, failed: Bool) -> Stage {
+        if !isEmpty { return .list }
+        if failed { return .failed }
+        return answered ? .empty : .waiting
+    }
+
     private func errorLine(_ text: String) -> some View {
         Text(text)
             .brandFont(.subheadline)
@@ -214,12 +225,12 @@ struct NotificationsView: View {
             loadFailed = false
         } catch {
             let failure = RequestFailure(error)
-            if failure != .cancelled {
-                self.error = failure.line ?? "Couldn't load notifications."
-                loadFailed = true
-            }
+            // Cancelled is not an answer: "No notifications yet" would be a guess.
+            guard failure != .cancelled else { return }
+            self.error = failure.line ?? "Couldn't load notifications."
+            loadFailed = true
         }
-        loading = false
+        answered = true
     }
 
     /// Tap: go to what the row is about, then mark it read. A row about a

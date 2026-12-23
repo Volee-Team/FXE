@@ -409,6 +409,8 @@ private struct PushTapRouting: ViewModifier {
     /// Nothing to open for this tap: the bell's list, which takes the tap.
     @State private var listOpen = false
     @State private var unreachable = false
+    /// The page in the sheet holds an unsaved note.
+    @State private var unsaved = false
     /// Moves on Try again.
     @State private var attempt = 0
     private let router = NotificationRouter.shared
@@ -466,13 +468,18 @@ private struct PushTapRouting: ViewModifier {
             .sheet(item: $destination) { shown in
                 NavigationStack {
                     NotificationDestinationView(destination: shown)
+                        .onPreferenceChange(UnsavedKey.self) { unsaved = $0 }
                         .toolbar {
-                            ToolbarItem(placement: .cancellationAction) {
-                                Button("Done") { destination = nil }
-                                    .accessibilityIdentifier("push.done")
-                                .tint(Brand.textOnNavy)
+                            // While a note is unsaved the page shows its own
+                            // Back here, which asks first (UnsavedGuard).
+                            if !unsaved {
+                                ToolbarItem(placement: .cancellationAction) {
+                                    Button("Done") { destination = nil }
+                                        .accessibilityIdentifier("push.done")
+                                    .tint(Brand.textOnNavy)
+                                }
+                                .onNavy()
                             }
-                            .onNavy()
                         }
                 }
                 .stepGates()
