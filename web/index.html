@@ -950,6 +950,30 @@ const opensAt = (iso) => new Intl.DateTimeFormat("en-US", {
 }).format(new Date(iso));
 const sameTimes = (list) => new Set(list.map(c =>
   `${Date.parse(c.member_opens_at)} ${Date.parse(c.public_opens_at)}`)).size === 1;
+const readAdultWeek = (startsAt) => {
+  const start = serviceWeekStart(new Date(startsAt));
+  const end = serviceWeekStart(new Date(start.getTime() + 7.5 * 86_400_000));
+  return sb.from("clinics_admin").select("id,status,member_opens_at,public_opens_at").neq("audience", "juniors")
+    .gte("starts_at", start.toISOString()).lt("starts_at", end.toISOString());
+};
+// The times Tara set for the week `startsAt` falls in, or null when it has the
+// normal ones, for a clinic joining that week: new, moved or copied in. On
+// 2026-12-22 eleven clinics joined Christmas week after its times were set,
+// got Thursday/Friday, and members were locked out. Read fresh, so a page
+// left open can't miss them. Canceled clinics count only when nothing else is
+// left. Two different sets of times: null, and the heading says they differ.
+async function timesSetFor(startsAt, exceptId = null) {
+  const [week, member, everyone] = await Promise.all([
+    readAdultWeek(startsAt),
+    sb.rpc("member_opens_at", { p_starts_at: startsAt }), sb.rpc("public_opens_at", { p_starts_at: startsAt })]);
+  const failed = week.error || member.error || everyone.error;
+  if (failed) throw failed;
+  const others = week.data.filter(c => c.id !== exceptId);
+  const live = others.filter(c => c.status !== "canceled");
+  const set = (live.length ? live : others).filter(c =>
+    Date.parse(c.member_opens_at) !== Date.parse(member.data) || Date.parse(c.public_opens_at) !== Date.parse(everyone.data));
+  return set.length && sameTimes(set) ? { p_member_opens_at: set[0].member_opens_at, p_public_opens_at: set[0].public_opens_at } : null;
+}
 function weekHead(start, thisWeek) {
   const label = weekLabel(start, thisWeek), list = adultClinicsOf(start.getTime());
   if (!list.length) return `<h2 class="week-head">${label}</h2>`;
@@ -2402,14 +2426,28 @@ $("copy-week").addEventListener("click", async () => {
   let result = null;
   try {
     const p = nyParts(serviceWeekStart());
+    const next = serviceWeekStart(new Date(serviceWeekStart().getTime() + 7.5 * 86_400_000));
+    const times = await timesSetFor(next.toISOString());
     const { data, error } = await sb.rpc("admin_copy_week", { p_week_start: `${p.year}-${p.month}-${p.day}` });
     if (error) throw error;
     const n = (data && data[0] && data[0].created) || 0;
     result = n === 0 ? "Nothing new to copy."
       : n === 1 ? "Copied 1 clinic to next week as a draft."
       : `Copied ${n} clinics to next week as drafts.`;
+    // Every draft there that is not on the week's times yet, read fresh, even
+    // when nothing new was copied: a second click finishes a copy that failed
+    // part-way.
+    if (times) {
+      const { data: week, error: we } = await readAdultWeek(next.toISOString());
+      if (we) throw we;
+      for (const c of week.filter(c => c.status === "draft" && !sameTimes([c,
+        { member_opens_at: times.p_member_opens_at, public_opens_at: times.p_public_opens_at }]))) {
+        const { error: te } = await sb.rpc("admin_upsert_clinic", { p_id: c.id, ...times });
+        if (te) throw te;
+      }
+    }
     await loadClinics();
-  } catch (err) { note($("msg"), friendly(err)); }
+  } catch (err) { result = null; await loadClinics(); note($("msg"), friendly(err)); }
   finally { btn.disabled = false; }
   // loadClinics() clears the message line, so the result is written after it.
   if (result) note($("msg"), result, true);
@@ -2447,7 +2485,12 @@ $("times-save").onclick = async () => {
     }
     $("times").close(); await loadClinics();
     note($("msg"), "Saved.", true);
-  } catch (err) { note($("times-msg"), friendly(err)); }
+  } catch (err) {
+    // Some clinics may already have the new times, so the page reads them
+    // again behind the box; Save sets them all.
+    await loadClinics().catch(() => {});
+    note($("times-msg"), friendly(err));
+  }
   finally { btn.disabled = false; }
 };
 $("price-cancel").onclick = () => $("price").close();
@@ -2915,9 +2958,13 @@ $("edit-save").onclick = async () => {
     // A new start time makes the server work the sign-up times out again, so
     // an edit inside the same week sends back the ones Tara set for it.
     const weekOf = (iso) => serviceWeekStart(new Date(iso)).getTime();
-    if (editingWas && weekOf(editingWas.starts_at) === weekOf(params.p_starts_at)) {
+    // A juniors clinic follows its own, so one changed to adult takes the week's.
+    if (editingWas && weekOf(editingWas.starts_at) === weekOf(params.p_starts_at)
+        && (editingWas.audience === "juniors") === (params.p_audience === "juniors")) {
       params.p_member_opens_at = editingWas.member_opens_at;
       params.p_public_opens_at = editingWas.public_opens_at;
+    } else if (params.p_audience !== "juniors") {
+      Object.assign(params, await timesSetFor(params.p_starts_at, editingId));
     }
     const creating = openedAsNew;
     const juniors = params.p_audience === "juniors";

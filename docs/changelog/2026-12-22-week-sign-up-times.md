@@ -21,3 +21,26 @@ that week, draft or published. Juniors and canceled clinics are left alone.
   could not do it herself next time).
 
 Test: `tools.spec.mjs`, "a week's sign-up times".
+
+## Same afternoon: 11 of 14 clinics still opened on the 24th
+
+Tara moved members to 2:30, then canceled most of the copied week and added
+her own mini camps. At 2:44: *"Says opens 24th still and no one can sign up for
+members"*. Sign-up times sets the clinics that exist when she presses Save; a
+clinic added to the week afterwards, or moved into it, still got the normal
+Thursday and Friday. John ran one update on hosted at about 2:46 (11 rows, no
+sign-ups on any of them), checked by a read straight after.
+
+Now a clinic that is added, moved or copied into a week takes that week's set
+times (`timesSetFor` in `web/index.html`). If the week holds two different sets
+it keeps the normal ones, and the heading says "Sign-up times differ by
+clinic."
+
+- **Why the page and not the database:** the laptop is the only place clinics
+  are added, moved or copied, and a web change is live the same day. A table of
+  week times is the next step if a second place ever makes clinics.
+- **The lesson:** the times were checked before she published, not after. The
+  state that matters is the published week.
+
+Tests: `tools.spec.mjs`, the same test (moved in, added, and added to a normal
+week) and "copy to next week".
