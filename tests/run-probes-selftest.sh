@@ -1,7 +1,7 @@
 #!/bin/bash
 # run-probes-selftest.sh: tests/run-probes.sh reports a FAIL or ERROR row in a
-# probe whose output is bigger than a pipe buffer. No database: a stub docker
-# on PATH plays psql.
+# probe whose output is bigger than a pipe buffer, and refuses a probe that
+# compares by substring. No database: a stub docker on PATH plays psql.
 #
 #   bash tests/run-probes-selftest.sh
 #
@@ -26,6 +26,7 @@ cp tests/run-probes.sh "$T/repo/tests/"
 printf fail > "$T/repo/tests/sql/big_fail.sql"
 printf error > "$T/repo/tests/sql/big_error.sql"
 printf pass > "$T/repo/tests/sql/big_pass.sql"
+printf "pass -- case when strpos(actual, expected) > 0 then 'PASS' end" > "$T/repo/tests/sql/loose.sql"
 echo 'echo PASS' > "$T/repo/tests/sql/noop.sh"
 cat > "$T/bin/docker" <<'EOF'
 #!/bin/bash
@@ -51,6 +52,8 @@ expect() {
 expect "FAIL  big_fail"
 expect "ERROR big_error"
 expect "ok    big_pass (20000 checks)"
+expect "pass a row whose value only contains the expected one:"
+expect "          tests/sql/loose.sql"
 if [ $code -eq 1 ]; then echo "  ok    exit 1"; else echo "  MISS  exit 1 (got $code)"; bad=1; fi
 
 if [ $bad -ne 0 ]; then

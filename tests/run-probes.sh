@@ -59,6 +59,17 @@ FAILED=0
 # to 285; a count only the suite prints cannot rot.
 TOTAL=0
 
+# A row passes only when the actual value equals the expected one. With a
+# "contains" rule, a player refused with clinic_full passed a row expecting
+# `in` (2026-12-23). A wrapped error is written out whole, or cut down before
+# it is recorded; the comparison is never widened.
+loose=$(grep -lE "strpos\(actual|actual[[:space:]]+(not[[:space:]]+)?i?like|actual[[:space:]]*~|position\(expected" tests/sql/*.sql)
+if [ -n "$loose" ]; then
+  echo "  FAIL  these probes pass a row whose value only contains the expected one:"
+  echo "$loose" | sed 's/^/          /'
+  FAILED=1
+fi
+
 echo "════ SQL probes ════"
 for f in tests/sql/*.sql; do
   name=$(basename "$f" .sql)

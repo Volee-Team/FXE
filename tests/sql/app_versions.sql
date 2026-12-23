@@ -153,13 +153,13 @@ begin
     v := 'UPDATE SUCCEEDED';
   exception when others then v := sqlerrm;
   end;
-  insert into _probe_result values ('j8_table_refuses_a_bad_version', 'app_versions_app_version_check', v);
+  insert into _probe_result values ('j8_table_refuses_a_bad_version', 'new row for relation "app_versions" violates check constraint "app_versions_app_version_check"', v);
   begin
     update public.app_versions set build = '' where account_id = MARIA;
     v := 'UPDATE SUCCEEDED';
   exception when others then v := sqlerrm;
   end;
-  insert into _probe_result values ('j9_table_refuses_a_bad_build', 'app_versions_build_check', v);
+  insert into _probe_result values ('j9_table_refuses_a_bad_build', 'new row for relation "app_versions" violates check constraint "app_versions_build_check"', v);
   perform set_config('role', 'authenticated', true);
   -- Back to a real version for the aggregate below.
   perform public.report_app_version('1.0.6', '21');
@@ -339,7 +339,6 @@ insert into _probe_result values ('g12_account_fk_cascades', 'c',
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

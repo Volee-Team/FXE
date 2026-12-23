@@ -153,7 +153,7 @@ begin
   insert into _probe_result values ('today_the_waitlist_tap_invites', 'response_needed', v.status::text);
   perform set_config('request.jwt.claims', json_build_object('sub', MARIA)::text, true);
   v := public.respond_to_invitation(r_maria_today, false);
-  insert into _probe_result values ('a_same_day_decline_is_removed', 'canceled t', v.status::text || ' ' || (v.canceled_at is not null)::text);
+  insert into _probe_result values ('a_same_day_decline_is_removed', 'canceled true', v.status::text || ' ' || (v.canceled_at is not null)::text);
   perform set_config('role', 'postgres', true);
   select status::text || ' ' || coalesce(canceled_by::text, 'nobody') into got from public.registrations where id = r_maria_today;
   insert into _probe_result values ('not_counted_as_her_cancel', 'canceled nobody', got);
@@ -359,7 +359,7 @@ begin
   insert into _probe_result values ('a_player_cannot_set_rounds', 'not_authorized', err);
   begin perform count(*) from public.clinic_round_spots; err := 'read';
   exception when others then err := sqlerrm; end;
-  insert into _probe_result values ('a_player_cannot_read_the_table', 'permission denied', err);
+  insert into _probe_result values ('a_player_cannot_read_the_table', 'permission denied for table clinic_round_spots', err);
 
   -- Someone leaves after being placed: the spot stays, marked gone.
   perform set_config('role', 'postgres', true);
@@ -376,7 +376,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

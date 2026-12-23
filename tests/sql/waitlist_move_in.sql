@@ -199,9 +199,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    -- Substring matching only for an expected error name inside a server
-    -- message, never for numbers (the 105-contains-0 lesson).
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

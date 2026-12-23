@@ -274,20 +274,41 @@ begin
   insert into _probe_result values ('my_court_bookings_carries_nothing_hidden', '0 of 6', v);
 end $$;
 
+-- The five views a player reads, every column, written out by hand from the
+-- rule: none is a capacity, a headcount, spots left, a Waitlist's size, a
+-- court, a note of Tara's, a place, or another player. waitlist_position is
+-- Tara's one exception (decision 0064). A new column belongs here only after
+-- that question is asked of it. my_registrations and my_clinic_messages are
+-- also pinned, in order, where their columns were added.
+insert into _probe_result
+select 'columns_of_' || want.v, want.cols,
+       (select string_agg(column_name::text, ' ' order by column_name::text collate "C")
+          from information_schema.columns where table_schema = 'public' and table_name = want.v)
+from (values
+  ('clinics_public', 'audience canceled_at category closes_at description duration_minutes ends_at id member_opens_at member_price_cents min_rating name nonmember_price_cents price_cents public_opens_at starts_at status'),
+  ('my_registrations', 'canceled_at clinic_id courtesy_used id invited_at late_cancel paid player_id player_note registered_at responded_at status waitlist_position'),
+  ('my_clinic_messages', 'audience body clinic_id id photo_paths sent_at'),
+  ('my_news', 'audience body id is_read published_at title'),
+  ('my_past_clinics', 'audience canceled_at category clinic_canceled clinic_id duration_minutes ends_at late_cancel name no_show paid price_cents_charged registration_id starts_at status')
+) as want(v, cols);
+
+-- A new view a signed-in player can read is pinned above, or returns rows only
+-- to Tara, like the six others here.
+insert into _probe_result
+select 'every_readable_view_is_accounted_for',
+       'clinics_admin clinics_public my_clinic_messages my_news my_past_clinics my_registrations '
+       'payments_ledger registrations_admin revenue_by_clinic revenue_by_segment templates_admin',
+       string_agg(c.relname::text, ' ' order by c.relname::text collate "C")
+from pg_class c
+where c.relkind in ('v', 'm') and c.relnamespace = 'public'::regnamespace
+  and has_any_column_privilege('authenticated', c.oid, 'SELECT');
+
 select
   check_name,
   expected,
   actual,
   case
     when actual = expected then 'PASS'
-    -- Substring matching exists for checks whose `actual` is a server error
-    -- message wrapping the expected error name. It is deliberately NOT allowed
-    -- for numeric expectations. The original comparison used
-    -- `actual like '%' || expected || '%'`, under which an actual count of 105
-    -- PASSED against an expected 0, because "105" contains "0". That silently
-    -- greened a real assertion failure. LIKE also treated `_` in an expected
-    -- error name as a wildcard, so strpos is used instead.
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result
