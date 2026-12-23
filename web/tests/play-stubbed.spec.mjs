@@ -209,3 +209,53 @@ test.describe("an error keeps what was typed", () => {
     await expect(page.getByRole("checkbox")).toBeChecked();
   });
 });
+
+test.describe("the card step", () => {
+  test("Change card says Saved only once the new card is there", async ({ page }) => {
+    let reads = 0, added = false;
+    const s = await serve(page, { accounts: () => {
+      if (!added) return [account()];
+      return [++reads < 2 ? account() : account({ card_last4: "1881", card_added_at: "2026-02-02T00:00:00Z" })];
+    } });
+    await signedIn(page);
+    await page.goto("/play/#/profile");
+    await page.getByRole("button", { name: "Change card" }).click();
+    await page.getByLabel("Card number").fill("1881");
+    added = true;
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator("#c-note")).toHaveText("Saved.", { timeout: 10_000 });
+    await expect(page.locator("#card-area")).toContainText("•••• 1881");
+    expect(s.sent("accounts").length).toBeGreaterThan(0);
+  });
+
+  test("a bank check that failed does not say Saved", async ({ page }) => {
+    await serve(page);
+    await signedIn(page);
+    await page.goto("/play/?setup_intent=seti_stub&redirect_status=failed#/card-saved");
+    await expect(page.locator("#c-note")).toHaveText("That didn't work.");
+    expect(page.url()).not.toContain("setup_intent");
+    await page.waitForTimeout(2500);
+    await expect(page.locator("#c-note")).toHaveText("That didn't work.");
+  });
+
+  test("a bank check that passed still says Saved", async ({ page }) => {
+    await serve(page);
+    await signedIn(page);
+    await page.goto("/play/?setup_intent=seti_stub&redirect_status=succeeded#/card-saved");
+    await expect(page.locator("#c-note")).toHaveText("Saved.", { timeout: 10_000 });
+  });
+
+  for (const [word, line] of [["card_required", "Add a card on your Profile to register."], ["card_declined", "Declined: Card expired"]]) {
+    test(`a late request refused for ${word} opens the card step`, async ({ page }) => {
+      await serve(page, { clinics_public: [clinic({ starts_at: at(2 * H), ends_at: at(3 * H), closes_at: at(-1 * H) })],
+        "rpc/request_late_spot": refused(word, "expired_card") });
+      await signedIn(page);
+      await page.goto(`/play/#/clinic/${CLINIC}`);
+      await page.getByRole("button", { name: "Message Tara" }).click();
+      await expect(page.locator("#bar-title")).toHaveText("Add a card");
+      await expect(page.locator(".notice")).toHaveText(line);
+      await page.getByRole("link", { name: "Close" }).click();
+      await expect(page.getByRole("button", { name: "Message Tara" })).toBeVisible();
+    });
+  }
+});

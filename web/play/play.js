@@ -771,8 +771,11 @@ async function renderClinic(id, notice = "") {
   on("a-late", async () => {
     const btn = document.getElementById("a-late"); btn.disabled = true;
     const { error } = await sb.rpc("request_late_spot", { p_clinic: c.id, p_player: S.player.id, p_message: null });
+    if (gen !== renderGen) return;          // she moved on meanwhile
     if (error && !/23505|duplicate key/.test(raw(error))) {
       const out = actionOutcome(error);
+      // A spot needs a working card however it is asked for, as at Register.
+      if (out.reopens === "card") { await refreshAccount(); renderCardStep(id, out.notice); return; }
       // An adult with no waiver (20261210000002) signs, as at Register.
       if (out.reopens === "waiver") { S.waiver = false; await renderWaiver(); return; }
       renderClinic(id, out.notice); return;
@@ -861,21 +864,30 @@ function mountCardOnFile(el, afterRedirect = false, junior = false) {
   const sync = () => { add.disabled = !perm.checked; add.style.opacity = perm.checked ? 1 : 0.4; };
   perm.onchange = sync; sync();
 
+  // The webhook stamps card_added_at on every save, so a change of card is
+  // over when the stamp moves, not when any card is there. After a bank's
+  // check the page has reloaded and the old stamp is not known.
+  const saved = async () => await refreshAccount().catch(() => false)
+    && (afterRedirect || S.account.card_added_at !== a.card_added_at);
+  const showSaved = () => {
+    if (!el.isConnected) return;            // the visitor moved on meanwhile
+    mountCardOnFile(el, false, junior); document.getElementById("c-note").textContent = "Saved.";
+  };
   const waitForCard = async () => {
     note.textContent = "Saved. It may take a moment to show here.";
     for (let i = 0; i < 15; i++) {          // CardSavePoll: every 2 s, about 30 s
       await new Promise((r) => setTimeout(r, 2000));
-      if (await refreshAccount().catch(() => false)) { mountCardOnFile(el, false, junior); document.getElementById("c-note").textContent = "Saved."; return; }
+      if (await saved()) { showSaved(); return; }
     }
-    document.getElementById("c-refresh").hidden = false;
+    refresh.hidden = false;
   };
-  document.getElementById("c-refresh").onclick = async () => {
-    if (await refreshAccount().catch(() => false)) { mountCardOnFile(el, false, junior); document.getElementById("c-note").textContent = "Saved."; }
-  };
+  const refresh = document.getElementById("c-refresh");
+  refresh.onclick = async () => { if (await saved()) showSaved(); };
   if (afterRedirect) waitForCard();
 
   add.onclick = async () => {
     if (!perm.checked) return;
+    S.form = true;      // leaving to read a card number must not close this
     add.disabled = true; note.textContent = "";
     if (!S.cardConsent) {
       const { error } = await sb.rpc("record_card_consent", { p_app_version: "web" });
@@ -1753,11 +1765,17 @@ async function route() {
     case "child": return arg === "new" ? renderChildForm() : renderChild(arg);
     case "child-edit": return renderChildForm(arg);
     case "child-waiver": return renderChildWaiver(arg);
-    case "card": return renderCardStep();
     case "card-saved": {
+      // Back from the bank's check. Stripe says in the address whether it
+      // passed; read once, so a reload does not say it again.
+      const failed = new URLSearchParams(location.search).get("redirect_status") === "failed";
+      history.replaceState(null, "", `${location.pathname}#/profile`);
+      S.form = true;
       chrome({ title: "Add a card", back: true });
       view.innerHTML = `<div id="card-area"></div>`;
-      return mountCardOnFile(document.getElementById("card-area"), true);
+      mountCardOnFile(document.getElementById("card-area"), !failed);
+      if (failed) document.getElementById("c-note").textContent = "That didn't work.";
+      return;
     }
     default: return renderHome();
   }
