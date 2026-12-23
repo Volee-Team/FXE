@@ -76,8 +76,8 @@ How this file works, so it can be trusted:
   active children, the junior waiver `junior-2026-12` published
   (`scripts/hosted-read.sh`, 2026-12-06). The double-105 rule and the level
   check are both off (`app_settings`, J3).
-- **Tests:** 89 SQL probes plus 34 shell probes, 459 unit tests, 46
-  XCUITests, 155 browser tests, 126 migrations (`scripts/check-doc-claims.sh`,
+- **Tests:** 96 SQL probes plus 34 shell probes, 459 unit tests, 46
+  XCUITests, 155 browser tests, 138 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-06). The UI suite runs on GitHub against `fxe-ci` on every
   PR that touches the app (section F).
 - **Waiting on others:** Tara: the open questions in
@@ -195,7 +195,7 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-12-06 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 89 probes plus 34 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 96 probes plus 34 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 137 checks plus the Deno error-rule tests (main CI, 2026-12-05) | real Stripe is live since 2026-10-14 (A10): 719 charges succeeded, 1 failed, 3 refunds by 2026-12-06 |
 | Push pipeline against a mock APNs | every PR | 57 checks as of 2026-09-28 | real APNs delivering since 2026-11-05 (C3) |
 | Web admin browser tests (Playwright, real sign-in) | every PR | 155 | a cold-start flake after a local reset (backlog) |
