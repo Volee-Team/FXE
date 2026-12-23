@@ -73,11 +73,19 @@ wait $B
 ROWS2=$(rows_for "$U2")
 
 psql -q -c "delete from auth.users where email like 'versionrace-%@probe.test';" >/dev/null
+A1=$(cat "$TMP/a1"); B2=$(cat "$TMP/b2")
 rm -rf "$TMP"
 
-echo "order 1, report after a deletion in flight: $(echo "$B1" | grep -oE 'reported|ERROR:.*' | head -1)"
-echo "order 2, deletion after a report in flight: $(echo "$A2" | grep -oE 'deleted|ERROR:.*' | head -1)"
+did() { grep -oE 'reported|deleted|ERROR:.*' <<< "$1" | head -1 | tr -s ' '; }
+ORDER1="$(did "$A1"), then $(did "$B1")"
+ORDER2="$(did "$B2"), then $(did "$A2")"
+echo "order 1, report after a deletion in flight: $ORDER1"
+echo "order 2, deletion after a report in flight: $ORDER2"
 FAIL=0
+# Zero rows is also what a function that refuses every call leaves behind, so
+# what each side did is checked too.
+[ "$ORDER1" = "deleted, then ERROR: account_not_found" ] || { echo "FAIL: order 1 was \"$ORDER1\""; FAIL=1; }
+[ "$ORDER2" = "reported, then deleted" ] || { echo "FAIL: order 2 was \"$ORDER2\""; FAIL=1; }
 [ "$ROWS1" = "0" ] || { echo "FAIL: order 1 left $ROWS1 row(s) for a deleted account"; FAIL=1; }
 [ "$ROWS2" = "0" ] || { echo "FAIL: order 2 left $ROWS2 row(s) for a deleted account"; FAIL=1; }
 [ "$FAIL" -eq 0 ] && echo "PASS: no app version row for a deleted account, in either order"
