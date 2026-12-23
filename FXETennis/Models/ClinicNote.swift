@@ -13,6 +13,8 @@ enum ClinicNote {
     /// The note about her level (sign-up and Edit details): create_my_account
     /// keeps 280.
     static let levelLimit = 280
+    /// The note with a late cancel: cancel_registration keeps 280.
+    static let cancelLimit = 280
 
     /// What gets sent: trimmed, and nil when nothing is left.
     static func cleaned(_ text: String) -> String? {

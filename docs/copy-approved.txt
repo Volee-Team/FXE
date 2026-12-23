@@ -633,6 +633,7 @@ Third parties
 This Privacy Policy describes the policies and procedures of FXE Tennis, LLC (&quot;FXE Tennis,&quot; &quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) on the collection, use and disclosure of your information when you use the FXE Tennis application (the &quot;Services&quot;) and tells you about your privacy rights and how the law protects you.
 This cancellation is within 3 hours of clinic and the full clinic fee will apply.
 This cancellation is within 3 hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.
+This cancellation is within \(cutoffHours) hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.
 This child has a clinic coming up, so they can't be removed yet.
 This child has a spot coming up, so they can't be removed yet. Contact Tara.
 This child is already on your account.

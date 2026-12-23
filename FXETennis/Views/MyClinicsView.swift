@@ -4,7 +4,7 @@
 //
 //  "View All Clinics" under My Clinics on Home used to open the browse list,
 //  which is every clinic, not mine. This is mine: every clinic I hold a live
-//  registration in (You're In!, Player Pool, Response Needed), grouped by
+//  registration in (You're In!, Waitlist, Response Needed), grouped by
 //  service week like the browse list, each row wearing its status chip.
 //
 
@@ -36,31 +36,38 @@ struct MyClinicsView: View {
             } else if let loadError = model.loadError, model.clinics.isEmpty {
                 // Nothing loaded. "You're not registered" would be a claim
                 // about her spots the app cannot make (MVP audit item 9).
-                Text(loadError)
-                    .brandFont(.body)
-                    .foregroundStyle(Brand.Status.canceled.ink)
-                    .multilineTextAlignment(.center)
-                    .padding(Brand.Spacing.pageMargin)
-                    .accessibilityIdentifier("myClinics.loadError")
-            } else if mine.isEmpty && past.isEmpty {
-                VStack(spacing: Brand.Spacing.sm) {
-                    Image(systemName: "figure.tennis")
-                        .font(.system(size: 40))
-                        .foregroundStyle(Brand.disabled)
-                        .accessibilityHidden(true)
-                    Text("You're not registered for any clinics this week")
-                        .brandFont(.body)
-                        .foregroundStyle(Brand.textSecondary)
-                        .multilineTextAlignment(.center)
-                    NavigationLink { ClinicsView(embedded: true) } label: {
-                        FilledButtonLabel("View Open Clinics")
+                CenteredScroll {
+                    VStack(spacing: Brand.Spacing.sm) {
+                        Text(loadError)
+                            .brandFont(.body)
+                            .foregroundStyle(Brand.Status.canceled.ink)
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("myClinics.loadError")
+                        TryAgainButton(id: "myClinics.retry") { await model.load(); await loadPast() }
                     }
-                    .buttonStyle(.plain)
-                    .padding(.top, Brand.Spacing.sm)
+                    .padding(Brand.Spacing.pageMargin)
                 }
-                .padding(Brand.Spacing.pageMargin)
-                .accessibilityElement(children: .contain)
-                .accessibilityIdentifier("myClinics.empty")
+            } else if mine.isEmpty && past.isEmpty {
+                CenteredScroll {
+                    VStack(spacing: Brand.Spacing.sm) {
+                        Image(systemName: "figure.tennis")
+                            .font(.system(size: 40))
+                            .foregroundStyle(Brand.disabled)
+                            .accessibilityHidden(true)
+                        Text("You're not registered for any clinics this week")
+                            .brandFont(.body)
+                            .foregroundStyle(Brand.textSecondary)
+                            .multilineTextAlignment(.center)
+                        NavigationLink { ClinicsView(embedded: true) } label: {
+                            FilledButtonLabel("View Open Clinics")
+                        }
+                        .buttonStyle(.plain)
+                        .padding(.top, Brand.Spacing.sm)
+                    }
+                    .padding(Brand.Spacing.pageMargin)
+                    .accessibilityElement(children: .contain)
+                    .accessibilityIdentifier("myClinics.empty")
+                }
             } else {
                 ScrollView {
                     LazyVStack(alignment: .leading, spacing: Brand.Spacing.md) {
@@ -87,6 +94,7 @@ struct MyClinicsView: View {
                             ForEach(week.items) { clinic in
                                 NavigationLink {
                                     ClinicDetailView(clinic: clinic, isMember: isMember,
+                                                     registration: model.myRegistrationsByClinic[clinic.id],
                                                      onChanged: { await model.load() })
                                 } label: {
                                     ClinicCard(clinic: clinic,
@@ -102,9 +110,9 @@ struct MyClinicsView: View {
                     }
                     .padding(Brand.Spacing.pageMargin)
                 }
-                .refreshable { await model.load(); await loadPast() }
             }
         }
+        .refreshable { await model.load(); await loadPast() }
         .crispTopEdge()
         .navyTitle("My Clinics")
         .navigationBarTitleDisplayMode(.inline)

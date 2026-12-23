@@ -207,6 +207,7 @@ struct HomeView: View {
     private func row(_ clinic: ClinicPublic) -> some View {
         NavigationLink {
             ClinicDetailView(clinic: clinic, isMember: isMember,
+                             registration: model.myRegistrationsByClinic[clinic.id],
                              onChanged: { await model.load() })
         } label: {
             ClinicRow(clinic: clinic,
