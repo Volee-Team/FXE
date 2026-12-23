@@ -47,6 +47,11 @@ Undo: for each saved row, `update <t> set <field> = <old value> where id = <id>`
 Delete the saved file once the change is accepted. The functions are undone by
 a new migration with their previous definitions; `payments.replaced_at` can stay.
 
+The website goes out by itself on the merge. Until `supabase db push` has run,
+the button that cancels a junior session says families are told and tells
+nobody, and Remove on a drop-in fails: push straight after, and Tara reloads
+her page once.
+
 Order on the day: merge, save the backup, `supabase db push`, then the edge
 functions (`stripe-charge`, `stripe-webhook`, `push`, `review-submit`), then
 the tick for `refund.failed` in Stripe.

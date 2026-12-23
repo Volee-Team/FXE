@@ -29,6 +29,7 @@ begin
       join public.accounts a on a.id = d.account_id
       left join lateral (select x.id, x.failure_code from public.payments x
                           where x.junior_dropin_id = d.id and x.kind <> 'refund'
+                            and x.replaced_at is null   -- the fee that stands, as junior_fee_state reads it
                           order by x.created_at desc, x.id desc limit 1) f on true
      where p_session is null or d.session_id = p_session
      order by d.class_date, (d.status = 'requested') desc, p.last_name, p.first_name, d.requested_at;

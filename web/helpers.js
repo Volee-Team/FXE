@@ -89,6 +89,9 @@ export function friendly(e) {
   // 20260927100001/2: one fee per player per clinic, and Tara's late cancel.
   if (m.includes("charged_refund_first")) return "Already charged: refund it first.";
   if (m.includes("clinic_canceled")) return "That clinic is canceled.";
+  if (m.includes("clinic_ended")) return "That clinic is over.";
+  // A child on an adults' clinic, or an adult on a juniors one.
+  if (m.includes("wrong_player_kind")) return "That player can't go in this clinic.";
   // 20260927300001/3: nothing before card payments; a held charge resolved once.
   if (m.includes("clinic_before_payments")) return "That clinic ended before card payments were on.";
   if (m.includes("payment_not_held")) return "That charge is no longer held.";

@@ -1230,7 +1230,7 @@ async function showApp() {
   if (!user || error) {
     showSignIn();
     note($("signin-msg"), offline(error) ? "Couldn't reach the server. Check your connection."
-      : !user || /jwt/i.test(error.message) ? "Sign in again." : "Couldn't load your account. Try again.");
+      : (!user && !(error?.status >= 500)) || /jwt/i.test(error.message) ? "Sign in again." : "Couldn't load your account. Try again.");
     return;
   }
   if (!acct || acct.role !== "admin") {
@@ -2052,7 +2052,7 @@ function drawClinics(html) {
 }
 // A page left open: read again when she comes back to it, or changes tab,
 // unless she is in the middle of something.
-const inTheMiddle = () => !!document.querySelector('dialog[open], #app [data-armed="1"], .cancel-message, #p-results div[id^="note-"]:not(.hide)')
+const inTheMiddle = () => !!document.querySelector('dialog[open], #app [data-armed="1"], .cancel-message, #p-results div[id^="note-"]:not(.hide), [data-walkin-link]:not(.hide)')
   || !!document.activeElement?.matches("input:not([type=checkbox]), textarea, select");
 function refreshIfOld(minutes) {
   if ($("app").classList.contains("hide") || document.hidden || !loadedAt || Date.now() - loadedAt < minutes * 60_000 || inTheMiddle()) return;
@@ -3341,8 +3341,10 @@ $("edit-save").onclick = async () => {
     await loadClinics();
   } catch (err) {
     // Decision 0053: the half was taken of this length's price.
-    note(still() ? $("edit-msg") : $("msg"), (err?.message || "").includes("rain_half_on")
-      ? "Turn off Charge half (rain) before changing the length." : friendly(err));
+    const said = (err?.message || "").includes("rain_half_on")
+      ? "Turn off Charge half (rain) before changing the length." : friendly(err);
+    if (said === JUST_CHANGED) await loadClinics();
+    note(still() ? $("edit-msg") : $("msg"), said);
   }
   finally { btn.disabled = false; }
 };

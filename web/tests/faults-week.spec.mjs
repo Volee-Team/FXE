@@ -204,6 +204,55 @@ test("Add player's refusal is said in its own dialog", async ({ page }) => {
   await expect(page.locator("#walkup")).toBeVisible();
 });
 
+test("a child on an adults' clinic, and a request for a clinic that is over, are refused in words", async ({ page }) => {
+  const server = await fakeServer(page, { tables: { clinics_admin: [NEXT], players: [ANN], registrations_admin: [reg(71, NEXT, BEA)] },
+    rpc: { search_players: [ANN], place_player: refusal("wrong_player_kind"), assign_court: refusal("clinic_ended") } });
+  await open(page);
+  await card(page, NEXT).getByRole("button", { name: "Add player" }).click();
+  await page.locator("#w-query").fill("Ann");
+  await page.getByRole("button", { name: "Put in clinic" }).click();
+  await expect(page.locator("#walkup-msg")).toHaveText("That player can't go in this clinic.");
+  await page.keyboard.press("Escape");
+  await card(page, NEXT).getByLabel("Court").selectOption("2");
+  await expect(page.locator("#msg")).toHaveText("That clinic is over.");
+  expect(server.count("place_player")).toBe(1);
+});
+
+test("Edit says Here's the latest only with the latest behind it", async ({ page }) => {
+  const server = await fakeServer(page, { tables: { clinics_admin: [NEXT] }, rpc: { admin_upsert_clinic: refusal("clinic_not_found") } });
+  await open(page);
+  await card(page, NEXT).getByRole("button", { name: "Edit" }).click();
+  const before = server.count("admin_money_clinics");
+  await page.locator("#edit-save").click();
+  await expect(page.locator("#edit-msg")).toHaveText("That just changed. Here's the latest.");
+  expect(server.count("admin_money_clinics")).toBeGreaterThan(before);
+});
+
+test("a clinic joining a week takes the sign-up times Tara set for it", async ({ page }) => {
+  // The week starts Sunday; Wednesday noon and Thursday noon of the week after next.
+  const sunday = await (async () => { await page.goto("/index.html"); return page.evaluate(async () =>
+    (await import("/week.js")).serviceWeekStart(new Date(Date.now() + 14 * 86_400_000)).getTime()); })();
+  const times = { member_opens_at: iso(sunday - 6 * DAY), public_opens_at: iso(sunday - 5 * DAY) };
+  const set = clinic(60, { name: "Set Clinic", starts_at: iso(sunday + 3.5 * DAY), ...times });
+  const server = await fakeServer(page, { tables: { clinics_admin: [set] }, rpc: { admin_upsert_clinic: { id: id(61) } } });
+  await open(page);
+  const save = async (ms) => {
+    await page.locator("#f-starts").fill(new Date(ms).toLocaleString("sv-SE", { timeZone: "America/New_York" }).slice(0, 16).replace(" ", "T"));
+    await page.locator("#edit-save").click();
+    await expect(page.locator("#edit")).toBeHidden();
+    const a = server.last("admin_upsert_clinic");
+    return [a.p_member_opens_at, a.p_public_opens_at];
+  };
+  await page.locator("#new-clinic").click();
+  await page.locator("#f-name").fill("New Clinic");
+  expect(await save(sunday + 4.5 * DAY)).toEqual([times.member_opens_at, times.public_opens_at]);
+  // Edited inside its week it keeps them; moved to a week with none it sends none.
+  await card(page, set).getByRole("button", { name: "Edit" }).click();
+  expect(await save(sunday + 2.5 * DAY)).toEqual([times.member_opens_at, times.public_opens_at]);
+  await card(page, set).getByRole("button", { name: "Edit" }).click();
+  expect(await save(sunday + 9.5 * DAY)).toEqual([undefined, undefined]);
+});
+
 test("Rounds drops someone who left, so the next Save works", async ({ page }) => {
   const c = clinic(53, { name: "Friday 105" }), a = reg(71, c, ANN), b = reg(72, c, BEA);
   const server = await fakeServer(page, { tables: { clinics_admin: [c], players: [ANN, BEA], registrations_admin: [a, b] },
@@ -266,6 +315,13 @@ test.describe("signing in", () => {
     await page.reload();
     await expect(page.locator("#app")).toBeVisible();
   });
+  test("a server that is down is not a sign-in that ended", async ({ page }) => {
+    await fakeServer(page, { tables: { clinics_admin: [NEXT] } });
+    await page.route("**/auth/v1/user", (route) => route.fulfill({ status: 503, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: '{"message":"down"}' }));
+    await signIn(page);
+    await expect(page.locator("#signin-msg")).toHaveText("Couldn't load your account. Try again.");
+  });
+
   test("Sign out ends this laptop's session only", async ({ page }) => {
     const server = await fakeServer(page, { tables: { clinics_admin: [NEXT] } });
     await open(page);

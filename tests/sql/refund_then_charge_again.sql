@@ -272,6 +272,13 @@ begin
   insert into _probe_result values ('j9b_dropin_second_live_row_refused', 'err:duplicate key value violates unique constraint "payments_one_live_dropin_fee"',
     pg_temp.q(format('insert into public.payments (junior_dropin_id, account_id, kind, amount_cents) values (%L, %L, ''dropin_fee'', 100) returning ''written''', dn, ROB)));
 
+  -- The drop-in's refund comes undone: the row Tara sees points at the fee
+  -- that stands, not at the newer one just canceled.
+  update public.payments set created_at = now() + interval '1 minute' where junior_dropin_id = dn and amount_cents = 2500;
+  update public.payments set status = 'failed' where refunds_payment_id = jf;
+  insert into _probe_result values ('j9c_undone_dropin_row_is_the_standing_fee', 'ok:paid/' || jf,
+    pg_temp.as_user(TARA, format('select fee_state || ''/'' || payment_id from public.admin_junior_dropins(%L) where dropin_id = %L', s, dn)));
+
   -- The refund of a session fee comes undone, as in e.
   insert into public.players (account_id, kind, first_name, last_name, date_of_birth)
   values (ROB, 'junior', 'Deb', 'Refund', current_date - interval '9 years') returning id into kid2;
@@ -292,6 +299,8 @@ begin
     pg_temp.q(format('select status || ''/'' || failure_reason from public.payments where junior_signup_id = %L and amount_cents = 24500', sg2)));
   insert into _probe_result values ('j11_and_the_first_fee_shows_paid', 'ok:paid',
     pg_temp.as_user(TARA, format('select fee_state from public.admin_junior_session_roster(%L) where child_first_name = ''Deb''', s)));
+  insert into _probe_result values ('j11b_and_the_row_is_that_fee', 'ok:' || jf,
+    pg_temp.as_user(TARA, format('select payment_id from public.admin_junior_session_roster(%L) where child_first_name = ''Deb''', s)));
   insert into _probe_result values ('j12_and_charge_is_refused', 'err:already_charged',
     pg_temp.as_user(TARA, format('select public.admin_charge_junior_signup(%L)', sg2)));
 

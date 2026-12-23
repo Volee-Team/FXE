@@ -180,7 +180,7 @@ export function wireJuniorSessions(sb, d) {
       return `<div class="row" data-dropin="${esc(r.dropin_id)}">
         <span class="grow">${childName(r)} <span class="muted">on ${esc(dateWords(r.class_date))}</span><br>
           <span class="muted">${parentLine(r)}</span><br>
-          <span class="muted">${DROPIN[r.status]}. ${money(r.price_cents)}${r.price_set_by_admin ? ", set by you" : ""}${approved || r.payment_id ? `. ${feeWords(r)}` : ""}${r.no_show ? ". No-show" : ""}.</span></span>
+          <span class="muted">${DROPIN[r.status]}. ${money(r.price_cents)}${r.price_set_by_admin ? ", set by you" : ""}${approved || r.payment_id ? `. ${feeWords(r)}` : ""}${r.no_show ? ". No-show" : ""}.</span>${walkinNote(r)}</span>
         ${r.status === "requested" ? `<button class="small primary" data-dropapprove="${esc(r.dropin_id)}">Approve</button><button class="small" data-dropdecline="${esc(r.dropin_id)}">Decline</button>` : ""}
         ${approved && started ? `<button class="small${r.no_show ? " danger" : ""}" data-dropnoshow="${esc(r.dropin_id)}" data-now="${r.no_show}">${r.no_show ? "No-show" : "Came"}</button>` : ""}
         ${(r.status === "requested" || approved) && priceable(r) ? `<button class="small" data-jsprice="${esc(r.dropin_id)}" data-kind="dropin" data-cents="${r.price_cents}" data-who="${esc(r.child_first_name + " " + r.child_last_name)}">Set price</button>` : ""}
@@ -467,11 +467,14 @@ export function wireJuniorSessions(sb, d) {
     };
   }
 
+  // What the pro wrote when they added the child courtside.
+  const walkinNote = (r) => r.walkin_note ? `<br><span style="white-space:pre-wrap">${esc(r.walkin_note)}</span>` : "";
+
   function askRow(r) {
     return `<div class="row" data-dropin-request="${esc(r.dropin_id)}">
       <span class="grow">${childName(r)}<span class="muted"> asked to drop in to </span><span class="name">${esc(r.program_name)}</span>
         <span class="muted"> on ${esc(nyWhen(r.starts_at))}</span><br>
-        <span class="muted">${parentLine(r)}</span></span>
+        <span class="muted">${parentLine(r)}</span>${walkinNote(r)}</span>
       <button class="small primary" data-dropapprove="${esc(r.dropin_id)}">Approve</button>
       <button class="small" data-dropdecline="${esc(r.dropin_id)}">Decline</button>
     </div>`;
@@ -519,7 +522,7 @@ export function wireJuniorSessions(sb, d) {
         <span class="muted"> walked in to </span><span class="name">${esc(w.program_name)}</span>
         <span class="muted"> on ${esc(nyWhen(w.starts_at))}</span><br>
         <span class="muted">Parent: ${esc(w.parent_name)}${phone}${w.added_by_name ? `. Added by ${esc(w.added_by_name)}` : ""}</span>
-        ${w.note ? `<br><span style="white-space:pre-wrap">${esc(w.note)}</span>` : ""}</span>
+        ${walkinNote({ walkin_note: w.note })}</span>
       <button class="small primary" data-walkinopen="${esc(w.walkin_id)}">Link to child</button>
       <button class="small" data-walkinremove="${esc(w.walkin_id)}">Remove</button>
     </div><div class="hide" data-walkin-link="${esc(w.walkin_id)}">

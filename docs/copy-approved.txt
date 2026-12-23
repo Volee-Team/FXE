@@ -648,6 +648,7 @@ That just changed. Try again.
 That name is too long.
 That one is already charged.
 That one is already refunded.
+That player can't go in this clinic.
 That player has no card on file.
 That player's account was deleted.
 That program doesn't need approval.

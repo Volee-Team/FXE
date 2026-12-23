@@ -102,6 +102,32 @@ test("a drop-in on the wrong child is taken back on the second click, never whil
   expect(server.last("admin_cancel_dropin")).toEqual({ p_dropin: id(21) });
 });
 
+test("the pro's walk-in note is read as words, on the request and on the session", async ({ page }) => {
+  await juniors(page, { admin_junior_dropins: [dropin(21, "Dee", { status: "requested", walkin_note: "<b>Allergic</b> to nuts" })] });
+  await expect(page.locator(`[data-dropin="${id(21)}"]`)).toContainText("<b>Allergic</b> to nuts");
+  await page.keyboard.press("Escape");
+  await page.getByRole("tab", { name: "This week" }).click();
+  await expect(page.locator(`[data-dropin-request="${id(21)}"]`)).toContainText("<b>Allergic</b> to nuts");
+});
+
+test("a walk-in being linked is not closed by coming back to the page", async ({ page }) => {
+  const walkin = { walkin_id: id(40), child_first_name: "Wes", child_last_name: "Walk", program_name: PROGRAM.name, starts_at: iso(Date.now() - DAY),
+    parent_name: "Pat Walk", parent_phone: "704-555-0102", added_by_name: null, note: null };
+  await page.clock.install();
+  const server = await juniors(page, { admin_junior_walkins: [walkin] });
+  await page.getByRole("tab", { name: "This week" }).click();
+  const row = page.locator(`[data-walkin="${id(40)}"]`);
+  await row.getByRole("button", { name: "Link to child" }).click();
+  await row.getByLabel("Search children by name").fill("Wes");
+  await page.locator("h2").first().click();
+  const before = server.count("admin_junior_walkins");
+  await page.clock.setSystemTime(Date.now() + 10 * 60_000);
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+  await page.waitForTimeout(300);
+  await expect(row.getByLabel("Search children by name")).toHaveValue("Wes");
+  expect(server.count("admin_junior_walkins")).toBe(before);
+});
+
 test("Cancel session says families are told, unless it was never published", async ({ page }) => {
   await juniors(page);
   for (const [s, words] of [[TEN, "Really cancel? Everyone is told."], [DRAFT, "Really cancel?"]]) {
