@@ -28,6 +28,22 @@ DANA_P=a0000000-0000-0000-0000-000000000004
 WAS_ON=$(psql -tAqc "select value from public.app_settings where key = 'payments_enabled'" | tr -d '[:space:]')
 read -r OLD_CUS OLD_LAST4 <<<"$(psql -tAqc "select coalesce(stripe_customer_id, '-'), coalesce(card_last4, '-') from public.accounts where id = '$DANA'" | tr '|' ' ')"
 
+# Put everything back however the script ends, Ctrl-C included: this one
+# changes settings or seed rows that every other probe reads.
+cleanup() {
+  wait
+  local id
+  for id in CLINIC REG; do [ -n "${!id:-}" ] || printf -v "$id" '%s' 00000000-0000-0000-0000-000000000000; done
+  psql -q <<SQL >/dev/null
+delete from public.payments where registration_id = '$REG';
+delete from public.registrations where id = '$REG';
+delete from public.clinics where id = '$CLINIC';
+update public.app_settings set value = '$WAS_ON' where key = 'payments_enabled';
+update public.accounts set stripe_customer_id = nullif('$OLD_CUS', '-'), card_last4 = nullif('$OLD_LAST4', '-'),
+       card_brand = case when '$OLD_LAST4' = '-' then null else card_brand end where id = '$DANA';
+SQL
+}
+trap cleanup EXIT
 CLINIC="$(psql -tAq <<SQL | tr -d '[:space:]'
 update public.app_settings set value = 'true' where key = 'payments_enabled';
 update public.accounts set stripe_customer_id = 'cus_race_dana', card_brand = 'visa', card_last4 = '4242' where id = '$DANA';
@@ -63,15 +79,6 @@ A_OUT=$(cat /tmp/one_fee_race_a.out); rm -f /tmp/one_fee_race_a.out
 
 LIVE=$(psql -tAqc "select count(*) from public.payments
   where registration_id = '$REG' and kind <> 'refund' and status in ('pending', 'processing', 'succeeded')" | tr -d '[:space:]')
-
-psql -q <<SQL >/dev/null
-delete from public.payments where registration_id = '$REG';
-delete from public.registrations where id = '$REG';
-delete from public.clinics where id = '$CLINIC';
-update public.app_settings set value = '$WAS_ON' where key = 'payments_enabled';
-update public.accounts set stripe_customer_id = nullif('$OLD_CUS', '-'), card_last4 = nullif('$OLD_LAST4', '-'),
-       card_brand = case when '$OLD_LAST4' = '-' then null else card_brand end where id = '$DANA';
-SQL
 
 echo "session A: $(echo "$A_OUT" | grep -oE 'got [a-z_]+|ERROR:.*' | head -1)"
 echo "session B: $(echo "$B_OUT" | grep -oE 'got [a-z_]+|ERROR:.*' | head -1)"

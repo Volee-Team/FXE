@@ -27,6 +27,19 @@ MARIA_P=a0000000-0000-0000-0000-000000000001
 TMP=$(mktemp -d)
 
 WAS=$(psql -tAc "select is_member from public.players where id = '$MARIA_P';" | tr -d '[:space:]')
+# Put everything back however the script ends, Ctrl-C included: this one
+# changes settings or seed rows that every other probe reads.
+cleanup() {
+  wait
+  local id
+  for id in CLINIC REG; do [ -n "${!id:-}" ] || printf -v "$id" '%s' 00000000-0000-0000-0000-000000000000; done
+  psql -q -c "update public.players set is_member = '$WAS'::boolean where id = '$MARIA_P';
+              delete from public.notifications where entity_id = '$REG' or entity_id = '$CLINIC';
+              delete from public.registrations where clinic_id = '$CLINIC';
+              delete from public.clinics where id = '$CLINIC';" >/dev/null
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 CLINIC=$(psql -tAqc "
   insert into public.clinics (name, audience, category, description, starts_at, ends_at,
       member_opens_at, public_opens_at, internal_capacity, status, duration_minutes)
@@ -66,12 +79,6 @@ echo "  spot now       : $SPOT   (must be in)"
 echo "  member now     : $NOW   (was $WAS; must have flipped)"
 echo "  deadlocks      : $DEAD   (must be 0)"
 echo ""
-
-psql -q -c "update public.players set is_member = '$WAS'::boolean where id = '$MARIA_P';
-            delete from public.notifications where entity_id = '$REG' or entity_id = '$CLINIC';
-            delete from public.registrations where clinic_id = '$CLINIC';
-            delete from public.clinics where id = '$CLINIC';" >/dev/null
-rm -rf "$TMP"
 
 FAIL=0
 [ "$SPOT" = "in" ]    || { echo "FAIL: Maria's Accept did not land ($SPOT)"; FAIL=1; }
