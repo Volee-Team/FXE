@@ -98,6 +98,28 @@ final class ClinicPageTests: XCTestCase {
         XCTAssertEqual(model.registration?.status, .in_, "the older answer landed last and must not win")
     }
 
+    /// A push's reload keeps a refusal on screen, but not "couldn't load" over
+    /// a page that has just loaded.
+    func testAReloadThatWorksClearsOnlyTheFailedLoadsLine() async {
+        var offline = true
+        var answers = reads(clinic: clinic())
+        answers.registrations = { if offline { throw URLError(.timedOut) } else { return [] } }
+        let model = ClinicDetailModel(reads: answers)
+        await model.load(clinicId: clinicId)
+        XCTAssertNotNil(model.notice)
+        offline = false
+        await model.load(clinicId: clinicId, keepingNotice: true)
+        XCTAssertNil(model.notice)
+
+        // The action and the reload after it both met no signal: the line is
+        // the action's, and stays.
+        offline = true
+        await model.act(clinicId: clinicId, { throw URLError(.timedOut) }, onChanged: {})
+        offline = false
+        await model.load(clinicId: clinicId, keepingNotice: true)
+        XCTAssertEqual(model.notice, "Couldn't reach the server. Check your connection.")
+    }
+
     /// request_late_spot refuses as register_for_clinic does.
     func testMessageTaraRefusedForACardOpensTheCardStep() async {
         for (code, gate) in [("card_required", SessionStore.Gate.card), ("card_declined", .cardDeclined)] {
