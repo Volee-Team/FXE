@@ -215,11 +215,12 @@ begin
    where clinic_id = c_week;
   insert into _probe_result values ('only_you_are_in_is_listed', 'Ken, Rob', got);
   -- Decision 0025: the column list is the contract. pro_week's must be
-  -- pro_today's exactly (its output names; neither takes an argument).
+  -- pro_today's (its output names; neither takes an argument), then `kind`,
+  -- which says who is a child (20261223000009).
   select string_agg(n2, ',') into got from (
     select unnest(proargnames) as n2 from pg_proc where proname = 'pro_week') y;
   insert into _probe_result values ('pro_week_has_pro_todays_columns',
-    (select string_agg(n3, ',') from (select unnest(proargnames) as n3 from pg_proc where proname = 'pro_today') z), got);
+    (select string_agg(n3, ',') || ',kind' from (select unnest(proargnames) as n3 from pg_proc where proname = 'pro_today') z), got);
 
   perform public.pro_assign_court(r_ken, 2::smallint);
   perform set_config('role', 'postgres', true);
