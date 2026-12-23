@@ -32,6 +32,17 @@ export function askTwice(b, e, ask) {
   return step === "go";
 }
 
+// A dialog can be closed and opened again for someone else while a save or a
+// send is on its way. show() opens it; opened() gives a check that is true only
+// while it is still that same opening, for the answer to ask before it closes
+// the dialog or writes in it.
+let openings = 0;
+export function show(dialog) { dialog.dataset.opening = String(++openings); dialog.showModal(); }
+export function opened(dialog) {
+  const mine = dialog.dataset.opening;
+  return () => dialog.open && dialog.dataset.opening === mine;
+}
+
 // Postgres raises named errors (not_authorized, capacity_full, ...). Show the
 // human sentence, never the raw code.
 export function friendly(e) {

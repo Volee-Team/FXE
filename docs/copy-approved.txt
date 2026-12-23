@@ -525,6 +525,7 @@ Send
 Send a payment reminder to \(model.unpaidCount) unpaid?
 Send reminder
 Send this message?
+Sent.
 Session program
 Sessions
 Set \(entry.displayName)'s price

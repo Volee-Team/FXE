@@ -8,7 +8,7 @@
 // reads the list fresh every time the dialog opens (a MutationObserver on the
 // dialog's `open` attribute), so it does not depend on which button opened it.
 
-import { friendly } from "./helpers.js";
+import { friendly, askTwice } from "./helpers.js";
 
 // The server keeps 1 to 1000 characters after trimming (20260928900001).
 // Postgres length() counts code points, so count them the same way here: a
@@ -49,7 +49,8 @@ export function wireSavedMessages(sb, { dialog, box, list, save, say, idPrefix =
       use.textContent = m.body;            // text, never HTML: her words as typed
       use.addEventListener("click", () => {
         box.value = m.body;
-        refreshSave();
+        // As if typed: a recap already on screen is of other words now.
+        box.dispatchEvent(new Event("input", { bubbles: true }));
         box.focus();
       });
       const remove = document.createElement("button");
@@ -57,7 +58,8 @@ export function wireSavedMessages(sb, { dialog, box, list, save, say, idPrefix =
       remove.className = "small";
       remove.textContent = "Remove";
       remove.setAttribute("aria-describedby", use.id);   // "Remove", then which one
-      remove.addEventListener("click", async () => {
+      remove.addEventListener("click", async (e) => {
+        if (!askTwice(remove, e, "Really remove?")) return;
         remove.disabled = true;
         // False means it was already removed elsewhere: the reload shows that.
         const { error } = await sb.rpc("admin_archive_message_template", { p_id: m.id });

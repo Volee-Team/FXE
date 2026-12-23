@@ -897,7 +897,7 @@ import { createClient } from "./vendor/supabase-js.js";
 import { CONFIG, ENV } from "./config.js";
 import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, nyInputValue } from "./week.js";
 import { readAll, readByIds } from "./read.js";
-import { esc, dialable, money, twoClick, askTwice, friendly } from "./helpers.js";
+import { esc, dialable, money, twoClick, askTwice, show, opened, friendly } from "./helpers.js";
 import { wireSavedMessages } from "./saved-messages.js";
 import { wireCourts } from "./courts.js";
 import { wireJuniors, requestRow, approvalWords } from "./juniors.js";
@@ -1983,6 +1983,70 @@ $("tara-phone-save").onclick = async () => {
     note($("tara-phone-msg"), String(err?.message || err).includes("invalid_phone") ? "Enter a 10-digit phone number." : friendly(err));
   } finally { btn.disabled = false; }
 };
+// Every message she writes goes through here. Tara, 2026-11-23: "are you sure
+// you want to send this message with a recap of the message to players". Send's
+// first click shows who gets it and the message, and the button becomes "Yes,
+// send"; the second click sends. In the dialog, not confirm(): a native dialog
+// is not styleable and blocks tests.
+//
+// What is sent is what was read back: `read` gives the dialog as it is now, and
+// words or people that are not the ones on the recap are read back again first,
+// however they changed (audit 2026-12-23: a saved message chosen after the
+// recap, or an audience changed while the count loaded, went unread).
+// `inputs` are the dialog's boxes; `read` gives { key, body, to, send, line,
+// refused }, or null when there is nobody to send to yet.
+const readBack = {};
+function unrecap(dialog) {
+  const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
+  btn.dataset.recapped = ""; btn.textContent = "Send"; readBack[dialog] = null;
+  box.classList.add("hide"); box.innerHTML = "";
+}
+// "everyone (212 people)"; a count that fails to load leaves the number out.
+async function withCount(who, fn, args) {
+  const { data, error } = await sb.rpc(fn, args);
+  return error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`;
+}
+function wireSend(dialog, inputs, read) {
+  const btn = $(`${dialog}-send`);
+  const keyOf = (m) => m && JSON.stringify([...m.key, m.body]);
+  for (const id of inputs) $(id).addEventListener("input", () => unrecap(dialog));
+  btn.onclick = async (e) => {
+    if (btn.dataset.recapped === "1" && twoClick(btn, e, "recapped") === "wait") return;
+    const still = opened($(dialog)), say = (text) => note($(`${dialog}-msg`), text);
+    let m = read();
+    if (!m) return;
+    if (!m.body) return say("Write a message first.");
+    btn.disabled = true; say("");
+    try {
+      if (keyOf(m) !== readBack[dialog]) {
+        unrecap(dialog);
+        let to, asked;
+        do {
+          asked = keyOf(m); to = await m.to();
+          if (!still()) return;
+          m = read();
+          if (!m?.body) return;
+        } while (keyOf(m) !== asked);
+        $(`${dialog}-recap`).innerHTML = `<strong>Send this message?</strong>\nTo ${esc(to)}:\n\n${esc(m.body)}`;
+        $(`${dialog}-recap`).classList.remove("hide");
+        twoClick(btn, null, "recapped");
+        btn.dataset.recapped = "1"; btn.textContent = "Yes, send"; readBack[dialog] = asked;
+        return;
+      }
+      const { error } = await m.send(m.body);
+      if (error) throw error;
+      if (still()) { unrecap(dialog); $(dialog).close(); }
+      note($(m.line), "Sent.", true);
+    } catch (err) {
+      const words = m.refused?.(String(err?.message || err)) || friendly(err);
+      if (still()) say(words); else note($(m.line), words);
+      if (String(err?.message || err).includes("player_not_on_clinic")) {
+        await loadClinics();
+        if (still()) fillOnePlayer();   // they were canceled since it opened
+      }
+    } finally { btn.disabled = false; }
+  };
+}
 // Message the group, from a session's own page.
 let groupSession = null;
 document.addEventListener("click", (e) => {
@@ -1990,37 +2054,17 @@ document.addEventListener("click", (e) => {
   groupSession = { id: b.dataset.jsmessage, title: b.dataset.title };
   $("sm-body").value = "";
   note($("sessionmessage-msg"), ""); unrecap("sessionmessage");
-  $("sessionmessage").showModal();
+  show($("sessionmessage"));
 });
 $("sessionmessage-cancel").onclick = () => $("sessionmessage").close();
-$("sm-body").addEventListener("input", () => unrecap("sessionmessage"));
-$("sessionmessage-send").onclick = async (e) => {
-  const btn = $("sessionmessage-send");
-  if (btn.dataset.recapped === "1" && twoClick(btn, e, "recapped") === "wait") return;
-  const body = $("sm-body").value.trim();
-  btn.disabled = true;
-  try {
-    if (!body) throw new Error("Write a message first.");
-    // The words read back are the words sent: changed since, read back again.
-    if (btn.dataset.recapped === "1" && body !== groupSession.recapped) unrecap("sessionmessage");
-    if (btn.dataset.recapped !== "1") {
-      groupSession.recapped = body;
-      const { data, error } = await sb.rpc("admin_junior_session_message_count", { p_session: groupSession.id });
-      const who = `the ${groupSession.title} group`;
-      recapFirst("sessionmessage", error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`, body);
-      return;
-    }
-    const { error } = await sb.rpc("admin_message_junior_session", { p_session: groupSession.id, p_body: body });
-    if (error) throw error;
-    unrecap("sessionmessage");
-    $("sessionmessage").close();
-  } catch (err) {
-    const m = String(err?.message || err);
-    note($("sessionmessage-msg"), m.includes("session_not_live") || m.includes("session_not_found")
-      ? "That session isn't published anymore." : friendly(err));
-  }
-  finally { btn.disabled = false; }
-};
+wireSend("sessionmessage", ["sm-body"], () => {
+  const { id, title } = groupSession;
+  return { key: [id], body: $("sm-body").value.trim(),
+    to: () => withCount(`the ${title} group`, "admin_junior_session_message_count", { p_session: id }),
+    send: (body) => sb.rpc("admin_message_junior_session", { p_session: id, p_body: body }),
+    line: "js-msg",
+    refused: (m) => m.includes("session_not_live") || m.includes("session_not_found") ? "That session isn't published anymore." : null };
+});
 // Tara, 2026-12-10: "allow user to minimize the box. So if I don't want to
 // see the 20 kids I approved, I have the option to just minimize." Each
 // Juniors heading folds the card under it; this laptop remembers the fold.
@@ -2148,7 +2192,7 @@ document.addEventListener("click", async (e) => {
     lateCancelReg = b.dataset.latecancel;
     $("lc-title").textContent = `Late cancel ${b.dataset.who}?`;
     $("lc-note").value = ""; note($("latecancel-msg"), "");
-    $("latecancel").showModal();
+    show($("latecancel"));
     return;
   }
   // Refund and the held-charge answers move money or decide whether someone
@@ -2254,7 +2298,7 @@ document.addEventListener("click", async (e) => {
     $("pr-member").value = toDollars(c && c.member_price_cents);
     $("pr-nonmember").value = toDollars(c && c.nonmember_price_cents);
     note($("price-msg"), "");
-    $("price").showModal(); $("pr-member").focus();
+    show($("price")); $("pr-member").focus();
     return;
   }
   // Tara, 2026-11-07: "if I could have the option to charge half, then that
@@ -2284,7 +2328,7 @@ document.addEventListener("click", async (e) => {
     $("rp-amount").value = r && r.price_set_by_admin ? toDollars(r.price_cents_charged) : "";
     $("regprice-reset").classList.toggle("hide", !(r && r.price_set_by_admin));
     note($("regprice-msg"), "");
-    $("regprice").showModal(); $("rp-amount").focus();
+    show($("regprice")); $("rp-amount").focus();
     return;
   }
   // The 105 rounds (decision 0054, item 8).
@@ -2302,7 +2346,7 @@ document.addEventListener("click", async (e) => {
       roundsDraft = {};
       for (const round of [1, 2, 3]) for (const court of COURTS) roundsDraft[`${round}-${court}`] = savedCourt(round, court, false);
       renderRounds();
-      $("rounds").showModal();
+      show($("rounds"));
     } catch (err) { note($("msg"), friendly(err)); }
     finally { b.disabled = false; }
     return;
@@ -2310,7 +2354,7 @@ document.addEventListener("click", async (e) => {
   if (b.dataset.addguest) {
     guestClinic = b.dataset.addguest;
     $("g-first").value = ""; $("g-last").value = ""; note($("guest-msg"), "");
-    $("guest").showModal(); $("g-first").focus();
+    show($("guest")); $("g-first").focus();
     return;
   }
   if (b.dataset.remind)   {
@@ -2353,15 +2397,15 @@ document.addEventListener("click", async (e) => {
     } else {
       $("m-audience").value = "everyone"; showOnePlayer();
     }
-    $("message").showModal(); return;
+    show($("message")); return;
   }
-  if (b.dataset.walkup)   { walkupClinic = b.dataset.walkup; $("w-query").value = ""; $("w-results").innerHTML = ""; note($("walkup-msg"), ""); $("walkup").showModal(); $("w-query").focus(); return; }
-  if (b.dataset.inviteany) { invitingClinic = b.dataset.inviteany; $("i-query").value = ""; $("i-results").innerHTML = ""; note($("inviteany-msg"), ""); $("inviteany").showModal(); $("i-query").focus(); return; }
+  if (b.dataset.walkup)   { walkupClinic = b.dataset.walkup; $("w-query").value = ""; $("w-results").innerHTML = ""; note($("walkup-msg"), ""); show($("walkup")); $("w-query").focus(); return; }
+  if (b.dataset.inviteany) { invitingClinic = b.dataset.inviteany; $("i-query").value = ""; $("i-results").innerHTML = ""; note($("inviteany-msg"), ""); show($("inviteany")); $("i-query").focus(); return; }
   if (b.dataset.messageplayer) {
     messagingPlayer = b.dataset.messageplayer;
     $("mp-to").textContent = `To ${b.dataset.name}`;
     $("mp-body").value = ""; note($("messageplayer-msg"), ""); unrecap("messageplayer");
-    $("messageplayer").showModal();
+    show($("messageplayer"));
     return;
   }
   // Add player puts them straight in, so on a full clinic it asks too (not
@@ -2472,7 +2516,7 @@ async function openEdit(id, { elite = false } = {}) {
     $("f-program").value = juniorPrograms.find(g => g.name === "Elite")?.id || "";
   }
   showProgramRow();
-  $("edit").showModal();
+  show($("edit"));
 }
 
 $("f-template").onchange = () => {
@@ -2557,7 +2601,7 @@ $("clinics").addEventListener("click", (e) => {
   $("ti-member").value = nyInputValue(first.member_opens_at);
   $("ti-public").value = nyInputValue(first.public_opens_at);
   note($("times-msg"), "");
-  $("times").showModal();
+  show($("times"));
 });
 $("times-cancel").onclick = () => $("times").close();
 $("times-save").onclick = async () => {
@@ -3113,120 +3157,61 @@ function fillOnePlayer() {
     + people.map(r => `<option value="${r.player_id}">${esc(fullName(r.player_id))}</option>`).join("");
   const one = $("m-audience").querySelector('option[value="player"]');
   one.hidden = one.disabled = !people.length;
+  // Paid by card only while Zelle is off: Unpaid would name people who owe
+  // nothing yet (decision 0013).
+  const unpaid = $("m-audience").querySelector('option[value="unpaid"]');
+  unpaid.hidden = unpaid.disabled = !zelleOn;
   if (!people.length && $("m-audience").value === "player") $("m-audience").value = "everyone";
   showOnePlayer();
 }
 const showOnePlayer = () => $("m-player").classList.toggle("hide", $("m-audience").value !== "player");
 $("m-audience").addEventListener("change", showOnePlayer);
 
-// Tara, 2026-11-23: "are you sure you want to send this message with a recap
-// of the message to players". Send's first click shows who gets it and the
-// message, and the button becomes "Yes, send"; the second click sends. Any
-// change to the message or to who gets it takes it back to Send. In the
-// dialog, not confirm(): a native dialog is not styleable and blocks tests.
-// The click, when given, goes through twoClick, so the second half of a
-// double-click on Send does not send unread (audit C1, 2026-12-21).
-function recapFirst(dialog, to, body, e) {
-  const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
-  const step = twoClick(btn, e, "recapped");
-  if (step === "go") return true;
-  if (step === "wait") return false;
-  box.innerHTML = `<strong>Send this message?</strong>\nTo ${esc(to)}:\n\n${esc(body)}`;
-  box.classList.remove("hide");
-  btn.dataset.recapped = "1"; btn.textContent = "Yes, send";
-  return false;
-}
-function unrecap(dialog) {
-  const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
-  btn.dataset.recapped = ""; btn.textContent = "Send";
-  box.classList.add("hide"); box.innerHTML = "";
-}
-for (const id of ["m-body", "m-audience", "m-player"]) $(id).addEventListener("input", () => unrecap("message"));
-$("m-audience").addEventListener("change", () => unrecap("message"));
-$("m-player").addEventListener("change", () => unrecap("message"));
-$("mp-body").addEventListener("input", () => unrecap("messageplayer"));
-
-$("message-send").onclick = async (e) => {
-  const btn = $("message-send");
-  const toOne = $("m-audience").value === "player";
-  if (toOne && !$("m-player").value) { $("m-player").focus(); return; }
-  const body = $("m-body").value.trim();
-  if (body) {
-    const pick = toOne ? $("m-player") : $("m-audience");
-    if (!recapFirst("message", pick.options[pick.selectedIndex].text, body, e)) return;
-  }
-  btn.disabled = true;
-  try {
-    if (!body) throw new Error("Write a message first.");
+wireSend("message", ["m-body", "m-audience", "m-player"], () => {
+  const clinic = messagingClinic, audience = $("m-audience").value, player = $("m-player").value;
+  const toOne = audience === "player";
+  if (toOne && !player) { $("m-player").focus(); return null; }
+  const pick = toOne ? $("m-player") : $("m-audience"), who = pick.options[pick.selectedIndex].text;
+  // How many players the choice reaches, off the card: a Waitlist nobody is on
+  // would send to nobody and look sent.
+  const n = onClinic(clinic).filter(r => audience === "everyone"
+    || (audience === "unpaid" ? r.status === "in" && !r.paid : r.status === audience)).length;
+  return { key: [clinic, audience, toOne ? player : ""], body: $("m-body").value.trim(),
+    to: async () => toOne ? who : `${who} (${n} ${n === 1 ? "player" : "players"})`,
     // One player goes through admin_message_player and stays on this clinic
     // for them alone; send_clinic_message refuses 'player' (invalid_audience).
-    const { error } = toOne
-      ? await sb.rpc("admin_message_player", { p_player: $("m-player").value, p_body: body, p_clinic: messagingClinic })
-      : await sb.rpc("send_clinic_message", { p_clinic: messagingClinic, p_audience: $("m-audience").value, p_body: body });
-    if (error) throw error;
-    unrecap("message");
-    $("message").close();
-  } catch (err) {
-    // player_not_on_clinic: they were canceled since the dialog opened.
-    const m = err?.message || "";
-    note($("message-msg"), m.includes("player_not_found") ? "That player's account was deleted."
-      : m.includes("player_not_on_clinic") ? "That just changed. Here's the latest." : friendly(err));
-  }
-  finally { btn.disabled = false; }
-};
+    send: (body) => toOne
+      ? sb.rpc("admin_message_player", { p_player: player, p_body: body, p_clinic: clinic })
+      : sb.rpc("send_clinic_message", { p_clinic: clinic, p_audience: audience, p_body: body }),
+    line: "msg",
+    refused: (m) => m.includes("player_not_found") ? "That player's account was deleted."
+      : m.includes("player_not_on_clinic") ? "That just changed. Here's the latest." : null };
+});
 
 // The Players tab's message: a notification only, no clinic.
-$("messageplayer-send").onclick = async (e) => {
-  const btn = $("messageplayer-send");
-  const body = $("mp-body").value.trim();
-  if (body && !recapFirst("messageplayer", $("mp-to").textContent.replace(/^To /, ""), body, e)) return;
-  btn.disabled = true;
-  try {
-    if (!body) throw new Error("Write a message first.");
-    const { error } = await sb.rpc("admin_message_player", { p_player: messagingPlayer, p_body: body });
-    if (error) throw error;
-    unrecap("messageplayer");
-    $("messageplayer").close();
-  } catch (err) {
-    note($("messageplayer-msg"), (err?.message || "").includes("player_not_found") ? "That player's account was deleted." : friendly(err));
-  }
-  finally { btn.disabled = false; }
-};
+wireSend("messageplayer", ["mp-body"], () => {
+  const player = messagingPlayer, who = $("mp-to").textContent.replace(/^To /, "");
+  return { key: [player], body: $("mp-body").value.trim(), to: async () => who,
+    send: (body) => sb.rpc("admin_message_player", { p_player: player, p_body: body }),
+    line: "players-msg",
+    refused: (m) => m.includes("player_not_found") ? "That player's account was deleted." : null };
+});
 
-// Message everyone, from the Players tab. The recap names who and how many;
-// a count that fails to load leaves the number out ("To everyone:").
+// Message everyone, from the Players tab. The recap names who and how many.
 const EVERYONE_WHO = { everyone: "everyone", members: "members", nonmembers: "non-members" };
 $("open-messageeveryone").onclick = () => {
   $("me-audience").value = "everyone"; $("me-body").value = "";
   note($("messageeveryone-msg"), ""); unrecap("messageeveryone");
-  $("messageeveryone").showModal();
+  show($("messageeveryone"));
 };
 $("messageeveryone-cancel").onclick = () => $("messageeveryone").close();
-$("me-body").addEventListener("input", () => unrecap("messageeveryone"));
-$("me-audience").addEventListener("change", () => unrecap("messageeveryone"));
-$("messageeveryone-send").onclick = async (e) => {
-  const btn = $("messageeveryone-send");
-  if (btn.dataset.recapped === "1" && twoClick(btn, e, "recapped") === "wait") return;
+wireSend("messageeveryone", ["me-body", "me-audience"], () => {
   const audience = $("me-audience").value;
-  const body = $("me-body").value.trim();
-  btn.disabled = true;
-  try {
-    if (!body) throw new Error("Write a message first.");
-    if (btn.dataset.recapped !== "1") {
-      const { data, error } = await sb.rpc("admin_everyone_count", { p_audience: audience });
-      const who = EVERYONE_WHO[audience];
-      recapFirst("messageeveryone", error || typeof data !== "number" ? who : `${who} (${data} ${data === 1 ? "person" : "people"})`, body);
-      return;
-    }
-    const { error } = await sb.rpc("admin_message_everyone", { p_audience: audience, p_body: body });
-    if (error) throw error;
-    unrecap("messageeveryone");
-    $("messageeveryone").close();
-  } catch (err) {
-    note($("messageeveryone-msg"), friendly(err));
-  }
-  finally { btn.disabled = false; }
-};
+  return { key: [audience], body: $("me-body").value.trim(),
+    to: () => withCount(EVERYONE_WHO[audience], "admin_everyone_count", { p_audience: audience }),
+    send: (body) => sb.rpc("admin_message_everyone", { p_audience: audience, p_body: body }),
+    line: "players-msg" };
+});
 
 wireSavedMessages(sb, {
   dialog: $("message"), box: $("m-body"), list: $("m-saved"), save: $("m-save"),

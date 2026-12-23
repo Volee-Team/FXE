@@ -80,6 +80,8 @@ test.describe("saved messages", () => {
       // Remove: off the list, and archived, not deleted.
       const row = dialog.locator(".saved-row", { hasText: text });
       await row.getByRole("button", { name: "Remove" }).click();
+      await page.waitForTimeout(700);   // deliberate: the second click counts after 600 ms
+      await row.getByRole("button", { name: "Really remove?" }).click();
       await expect(dialog.getByRole("group", { name: "Saved" }).getByRole("button", { name: text, exact: true })).toHaveCount(0);
       const rows = await db.get(`message_templates?body=eq.${enc}&select=archived_at`);
       expect(rows).toHaveLength(1);
