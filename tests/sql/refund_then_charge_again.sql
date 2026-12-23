@@ -13,7 +13,9 @@
 --   d  never twice: a second tap, a second live row written directly, a late
 --      repeat of the first fee's or the refund's event, a lost dispute.
 --   e  the refund fails after Stripe had said it was done: the first fee is
---      paid again, a new fee not yet sent is canceled, Charge is refused.
+--      paid again and stands for the booking, a new fee not yet sent is
+--      canceled, one that may have been sent is held, Charge is refused.
+--   p  refunding the first fee again leaves Paid on when the second is paid.
 --   j  the same for a juniors sign-up and a drop-in.
 --   m  every row still counts in the money: 2200 - 2200 + 2800.
 --   x  who may: the helpers have no caller; a player cannot set a price.
@@ -56,8 +58,10 @@ declare
   ROB_P   constant uuid := 'a0000000-0000-0000-0000-000000000003';
   KEN_P   constant uuid := 'a0000000-0000-0000-0000-000000000002';
   LENA_P  constant uuid := 'a0000000-0000-0000-0000-000000000007';
-  c uuid; r uuid; r2 uuid; r3 uuid; r4 uuid; f1 uuid; f2 uuid; rf uuid; f3 uuid; f4 uuid; rf4 uuid;
-  orange uuid; s uuid; kid uuid; sg uuid; dn uuid; jf uuid; jr uuid; past date;
+  DANA_P  constant uuid := 'a0000000-0000-0000-0000-000000000004';
+  PRIYA_P constant uuid := 'a0000000-0000-0000-0000-000000000005';
+  c uuid; r uuid; r2 uuid; r3 uuid; r4 uuid; r5 uuid; r6 uuid; f1 uuid; f2 uuid; rf uuid; f3 uuid; f4 uuid; rf4 uuid;
+  orange uuid; s uuid; kid uuid; kid2 uuid; sg uuid; sg2 uuid; dn uuid; jf uuid; jr uuid; past date;
   before bigint;
 begin
   update public.app_settings set value = 'true' where key = 'payments_enabled';
@@ -73,6 +77,12 @@ begin
   values (c, MARIA_P, 'in', 'admin', 2200, true, 60) returning id into r;
   insert into public.registrations (clinic_id, player_id, status, source, price_cents_charged, was_member, duration_minutes)
   values (c, ROB_P, 'in', 'admin', 2200, false, 60) returning id into r2;
+  -- No-shows: their fee never sets Paid, so only the live-fee rule guards them.
+  insert into public.registrations (clinic_id, player_id, status, source, price_cents_charged, was_member, duration_minutes, no_show)
+  values (c, DANA_P, 'in', 'admin', 2200, true, 60, true) returning id into r5;
+  insert into public.registrations (clinic_id, player_id, status, source, price_cents_charged, was_member, duration_minutes)
+  values (c, PRIYA_P, 'in', 'admin', 2200, false, 60) returning id into r6;
+  update public.registrations set no_show = true where id = r2;
   insert into public.registrations (clinic_id, player_id, status, source, price_cents_charged, was_member, duration_minutes)
   values (c, KEN_P, 'in', 'admin', 2200, true, 60) returning id into r3;
   insert into public.registrations (clinic_id, player_id, status, source, price_cents_charged, was_member, duration_minutes)
@@ -104,7 +114,7 @@ begin
     pg_temp.as_user(TARA, format('select public.admin_charge_player(%L) ->> ''amount_cents''', r)));
   insert into _probe_result values ('d1_second_tap', 'err:already_charged',
     pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r)));
-  insert into _probe_result values ('d2_second_live_row_refused_by_the_database', 'payments_one_live_charge',
+  insert into _probe_result values ('d2_second_live_row_refused_by_the_database', 'err:duplicate key value violates unique constraint "payments_one_live_charge"',
     pg_temp.q(format('insert into public.payments (registration_id, account_id, kind, amount_cents) values (%L, %L, ''clinic_fee'', 2800) returning ''written''', r, MARIA)));
   select id into f2 from public.payments where registration_id = r and kind <> 'refund' and id <> f1;
   update public.payments set status = 'processing', stripe_payment_intent_id = 'pi_rca_2', livemode = true, first_attempted_at = now() where id = f2;
@@ -120,13 +130,31 @@ begin
   insert into _probe_result values ('m1_every_row_counts', '2800',
     (pg_temp.q('select coalesce(sum(case when kind = ''refund'' then -amount_cents else amount_cents end), 0) from public.payments where status = ''succeeded''')::bigint - before)::text);
 
-  -- Disputed and lost, with no refund: the fee still stands.
-  update public.payments set stripe_dispute_id = 'dp_rca', dispute_status = 'lost', dispute_amount_cents = 2800,
-         dispute_withdrawn_cents = 2800, disputed_at = now(), dispute_event_at = now() where id = f2;
-  insert into _probe_result values ('d5_a_dispute_does_not_free_the_price', 'err:already_paid',
-    pg_temp.as_user(TARA, format('select id from public.admin_set_registration_price(%L, 3000)', r)));
+  -- ---------------------------------------------------------------- p
+  -- The refund of the first fee fails, she refunds it again and it clears:
+  -- the second fee still pays for the clinic.
+  update public.payments set status = 'failed' where id = rf;
+  perform pg_temp.as_user(TARA, format('select id from public.admin_refund_payment(%L)', f1));
+  update public.payments set status = 'processing', stripe_refund_id = 're_rca_1b', livemode = true where refunds_payment_id = f1 and status = 'pending';
+  update public.payments set status = 'succeeded' where stripe_refund_id = 're_rca_1b';
+  insert into _probe_result values ('p1_still_paid_by_the_second_fee', 'true', pg_temp.q(format('select paid::text from public.registrations where id = %L', r)));
+  perform pg_temp.as_user(TARA, format('select id from public.admin_refund_payment(%L)', f2));
+  update public.payments set status = 'processing', stripe_refund_id = 're_rca_2', livemode = true where refunds_payment_id = f2;
+  update public.payments set status = 'succeeded' where stripe_refund_id = 're_rca_2';
+  insert into _probe_result values ('p2_not_once_both_are_refunded', 'false', pg_temp.q(format('select paid::text from public.registrations where id = %L', r)));
+
+  -- ---------------------------------------------------------------- d5, d6 a dispute, no refund
+  perform pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r5));
+  update public.payments set status = 'processing', stripe_payment_intent_id = 'pi_rca_6', livemode = true where registration_id = r5;
+  update public.payments set status = 'succeeded' where registration_id = r5;
+  insert into _probe_result values ('a1b_a_charged_no_show_price_is_fixed', 'err:charged_refund_first',
+    pg_temp.as_user(TARA, format('select id from public.admin_set_registration_price(%L, 3000)', r5)));
+  update public.payments set stripe_dispute_id = 'dp_rca', dispute_status = 'lost', dispute_amount_cents = 2200,
+         dispute_withdrawn_cents = 2200, disputed_at = now(), dispute_event_at = now() where registration_id = r5;
+  insert into _probe_result values ('d5_a_dispute_does_not_free_the_price', 'err:charged_refund_first',
+    pg_temp.as_user(TARA, format('select id from public.admin_set_registration_price(%L, 3000)', r5)));
   insert into _probe_result values ('d6_nor_allow_a_charge', 'err:already_charged',
-    pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r)));
+    pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r5)));
 
   -- ---------------------------------------------------------------- c2 part refund
   perform pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r2));
@@ -135,7 +163,7 @@ begin
   update public.payments set status = 'succeeded' where id = f3;
   insert into public.payments (registration_id, account_id, kind, amount_cents, refunds_payment_id, stripe_refund_id, status, livemode)
   values (r2, ROB, 'refund', 1000, f3, 're_rca_part', 'succeeded', true);
-  insert into _probe_result values ('c2_part_refund_price_fixed', 'err:already_paid',
+  insert into _probe_result values ('c2_part_refund_price_fixed', 'err:charged_refund_first',
     pg_temp.as_user(TARA, format('select id from public.admin_set_registration_price(%L, 2800)', r2)));
   insert into _probe_result values ('c3_part_refund_no_second_charge', 'err:already_charged',
     pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r2)));
@@ -156,8 +184,24 @@ begin
     pg_temp.q(format('select status || ''/'' || failure_reason from public.payments where registration_id = %L and kind <> ''refund'' and id <> %L', r3, f4)));
   insert into _probe_result values ('e2_first_fee_stands_again', 'err:already_charged',
     pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r3)));
+  insert into _probe_result values ('e2b_and_is_no_longer_replaced', 'true',
+    pg_temp.q(format('select (replaced_at is null)::text from public.payments where id = %L', f4)));
   insert into _probe_result values ('e3_she_can_refund_it_again', 'ok:2200',
     pg_temp.as_user(TARA, format('select amount_cents from public.admin_refund_payment(%L)', f4)));
+
+  -- The new fee was tried and the line dropped: it may have been taken.
+  perform pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r6));
+  update public.payments set status = 'processing', stripe_payment_intent_id = 'pi_rca_7', livemode = true where registration_id = r6;
+  update public.payments set status = 'succeeded' where registration_id = r6;
+  perform pg_temp.as_user(TARA, format('select id from public.admin_refund_payment((select id from public.payments where registration_id = %L))', r6));
+  update public.payments set status = 'processing', stripe_refund_id = 're_rca_7', livemode = true where registration_id = r6 and kind = 'refund';
+  update public.payments set status = 'succeeded' where stripe_refund_id = 're_rca_7';
+  perform pg_temp.as_user(TARA, format('select id from public.admin_set_registration_price(%L, 2800)', r6));
+  perform pg_temp.as_user(TARA, format('select public.admin_charge_player(%L)', r6));
+  update public.payments set first_attempted_at = now() where registration_id = r6 and status = 'pending';
+  update public.payments set status = 'failed' where stripe_refund_id = 're_rca_7';
+  insert into _probe_result values ('e4_one_that_may_have_been_sent_is_held', 'processing/retry_window_passed',
+    pg_temp.q(format('select status || ''/'' || failure_reason from public.payments where registration_id = %L and amount_cents = 2800', r6)));
 
   -- Declined, then charged, refunded and repriced: the old decline is not
   -- shown against the new price.
@@ -212,7 +256,7 @@ begin
     pg_temp.as_user(TARA, format('select public.admin_charge_junior_signup(%L) ->> ''amount_cents''', sg)));
   insert into _probe_result values ('j7_second_tap', 'err:already_charged',
     pg_temp.as_user(TARA, format('select public.admin_charge_junior_signup(%L)', sg)));
-  insert into _probe_result values ('j8_second_live_row_refused_by_the_database', 'payments_one_live_session_fee',
+  insert into _probe_result values ('j8_second_live_row_refused_by_the_database', 'err:duplicate key value violates unique constraint "payments_one_live_session_fee"',
     pg_temp.q(format('insert into public.payments (junior_signup_id, account_id, kind, amount_cents) values (%L, %L, ''session_fee'', 100) returning ''written''', sg, ROB)));
 
   perform pg_temp.as_user(TARA, format('select public.admin_charge_junior_dropin(%L)', dn));
@@ -225,15 +269,50 @@ begin
   perform pg_temp.as_user(TARA, format('select price_cents from public.admin_set_dropin_price(%L, 2500)', dn));
   insert into _probe_result values ('j9_dropin_charged_again_at_25', 'ok:2500',
     pg_temp.as_user(TARA, format('select public.admin_charge_junior_dropin(%L) ->> ''amount_cents''', dn)));
-  insert into _probe_result values ('j9b_dropin_second_live_row_refused', 'payments_one_live_dropin_fee',
+  insert into _probe_result values ('j9b_dropin_second_live_row_refused', 'err:duplicate key value violates unique constraint "payments_one_live_dropin_fee"',
     pg_temp.q(format('insert into public.payments (junior_dropin_id, account_id, kind, amount_cents) values (%L, %L, ''dropin_fee'', 100) returning ''written''', dn, ROB)));
+
+  -- The refund of a session fee comes undone, as in e.
+  insert into public.players (account_id, kind, first_name, last_name, date_of_birth)
+  values (ROB, 'junior', 'Deb', 'Refund', current_date - interval '9 years') returning id into kid2;
+  insert into public.junior_session_signups (session_id, player_id, account_id, status, source, was_member, price_cents)
+  values (s, kid2, ROB, 'in', 'parent', false, 14500) returning id into sg2;
+  perform pg_temp.as_user(TARA, format('select public.admin_charge_junior_signup(%L)', sg2));
+  select id into jf from public.payments where junior_signup_id = sg2;
+  update public.payments set status = 'processing', stripe_payment_intent_id = 'pi_rca_j3', livemode = true where id = jf;
+  update public.payments set status = 'succeeded' where id = jf;
+  perform pg_temp.as_user(TARA, format('select id from public.admin_refund_payment(%L)', jf));
+  update public.payments set status = 'processing', stripe_refund_id = 're_rca_j3', livemode = true where refunds_payment_id = jf;
+  update public.payments set status = 'succeeded' where refunds_payment_id = jf;
+  perform pg_temp.as_user(TARA, format('select price_cents from public.admin_set_signup_price(%L, 24500)', sg2));
+  perform pg_temp.as_user(TARA, format('select public.admin_charge_junior_signup(%L)', sg2));
+  update public.payments set created_at = now() + interval '1 minute' where junior_signup_id = sg2 and amount_cents = 24500;
+  update public.payments set status = 'failed' where refunds_payment_id = jf;
+  insert into _probe_result values ('j10_undone_cancels_the_unsent_new_fee', 'canceled/refund_failed',
+    pg_temp.q(format('select status || ''/'' || failure_reason from public.payments where junior_signup_id = %L and amount_cents = 24500', sg2)));
+  insert into _probe_result values ('j11_and_the_first_fee_shows_paid', 'ok:paid',
+    pg_temp.as_user(TARA, format('select fee_state from public.admin_junior_session_roster(%L) where child_first_name = ''Deb''', s)));
+  insert into _probe_result values ('j12_and_charge_is_refused', 'err:already_charged',
+    pg_temp.as_user(TARA, format('select public.admin_charge_junior_signup(%L)', sg2)));
+
+  -- As p, for a session: Cal's second fee is paid, the first refunded again.
+  select id into jf from public.payments where junior_signup_id = sg and kind = 'session_fee' and amount_cents = 14500;
+  update public.payments set status = 'processing', stripe_payment_intent_id = 'pi_rca_j4', livemode = true, first_attempted_at = now()
+   where junior_signup_id = sg and kind = 'session_fee' and amount_cents = 24500;
+  update public.payments set status = 'succeeded' where stripe_payment_intent_id = 'pi_rca_j4';
+  update public.payments set status = 'failed' where id = jr;
+  perform pg_temp.as_user(TARA, format('select id from public.admin_refund_payment(%L)', jf));
+  update public.payments set status = 'processing', stripe_refund_id = 're_rca_j4', livemode = true where refunds_payment_id = jf and status = 'pending';
+  update public.payments set status = 'succeeded' where stripe_refund_id = 're_rca_j4';
+  insert into _probe_result values ('p3_session_still_paid_by_the_second_fee', 'true',
+    pg_temp.q(format('select (paid_at is not null)::text from public.junior_session_signups where id = %L', sg)));
 
   -- ---------------------------------------------------------------- x
   insert into _probe_result values ('x1_player_cannot_set_a_price', 'err:not_authorized',
     pg_temp.as_user(MARIA, format('select id from public.admin_set_registration_price(%L, 1)', r)));
   insert into _probe_result values ('x2_helpers_have_no_caller', 'false',
     (select bool_or(has_function_privilege(a, p.oid, 'EXECUTE'))::text from pg_proc p, unnest(array['anon', 'authenticated']) a
-      where p.pronamespace = 'public'::regnamespace and p.proname in ('payments_price_changed', 'payments_refund_undone')));
+      where p.pronamespace = 'public'::regnamespace and p.proname in ('payments_price_changed', 'payments_refund_undone', 'payments_paid_by_another')));
   insert into _probe_result values ('x3_replaced_at_is_not_readable', 'false',
     has_column_privilege('authenticated', 'public.payments', 'replaced_at', 'SELECT')::text);
 end $$;
@@ -241,7 +320,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

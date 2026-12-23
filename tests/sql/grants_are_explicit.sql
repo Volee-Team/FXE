@@ -291,8 +291,8 @@ where p.prokind = 'f'
 --    court_write_lock and court_day_opens, 20261211000005, the court
 --    reservations' shared rules, decision 0058;
 --    junior_request_alert_allowed, 20261211000004, the cap on a
---    parent's request notices to Tara; payments_price_changed,
---    20261223000001, court_require_booker, 20261223000012, and
+--    parent's request notices to Tara; payments_price_changed
+--    and payments_paid_by_another, 20261223000001, court_require_booker, 20261223000012, and
 --    forget_account_words, 20261223000006, which deletion runs.)
 create temporary table _internal_functions on commit drop as
 select unnest(array[
@@ -316,7 +316,7 @@ select unnest(array[
   'junior_walkin_dropin', 'junior_session_recipients', 'junior_request_alert_allowed',
   'court_setting', 'court_taken_ranges', 'court_require_member', 'court_write_lock',
   'court_day_opens', 'court_require_booker', 'payments_price_changed',
-  'forget_account_words'
+  'payments_paid_by_another', 'forget_account_words'
 ]) as proname;
 
 insert into _probe_result

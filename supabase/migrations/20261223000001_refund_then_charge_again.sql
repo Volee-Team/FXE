@@ -14,7 +14,7 @@
 
 alter table public.payments add column replaced_at timestamptz;
 comment on column public.payments.replaced_at is
-  'Set when Tara changes the price after this fee was refunded in full: it no longer stands for what is owed. Null on every other row.';
+  'Set when Tara changes the price after this fee was refunded in full, or when a new fee is canceled because that refund failed: it no longer stands for what is owed. Null on every other row.';
 
 drop index public.payments_one_live_charge;
 create unique index payments_one_live_charge
@@ -55,18 +55,25 @@ end;
 $$;
 
 -- A refund Stripe reported as done can still fail days later. The member has
--- then paid the first fee, so a new fee not yet sent is canceled.
+-- then paid the first fee, so a new fee not yet sent is canceled. One already
+-- tried may have reached Stripe: it is held for Tara, never sent again.
 create function public.payments_refund_undone()
 returns trigger
 language plpgsql security definer set search_path = public, pg_temp
 as $$
 begin
   update public.payments x
-     set status = 'canceled', failure_reason = 'refund_failed'
+     set status = 'canceled', failure_reason = 'refund_failed', replaced_at = now()
    where (x.registration_id = new.registration_id or x.junior_signup_id = new.junior_signup_id
           or x.junior_dropin_id = new.junior_dropin_id)
      and x.kind <> 'refund' and x.status = 'pending'
      and x.stripe_payment_intent_id is null and x.first_attempted_at is null
+     and public.payment_is_real(new.livemode);
+  update public.payments x
+     set status = 'processing', failure_reason = 'retry_window_passed'
+   where (x.registration_id = new.registration_id or x.junior_signup_id = new.junior_signup_id
+          or x.junior_dropin_id = new.junior_dropin_id)
+     and x.kind <> 'refund' and x.status = 'pending'
      and public.payment_is_real(new.livemode);
   -- The first fee stands for the booking again, unless another one does.
   update public.payments x
@@ -85,6 +92,24 @@ create trigger payments_refund_undone
   for each row
   when (new.kind = 'refund' and old.status = 'succeeded' and new.status <> 'succeeded')
   execute function public.payments_refund_undone();
+
+-- Another fee of the same kind for the same booking, paid and not refunded in
+-- full: the refund of p_payment then leaves the booking paid.
+create function public.payments_paid_by_another(p_payment uuid)
+returns boolean
+language sql stable security definer set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.payments o
+      join public.payments y on y.id <> o.id and y.kind = o.kind
+       and (y.registration_id = o.registration_id or y.junior_signup_id = o.junior_signup_id
+            or y.junior_dropin_id = o.junior_dropin_id)
+     where o.id = p_payment and y.status = 'succeeded' and public.payment_is_real(y.livemode)
+       and y.amount_cents > coalesce((
+             select sum(f.amount_cents) from public.payments f
+              where f.refunds_payment_id = y.id and f.kind = 'refund' and f.status = 'succeeded'
+                and public.payment_is_real(f.livemode)), 0));
+$$;
 
 -- replaced_at is Tara's price change, not an outcome: updated_at (when a
 -- charge failed) does not move for it.
@@ -115,12 +140,44 @@ begin
       update public.registrations set paid = true where id = new.registration_id;
     elsif new.kind = 'refund' then
       select * into orig from public.payments where id = new.refunds_payment_id;
-      if orig.kind = 'clinic_fee' then
+      -- Not when another clinic fee has paid for it since.
+      if orig.kind = 'clinic_fee'
+         and not public.payments_paid_by_another(orig.id) then
         update public.registrations set paid = false where id = new.registration_id;
       end if;
     end if;
   end if;
   return new;
+end;
+$$;
+
+create or replace function public.payments_sync_junior_paid()
+returns trigger
+language plpgsql security definer set search_path = public, pg_temp
+as $$
+declare
+  v_kind public.payment_kind;
+begin
+  if new.livemode is false then
+    return null;
+  end if;
+  if new.status = 'succeeded' and old.status is distinct from 'succeeded' then
+    if new.kind = 'session_fee' then
+      update public.junior_session_signups set paid_at = now()
+       where id = new.junior_signup_id and paid_at is null;
+    elsif new.kind = 'dropin_fee' then
+      update public.junior_dropins set paid_at = now()
+       where id = new.junior_dropin_id and paid_at is null;
+    elsif new.kind = 'refund' and not public.payments_paid_by_another(new.refunds_payment_id) then
+      select o.kind into v_kind from public.payments o where o.id = new.refunds_payment_id;
+      if v_kind = 'session_fee' then
+        update public.junior_session_signups set paid_at = null where id = new.junior_signup_id;
+      elsif v_kind = 'dropin_fee' then
+        update public.junior_dropins set paid_at = null where id = new.junior_dropin_id;
+      end if;
+    end if;
+  end if;
+  return null;
 end;
 $$;
 
@@ -330,3 +387,4 @@ $$;
 
 revoke all on function public.payments_price_changed(uuid, uuid, uuid, integer) from public, anon, authenticated;
 revoke all on function public.payments_refund_undone() from public, anon, authenticated;
+revoke all on function public.payments_paid_by_another(uuid) from public, anon, authenticated;
