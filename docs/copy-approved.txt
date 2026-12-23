@@ -54,7 +54,6 @@ Are you sure you want to \(what)? Your clinic is full (\(inCount)/\(capacity)).
 Ask Tara for approval first.
 At least 6 characters.
 At least 8 characters.
-Awesome! Your spot is confirmed. See you soon!
 Back
 Back to full price
 Birthday
@@ -344,7 +343,6 @@ My Clinics
 My next \(.applicationName) clinic
 New Elite day
 New password
-News from FXE!
 Next Clinic
 Next clinic in \(.applicationName)
 Next deposit
@@ -684,6 +682,7 @@ Third parties
 This Privacy Policy describes the policies and procedures of FXE Tennis, LLC (&quot;FXE Tennis,&quot; &quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) on the collection, use and disclosure of your information when you use the FXE Tennis application (the &quot;Services&quot;) and tells you about your privacy rights and how the law protects you.
 This cancellation is within 3 hours of clinic and the full clinic fee will apply.
 This cancellation is within 3 hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.
+This cancellation is within \(cutoffHours) hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.
 This child has a clinic coming up, so they can't be removed yet.
 This child has a spot coming up, so they can't be removed yet. Contact Tara.
 This child is already on your account.
@@ -716,7 +715,6 @@ Type your first and last name.
 USTA ${ratingLabel(r)}
 USTA \(level.label)
 Undo
-Unfortunately today's \(clinic.name) has been canceled due to \(reason).
 Unpaid
 Upcoming at once, per person
 Update
@@ -755,7 +753,6 @@ Write a message first.
 Write it the way you'd say it
 Yes, cancel
 Yes, cancel my spot
-Yes, leave the pool
 Yes, leave the waitlist
 You can add up to 10 children.
 You can still ask Tara to fit you in.
@@ -768,7 +765,6 @@ Your card will be charged on the first day of your scheduled clinic(s) you have 
 Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged.
 Your coach may add photos to a clinic's messages, which can show you or other players. Before a photo is stored, the app removes the information phones attach to it, such as where and when it was taken. A photo can be seen only by people on that clinic who can see the message it is attached to, and by FXE's coaches.
 Your full legal name
-Your invitation has expired, but we hope to see you next time!
 Your next FXE Tennis clinic and your status in it.
 Your profile didn't save.
 Your tennis rating

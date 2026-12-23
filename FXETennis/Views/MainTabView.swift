@@ -5,8 +5,8 @@
 //  Three tabs for a player. Tara, 2026-08-12: "no community tab rn, just 3 tabs
 //  i guess." Home, Clinics, Profile. See docs/decisions/0006.
 //
-//  A FOURTH tab appears for an administrator (Manage) or a pro (Today,
-//  decision 0025), never both: Tara is the only admin and is not a pro.
+//  A FOURTH tab appears for an administrator (Manage) or a pro (also
+//  Manage, decisions 0025 and 0051), never both: Tara is the only admin and is not a pro.
 //
 //  For the administrator, that comment used to read
 //  "Admin is a separate web surface, not a tab here", and the web surface is

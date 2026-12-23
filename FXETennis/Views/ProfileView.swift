@@ -2,8 +2,8 @@
 //  ProfileView.swift
 //  FXETennis
 //
-//  The player's own details, the NTRP explainer behind a "?", and sign out.
-//  Editing name/contact/rating is built on top of this shell.
+//  The player's own details, the NTRP explainer behind a "?", the card, My
+//  Children, and sign out. Editing is EditProfileView.
 //
 
 import SwiftUI
@@ -72,18 +72,22 @@ struct ProfileView: View {
                             CardOnFileView()
                         }
 
-                        Button {
-                            editing = true
-                        } label: {
-                            Text("Edit details")
-                                .brandFont(.button)
-                                .frame(maxWidth: .infinity)
-                                .frame(minHeight: Brand.Layout.comfortableTapTarget)
-                                .foregroundStyle(Brand.textOnNavy)
-                                .background(Brand.navy, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
+                        // Edit details saves a player's row, so not for an
+                        // account without one (Tara, her pros).
+                        if session.activePlayer != nil {
+                            Button {
+                                editing = true
+                            } label: {
+                                Text("Edit details")
+                                    .brandFont(.button)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(minHeight: Brand.Layout.comfortableTapTarget)
+                                    .foregroundStyle(Brand.textOnNavy)
+                                    .background(Brand.navy, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("profile.edit")
                         }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("profile.edit")
                         // Identifier on the BUTTON, not on the Text inside it.
                         // Set on the label, it lands on the inner static text
                         // and `app.buttons["profile.signOut"]` matches nothing,

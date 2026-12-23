@@ -3,7 +3,7 @@
 //  FXETennis
 //
 //  The status chip changes over about a third of a second (2026-09-28):
-//  Register to You're In!, Response Needed to You're In!, into the Pool.
+//  Register to You're In!, Response Needed to You're In!, onto the Waitlist.
 //  Optional polish in the sense CLAUDE.md gives micro-animations: it never
 //  delays a tap (SwiftUI animates while the screen stays live), and a static
 //  chip would be just as correct.

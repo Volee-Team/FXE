@@ -116,6 +116,8 @@ final class PushRegistrar {
     private(set) var token: String?
 
     private let tokenKey = "fxe.apns.token"
+    /// The server has this phone's token for the person signed in now.
+    private var acknowledged = false
 
     private init() {
         token = UserDefaults.standard.string(forKey: tokenKey)
@@ -123,6 +125,14 @@ final class PushRegistrar {
 
     func refreshStatus() async {
         status = await UNUserNotificationCenter.current().notificationSettings().authorizationStatus
+    }
+
+    /// The app came to the front: someone who has just turned notifications on
+    /// in Settings is registered now, not at the next launch, and a token the
+    /// server never took is sent again.
+    func becameActive() async {
+        await refreshStatus()
+        if !acknowledged { registerWithAPNs() }
     }
 
     /// The one prompt. iOS shows its own system dialog; ours (the sheet with
@@ -150,7 +160,14 @@ final class PushRegistrar {
         NSLog("APNs token received (%d chars)", token.count)
         self.token = token
         UserDefaults.standard.set(token, forKey: tokenKey)
-        Task { try? await ProfileRepository.registerDevice(token) }
+        Task {
+            do {
+                try await ProfileRepository.registerDevice(token)
+                acknowledged = true
+            } catch {
+                acknowledged = false   // `becameActive` sends it again
+            }
+        }
     }
 
     fileprivate func registrationFailed(_ error: Error) {
@@ -159,20 +176,34 @@ final class PushRegistrar {
         NSLog("APNs registration failed: %@", error.localizedDescription)
     }
 
-    /// Sign-out: the phone must stop receiving this account's pushes, and a
-    /// shared phone must never show the next person someone else's invitation.
-    /// Runs while the session still exists (the RPC needs it); the icon's
-    /// number is cleared by `clearBadge` after the session is gone.
-    func unregisterForSignOut() async {
-        NotificationRouter.shared.reset()
-        guard let token else { return }
-        try? await ProfileRepository.unregisterDevice(token)
+    /// Sign-out: the phone must stop receiving this account's pushes. Runs
+    /// while the session still exists (the RPC needs it). True when the server
+    /// has forgotten this phone, or never knew it.
+    func unregisterForSignOut() async -> Bool {
+        acknowledged = false
+        guard let token else { return true }
+        do {
+            try await ProfileRepository.unregisterDevice(token)
+            return true
+        } catch {
+            return false
+        }
     }
 
-    /// The last step of sign-out, after supabase.auth.signOut() has returned:
-    /// a count fetched before then can no longer be set after this (review,
-    /// 2026-09-27: the 0 used to be set first, and a refresh in flight put the
-    /// previous person's number back).
+    /// The server could not be told, so iOS stops delivering here itself. The
+    /// next sign-in registers again (`registerWithAPNs`).
+    func stopReceiving() {
+        acknowledged = false
+        UIApplication.shared.unregisterForRemoteNotifications()
+    }
+
+    /// A shared phone must never show the next person someone else's
+    /// invitation: nothing left in Notification Center, nothing on the icon.
+    func clearNotifications() {
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+        clearBadge()
+    }
+
     func clearBadge() {
         setBadge(0)
     }

@@ -59,6 +59,21 @@ final class ClinicNoteTests: XCTestCase {
         XCTAssertLessThanOrEqual(out.unicodeScalars.count, 300)
     }
 
+    /// The note about her level: create_my_account keeps 280 characters.
+    func testTheLevelNoteStopsAt280() {
+        let long = String(repeating: "a", count: 300)
+        XCTAssertEqual(ClinicNote.limited(long, to: ClinicNote.levelLimit).count, 280)
+    }
+
+    /// Clearing the box in Edit details must send null: a key left out keeps
+    /// the old note, and Tara goes on reading it.
+    func testAClearedLevelNoteIsSentAsNull() throws {
+        let patch = ProfileRepository.PlayerPatch(first_name: "Ken", last_name: "Lee", adult_rating: nil, level_note: nil)
+        let sent = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(patch)) as? [String: Any])
+        XCTAssertTrue(sent["level_note"] is NSNull)
+        XCTAssertTrue(sent["adult_rating"] is NSNull)
+    }
+
     func testReturnEndsTheNoteAndIsNotKept() {
         let (text, finished) = ClinicNote.edited("with Jane\n")
         XCTAssertEqual(text, "with Jane")

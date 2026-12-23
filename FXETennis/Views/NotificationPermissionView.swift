@@ -19,21 +19,22 @@ struct NotificationPermissionView: View {
 
     var body: some View {
         VStack(spacing: Brand.Spacing.lg) {
-            Spacer(minLength: 0)
-            Image(systemName: "bell.badge")
-                .font(.system(size: 44))
-                .symbolRenderingMode(.palette)
-                .foregroundStyle(Brand.accent, Brand.navy)
-            Text("Clinic updates come through the app. Keep notifications on so you don't miss them.")
-                .brandFont(.body)
-                .foregroundStyle(Brand.textPrimary)
-                .multilineTextAlignment(.center)
-                // Its full height always: on an iPhone SE at the medium
-                // detent the spacers squeezed it to one line ending "...."
-                // (seen on iOS 18.6, 2026-10-01).
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, Brand.Spacing.pageMargin)
-            Spacer(minLength: 0)
+            // Scrolls, with Continue outside it: Continue is the only way
+            // out, so it must be on screen at any text size.
+            CenteredScroll {
+                VStack(spacing: Brand.Spacing.lg) {
+                    Image(systemName: "bell.badge")
+                        .font(.system(size: 44))
+                        .symbolRenderingMode(.palette)
+                        .foregroundStyle(Brand.accent, Brand.navy)
+                    Text("Clinic updates come through the app. Keep notifications on so you don't miss them.")
+                        .brandFont(.body)
+                        .foregroundStyle(Brand.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .padding(.horizontal, Brand.Spacing.pageMargin)
+                }
+            }
 
             Button {
                 Task { await registrar.requestPermission(); dismiss() }
@@ -109,18 +110,21 @@ struct NotificationsOffLine: View {
 /// mode so every existing test keeps its element tree.
 private struct PushPermissionPrompt: ViewModifier {
     @State private var show = false
+    @Environment(\.scenePhase) private var scenePhase
     let registrar = PushRegistrar.shared
 
     func body(content: Content) -> some View {
         content
             .task {
                 await registrar.refreshStatus()
-                let uiTest = ProcessInfo.processInfo.environment["UITEST_SIGNED_OUT"] != nil
-                if registrar.status == .notDetermined && !uiTest {
+                if registrar.status == .notDetermined && !AppEnv.isUITesting {
                     show = true
                 } else {
                     registrar.registerWithAPNs()
                 }
+            }
+            .onChange(of: scenePhase) { _, phase in
+                if phase == .active { Task { await registrar.becameActive() } }
             }
             .sheet(isPresented: $show) { NotificationPermissionView() }
     }

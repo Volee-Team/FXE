@@ -23,7 +23,7 @@ final class SessionResilienceTests: XCTestCase {
     private let maria = Account(id: UUID(), firstName: "Maria", lastName: "Lopez", email: "maria@fxe.test",
                                 phone: nil, accountType: "adult", role: "member", cardBrand: nil, cardLast4: nil)
     private var mariaPlayer: PlayerProfile {
-        PlayerProfile(id: UUID(), accountId: maria.id, kind: "adult", firstName: "Maria", lastName: "Lopez",
+        PlayerProfile(id: UUID(), kind: "adult", firstName: "Maria", lastName: "Lopez",
                       dateOfBirth: nil, adultRating: 3.5, isMember: true, isActive: true, levelNote: nil)
     }
 
@@ -90,6 +90,37 @@ final class SessionResilienceTests: XCTestCase {
         XCTAssertNil(session.activePlayer)
         session.route(after: .superseded)
         XCTAssertEqual(session.phase, .signedOut)
+    }
+
+    /// Bad signal must not hold the old person's screens up: the sign-in
+    /// screen is there before the server is asked anything.
+    func testSignOutShowsTheSignInScreenBeforeAskingTheServer() async {
+        let session = SessionStore()
+        session.phase = .signedIn
+        session.account = maria
+        let seen = Seen()
+        session.unregisterPhone = {
+            await MainActor.run { seen.phase = session.phase; seen.account = session.account }
+            return true
+        }
+        await session.signOut()
+        XCTAssertEqual(seen.phase, .signedOut)
+        XCTAssertNil(seen.account)
+    }
+
+    @MainActor private final class Seen {
+        var phase: SessionStore.Phase?
+        var account: Account?
+    }
+
+    func testARequestThatNeverAnswersIsGivenUpAtTheLimit() async {
+        let hung = await SessionStore.finishes(within: .milliseconds(50)) {
+            try? await Task.sleep(for: .seconds(60))
+            return true
+        }
+        XCTAssertFalse(hung)
+        let quick = await SessionStore.finishes(within: .seconds(60)) { true }
+        XCTAssertTrue(quick)
     }
 
     func testALoadThatStartedAfterSignOutCounts() async {
@@ -200,7 +231,7 @@ final class SessionResilienceTests: XCTestCase {
         let tara = Account(id: UUID(), firstName: "Tara", lastName: "Coach", email: "tara@fxe.test",
                            phone: nil, accountType: "adult", role: "admin", cardBrand: nil, cardLast4: nil)
         let session = SessionStore()
-        session.apply(.success((tara, [PlayerProfile(id: UUID(), accountId: tara.id, kind: "adult",
+        session.apply(.success((tara, [PlayerProfile(id: UUID(), kind: "adult",
             firstName: "Tara", lastName: "Coach", dateOfBirth: nil, adultRating: nil,
             isMember: true, isActive: true, levelNote: nil)])))
         XCTAssertFalse(session.genderNeeded)

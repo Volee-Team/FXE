@@ -5,11 +5,11 @@
 //  Haptics and the status chip's motion on the clinic page (2026-09-28).
 //  The rules:
 //    * a success haptic when the player's registration lands in You're In!
-//      or the Player Pool (Register, Accept, Decline), read from the status
+//      or on the Waitlist (Register, Accept, Decline), read from the status
 //      the reload shows, not from the tap;
 //    * a warning haptic when an attempt to land one is refused or cannot
 //      reach the server; nothing for a screen that went away, and nothing
-//      for cancelling, leaving the Pool or the late request;
+//      for cancelling, leaving the Waitlist or the late request;
 //    * the chip changes over about 0.35 s, a crossfade only with Reduce
 //      Motion on, and a chip going away leaves at once (never two chips).
 //

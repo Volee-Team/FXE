@@ -155,7 +155,7 @@ final class PlayerFlowUITests: XCTestCase {
         // button, and backing out is an outside tap, not a "Keep my spot" tap.
         XCTAssertTrue(tapWhenReady(undo), "Undo button never became tappable")
         let confirmChoice = app.buttons["Yes, cancel my spot"].exists
-            ? app.buttons["Yes, cancel my spot"] : app.buttons["Yes, leave the pool"]
+            ? app.buttons["Yes, cancel my spot"] : app.buttons["Yes, leave the waitlist"]
         XCTAssertTrue(confirmChoice.waitForExistence(timeout: 6), "No confirmation dialog appeared")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
         XCTAssertTrue(app.buttons["clinic.primaryAction"].waitForExistence(timeout: 6))
@@ -654,7 +654,7 @@ final class PlayerFlowUITests: XCTestCase {
     /// it, so this helper taps the action and then whichever confirm appears.
     private func tapDestructiveAndConfirm(_ element: XCUIElement) -> Bool {
         guard tapWhenReady(element) else { return false }
-        for label in ["Yes, cancel my spot", "Yes, leave the pool"] {
+        for label in ["Yes, cancel my spot", "Yes, leave the waitlist"] {
             let confirm = app.buttons[label]
             if confirm.waitForExistence(timeout: 4) { confirm.tap(); return true }
         }

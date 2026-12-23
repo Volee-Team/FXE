@@ -255,16 +255,24 @@ enum JuniorCopy {
         }
     }
 
+    /// Gregorian always: a phone set to the Buddhist calendar would send the
+    /// year 2560 for 2017.
+    static var birthdays: Calendar {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = .current
+        return c
+    }
+
     /// The date-only string the server takes, "yyyy-MM-dd", read on the
-    /// phone's own calendar day (a birthday has no time zone).
-    static func dateOnly(_ date: Date, calendar: Calendar = .current) -> String {
+    /// phone's own day (a birthday has no time zone).
+    static func dateOnly(_ date: Date, calendar: Calendar = birthdays) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year ?? 0, c.month ?? 0, c.day ?? 0)
     }
 
     /// The server's "yyyy-MM-dd" as a Date at noon on that day, for the
     /// picker (noon so no time zone can move it to another day).
-    static func date(fromDateOnly s: String, calendar: Calendar = .current) -> Date? {
+    static func date(fromDateOnly s: String, calendar: Calendar = birthdays) -> Date? {
         let parts = s.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
         return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2], hour: 12))

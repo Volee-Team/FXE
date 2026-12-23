@@ -62,6 +62,7 @@ struct EditProfileView: View {
                                 .lineLimit(2...4)
                                 .textFieldStyle(.roundedBorder)
                                 .accessibilityIdentifier("edit.levelNote")
+                                .onChange(of: levelNote) { _, new in levelNote = ClinicNote.limited(new, to: ClinicNote.levelLimit) }
                             Text("Only Tara sees this.")
                                 .brandFont(.caption)
                                 .foregroundStyle(Brand.textSecondary)
@@ -194,6 +195,7 @@ struct EditProfileView: View {
     private func save() {
         guard let player = session.activePlayer?.id else { return }
         saving = true
+        error = nil
         Task {
             do {
                 try await ProfileRepository.updateMyProfile(
@@ -201,13 +203,13 @@ struct EditProfileView: View {
                     lastName: lastName.trimmingCharacters(in: .whitespaces),
                     phone: phone.trimmingCharacters(in: .whitespaces).isEmpty ? nil : phone.trimmingCharacters(in: .whitespaces),
                     adultRating: rating?.rawValue,
-                    levelNote: levelNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : levelNote.trimmingCharacters(in: .whitespacesAndNewlines),
+                    levelNote: ClinicNote.cleaned(levelNote),
                     player: player
                 )
                 await session.loadProfile()
                 dismiss()
             } catch {
-                self.error = "That didn't save. Check your connection and try again."
+                self.error = RequestFailure(error).line ?? "Something went wrong. Please try again."
             }
             saving = false
         }

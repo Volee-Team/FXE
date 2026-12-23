@@ -119,8 +119,8 @@ final class SessionStore {
     }
     /// Register, a late request or Accept was refused for no waiver
     /// (register_for_clinic; the other two since 20261210000002): the waiver
-    /// opens even for someone who said they do not play. Forgotten at
-    /// sign-out, so the next person on the phone is not walled by it.
+    /// opens over the page that asked (`stepSheet`), even for someone who
+    /// said they do not play. Forgotten at sign-out.
     var waiverAskRequested = false
     /// Not now on the waiver (John, 2026-12-10): the app opens without it
     /// until the next launch or sign-out. A refusal that needs it (Register,
@@ -132,14 +132,39 @@ final class SessionStore {
     /// waiver unless they play". Not playing is "I am not planning on playing
     /// myself", which saves no rating (decision 0067). When such a parent
     /// registers for a clinic themselves, the server refuses an unsigned
-    /// adult (`waiver_required`) and `reopen(.waiver)` asks then.
+    /// adult (`waiver_required`) and `reopen(.waiver)` asks then, in a sheet:
+    /// the wall would throw away the page and the note they typed on it.
     var waiverWallDue: Bool {
         Self.waiverWallDue(accepted: waiverAccepted, exempt: skipsPlayerSteps,
                            plays: activePlayer.map { $0.adultRating != nil } ?? true,
                            asked: waiverAskRequested, deferred: waiverDeferred)
     }
     static func waiverWallDue(accepted: Bool?, exempt: Bool, plays: Bool, asked: Bool, deferred: Bool = false) -> Bool {
-        accepted == false && !exempt && (asked || (plays && !deferred))
+        accepted == false && !exempt && plays && !deferred && !asked
+    }
+    /// A refusal asked for the waiver.
+    private var waiverAskShown: Bool { waiverAccepted == false && waiverAskRequested && !skipsPlayerSteps }
+
+    /// A step a refusal asked for, shown over the page it came from.
+    enum StepSheet: Identifiable { case waiver, card; var id: Self { self } }
+    /// The waiver first, then the card. The card does not wait for this
+    /// person's own waiver: a parent who does not play has none to sign, and
+    /// a child's sign-up needs only the card.
+    var stepSheet: StepSheet? { waiverAskShown ? .waiver : cardStepShown ? .card : nil }
+    /// The screens that can show `stepSheet`, the one on top last. iOS refuses
+    /// a sheet from a screen that is already under one, so the bell and a
+    /// tapped push show it themselves.
+    var stepHosts: [UUID] = []
+    /// How many of the steps are done. Going up means what a refusal said is
+    /// no longer true, and the page that said it clears its line.
+    var stepsPassed: Int {
+        [waiverAccepted == true, account?.hasCard == true, account?.isCardDeclined != true].filter { $0 }.count
+    }
+    /// Closed with the card still not saved: the next refusal asks again.
+    func closeCardStep() {
+        cardChangeRequested = false
+        cardAskRequested = false
+        cardStepPolicy = .clinics
     }
     /// Not now: back to the app; a refusal will ask again.
     func deferWaiver() {
@@ -166,15 +191,14 @@ final class SessionStore {
     /// (decision 0041 item 1, and Apple's reviewer, who has no card to add).
     var cardAskRequested = false
     /// Register or Accept was refused for a declined card (decision 0024):
-    /// the card step opens so a new card can be saved. Unlike the onboarding
-    /// step it can be closed, and it closes itself once the webhook has
-    /// recorded a new card (the decline is cleared, `account` above).
+    /// the card step opens so a new card can be saved. It closes itself once
+    /// the webhook has recorded one (the decline is cleared, `account` above).
     var cardChangeRequested = false
     /// Which policy sentence the card step shows: the juniors one when a
     /// junior session sign-up or drop-in request opened it (Tara,
     /// 2026-12-02), else the clinic one. Set by `reopen`.
     var cardStepPolicy: CardPolicy = .clinics
-    /// The card step is up: due at onboarding, or asked for after a decline.
+    /// The card step is up: a refusal asked for a first card, or a new one.
     /// A declined card alone takes nothing over: browsing, My Clinics and
     /// cancelling all still work; only Register and Accept are refused.
     var cardStepShown: Bool {
@@ -216,7 +240,7 @@ final class SessionStore {
         if ProcessInfo.processInfo.environment["UITEST_SIGNED_OUT"] == "1" {
             // A snapshot from an earlier run would show that run's database.
             SnapshotStore.shared.removeAll()
-            try? await supabase.auth.signOut()
+            try? await supabase.auth.signOut(scope: .local)
             account = nil; players = []; activePlayer = nil
             phase = .signedOut
             return
@@ -247,11 +271,11 @@ final class SessionStore {
                 if account == nil { fail(failure) }
             } else {
                 // Ended by the server (signed out everywhere, or deleted):
-                // signOut() never runs on this path, so the person's
-                // "Remind me" reminders and snapshots are cleared here
-                // (review, 2026-09-28).
-                await RegistrationReminders.removeAll()
-                SnapshotStore.shared.removeAll()
+                // signOut() never runs on this path, and with no session the
+                // server cannot be asked to forget this phone, so the phone
+                // stops taking pushes itself until someone signs in.
+                PushRegistrar.shared.stopReceiving()
+                await clearThisPhone()
                 guard started == generation else { return }
                 forgetIdentity()
                 phase = .signedOut
@@ -334,11 +358,18 @@ final class SessionStore {
         phase = .signedIn
     }
 
+    /// The waiver was just signed: kept for the next launch too, which with
+    /// no signal would otherwise show the waiver again.
+    func waiverSigned(user: UUID? = SnapshotStore.currentUserId, in store: SnapshotStore = .shared) {
+        waiverAccepted = true
+        saveSnapshot(user: user, in: store)
+    }
+
     /// Keeps who this is and the three gates for the next launch.
-    private func saveSnapshot() {
-        guard let user = supabase.auth.currentUser, account != nil else { return }
+    func saveSnapshot(user: UUID? = SnapshotStore.currentUserId, in store: SnapshotStore = .shared) {
+        guard let user, account != nil else { return }
         let (known, all, waiver, consent, required) = (account, players, waiverAccepted, cardConsent, cardsRequired)
-        SnapshotStore.shared.update(for: user.id) {
+        store.update(for: user) {
             $0.account = known
             $0.players = all
             $0.waiverAccepted = waiver
@@ -440,7 +471,7 @@ final class SessionStore {
         if gate != .waiver { cardStepPolicy = policy }
         switch gate {
         case .waiver:
-            // The waiver sheet opens on false (admins are exempt there, and
+            // The waiver opens on false (admins are exempt there, and
             // the server never asks them), for a parent who does not play
             // too, now that the server has asked (question 191).
             waiverAccepted = false
@@ -481,6 +512,7 @@ final class SessionStore {
 
     func signIn(email: String, password: String) async {
         authError = nil
+        await leaving?.value
         do {
             // Trimmed: iOS autofill often leaves a trailing space, and the
             // server then answers "That email or password didn't work." to a
@@ -501,6 +533,7 @@ final class SessionStore {
     /// and `accounts.first_name` is NOT NULL.
     func signUp(email: String, password: String) async {
         authError = nil
+        await leaving?.value
         do {
             try await supabase.auth.signUp(email: email.trimmingCharacters(in: .whitespacesAndNewlines), password: password)
             phase = .needsProfile
@@ -602,29 +635,70 @@ final class SessionStore {
         }
     }
 
+    /// Sign out of this phone only: the person's other phones, and Tara's
+    /// laptop, stay signed in. The sign-in screen shows first, because on bad
+    /// signal the two requests can take seconds; each gets `signOutLimit`,
+    /// and a sign-in meanwhile waits for them (`leaving`).
     func signOut() async {
         // Anything in flight now belongs to the person leaving.
         generation &+= 1
-        await PushRegistrar.shared.unregisterForSignOut()
-        // "Remind me" reminders are this person's, like their pushes, and so
-        // is what the app last showed them.
-        await RegistrationReminders.removeAll()
-        SnapshotStore.shared.removeAll()
-        try? await supabase.auth.signOut()
-        // After the session is gone, so a count fetched before it cannot
-        // put the number back on the icon.
-        PushRegistrar.shared.clearBadge()
-        generation &+= 1
+        NotificationRouter.shared.reset()
         forgetIdentity()
         loadFailureLine = nil
         phase = .signedOut
+        let before = leaving
+        let work = Task {
+            await before?.value
+            await clearThisPhone()
+            // While the session still exists: the server needs it.
+            let unregister = unregisterPhone
+            if await !Self.finishes(within: Self.signOutLimit, unregister) {
+                PushRegistrar.shared.stopReceiving()
+            }
+            // The stored session goes before the request is sent, so stopping
+            // the request early still leaves this phone signed out.
+            _ = await Self.finishes(within: Self.signOutLimit) {
+                try? await supabase.auth.signOut(scope: .local)
+                return true
+            }
+            // Again now the session is gone: a count fetched before that
+            // could have put the number back on the icon.
+            PushRegistrar.shared.clearBadge()
+            generation &+= 1
+        }
+        leaving = work
+        await work.value
     }
 
-    /// The line an auth screen shows for a failed sign-in, sign-up, profile
-    /// save or reset. What the request met is read first, by code: no answer
-    /// or a rate limit says so before any text is looked at, because an
-    /// offline error's text has no word "network" in it and a certificate
-    /// error's text says "invalid" (MVP audit items 9 and 15).
+    /// What this phone holds of the person leaving: reminders, what the app
+    /// last showed them, and their notifications. Shared by Sign out and by a
+    /// session the server ended, which keeps a tap waiting for the sign-in.
+    private func clearThisPhone() async {
+        SnapshotStore.shared.removeAll()
+        PushRegistrar.shared.clearNotifications()
+        await RegistrationReminders.removeAll()
+    }
+
+    /// The sign-out still running, if any.
+    @ObservationIgnored private var leaving: Task<Void, Never>?
+    private static let signOutLimit: Duration = .seconds(5)
+    /// True when the server forgot this phone. A test replaces it.
+    @ObservationIgnored var unregisterPhone: @Sendable () async -> Bool = {
+        await PushRegistrar.shared.unregisterForSignOut()
+    }
+
+    /// The work's own answer, or false once `limit` has passed (the work is
+    /// cancelled then; supabase-swift's requests stop with their task).
+    nonisolated static func finishes(within limit: Duration, _ work: @escaping @Sendable () async -> Bool) async -> Bool {
+        await withTaskGroup(of: Bool.self) { group in
+            group.addTask { await work() }
+            group.addTask { try? await Task.sleep(for: limit); return false }
+            let first = await group.next() ?? false
+            group.cancelAll()
+            return first
+        }
+    }
+
     /// A failed password reset. GoTrue's reset-email limit is hourly, so it
     /// must not say "a minute" the way the request limit does.
     nonisolated static func resetFriendly(_ error: Error) -> String {
@@ -632,6 +706,11 @@ final class SessionStore {
         return friendly(error)
     }
 
+    /// The line an auth screen shows for a failed sign-in, sign-up, profile
+    /// save or reset. What the request met is read first, by code: no answer
+    /// or a rate limit says so before any text is looked at, because an
+    /// offline error's text has no word "network" in it and a certificate
+    /// error's text says "invalid" (MVP audit items 9 and 15).
     nonisolated static func friendly(_ error: Error) -> String {
         if let line = RequestFailure(error).line { return line }
         let raw = error.localizedDescription

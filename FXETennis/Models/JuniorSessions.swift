@@ -266,6 +266,13 @@ enum JuniorSessionPlan {
         return .register
     }
 
+    /// When the card changes on its own: the opening, and each class's start
+    /// (a date leaves the drop-ins, the last one closes the session).
+    static func moments(_ s: JuniorSession, after now: Date = .now) -> [Date] {
+        ([s.signupOpensAt] + (s.classDates + [s.lastDate]).map { JuniorClock.start(date: $0, time: s.startTime) })
+            .compactMap { $0 }.filter { $0 > now }.sorted()
+    }
+
     /// This child's rows for this session.
     static func mine(_ s: JuniorSession, child: UUID, bookings: [JuniorBooking]) -> [JuniorBooking] {
         bookings.filter { $0.childId == child && $0.sessionId == s.sessionId }
@@ -324,7 +331,6 @@ enum JuniorSessionPlan {
                                                  waiting: rows.contains { $0.status == .requested })
     }
 
-    /// The live sign-up's row: the one my_signup_id names.
     /// The dates Text Tara asks about: still requested, and the class not
     /// started (spec 02: a request is open until then; Tara's queue hides it
     /// after).
@@ -333,6 +339,7 @@ enum JuniorSessionPlan {
             .map(\.date)
     }
 
+    /// The live sign-up's row: the one my_signup_id names.
     static func signup(_ s: JuniorSession, bookings: [JuniorBooking]) -> JuniorBooking? {
         guard let id = s.mySignupId else { return nil }
         return bookings.first { $0.kind == .session && $0.id == id }

@@ -10,7 +10,6 @@
 //      Waitlist leaves, Response Needed answers;
 //    - then Tara's approval if the program needs it, then the opening, then
 //      the close, then Register;
-//    - inside 3 hours the full fee applies (decision 0013).
 //
 
 import XCTest
@@ -91,10 +90,14 @@ final class JuniorClinicsTests: XCTestCase {
         XCTAssertNil(JuniorClinicPlan.chip(try clinic(json())))
     }
 
-    func testLateCancelInsideThreeHours() throws {
-        let c = try clinic(json(reg: "in"))
-        XCTAssertTrue(JuniorClinicPlan.isLateCancel(c, cutoffHours: 3, now: utc("2026-12-14T18:01:00Z")))
-        XCTAssertFalse(JuniorClinicPlan.isLateCancel(c, cutoffHours: 3, now: utc("2026-12-14T17:59:00Z")))
+    /// The card redraws at the opening, the close and the start, and at
+    /// nothing already past.
+    func testTheCardRedrawsWhenWhatItOffersChanges() throws {
+        let c = try clinic(json())
+        let opens = utc("2026-12-10T13:00:00Z"), closes = utc("2026-12-14T18:00:00Z"), starts = utc("2026-12-14T21:00:00Z")
+        XCTAssertEqual(JuniorClinicPlan.moments(c, after: utc("2026-12-09T00:00:00Z")), [opens, closes, starts])
+        XCTAssertEqual(JuniorClinicPlan.moments(c, after: utc("2026-12-14T19:00:00Z")), [starts])
+        XCTAssertEqual(JuniorClinicPlan.moments(try clinic(json(status: "canceled")), after: utc("2026-12-09T00:00:00Z")), [])
     }
 
     func testWordsInNewYorkTime() throws {

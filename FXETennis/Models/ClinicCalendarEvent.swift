@@ -23,7 +23,7 @@ import EventKit
 
 enum ClinicCalendarEvent {
 
-    /// Only You're In!, and only before the clinic starts. Not the Pool or
+    /// Only You're In!, and only before the clinic starts. Not the Waitlist or
     /// Response Needed (no spot yet), and not a canceled clinic.
     static func offered(status: RegistrationStatus?, clinic: ClinicPublic, now: Date) -> Bool {
         status == .in_ && !clinic.isCanceled && now < clinic.startsAt

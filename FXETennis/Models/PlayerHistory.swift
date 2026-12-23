@@ -2,7 +2,7 @@
 //  PlayerHistory.swift
 //  FXETennis
 //
-//  A player's history at a glance, beside the name in the Player Pool and on
+//  A player's history at a glance, beside the name on the Waitlist and on
 //  the player's page (decision 0027 §1), so choosing who to invite takes one
 //  look. Tara decides; this only shows her the record.
 //
