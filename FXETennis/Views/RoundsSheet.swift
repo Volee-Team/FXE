@@ -13,9 +13,9 @@
 //  two sides of up to 3 (admin_set_round_court). A pro does the same for a
 //  clinic in their week (decision 0056, Tara 2026-11-11: "I think can change
 //  the rounds. That's totally fine. Probably need it in case I'm out of
-//  town"), picking from clinic_round_people, which this sheet reads itself
-//  for a pro; if that read fails the pro gets the rounds read-only, with the
-//  error line. Players never: the server gives them nothing to read or write.
+//  town"). Who can be picked is clinic_round_people, read on every load, so
+//  someone who left the clinic since is not offered; if that read fails a pro
+//  gets the rounds read-only, with the error line. Players never: the server gives them nothing to read or write.
 //
 
 import SwiftUI
@@ -58,17 +58,13 @@ struct RoundsSummary: View {
 struct RoundsSheet: View {
     let clinicId: UUID
     let clinicName: String
-    /// Who can be picked: You're In! then the guests. Empty for a pro,
-    /// whose list comes from loadPeople.
+    /// Who can be picked until loadPeople answers: You're In! then the
+    /// guests, from Tara's roster. Empty for a pro.
     let people: [RoundPerson]
     /// Tara edits, and a pro in their week (decision 0056).
     let editable: Bool
     var onSaved: () async -> Void = {}
-    /// A pro's sheet reads who can be picked from the server
-    /// (clinic_round_people) on every load. Until it answers, or if it
-    /// fails, the sheet only reads. Declared after onSaved so Tara's
-    /// trailing closure still lands on onSaved.
-    var loadPeople: (() async throws -> [RoundPerson])?
+    let loadPeople: () async throws -> [RoundPerson]
 
     @Environment(\.dismiss) private var dismiss
     @State private var spots: [RoundSpot] = []
@@ -80,6 +76,7 @@ struct RoundsSheet: View {
     @State private var loading = true
     @State private var saving = false
     @State private var error: String?
+    @State private var confirmDiscard = false
     /// The saved rounds were read at least once. Without them every spot
     /// shows Open, and Save would clear whoever is on a court she touches.
     @State private var roundsLoaded = false
@@ -89,7 +86,7 @@ struct RoundsSheet: View {
     private var pickable: [RoundPerson] { Rounds.pickable(from: loadedPeople ?? people, placed: spots) }
     private var canEdit: Bool {
         Rounds.canEdit(editable: editable, roundsLoaded: roundsLoaded,
-                       peopleLoaded: loadPeople == nil || loadedPeople != nil)
+                       peopleLoaded: !people.isEmpty || loadedPeople != nil)
     }
 
     var body: some View {
@@ -134,7 +131,7 @@ struct RoundsSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button(canEdit ? "Cancel" : "Done") { dismiss() }
+                    Button(canEdit ? "Cancel" : "Done") { if unsaved { confirmDiscard = true } else { dismiss() } }
                         .tint(Brand.textOnNavy)
                 }
                 .onNavy()
@@ -149,6 +146,7 @@ struct RoundsSheet: View {
                 }
             }
             .task { await load() }
+            .keepsUnsaved(unsaved, asking: $confirmDiscard, question: "Discard your changes?") { dismiss() }
         }
     }
 
@@ -225,6 +223,17 @@ struct RoundsSheet: View {
         }
     }
 
+    /// She has picked something that is not saved.
+    private var unsaved: Bool { !draft.isEmpty && draft != savedDraft }
+
+    private var savedDraft: [Int: [UUID?]] {
+        var d: [Int: [UUID?]] = [:]
+        for r in Rounds.rounds {
+            for court in Rounds.courts { d[key(r, court)] = saved(r, court) }
+        }
+        return d
+    }
+
     // MARK: - Load and save
 
     /// `keepingPicks`: after a save that failed part-way, what she picked
@@ -236,30 +245,18 @@ struct RoundsSheet: View {
             spots = try await RoundsRepository.rounds(clinic: clinicId)
             roundsLoaded = true
             error = nil
-            if !keepingPicks { fillDraft() }
+            // Every court as saved, without anyone who has left (they are
+            // named under the court instead).
+            if !keepingPicks { draft = savedDraft }
         } catch {
             self.error = "Couldn't load the rounds."
         }
-        // A pro's list to pick from. A failed read leaves the rounds to read
-        // only, and says so unless the rounds' own failure already does.
-        if let loadPeople {
-            do {
-                loadedPeople = try await loadPeople()
-            } catch {
-                // A list read before stays: losing it would close the editor.
-                if self.error == nil { self.error = "Couldn't load the roster." }
-            }
+        do {
+            loadedPeople = try await loadPeople()
+        } catch {
+            // A list read before stays: losing it would close the editor.
+            if self.error == nil { self.error = "Couldn't load the roster." }
         }
-    }
-
-    /// Every court as saved, without anyone who has left (they are named
-    /// under the court instead).
-    private func fillDraft() {
-        var d: [Int: [UUID?]] = [:]
-        for r in Rounds.rounds {
-            for court in Rounds.courts { d[key(r, court)] = saved(r, court) }
-        }
-        draft = d
     }
 
     /// Only the courts she changed, one call each. A court that still holds
@@ -282,9 +279,15 @@ struct RoundsSheet: View {
             } catch {
                 // Reload first: load() clears the error line when the rounds
                 // read back, which used to wipe this one straight away.
-                let message = ClinicExtrasError.message(error)
+                let message = ServerRefusal.line(for: error, ServerRefusal.tara)
+                let before = pickable
                 await load(keepingPicks: true)
-                self.error = message
+                // Someone she picked has left: their picks come out, or every
+                // Save would be refused for a spot that looks open.
+                let kept = Rounds.dropGone(draft, still: pickable)
+                draft = kept.draft
+                let names = before.filter { kept.gone.contains($0.id) }.map { "\($0.name) left the clinic." }
+                self.error = names.isEmpty ? message : names.joined(separator: " ")
             }
             saving = false
         }

@@ -32,7 +32,7 @@ private struct RegistrationParam: Encodable { let p_registration: UUID }
 /// look for assign_court(p_registration) and answer 404 "function not found".
 /// That 404 is indistinguishable from a missing deploy (see CLAUDE.md,
 /// 2026-09-01), so the null is written by hand here.
-private struct AssignCourtParams: Encodable {
+struct AssignCourtParams: Encodable {
     let p_registration: UUID
     let p_court: Int?
 
@@ -41,8 +41,7 @@ private struct AssignCourtParams: Encodable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(p_registration, forKey: .p_registration)
-        if let court = p_court { try c.encode(court, forKey: .p_court) }
-        else { try c.encodeNil(forKey: .p_court) }
+        try c.encode(p_court, forKey: .p_court)
     }
 }
 private struct PlayerParam: Encodable { let p_player: UUID }
@@ -86,10 +85,9 @@ struct ClinicAdmin: Codable, Identifiable, Sendable {
     let endsAt: Date
     let status: String
     let internalCapacity: Int?
-    let memberPriceCents: Int?
-    let nonmemberPriceCents: Int?
-    /// Charge half (rain) is on (decision 0053). Read on the clinic page only
-    /// (AdminRepository.clinic); the list does not ask for it.
+    var memberPriceCents: Int?
+    var nonmemberPriceCents: Int?
+    /// Charge half (rain) is on (decision 0053).
     var rainHalf: Bool? = nil
     /// Private (decision 0062): listed only to who she invites or adds.
     /// Optional, so a server from before 20261130000003 still decodes.
@@ -118,8 +116,6 @@ struct RegistrationAdmin: Codable, Identifiable, Sendable {
     let status: RegistrationStatus
     let paid: Bool
     let courtNumber: Int?
-    let registeredAt: Date
-    let invitedAt: Date?
     /// Decision 0012: Tara marks who did not come; the tap after the clinic
     /// charges them the full fee. Optional so older rows decode.
     let noShow: Bool?
@@ -148,8 +144,6 @@ struct RegistrationAdmin: Codable, Identifiable, Sendable {
         case clinicId = "clinic_id"
         case playerId = "player_id"
         case courtNumber = "court_number"
-        case registeredAt = "registered_at"
-        case invitedAt = "invited_at"
         case noShow = "no_show"
         case lateCancel = "late_cancel"
         case courtesyUsed = "courtesy_used"
@@ -181,7 +175,7 @@ struct RosterEntry: Identifiable, Sendable {
 
     var displayName: String {
         guard let p = player else { return "Unknown player" }
-        return "\(p.firstName) \(p.lastName)"
+        return p.fullName
     }
 
     /// "3.5, Member", the two things Tara needs beside a name when she is
@@ -226,6 +220,42 @@ struct RosterEntry: Identifiable, Sendable {
     }
 }
 
+/// The counts on one clinic's card. Admin only (hard rule 1).
+struct RosterCounts: Equatable, Sendable {
+    var youreIn = 0
+    var guests = 0
+    var pool = 0
+    var responseNeeded = 0
+    var unpaid = 0
+
+    /// What the server counts against capacity (clinic_taken, decision 0052).
+    var taken: Int { youreIn + guests }
+
+    struct Row: Decodable, Sendable {
+        let clinicId: UUID
+        let status: RegistrationStatus
+        let paid: Bool
+        enum CodingKeys: String, CodingKey { case clinicId = "clinic_id", status, paid }
+    }
+
+    /// Every clinic asked about has an entry, all zeros when nobody is on it.
+    static func tally(clinics: [UUID], rows: [Row], guests: [ClinicGuest]) -> [UUID: RosterCounts] {
+        var out = Dictionary(clinics.map { ($0, RosterCounts()) }, uniquingKeysWith: { first, _ in first })
+        for row in rows {
+            switch row.status {
+            case .in_:
+                out[row.clinicId, default: .init()].youreIn += 1
+                if !row.paid { out[row.clinicId, default: .init()].unpaid += 1 }
+            case .pool: out[row.clinicId, default: .init()].pool += 1
+            case .responseNeeded: out[row.clinicId, default: .init()].responseNeeded += 1
+            case .canceled: break
+            }
+        }
+        for guest in guests { out[guest.clinicId, default: .init()].guests += 1 }
+        return out
+    }
+}
+
 /// Who a clinic message goes to. Mirrors the `message_audience` enum.
 enum MessageAudience: String, CaseIterable, Identifiable, Sendable {
     case everyone
@@ -235,6 +265,12 @@ enum MessageAudience: String, CaseIterable, Identifiable, Sendable {
     case unpaid
 
     var id: String { rawValue }
+
+    /// The To menu's groups. Unpaid only while Zelle is a way to pay (decision
+    /// 0005): with the card alone everyone reads unpaid until they are charged.
+    static func offered(zelleAllowed: Bool) -> [MessageAudience] {
+        allCases.filter { $0 != .unpaid || zelleAllowed }
+    }
 
     /// Locked terminology. These are the words Tara uses, and CLAUDE.md forbids
     /// substituting synonyms.
@@ -253,18 +289,60 @@ enum MessageAudience: String, CaseIterable, Identifiable, Sendable {
 
 enum AdminRepository {
 
-    /// Every clinic, soonest first, including drafts. Returns zero rows to a
-    /// non-admin because `clinics_admin` is `where is_admin()`.
+    /// Every clinic from the last week on, soonest first, drafts and canceled
+    /// ones included. Bounded, because the server stops at 1000 rows and,
+    /// oldest first, the ones it leaves out are next week's. Eight days covers
+    /// the seven Manage shows (PastWeek).
     /// Every column (`*`), so the Private chip's `is_private` arrives when
-    /// the server has it and a server without it still answers: naming a
-    /// column it lacks would fail the whole list.
-    static func allClinics() async throws -> [ClinicAdmin] {
+    /// the server has it and a server without it still answers.
+    static func currentClinics(now: Date = .now) async throws -> [ClinicAdmin] {
         try await supabase
             .from("clinics_admin")
             .select("*")
+            .gte("ends_at", value: now.addingTimeInterval(-8 * 24 * 3600))
             .order("starts_at", ascending: true)
             .execute()
             .value
+    }
+
+    /// Named clinics, however old: one that still owes a fee.
+    static func clinics(ids: [UUID]) async throws -> [ClinicAdmin] {
+        guard !ids.isEmpty else { return [] }
+        return try await supabase
+            .from("clinics_admin")
+            .select("*")
+            .in("id", values: ids)
+            .execute()
+            .value
+    }
+
+    /// How many are In, waiting and invited on each of these clinics, guests
+    /// included, in a read or two however many clinics there are.
+    static func rosterCounts(clinics ids: [UUID]) async throws -> [UUID: RosterCounts] {
+        guard !ids.isEmpty else { return [:] }
+        async let guests = guests(clinics: ids)
+        var rows: [RosterCounts.Row] = []
+        // A hundred ids at a time, because they travel in the web address.
+        for start in stride(from: 0, to: ids.count, by: 100) {
+            let some = Array(ids[start..<min(start + 100, ids.count)])
+            var read = 0, total = 1
+            // In pages: the server stops at 1000 rows without saying so.
+            while read < total {
+                let page: PostgrestResponse<[RosterCounts.Row]> = try await supabase
+                    .from("registrations_admin")
+                    .select("clinic_id,status,paid", count: .exact)
+                    .in("clinic_id", values: some)
+                    .neq("status", value: "canceled")
+                    .order("id")
+                    .range(from: read, to: read + 999)
+                    .execute()
+                if page.value.isEmpty { break }
+                rows += page.value
+                read += page.value.count
+                total = page.count ?? 0
+            }
+        }
+        return RosterCounts.tally(clinics: ids, rows: rows, guests: try await guests)
     }
 
     /// Every registration on one clinic, canceled ones included.
@@ -311,9 +389,9 @@ enum AdminRepository {
 
     // MARK: - Actions. Every one of these is an existing, probe-covered RPC.
 
-    /// Invite one Player Pool entry. Moves them to Response Needed and notifies
-    /// them. Never auto-promotes anyone else: hard rule 2, and the guide is
-    /// explicit that "the app never invites the next player automatically".
+    /// Tara's pick from the Waitlist (decision 0047). Before clinic day the
+    /// player goes straight into You're In! and is told; on the day it is an
+    /// invitation they accept. Never moves anyone else (hard rule 2).
     static func invite(registration: UUID) async throws {
         _ = try await supabase
             .rpc("invite_from_pool", params: RegistrationParam(p_registration: registration))
@@ -341,46 +419,10 @@ enum AdminRepository {
             .execute()
     }
 
-    /// Toggle the Paid checkbox. The app tracks payment, it never moves money
-    /// (decision 0003).
     /// Decision 0012: only Tara marks a no-show, only on a You're In! row.
     static func setNoShow(registration: UUID, noShow: Bool) async throws {
         struct P: Encodable { let p_registration: UUID; let p_no_show: Bool }
         try await supabase.rpc("admin_set_no_show", params: P(p_registration: registration, p_no_show: noShow)).execute()
-    }
-
-    /// Her one tap per clinic (decision 0012): pending ledger rows for
-    /// everyone who owes, then stripe-charge turns them into Stripe calls.
-    ///
-    /// Returns what Stripe answered for THIS clinic's fees, not how many rows
-    /// were queued: the audit (2026-09-27) found "Charged 6" printed when all
-    /// six declined. stripe-charge answers `{ processed: { payment id: status } }`
-    /// for every pending row it took, from any clinic; the ledger names them.
-    static func chargeClinic(_ clinic: UUID) async throws -> ChargeOutcome {
-        struct P: Encodable { let p_clinic: UUID }
-        let counts: [String: Int] = try await supabase.rpc("admin_charge_clinic", params: P(p_clinic: clinic)).execute().value
-        let settled: StripeChargeAnswer = try await supabase.functions.invoke("stripe-charge", options: .init(method: .post))
-        let statuses = Dictionary((settled.processed ?? [:]).compactMap { key, value in
-            UUID(uuidString: key).map { ($0, value) }
-        }, uniquingKeysWith: { first, _ in first })
-        var fees: [ChargeOutcome.Fee] = []
-        if !statuses.isEmpty {
-            let rows: [LedgerOutcomeRow] = try await supabase
-                .from("payments_ledger")
-                .select("id,kind,clinic_id,first_name,last_name,failure_code")
-                .in("id", values: Array(statuses.keys))
-                .execute()
-                .value
-            fees = rows.filter { $0.clinicId == clinic && $0.kind != "refund" }.map {
-                ChargeOutcome.Fee(id: $0.id,
-                                  name: "\($0.firstName ?? "") \($0.lastName ?? "")".trimmingCharacters(in: .whitespaces),
-                                  reason: DeclineReason.label($0.failureCode))
-            }
-        }
-        return ChargeOutcome.tally(statuses: statuses, fees: fees,
-                                   queued: counts["charged"] ?? 0,
-                                   already: counts["already"] ?? 0,
-                                   noCard: counts["no_card"] ?? 0)
     }
 
     /// Who on this clinic owes a fee right now (20261002000001): the rows
@@ -427,7 +469,7 @@ enum AdminRepository {
             func encode(to encoder: Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
                 try c.encode(p_registration, forKey: .p_registration)
-                if let n = p_note { try c.encode(n, forKey: .p_note) } else { try c.encodeNil(forKey: .p_note) }
+                try c.encode(p_note, forKey: .p_note)
             }
         }
         let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -436,14 +478,8 @@ enum AdminRepository {
             .execute()
     }
 
-    /// Whether charging exists yet (app_settings.payments_enabled).
-    static func paymentsEnabled() async throws -> Bool {
-        let value: Bool = try await supabase.rpc("payments_enabled").execute().value
-        return value
-    }
-
-    /// Per clinic that ended (or took a fee): charged, declined, not charged
-    /// yet, and how many of those have a card (20260927100003).
+    /// Per clinic that ended (or took a fee): how many can still be charged
+    /// (20260927100003).
     static func moneyClinics() async throws -> [MoneyClinic] {
         try await supabase.rpc("admin_money_clinics").execute().value
     }
@@ -497,6 +533,8 @@ enum AdminRepository {
         return value
     }
 
+    /// The Paid checkbox (Zelle only). It records a payment and moves no money
+    /// (decision 0003).
     static func setPaid(registration: UUID, paid: Bool) async throws {
         _ = try await supabase
             .rpc("set_paid", params: SetPaidParams(p_registration: registration, p_paid: paid))
@@ -551,7 +589,7 @@ enum AdminRepository {
                 var c = encoder.container(keyedBy: CodingKeys.self)
                 try c.encode(p_player, forKey: .p_player)
                 try c.encode(p_body, forKey: .p_body)
-                if let id = p_clinic { try c.encode(id, forKey: .p_clinic) } else { try c.encodeNil(forKey: .p_clinic) }
+                try c.encode(p_clinic, forKey: .p_clinic)
             }
         }
         try await supabase
@@ -684,7 +722,7 @@ private struct HistoryParams: Encodable {
 
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
-        if let p = p_player { try c.encode(p, forKey: .p_player) } else { try c.encodeNil(forKey: .p_player) }
+        try c.encode(p_player, forKey: .p_player)
     }
 }
 
@@ -787,6 +825,21 @@ struct PlayerSearchResult: Codable, Identifiable, Sendable {
     }
 
     var displayName: String { "\(firstName) \(lastName)" }
+
+    /// "Junior, 9", so a child is not taken for an adult; nil for an adult.
+    var juniorLine: String? {
+        guard kind == "junior" else { return nil }
+        return age.map { "Junior, \($0)" } ?? "Junior"
+    }
+}
+
+enum PersonName {
+    /// "Maria Alvarez" from two columns that may be empty; nil when both are.
+    static func full(_ first: String?, _ last: String?) -> String? {
+        let name = [first, last].compactMap { $0?.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.isEmpty }.joined(separator: " ")
+        return name.isEmpty ? nil : name
+    }
 }
 
 // MARK: - Money (20260927100003)
@@ -813,36 +866,14 @@ struct StripeChargeAnswer: Decodable, Sendable {
     let processed: [String: String]?
 }
 
-/// The ledger's name for a payment stripe-charge just processed.
-struct LedgerOutcomeRow: Decodable, Sendable {
-    let id: UUID
-    let kind: String
-    let clinicId: UUID?
-    let firstName: String?
-    let lastName: String?
-    let failureCode: String?
-
-    enum CodingKeys: String, CodingKey {
-        case id, kind
-        case clinicId = "clinic_id"
-        case firstName = "first_name"
-        case lastName = "last_name"
-        case failureCode = "failure_code"
-    }
-}
-
 /// One clinic's money, from admin_money_clinics. Admin only.
 struct MoneyClinic: Decodable, Identifiable, Sendable {
     let clinicId: UUID
     let clinicName: String
     let startsAt: Date
     let canceled: Bool
-    let chargedCents: Int
-    let declinedCount: Int
-    let notChargedCount: Int
-    let notChargedCents: Int
-    /// Not charged yet AND the player has a card: what one more Charge clinic
-    /// would charge. Action Needed shows a clinic only while this is above 0.
+    /// Not charged yet AND the player has a card. Action Needed shows a
+    /// clinic only while this is above 0.
     let chargeableCount: Int
 
     var id: UUID { clinicId }
@@ -852,10 +883,6 @@ struct MoneyClinic: Decodable, Identifiable, Sendable {
         case clinicId = "clinic_id"
         case clinicName = "clinic_name"
         case startsAt = "starts_at"
-        case chargedCents = "charged_cents"
-        case declinedCount = "declined_count"
-        case notChargedCount = "not_charged_count"
-        case notChargedCents = "not_charged_cents"
         case chargeableCount = "chargeable_count"
     }
 }
@@ -879,10 +906,7 @@ struct MoneyDecline: Decodable, Identifiable, Sendable {
     let paymentId: UUID?
 
     var id: UUID { registrationId }
-    var displayName: String {
-        let n = "\(firstName ?? "") \(lastName ?? "")".trimmingCharacters(in: .whitespaces)
-        return n.isEmpty ? "Unknown player" : n
-    }
+    var displayName: String { PersonName.full(firstName, lastName) ?? "Unknown player" }
 
     enum CodingKeys: String, CodingKey {
         case registrationId = "registration_id"
@@ -898,9 +922,6 @@ struct MoneyDecline: Decodable, Identifiable, Sendable {
     }
 }
 
-/// A card payment the cardholder's bank is taking back, still open
-/// (admin_money_disputes, 20260928200001). Tara answers it in Stripe's
-/// dashboard by the respond-by date; a lost one is subtracted from Charged.
 /// A charge held for a person (20260927300003): Stripe may or may not have
 /// taken it, and only Tara, looking in Stripe, can say which.
 struct HeldCharge: Decodable, Identifiable, Sendable {
@@ -911,10 +932,7 @@ struct HeldCharge: Decodable, Identifiable, Sendable {
     let clinicName: String?
     let clinicStartsAt: Date?
 
-    var displayName: String {
-        let n = "\(firstName ?? "") \(lastName ?? "")".trimmingCharacters(in: .whitespaces)
-        return n.isEmpty ? "Unknown player" : n
-    }
+    var displayName: String { PersonName.full(firstName, lastName) ?? "Unknown player" }
 
     enum CodingKeys: String, CodingKey {
         case id
@@ -926,6 +944,9 @@ struct HeldCharge: Decodable, Identifiable, Sendable {
     }
 }
 
+/// A card payment the cardholder's bank is taking back, still open
+/// (admin_money_disputes, 20260928200001). Tara answers it in Stripe's
+/// dashboard by the respond-by date; a lost one is subtracted from Charged.
 struct MoneyDispute: Decodable, Identifiable, Sendable {
     let paymentId: UUID
     let clinicId: UUID
@@ -940,10 +961,7 @@ struct MoneyDispute: Decodable, Identifiable, Sendable {
     let respondBy: Date?
 
     var id: UUID { paymentId }
-    var displayName: String {
-        let n = "\(firstName ?? "") \(lastName ?? "")".trimmingCharacters(in: .whitespaces)
-        return n.isEmpty ? "Unknown player" : n
-    }
+    var displayName: String { PersonName.full(firstName, lastName) ?? "Unknown player" }
 
     enum CodingKeys: String, CodingKey {
         case reason, status
@@ -993,7 +1011,6 @@ struct AdminLevelApproval: Decodable, Identifiable, Hashable, Sendable {
     let adultRating: Double?
     let level: Double
     let status: String
-    let requestedAt: Date?
     let label: String
 
     var id: String { "\(playerId.uuidString)-\(level)" }
@@ -1006,7 +1023,6 @@ struct AdminLevelApproval: Decodable, Identifiable, Hashable, Sendable {
         case firstName = "first_name"
         case lastName = "last_name"
         case adultRating = "adult_rating"
-        case requestedAt = "requested_at"
     }
 }
 
@@ -1021,13 +1037,6 @@ extension AdminRepository {
         struct P: Encodable { let p_player: UUID; let p_level: Double; let p_approved: Bool }
         try await supabase
             .rpc("admin_set_level_approval", params: P(p_player: playerId, p_level: level, p_approved: approved))
-            .execute()
-    }
-
-    static func setPlayerRating(playerId: UUID, rating: Double) async throws {
-        struct P: Encodable { let p_player: UUID; let p_rating: Double }
-        try await supabase
-            .rpc("admin_set_player_rating", params: P(p_player: playerId, p_rating: rating))
             .execute()
     }
 }
@@ -1053,10 +1062,7 @@ struct AdminProgramApproval: Decodable, Identifiable, Hashable, Sendable {
     var id: String { "\(playerId.uuidString)-\(programId.uuidString)" }
     var isRequest: Bool { status == "requested" }
     var childName: String { "\(childFirstName) \(childLastName)" }
-    var parentName: String? {
-        let n = [parentFirstName, parentLastName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
-        return n.isEmpty ? nil : n
-    }
+    var parentName: String? { PersonName.full(parentFirstName, parentLastName) }
 
     enum CodingKeys: String, CodingKey {
         case age, status
@@ -1119,18 +1125,18 @@ struct AdminDropinRequest: Decodable, Identifiable, Hashable, Sendable {
     var line: String {
         "\(childFirstName) \(childLastName)\(age.map { " (\($0))" } ?? "") asked to drop in to \(programName) on \(when)"
     }
-    private var when: String {
+    private var when: String { Self.when(startsAt, classDate) }
+
+    /// "Mon, Jan 11, 4:00 PM", New York's clock; the day alone without a time.
+    static func when(_ startsAt: String?, _ classDate: String) -> String {
         guard let start = JuniorClock.moment(startsAt) else { return JuniorSessionWords.classDay(classDate) }
         let f = DateFormatter()
         f.locale = Locale(identifier: "en_US_POSIX")
-        f.timeZone = TimeZone(identifier: "America/New_York")
+        f.timeZone = ServiceWeek.timeZone
         f.dateFormat = "EEE, MMM d, h:mm a"
         return f.string(from: start)
     }
-    var parentName: String? {
-        let n = [parentFirstName, parentLastName].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: " ")
-        return n.isEmpty ? nil : n
-    }
+    var parentName: String? { PersonName.full(parentFirstName, parentLastName) }
 
     enum CodingKeys: String, CodingKey {
         case age, status
@@ -1157,5 +1163,47 @@ extension AdminRepository {
         try await supabase
             .rpc("admin_decide_dropin", params: P(p_dropin: dropin, p_approve: approve))
             .execute()
+    }
+}
+
+/// A child a pro added to a class courtside who is not in the app yet
+/// (admin_junior_walkins, 20261210000005): nobody has been billed. Read only
+/// on the phone; she links the child to a family on her laptop.
+struct AdminWalkin: Decodable, Identifiable, Sendable {
+    let id: UUID
+    let programName: String
+    let classDate: String
+    let startsAt: String?
+    let childFirstName: String
+    let childLastName: String
+    let parentName: String?
+    let parentPhone: String?
+    let note: String?
+
+    /// Her laptop's words.
+    var line: String {
+        "\(childFirstName) \(childLastName) walked in to \(programName) on \(AdminDropinRequest.when(startsAt, classDate))"
+    }
+    var parentLine: String? {
+        let who = [parentName, parentPhone].compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", ")
+        return who.isEmpty ? nil : "Parent: \(who)"
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case note
+        case id = "walkin_id"
+        case programName = "program_name"
+        case classDate = "class_date"
+        case startsAt = "starts_at"
+        case childFirstName = "child_first_name"
+        case childLastName = "child_last_name"
+        case parentName = "parent_name"
+        case parentPhone = "parent_phone"
+    }
+}
+
+extension AdminRepository {
+    static func walkins() async throws -> [AdminWalkin] {
+        try await supabase.rpc("admin_junior_walkins").execute().value
     }
 }
