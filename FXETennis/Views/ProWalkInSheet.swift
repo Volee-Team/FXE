@@ -17,8 +17,7 @@ struct ProWalkInSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
-    @State private var results: [ProWalkinChild] = []
-    @State private var searchTask: Task<Void, Never>?
+    @State private var found = NameSearch<ProWalkinChild>()
     @State private var first = ""
     @State private var last = ""
     @State private var parent = ""
@@ -38,16 +37,28 @@ struct ProWalkInSheet: View {
                         .textInputAutocapitalization(.words)
                         .autocorrectionDisabled()
                         .accessibilityIdentifier("pro.walkin.search")
-                        .onChange(of: query) { _, _ in search() }
-                    ForEach(results) { child in
+                        .onChange(of: query) { _, name in
+                            error = nil
+                            found.search(name) { try await ProRepository.walkinChildren($0) }
+                        }
+                    if let line = found.error {
+                        Text(line)
+                            .brandFont(.subheadline)
+                            .foregroundStyle(Brand.Status.canceled.ink)
+                    } else if found.foundNobody {
+                        Text("No child by that name.")
+                            .brandFont(.subheadline)
+                            .foregroundStyle(Brand.textSecondary)
+                    }
+                    ForEach(found.results) { child in
                         Button { confirming = child } label: {
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(child.name)
                                     .brandFont(.bodyEmphasis)
                                     .foregroundStyle(Brand.textPrimary)
                                 Text([ProJuniors.ageLine(child.age),
-                                      [child.parentFirstName, child.parentLastName].compactMap { $0 }.joined(separator: " ")]
-                                        .compactMap { $0 }.filter { !$0.isEmpty }.joined(separator: ", "))
+                                      PersonName.full(child.parentFirstName, child.parentLastName)]
+                                        .compactMap { $0 }.joined(separator: ", "))
                                     .brandFont(.caption)
                                     .foregroundStyle(Brand.textSecondary)
                             }
@@ -97,6 +108,9 @@ struct ProWalkInSheet: View {
                 }
                 .accessibilityIdentifier("pro.walkin.confirm")
                 Button("Cancel", role: .cancel) { confirming = nil }
+            } message: {
+                // The note box is the other section's: a drop-in keeps none.
+                if !note.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { Text("The note won't be sent.") }
             }
             .crispTopEdge()
             .navyTitle("Add Walk-In")
@@ -111,24 +125,6 @@ struct ProWalkInSheet: View {
         }
     }
 
-    private func search() {
-        searchTask?.cancel()
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard q.count >= 2 else { results = []; return }
-        searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            do {
-                let found = try await ProRepository.walkinChildren(q)
-                guard !Task.isCancelled else { return }
-                results = found
-                error = nil
-            } catch {
-                if !Task.isCancelled { self.error = "Couldn't load children." }
-            }
-        }
-    }
-
     private func add(child: UUID?) {
         guard !busy else { return }
         busy = true
@@ -137,11 +133,11 @@ struct ProWalkInSheet: View {
             do {
                 try await ProRepository.addWalkin(session: juniorClass.sessionId, classDate: juniorClass.classDate,
                                                   child: child, first: first, last: last,
-                                                  parent: parent, phone: phone, note: note)
+                                                  parent: parent, phone: phone, note: child == nil ? note : "")
                 await onAdded()
                 dismiss()
             } catch {
-                self.error = ProJuniors.walkinLine(String(describing: error)) ?? "That didn't save. Check your connection and try again."
+                self.error = ProJuniors.walkinLine(for: error)
             }
         }
     }

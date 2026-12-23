@@ -40,7 +40,8 @@ final class ProFlowUITests: XCTestCase {
     /// takes it back (read back from the server's answer), marks Lena a
     /// No-show, and finds no Invite, no Player Pool and no price anywhere on
     /// the tab.
-    func testProSeesTodayAndMarksANoShow() {
+    func testProSeesTodayAndMarksANoShow() throws {
+        try skipBeforeTodayDrillStarts()
         app.launch()
         signIn(as: pro)
 
@@ -122,7 +123,8 @@ final class ProFlowUITests: XCTestCase {
     /// of 2026-11-15 showed a hyphenated name as a column of letters. The
     /// controls now sit on the line under the name, so the name keeps the
     /// row's width.
-    func testTodaysRowKeepsTheNameReadableAtLargeText() {
+    func testTodaysRowKeepsTheNameReadableAtLargeText() throws {
+        try skipBeforeTodayDrillStarts()
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
         app.launch()
         signIn(as: pro)
@@ -143,7 +145,8 @@ final class ProFlowUITests: XCTestCase {
     }
 
     /// Players never see the tab; Tara's Manage is still hers.
-    func testOnlyAProHasTheTodayTab() {
+    func testOnlyAProHasTheTodayTab() throws {
+        try skipBeforeTodayDrillStarts()
         app.launch()
         signIn(as: member)
         XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 10))
@@ -154,7 +157,7 @@ final class ProFlowUITests: XCTestCase {
         XCTAssertTrue(app.tabBars.buttons["Manage"].waitForExistence(timeout: 10), "Tara lost Manage")
 
         // Her roster of the same clinic still has her controls. Came /
-        // No-show is on every You're In! row before and after the clinic;
+        // No-show is on every You're In! row once the clinic has started;
         // the Court menu is only before it ends (decision 0037: after, the
         // row is Came, Remove and Charge). The Today Drill runs 00:30 to
         // 01:30 New York, so which layout shows depends on the clock, and the
@@ -166,11 +169,28 @@ final class ProFlowUITests: XCTestCase {
         if !card.waitForExistence(timeout: 5) { app.tabBars.buttons["Manage"].tap() }
         XCTAssertTrue(card.waitForExistence(timeout: 20), "No Manage card for Today Drill")
         card.tap()
-        XCTAssertTrue(app.buttons["admin.noShowToggle"].firstMatch.waitForExistence(timeout: 20), "Tara's roster has no Came / No-show")
+        // Came to No-show and back (decision 0012). The label is built from
+        // the database row after the RPC returns.
+        let noShow = app.buttons["admin.noShowToggle"].firstMatch
+        XCTAssertTrue(noShow.waitForExistence(timeout: 20), "Tara's roster has no Came / No-show")
+        for word in ["no-show", "came"] {
+            noShow.tap()
+            expectation(for: NSPredicate(format: "label CONTAINS[c] %@", word), evaluatedWith: noShow)
+            waitForExpectations(timeout: 15)
+        }
         keepScreenshot("3 Tara's roster of the same clinic")
     }
 
     // MARK: - helpers (mirrors AdminFlowUITests; kept local so each file reads alone)
+
+    /// Came / No-show starts with the clinic, and the seed's Today Drill
+    /// starts at 00:30 New York.
+    private func skipBeforeTodayDrillStarts() throws {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let now = cal.dateComponents([.hour, .minute], from: Date())
+        try XCTSkipIf(now.hour == 0 && now.minute! < 30, "Today Drill has not started yet (00:30 New York)")
+    }
 
     /// Spec 05 (20261210000005): on today's juniors class a pro taps Add
     /// Walk-In, types a child who is not in the app with the parent and a

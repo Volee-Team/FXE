@@ -16,7 +16,7 @@
 //  who later gets more (Tara expects to let two of her pros see more,
 //  eventually) finds the same screen with more on it.
 //
-//  THE TAB IS NOT A SECURITY CONTROL. pro_today() returns only these columns,
+//  THE TAB IS NOT A SECURITY CONTROL. pro_week() returns only these columns,
 //  and only to a pro; both writes refuse any other day (tests/sql/pro_role.sql).
 //
 //  The week (20261107000002). Tara, 2026-11-06: "Allow pros to have access to
@@ -43,46 +43,75 @@
 
 import SwiftUI
 
+/// What the tab reads, as parameters so a failed read can be tested without a
+/// network (ProTodayModelTests); `.live` is the app's.
+struct ProWeekReads: Sendable {
+    var week: @Sendable () async throws -> [ProTodayRow] = { try await ProRepository.week() }
+    var juniors: @Sendable () async throws -> [ProJuniorRow] = { try await ProRepository.juniorWeek() }
+    var cutoffHours: @Sendable () async throws -> Int = { try await RegistrationRepository.cancelCutoffHours() }
+
+    static let live = ProWeekReads()
+}
+
 @MainActor
 @Observable
 final class ProTodayModel {
-    var days: [ProDay] = []
-    var loading = false
-    var loaded = false
-    var error: String?
-    /// Registration ids with an action in flight, so a row disables itself.
-    var busy: Set<UUID> = []
+    private(set) var days: [ProDay] = []
+    /// What the last load could not read. What was on screen stays.
+    private(set) var loadLine: String?
+    /// Taps that did not go through, one per row.
+    var failures = ActionFailures()
+    /// Rows with an action in flight, so a row disables itself.
+    private(set) var busy: Set<UUID> = []
     /// app_settings.cancel_cutoff_hours (3, decision 0013), for Late cancel.
-    var cutoffHours = 3
+    private(set) var cutoffHours = 3
 
-    func load() async {
-        loading = true
-        defer { loading = false }
-        do {
-            async let week = ProRepository.week()
-            async let juniors = ProRepository.juniorWeek()
-            days = ProToday.days(try await week, juniors: try await juniors)
-            cutoffHours = (try? await RegistrationRepository.cancelCutoffHours()) ?? 3
-            error = nil
-            loaded = true
-        } catch {
-            self.error = "Couldn't load clinics."
+    /// nil until read once: the adults and the juniors come from two calls,
+    /// and either failing must not take the other's list away.
+    private var rows: [ProTodayRow]?
+    private var juniors: [ProJuniorRow]?
+    /// Nothing on this week, said only once both have been read.
+    var isEmpty: Bool { rows != nil && juniors != nil && days.isEmpty }
+    /// Still waiting for a first answer.
+    var isLoading: Bool { days.isEmpty && !isEmpty && loadLine == nil }
+
+    private let reads: ProWeekReads
+    private var loads = LatestLoad()
+
+    init(reads: ProWeekReads = .live) { self.reads = reads }
+
+    func load(now: Date = .now) async {
+        let mine = loads.start()
+        let reads = reads
+        async let weekRead = try? reads.week()
+        async let juniorsRead = try? reads.juniors()
+        async let cutoffRead = try? reads.cutoffHours()
+        let (newRows, newJuniors, newCutoff) = await (weekRead, juniorsRead, cutoffRead)
+        guard loads.show(mine) else { return }
+        rows = newRows ?? rows
+        juniors = newJuniors ?? juniors
+        cutoffHours = newCutoff ?? cutoffHours
+        days = ProToday.days(rows ?? [], juniors: juniors ?? [], now: now)
+        switch (newRows, newJuniors) {
+        case (nil, _): loadLine = "Couldn't load clinics."
+        case (_, nil): loadLine = "Couldn't load juniors."
+        default: loadLine = nil
         }
     }
 
     /// Runs one action, then reloads from the server rather than guessing: a
     /// player may have canceled, or Tara changed the row, meanwhile.
-    func perform(_ id: UUID, _ work: @escaping () async throws -> Void) async {
-        busy.insert(id)
+    func perform(_ id: UUID, who: String, _ work: () async throws -> Void) async {
+        guard busy.insert(id).inserted else { return }
         defer { busy.remove(id) }
+        failures.clear(id)
         do {
             try await work()
-            await load()
+            loads.dropStarted()
         } catch {
-            let message = ProToday.message(for: error)
-            if message == ProToday.changedUnderYou { await load() }
-            self.error = message
+            failures.add(id, who: who, ProToday.message(for: error))
         }
+        await load()
     }
 }
 
@@ -103,14 +132,16 @@ struct ProTodayView: View {
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: Brand.Spacing.lg) {
-                        if let error = model.error {
-                            Text(error)
+                        if let line = model.loadLine {
+                            Text(line)
                                 .brandFont(.subheadline)
                                 .foregroundStyle(Brand.Status.canceled.ink)
                                 .accessibilityIdentifier("pro.error")
                         }
 
-                        if model.loaded && model.days.isEmpty {
+                        if model.isLoading { PlaceholderClinicCards() }
+
+                        if model.isEmpty {
                             Text("No clinics this week.")
                                 .brandFont(.body)
                                 .foregroundStyle(Brand.textSecondary)
@@ -139,6 +170,7 @@ struct ProTodayView: View {
             }
             .crispTopEdge()
             .bannerTitle("Manage")
+            .actionFailures($model.failures)
         }
         // Late cancel: a player told the pro inside the cutoff. Tara's alert,
         // with her optional note, and without "The fee applies.": a pro is
@@ -151,7 +183,7 @@ struct ProTodayView: View {
             Button("Late cancel", role: .destructive) {
                 if let player = lateCanceling {
                     let note = lateNote
-                    Task { await model.perform(player.id) {
+                    Task { await model.perform(player.id, who: player.name) {
                         try await ProRepository.markLateCancel(registration: player.id, note: note)
                     } }
                 }
@@ -183,7 +215,7 @@ struct ProTodayView: View {
             // lines tall (2026-11-15) a later clinic's time landed on one of
             // the photo's white court lines, which Apple's audit samples
             // (accepted by name in AccessibilityAuditUITests, measured 12.7:1).
-            Text(timeLine(clinic))
+            Text(timeLine(startsAt: clinic.startsAt, endsAt: clinic.endsAt))
                 .brandFont(.subheadline)
                 .foregroundStyle(Brand.textPrimary)
                 .accessibilityIdentifier("pro.timeLine")
@@ -307,10 +339,10 @@ struct ProTodayView: View {
         return layout {
             courtMenu(player)
             if today {
-                if ProToday.canLateCancel(startsAt: clinic.startsAt, cutoffHours: model.cutoffHours) {
+                if ProToday.canLateCancel(clinic, cutoffHours: model.cutoffHours) {
                     lateCancelButton(player)
                 }
-                noShowToggle(player)
+                if ProToday.canMarkNoShow(clinic) { noShowToggle(player) }
             }
         }
     }
@@ -319,10 +351,7 @@ struct ProTodayView: View {
     /// courts in it: no Late cancel, no Remove.
     private func courtMenu(_ player: ProTodayPlayer) -> some View {
         Menu {
-            Button("No court") { assign(player, nil) }
-            ForEach(1...5, id: \.self) { n in
-                Button("Court \(n)") { assign(player, n) }
-            }
+            CourtChoices { assign(player, $0) }
         } label: {
             Label(player.court.map { "Court \($0)" } ?? "Court", systemImage: "rectangle.split.2x1")
                 .brandFont(.chip)
@@ -337,7 +366,7 @@ struct ProTodayView: View {
 
     private func assign(_ player: ProTodayPlayer, _ court: Int?) {
         guard court != player.court else { return }
-        Task { await model.perform(player.id) {
+        Task { await model.perform(player.id, who: player.name) {
             try await ProRepository.assignCourt(registration: player.id, court: court)
         } }
     }
@@ -347,7 +376,7 @@ struct ProTodayView: View {
     /// Tara's Came / No-show toggle (AdminClinicDetailView.noShowToggle).
     private func noShowToggle(_ player: ProTodayPlayer) -> some View {
         Button {
-            Task { await model.perform(player.id) {
+            Task { await model.perform(player.id, who: player.name) {
                 try await ProRepository.setNoShow(registration: player.id, noShow: !player.noShow)
             } }
         } label: {
@@ -512,7 +541,7 @@ struct ProTodayView: View {
     /// The same Came / No-show toggle as a clinic row's.
     private func juniorNoShowToggle(_ child: ProJuniorChild, classDate: String) -> some View {
         Button {
-            Task { await model.perform(child.id) {
+            Task { await model.perform(child.id, who: child.name) {
                 try await ProRepository.setJuniorNoShow(child, classDate: classDate, noShow: !child.noShow)
             } }
         } label: {
@@ -534,9 +563,4 @@ struct ProTodayView: View {
         startsAt.formatted(.dateTime.hour().minute()) + " to " + endsAt.formatted(.dateTime.hour().minute())
     }
 
-    private func timeLine(_ clinic: ProTodayClinic) -> String {
-        clinic.startsAt.formatted(.dateTime.hour().minute())
-        + " to "
-        + clinic.endsAt.formatted(.dateTime.hour().minute())
-    }
 }

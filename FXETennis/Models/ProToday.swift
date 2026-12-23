@@ -8,15 +8,15 @@
 //
 //  Tara, 2026-09-28: "Let the pros see who is coming to the clinics that day.
 //  I don't want the pros to invite people from the player pool. See anything
-//  financial at all." So the row below is the whole contract, and it matches
-//  pro_today()'s columns one for one: no price, no paid flag, no charge, no
+//  financial at all." So the row below is the whole contract, from
+//  pro_week()'s columns: no price, no paid flag, no charge, no
 //  note, no phone or email, no Player Pool. The database decides what a pro
 //  may read; this type only decodes it.
 //
 
 import Foundation
 
-/// One row of pro_today(): one You're In! registration, or, for a clinic
+/// One row of pro_week(): one You're In! registration, or, for a clinic
 /// nobody is in yet, the clinic alone with every registration field nil.
 struct ProTodayRow: Decodable, Sendable, Equatable {
     let clinicId: UUID
@@ -28,7 +28,6 @@ struct ProTodayRow: Decodable, Sendable, Equatable {
     let lastName: String?
     let courtNumber: Int?
     let noShow: Bool?
-    let lateCancel: Bool?
     /// The adult's NTRP rating (decision 0066, Tara 2026-12-07: "allow pros
     /// to see usta ratings on everyone"); nil when unrated, or from a server
     /// before 20261207000002.
@@ -37,6 +36,9 @@ struct ProTodayRow: Decodable, Sendable, Equatable {
     /// "Pros should see if players are members or nonmembers (along with
     /// rating)"); nil from a server before it.
     var isMember: Bool? = nil
+    /// 'adult' or 'junior', the clinic's; nil from a server before pro_week
+    /// sent it. Only Tara late-cancels a child.
+    var kind: String? = nil
 
     enum CodingKeys: String, CodingKey {
         case clinicId = "clinic_id"
@@ -48,9 +50,9 @@ struct ProTodayRow: Decodable, Sendable, Equatable {
         case lastName = "last_name"
         case courtNumber = "court_number"
         case noShow = "no_show"
-        case lateCancel = "late_cancel"
         case adultRating = "adult_rating"
         case isMember = "is_member"
+        case kind
     }
 }
 
@@ -86,6 +88,7 @@ struct ProTodayClinic: Identifiable, Sendable, Equatable {
     let startsAt: Date
     let endsAt: Date
     var players: [ProTodayPlayer]
+    var isJunior = false
 }
 
 enum ProToday {
@@ -98,7 +101,8 @@ enum ProToday {
         var clinics: [UUID: ProTodayClinic] = [:]
         for row in rows {
             var clinic = clinics[row.clinicId]
-                ?? ProTodayClinic(id: row.clinicId, name: row.clinicName, startsAt: row.startsAt, endsAt: row.endsAt, players: [])
+                ?? ProTodayClinic(id: row.clinicId, name: row.clinicName, startsAt: row.startsAt, endsAt: row.endsAt, players: [],
+                                  isJunior: row.kind == "junior")
             if let id = row.registrationId, !clinic.players.contains(where: { $0.id == id }) {
                 clinic.players.append(ProTodayPlayer(
                     id: id,
@@ -163,17 +167,20 @@ enum ProToday {
 
     /// Late cancel is offered where the server would accept it: inside the
     /// cutoff or after the start (registration_mark_late_cancel). Before the
-    /// cutoff a cancellation is free, and it is the player's to make.
-    static func canLateCancel(startsAt: Date, cutoffHours: Int, now: Date = Date()) -> Bool {
-        CancelPolicy.isInsideCutoff(startsAt: startsAt, cutoffHours: cutoffHours, now: now)
+    /// cutoff a cancellation is free, and it is the player's to make. Never
+    /// for a child: the server leaves that to Tara.
+    static func canLateCancel(_ clinic: ProTodayClinic, cutoffHours: Int, now: Date = Date()) -> Bool {
+        !clinic.isJunior && CancelPolicy.isInsideCutoff(startsAt: clinic.startsAt, cutoffHours: cutoffHours, now: now)
     }
+
+    /// Came / No-show means something once the clinic has started.
+    static func canMarkNoShow(_ clinic: ProTodayClinic, now: Date = Date()) -> Bool { clinic.startsAt <= now }
 
     /// Beside the rating on a player's row; nothing from an older server.
     static func memberLine(_ isMember: Bool?) -> String? {
         isMember.map { $0 ? "Member" : "Non-member" }
     }
 
-    static let changedUnderYou = "That just changed. Here's the latest."
     static let onlyTara = "Only Tara can change this."
 
     /// The server's refusals to a pro, in words that never mention money.
@@ -182,24 +189,23 @@ enum ProToday {
     /// nothing about any one player; charged_refund_first is mapped to the
     /// same words in case it ever reaches a pro, because "Already charged" is
     /// exactly what a pro must not be told.
-    static func message(for error: Error) -> String {
-        message(forDescription: String(describing: error))
-    }
+    static func message(for error: Error) -> String { ServerRefusal.line(for: error, words) }
 
-    static func message(forDescription e: String) -> String {
-        if e.contains("clinic_locked") || e.contains("charged_refund_first") { return onlyTara }
-        if e.contains("not_late_yet") { return "Not late yet." }
-        if e.contains("clinic_canceled") { return "That clinic is canceled." }
-        if e.contains("registration_not_in") || e.contains("not_today") || e.contains("not_this_week")
-            || e.contains("registration_not_found")
-            // The juniors marks (pro_set_junior_no_show, decision 0068).
-            || e.contains("signup_not_found") || e.contains("dropin_not_found") || e.contains("dropin_not_approved")
-            || e.contains("session_not_found") || e.contains("not_a_class_date") || e.contains("class_not_started") {
-            return changedUnderYou
+    private static let words: [String: String] = {
+        var words = [
+            "clinic_locked": onlyTara, "charged_refund_first": onlyTara,
+            // Demoted from pro while the tab was open: the tab goes at the next
+            // profile load; until then, say only what is true.
+            "not_authorized": onlyTara,
+            "not_late_yet": "Not late yet.",
+            "clinic_canceled": "That clinic is canceled.",
+        ]
+        for code in ["registration_not_in", "not_today", "not_this_week", "registration_not_found",
+                     // The juniors marks (pro_set_junior_no_show, decision 0068).
+                     "signup_not_found", "dropin_not_found", "dropin_not_approved",
+                     "session_not_found", "not_a_class_date", "class_not_started"] {
+            words[code] = ServerRefusal.changedUnderYou
         }
-        // Demoted from pro while the tab was open: the tab goes at the next
-        // profile load; until then, say only what is true.
-        if e.contains("not_authorized") { return onlyTara }
-        return "That didn't go through. Check your connection and try again."
-    }
+        return words
+    }()
 }

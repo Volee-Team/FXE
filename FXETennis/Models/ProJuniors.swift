@@ -6,7 +6,7 @@
 //  Tara's spec, section 05: "Pros can see child names, ages and parent
 //  contact information; mark Came / No-show; see reported absences and
 //  cancellations ... Keep pending requests separate from confirmed
-//  attendees." The rows match pro_junior_week()'s columns one for one; the
+//  attendees." The rows are pro_junior_week()'s columns; the
 //  database decides what a pro may read. Pure rules here, tested in
 //  ProJuniorsTests.
 //
@@ -18,13 +18,11 @@ import Foundation
 struct ProJuniorRow: Decodable, Sendable, Equatable {
     let sessionId: UUID
     let programName: String
-    let sessionTitle: String
     let classDate: String
     let startsAt: Date
     let endsAt: Date
     let kind: String?
     let rowId: UUID?
-    let childId: UUID?
     let firstName: String?
     let lastName: String?
     let age: Int?
@@ -37,13 +35,11 @@ struct ProJuniorRow: Decodable, Sendable, Equatable {
     enum CodingKeys: String, CodingKey {
         case sessionId = "session_id"
         case programName = "program_name"
-        case sessionTitle = "session_title"
         case classDate = "class_date"
         case startsAt = "starts_at"
         case endsAt = "ends_at"
         case kind
         case rowId = "row_id"
-        case childId = "child_id"
         case firstName = "first_name"
         case lastName = "last_name"
         case age
@@ -178,17 +174,18 @@ enum ProJuniors {
     /// pro_add_walkin refuses a longer note (note_too_long).
     static let walkinNoteLimit = 280
 
-    /// The server's walk-in refusals in words; nil leaves the screen's own.
-    static func walkinLine(_ text: String) -> String? {
-        if text.contains("walkin_already_added") { return "That child is already on this class." }
-        if text.contains("note_too_long") { return "Keep the note under \(walkinNoteLimit) characters." }
-        if text.contains("name_too_long") { return "That name is too long." }
-        if text.contains("try_again") { return "That just changed. Try again." }
-        if text.contains("not_today") { return "Walk-ins are for today's class." }
-        if text.contains("child_not_found") { return "Couldn't find that child." }
-        if text.contains("dropin_declined") { return "Tara declined this child's drop-in today." }
-        if text.contains("age_out_of_range") { return "Only Tara can add a child outside this program's ages." }
-        return nil
+    /// The server's walk-in refusals in words.
+    static func walkinLine(for error: Error) -> String {
+        ServerRefusal.line(for: error, [
+            "walkin_already_added": "That child is already on this class.",
+            "note_too_long": "Keep the note under \(walkinNoteLimit) characters.",
+            "name_too_long": "That name is too long.",
+            "try_again": "That just changed. Try again.",
+            "not_today": "Walk-ins are for today's class.",
+            "child_not_found": "Couldn't find that child.",
+            "dropin_declined": "Tara declined this child's drop-in today.",
+            "age_out_of_range": "Only Tara can add a child outside this program's ages.",
+        ], otherwise: "That didn't save.")
     }
 
     /// "Age 8", or nothing when the birthday is unknown.
