@@ -202,7 +202,7 @@ FXETennis/
 │   │                            shown at launch and refreshed behind; removed at sign-out (unit-tested)
 │   ├── SavedMessagesRepository.swift Tara's saved messages (decision 0030): list, save, remove,
 │   │                            three admin-only RPCs
-│   ├── LatestLoad.swift        overlapping loads of one screen: the one that started last wins (unit-tested)
+│   ├── LatestLoad.swift        overlapping loads of one screen: for each thing read, the last one started that answered wins (unit-tested)
 │   ├── ServerRefusal.swift     a refused action on Tara's or a pro's screens, by its exact code, in words
 │   ├── AdminRepository.swift    every admin RPC + the roster/late-request/notice models, the money
 │   │                            models (MoneyClinic, MoneyDecline, MoneyDispute) and Stripe's decline codes in words
@@ -346,7 +346,7 @@ FXETennis/
     │                            screens: named, at the bottom, until closed or until that row goes through
     ├── Components/NameSearch.swift search by name as she types, shared by the directory, the invite sheet
     │                            and Add Walk-In; "nobody" only after an answer
-    ├── Components/UnsavedGuard.swift a sheet with unsaved words does not swipe away; Cancel asks once
+    ├── Components/UnsavedGuard.swift a sheet with unsaved words does not swipe away; Cancel asks once, and is off while it sends
     ├── Components/LoadingPlaceholders.swift the list's shape instead of a spinner on a first load (cards on
     │                            Clinics and My Clinics, rows on Home); a slow fade, none under Reduce Motion
     ├── LoadFailedView.swift     signed in but the profile could not load: the connection line, Try again, Sign out
@@ -1132,7 +1132,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `device_token_dedupe.sh` | 20261221000001's cleanup of tokens already stored on more than one account, run for real: the constraint dropped, five rows planted, the migration file applied over them in one rolled-back transaction; the newest row per token survives, a tie goes to the higher account id, a single token is untouched, three rows remain. Red with the cleanup's `>` flipped to `<` (the newest and tie rows keep the wrong account) |
 
 **Swift**: 520 unit tests (`FXETennisTests`: price formatting, per-viewer
-pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Waitlist's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day); since 2026-12-02 juniors sessions for parents (`JuniorSessionsTests`: both RPCs' rows with nulls and absent fields, the one action a session shows at hand-pinned moments, drop-in and Can't Attend dates, the family's bookings, the site's words on a phone outside New York, every refusal's line, Tara's juniors card sentence)) and 46
+pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Waitlist's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day); since 2026-12-02 juniors sessions for parents (`JuniorSessionsTests`: both RPCs' rows with nulls and absent fields, the one action a session shows at hand-pinned moments, drop-in and Can't Attend dates, the family's bookings, the site's words on a phone outside New York, every refusal's line, Tara's juniors card sentence); since 2026-12-23 Tara's bounded reads, eight days back and past 1,000 rows, against a stubbed server (`AdminReadsTests`)) and 46
 XCUITests: 9 player flows
 (`PlayerFlowUITests`: sign in / browse / register, undo, sign-up end to end,
 the bell, profile edit, My Clinics, prices, hidden information, a declined card
