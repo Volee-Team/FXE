@@ -141,7 +141,7 @@ function authFriendly(e) {
   const m = raw(e);
   if (/weak_password|password should/i.test(m)) {
     const found = m.match(/Password should[^.]*\./);
-    return found ? found[0] : "Password should be at least 6 characters.";
+    return found ? found[0] : "Password should be at least 8 characters.";
   }
   if (/already registered/i.test(m)) return "That email already has an account. Sign in instead.";
   if (/invalid/i.test(m)) return "That email or password didn't work.";
@@ -261,7 +261,6 @@ async function loadClinics() {
   }
   // Ended clinics are not upcoming.
   S.clinics = clinics.filter((c) => t(c.ends_at) > now());
-  S.loaded = true;
 }
 
 async function refreshUnread() {
@@ -302,7 +301,7 @@ function renderAuth(mode = "signIn", message = "", isError = true) {
     <form id="auth" class="stack" novalidate>
       <input type="email" id="email" autocomplete="email" placeholder="Email" aria-label="Email" required>
       <input type="password" id="password" autocomplete="${["current-password", "new-password"][signUp ? 1 : 0]}" placeholder="Password" aria-label="Password" required>
-      ${signUp ? `<p class="caption" style="margin:0">At least 6 characters.</p>` : ""}
+      ${signUp ? `<p class="caption" style="margin:0">At least 8 characters.</p>` : ""}
       <p id="auth-msg" class="${isError ? "error" : "muted"}" role="status">${esc(message)}</p>
       <button class="btn primary" id="auth-go">${signUp ? "Create Account" : "Sign In"}</button>
     </form>
@@ -330,6 +329,8 @@ function renderAuth(mode = "signIn", message = "", isError = true) {
     ev.preventDefault();
     const email = document.getElementById("email").value.trim();
     const password = document.getElementById("password").value;
+    // Only a new password: an older, shorter one still signs in.
+    if (signUp && password.length < 8) { msg.className = "error"; msg.textContent = "Password should be at least 8 characters."; return; }
     msg.textContent = ""; busy(true);
     const { data, error } = signUp
       ? await sb.auth.signUp({ email, password })
@@ -590,7 +591,7 @@ function icon(name) {
 }
 
 const greeting = () => {
-  const h = Number(fmt(new Date().toISOString(), { hour: "numeric", hour12: false }));
+  const h = Number(fmt(new Date().toISOString(), { hour: "numeric", hourCycle: "h23" }));
   return h < 12 ? "Good Morning" : h < 17 ? "Good Afternoon" : "Good Evening";
 };
 
@@ -1139,8 +1140,7 @@ function renderEdit() {
 // update_my_child, remove_my_child, current_junior_waiver,
 // accept_child_waiver, list_junior_programs, my_program_approvals,
 // request_program_approval); the server decides who owns which child.
-// The words are new and wait for John's sign-off
-// (docs/juniors/copy-for-john-phase1-web.md). The app has none of them yet.
+// Its words: docs/juniors/copy-for-john-phase1-web.md.
 
 // A birthday is a calendar date with no time zone: read and shown as one.
 const birthday = (ymd) => {

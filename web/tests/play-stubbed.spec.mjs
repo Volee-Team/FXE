@@ -308,3 +308,34 @@ test("signing out ends this browser's session only", async ({ page }) => {
   await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
   expect(s.sent("auth/logout").map((c) => c.query)).toEqual(["?scope=local"]);
 });
+
+test("a new password needs 8 characters; an old shorter one still signs in", async ({ page }) => {
+  const s = await serve(page, { "auth/signup": { status: 500, body: {} }, "auth/token": { status: 400, body: { code: "invalid_credentials", message: "Invalid login credentials" } } });
+  await page.goto("/play/");
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await expect(page.getByText("At least 8 characters.")).toBeVisible();
+  await page.getByLabel("Email").fill("new@fxe.test");
+  await page.getByLabel("Password").fill("seven77");
+  await page.getByRole("button", { name: "Create Account" }).click();
+  await expect(page.locator("#auth-msg")).toHaveText("Password should be at least 8 characters.");
+  expect(s.sent("auth/signup")).toEqual([]);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel("Email").fill("old@fxe.test");
+  await page.getByLabel("Password").fill("sixsix");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect.poll(() => s.sent("auth/token").length).toBe(1);
+});
+
+test("half past midnight in New York is morning", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-23T05:30:00Z"));
+  // Phones whose browser reads hour12: false as 24 o'clock at midnight; the
+  // Chromium these tests run already says 0.
+  await page.addInitScript(() => {
+    const Real = Intl.DateTimeFormat;
+    Intl.DateTimeFormat = function (locale, { hour12, ...o } = {}) { return new Real(locale, hour12 === false ? { ...o, hourCycle: "h24" } : { ...o, ...(hour12 === undefined ? {} : { hour12 }) }); };
+  });
+  await serve(page);
+  await signedIn(page);
+  await page.goto("/play/");
+  await expect(page.locator("h2.display")).toHaveText("Good Morning, Stub!");
+});

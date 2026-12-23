@@ -53,6 +53,7 @@ Are you sure you want to ${what}? Your clinic is full (${n}/${c.internal_capacit
 Are you sure you want to \(what)? Your clinic is full (\(inCount)/\(capacity)).
 Ask Tara for approval first.
 At least 6 characters.
+At least 8 characters.
 Awesome! Your spot is confirmed. See you soon!
 Back
 Birthday
@@ -420,6 +421,7 @@ Parents see each program's name, ages and description.
 Participant Acknowledgment
 Password
 Password should be at least 6 characters.
+Password should be at least 8 characters.
 Payment method
 Payments are switched off.
 Pick a From date on or before the To date.
@@ -588,6 +590,7 @@ That court is taken then. Pick another court or time.
 That date isn't a class in this session.
 That didn't go through. Check your connection and try again.
 That didn't save. Check your connection and try again.
+That didn't work.
 That didn't work. Check your connection and try again.
 That didn’t save. Try again.
 That email already has an account. Sign in instead.
