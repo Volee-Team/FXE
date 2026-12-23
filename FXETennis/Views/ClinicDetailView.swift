@@ -1051,7 +1051,7 @@ struct LateCancelSheet: View {
             }
             .padding(Brand.Spacing.pageMargin)
             }
-            .background(Brand.surfaceGradient)
+            .background(Brand.surfaceGradient.ignoresSafeArea())
             .crispTopEdge()
             .navyTitle("Cancel Registration")
             .navigationBarTitleDisplayMode(.inline)

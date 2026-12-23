@@ -435,7 +435,7 @@ struct ApprovalRequestSheet: View {
             }
             .padding(Brand.Spacing.pageMargin)
             }
-            .background(Brand.surface)
+            .background(Brand.surface.ignoresSafeArea())
             .crispTopEdge()
             .navyTitle("Request Approval")
             .navigationBarTitleDisplayMode(.inline)
