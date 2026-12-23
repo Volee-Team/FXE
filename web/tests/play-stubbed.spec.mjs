@@ -298,3 +298,13 @@ test.describe("a notification about a child opens the child's page", () => {
     await expect(page.locator("h2.display")).toHaveText("Stub Clinic");
   });
 });
+
+test("signing out ends this browser's session only", async ({ page }) => {
+  const s = await serve(page);
+  await signedIn(page);
+  await page.goto("/play/#/profile");
+  await page.getByRole("button", { name: "Sign Out" }).click();
+  await page.locator("#confirm-yes").click();
+  await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+  expect(s.sent("auth/logout").map((c) => c.query)).toEqual(["?scope=local"]);
+});

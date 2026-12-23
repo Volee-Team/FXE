@@ -476,8 +476,10 @@ function wireExitFooter() {
 }
 
 async function signOut() {
-  await sb.auth.signOut();
-  Object.assign(S, { user: null, account: null, player: null, clinics: [], regs: [], loaded: false });
+  // This browser only: her phone stays signed in. A new password still signs
+  // out everywhere (reset.html, decision 0017).
+  await sb.auth.signOut({ scope: "local" });
+  Object.assign(S, { user: null, account: null, player: null, clinics: [], regs: [], phase: null });
   location.hash = "";
   renderAuth();
 }
