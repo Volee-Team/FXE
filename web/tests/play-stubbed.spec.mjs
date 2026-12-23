@@ -259,3 +259,18 @@ test.describe("the card step", () => {
     });
   }
 });
+
+test("a child's cancel that crosses the cutoff while the question is open asks about the fee", async ({ page }) => {
+  const s = await serve(page, { "rpc/my_children": [kid], "rpc/cancel_registration": { status: 200, body: null },
+    "rpc/junior_clinics_for_child": [eliteDay({ starts_at: at(3 * H + 60_000), ends_at: at(4 * H) })] });
+  await signedIn(page);
+  await page.goto(`/play/#/child/${KID}`);
+  await page.getByRole("button", { name: "Cancel Registration" }).click();
+  await expect(page.locator("#confirm-title")).toHaveText("Cancel Registration");
+  await page.clock.setFixedTime(new Date(Date.now() + 120_000));
+  await page.locator("#confirm-yes").click();
+  await expect(page.locator("#confirm-title")).toHaveText("This cancellation is within 3 hours of clinic and the full clinic fee will apply.");
+  expect(s.sent("rpc/cancel_registration")).toEqual([]);
+  await page.locator("#confirm-yes").click();
+  await expect.poll(() => s.sent("rpc/cancel_registration").length).toBe(1);
+});

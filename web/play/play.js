@@ -1717,10 +1717,10 @@ function wireJuniorClinics(id, k, days, gen) {
     const { data: hours } = await sb.rpc("cancel_cutoff_hours");
     const cutoff = typeof hours === "number" ? hours : 3;
     const inside = () => t(c.starts_at) - now() < cutoff * 3600 * 1000;
-    const ok = inside()
-      ? await confirmDialog("This cancellation is within 3 hours of clinic and the full clinic fee will apply.", "Cancel my spot", "Keep my spot")
-      : await confirmDialog("Cancel Registration", "Yes, cancel my spot", "Keep my spot");
-    if (ok) run(c.clinic_id, () => sb.rpc("cancel_registration", { p_registration: c.registration_id, p_note: null }));
+    if (!inside() && !(await confirmDialog("Cancel Registration", "Yes, cancel my spot", "Keep my spot"))) return;
+    // The clock again after that yes: late now means the fee's own question.
+    if (inside() && !(await confirmDialog("This cancellation is within 3 hours of clinic and the full clinic fee will apply.", "Cancel my spot", "Keep my spot"))) return;
+    run(c.clinic_id, () => sb.rpc("cancel_registration", { p_registration: c.registration_id, p_note: null }));
   });
 }
 
