@@ -97,7 +97,6 @@ long session is compacted, never cleared). If it matters and it is not in the re
 * Delegating to a cheaper model (Alex, 2026-09-10, from a thread he liked: "have Fable define the requirements, a lower AI implement, Fable check"): fine for fenced work that comes with a spec and a test (a migration plus its probe, a Playwright test, a web panel); never for simulator or browser verification, copy judgement, or anything that touches Tara's rules. Credits are not the constraint.
 * A wait loop polls a process or a status, never a log line for a word (2026-09-10: one of mine spun seven hours waiting for a word that never appeared).
 * Extra features, not just MVP: the launch build should be fully functional and impress on first open (2026-09-27, *"WE WANT EXTRA FEATURES NOT JUST MVP"*).
-* Warn Alex before starting a UI test run: it disconnects the Claude simulator panel he may be watching (2026-10-12).
 
 ## Where hard rule 12 came from
 

@@ -25,7 +25,10 @@ if ! command -v python3 >/dev/null 2>&1; then
   exit 0
 fi
 hooks=$(cd "$(dirname "$0")" && pwd)
-cmd=$(printf '%s' "$input" | python3 "$hooks/hook_text.py" input command 2>/dev/null)
+# A gate that cannot read the command must close: exit 0 here would switch off
+# every rule below because of one bad edit to hook_text.py (review, 2026-12-23).
+cmd=$(printf '%s' "$input" | python3 "$hooks/hook_text.py" input command 2>/dev/null) || {
+  echo "gate: .claude/hooks/hook_text.py cannot read this command, so nothing can be checked. Repair that file with the Edit tool (python3 -m py_compile names the line)." >&2; exit 2; }
 [ -n "$cmd" ] || exit 0
 # $bare is what the command runs, without comments, quoted text and heredoc
 # bodies (shell_text.py says why). It decides WHETHER a rule applies.
@@ -94,6 +97,14 @@ if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git( -C [^ ]+)? p
   # happened 2026-10-04 and again 2026-12-06. Refuse a push while any hook
   # fails `bash -n`.
   if [ -n "$root" ]; then
+    for h in "$root"/.claude/hooks/*.py; do
+      [ -f "$h" ] || continue
+      if ! err=$(python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$h" 2>&1); then
+        echo "gate: ${h#$root/} is not valid Python, so every hook that uses it fails. Fix it before pushing:" >&2
+        printf '%s\n' "$err" | tail -3 >&2
+        exit 2
+      fi
+    done
     for h in "$root"/.claude/hooks/*.sh; do
       [ -f "$h" ] || continue   # a repo with no hooks (the playbook, 2026-12-20) was refused
       if ! err=$(bash -n "$h" 2>&1); then

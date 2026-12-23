@@ -19,8 +19,8 @@
 set -uo pipefail
 [ -n "${DB_URL:-}" ] || { echo "DB_URL is not set" >&2; exit 1; }
 ask() {
-  psql "$DB_URL" -X -v ON_ERROR_STOP=1 -At -F '|' <<SQL
-set default_transaction_read_only = on;
+  psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -At -F '|' <<SQL
+begin transaction read only;
 with upcoming as (
   select public.service_week_start(starts_at) as week, member_opens_at, public_opens_at
   from $1
@@ -30,8 +30,10 @@ with upcoming as (
 )
 select to_char(week, 'YYYY-MM-DD'), sum(n), sum(n) - max(n)
 from sets group by week having count(*) > 1 order by week;
+commit;
 SQL
 }
+psql "$DB_URL" -Xqc "select 1" >/dev/null || { echo "the database did not answer" >&2; exit 1; }
 # Week of Sunday 2026-12-27: two clinics at 2:30 PM and one left at Thursday
 # 8:00, with a draft and a junior class that must not count. Week of 2027-01-03:
 # two clinics that agree. Then a week where only the member time differs, and
@@ -49,9 +51,8 @@ made_up="(values
   ('published','coed',   timestamptz '2027-01-17 15:00-05', timestamptz '2027-01-14 08:00-05', timestamptz '2027-01-15 12:00-05'),
   ('published','men',    timestamptz '2027-01-20 19:00-05', timestamptz '2027-01-14 08:00-05', timestamptz '2027-01-15 08:00-05')
 ) c(status, audience, starts_at, member_opens_at, public_opens_at)"
-proof=$(ask "$made_up" "timestamptz '2026-12-22 12:00-05'" | grep -v '^SET$')
+proof=$(ask "$made_up" "timestamptz '2026-12-22 12:00-05'")
 if [ "$proof" != $'2026-12-27|3|1\n2027-01-10|2|1\n2027-01-17|2|1' ]; then
   echo "this check no longer finds the 2026-12-22 mistake (got: $(echo ${proof:-nothing}))" >&2; exit 1
 fi
-out=$(ask public.clinics "now()") || exit 1
-printf '%s\n' "$out" | grep -v '^SET$' || true
+ask public.clinics "now()"

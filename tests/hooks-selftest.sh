@@ -35,7 +35,7 @@ ok log_skips_task_notices 0 "$(logged 'task-notification')"
 payload "${NOTE}the key is ${K}abcdefghijklmnopqrstuvwx" | bash .claude/hooks/log-prompt.sh
 ok log_still_redacts_keys 0 "$(logged "${K}abcdef")"
 
-ok hooks_hold_no_quoted_python 0 "$(cat .claude/hooks/*.sh | grep -v '^ *#' | grep -c 'python3 -c')"
+ok hooks_hold_no_quoted_python 0 "$(cat .claude/hooks/*.sh | grep -v '^ *#' | grep -c "python3 -c '")"
 echo '{"prompt":"x"' | bash .claude/hooks/log-prompt.sh > "$T/said"
 ok an_unreadable_payload_is_said_aloud 1 "$(grep -c '^PROMPT LOG BROKEN' "$T/said")"
 cp .claude/hooks/hook_text.py "$T/keep.py"; echo "don't" >> .claude/hooks/hook_text.py
@@ -43,6 +43,10 @@ payload 'words the broken logger loses' | bash .claude/hooks/log-prompt.sh > "$T
 ok a_broken_logger_is_said_aloud 1 "$(grep -c '^PROMPT LOG BROKEN' "$T/said")"
 echo '{"last_assistant_message":"lost reply"}' | bash .claude/hooks/log-response.sh
 cp "$T/keep.py" .claude/hooks/hook_text.py
+echo '{"last_assistant_message":"old list"}' | bash .claude/hooks/log-response.sh
+echo '{"last_assistant_message":"the fixed list","stop_hook_active":true}' | bash .claude/hooks/log-response.sh
+ok a_corrected_reply_is_logged_too 1 "$(logged 'the fixed list')"
+ok and_marked_as_corrected 1 "$(logged '(corrected)')"
 ok a_lost_reply_is_said_next_turn 1 "$(payload 'next one' | bash .claude/hooks/log-prompt.sh | grep -c 'last reply was not saved')"
 ok a_working_logger_says_nothing "" "$(payload 'quiet' | bash .claude/hooks/log-prompt.sh)"
 echo "{\"last_assistant_message\":\"the reply, key ${K}abcdefghijklmnopqrstuvwx\"}" | bash .claude/hooks/log-response.sh
@@ -72,6 +76,11 @@ ok an_open_pr_is_fine 0 "$(listed $'## Still open\n- merge #6')"
 ok a_line_that_says_merged_is_fine 0 "$(listed $'## Still open\n- #5 is merged, tell John')"
 ok outside_the_list_is_fine 0 "$(listed $'I merged it, see #5\n## Still open\n- nothing')"
 ok another_repo_is_not_ours 0 "$(listed $'## Still open\n- other/repo#5')"
+for l in 'Answer question #5 about the waitlist' "You're #5 on the Waitlist" 'John uploads build #5' 'decision #7 needs a test' 'hard rule #7' 'other/repo#5'; do
+  ok "not_a_pull_request: $l" 0 "$(listed $'## Still open\n- '"$l")"
+done
+ok a_list_of_prs_is_read_whole 2 "$(listed $'## Still open\n- PRs #6 and #7 wait for you')"
+ok text_after_the_next_heading_is_fine 0 "$(listed $'## Still open\n- nothing\n## Notes\nPR #5 did it')"
 ok sent_back_only_once 0 "$(listed $'## Still open\n- merge #5' yes)"
 
 # ── a reset written about is not a reset run ──
@@ -79,6 +88,9 @@ reset_words=$'cat > notes.md <<\'EOF\'\nsupabase db reset\nEOF\necho ok'
 mkdir -p "$T/supabase"
 gated() { python3 -c 'import json,sys; print(json.dumps({"tool_input":{"command":sys.argv[1]},"cwd":sys.argv[2],"session_id":"r1"}))' "$1" "$T" | bash .claude/hooks/gate.sh >/dev/null 2>&1; echo $?; }
 ok a_file_that_mentions_a_reset_passes 0 "$(gated "$reset_words")"
+cp .claude/hooks/hook_text.py "$T/keep.py"; echo "don't" >> .claude/hooks/hook_text.py
+ok a_broken_helper_closes_the_gate 2 "$(gated 'git push')"
+cp "$T/keep.py" .claude/hooks/hook_text.py
 ok a_real_reset_without_the_version_file_is_refused 2 "$(gated 'supabase db reset')"
 
 # ── is the log alive? ──

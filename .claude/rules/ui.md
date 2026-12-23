@@ -1,8 +1,10 @@
 ---
 paths:
-  - "FXETennis/**"
-  - "web/**"
-  - "docs/copy*"
+  - "**/FXETennis/**"
+  - "**/web/**"
+  - "**/docs/copy*"
+  - "**/supabase/functions/**"
+  - "**/docs/notifications.md"
 ---
 
 # How it looks and what it says

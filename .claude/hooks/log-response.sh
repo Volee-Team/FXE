@@ -28,9 +28,8 @@
 # Writes nothing to stdout. Always exits 0: a logging hook must never be able to
 # block or fail a turn.
 #
-# `stop_hook_active` guards against recursion. When Claude is resumed BY a stop
-# hook, that flag is true and we skip, otherwise a hook that causes further
-# output could log itself in a loop.
+# A reply written after a Stop hook sent the first one back is logged too,
+# marked (corrected): it is the one that holds.
 #
 # PRIVACY: same rule as log-prompt.sh. The log is gitignored since 2026-10-04
 # (public repo); redact() still runs so a pasted secret never sits in plain text.
@@ -48,10 +47,12 @@ PAYLOAD=$(cat 2>/dev/null) || exit 0
 lost() { mkdir -p .claude/.cache && touch .claude/.cache/reply-log-broken; exit 0; }  # log-prompt.sh says so next turn
 REPLY=$(printf '%s' "$PAYLOAD" | python3 "$HOOKS/hook_text.py" reply 2>/dev/null) || lost
 [ -z "$REPLY" ] && exit 0
+corrected=""; [ "$(printf '%s' "$PAYLOAD" | python3 "$HOOKS/hook_text.py" field stop_hook_active)" = True ] && corrected=" (corrected)"
 REPLY=$(printf '%s' "$REPLY" | python3 "$HOOKS/hook_text.py" redact) || lost
 
 {
-  printf '\n### Claude replied · %s\n\n' "$(date '+%H:%M:%S %Z')"
+  # A reply a Stop hook sent back is the corrected one: keep it, it is the truth.
+  printf '\n### Claude replied · %s%s\n\n' "$(date '+%H:%M:%S %Z')" "$corrected"
   # ~~~~ fence: long enough that a ``` block inside the reply cannot close it.
   printf '~~~~text\n'
   printf '%s\n' "$REPLY"

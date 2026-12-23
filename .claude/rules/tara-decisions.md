@@ -1,8 +1,8 @@
 ---
 paths:
-  - "supabase/**"
-  - "web/**"
-  - "FXETennis/**"
+  - "**/supabase/**"
+  - "**/web/**"
+  - "**/FXETennis/**"
 ---
 
 # What Tara decided in August 2026

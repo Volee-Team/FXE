@@ -40,17 +40,20 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           gh label create sign-up-times --color B3261E --description "A week's clinics do not open for sign-up together" --force >/dev/null
-          gh issue list --state open --label sign-up-times --limit 50 --json number,title -q '.[] | "\(.number)|\(.title)"' > open.txt
+          gh issue list --state all --label sign-up-times --limit 200 --json number,state,title -q '.[] | "\(.number)|\(.state)|\(.title)"' > known.txt
           while IFS='|' read -r week total odd; do
             title="Sign-up times differ in the week of $week"
-            grep -qF "|$title" open.txt && continue
+            grep -q "|$title\$" known.txt && continue   # open, or closed by a person
             gh issue create --label sign-up-times --assignee Alex-Epstein --title "$title" --body "$odd of the $total published clinics in that week open for sign-up at a different time from the rest.
 
-          On Tara's laptop: This week tab, the Sign-up times button beside that week's heading, set both times, Save. It sets every clinic in the week. If she meant one clinic to differ, leave this open until the week is over.
+          On Tara's laptop: This week tab, the Sign-up times button beside that week's heading, set both times, Save. It sets every clinic in the week. If she meant one clinic to differ, close this: it stays closed.
 
           This job closes the issue once the times agree."
           done < mixed.txt
-          while IFS='|' read -r number title; do
+          while IFS='|' read -r number state title; do
+            case "$state|$title" in "OPEN|Sign-up times differ in the week of "????-??-??) ;; *) continue ;; esac
             week=${title##* }
-            grep -q "^$week|" mixed.txt || gh issue close "$number" --comment "The week's clinics open together again, or the week is over."
-          done < open.txt
+            grep -q "^$week|" mixed.txt && continue
+            gh issue edit "$number" --title "$title (settled)"   # so the same week can be reported again
+            gh issue close "$number" --comment "The week's clinics open together again, or the week is over."
+          done < known.txt

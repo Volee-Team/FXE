@@ -30,9 +30,6 @@ def prompt(d):
 
 
 def reply(d):
-    # Do not log a turn that a stop hook itself resumed.
-    if d.get("stop_hook_active"):
-        return ""
     # The harness hands over the final reply itself; the transcript can lag
     # behind it (hooks docs), which logged the reply before last. Older
     # versions fall through to the transcript.

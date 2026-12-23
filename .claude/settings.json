@@ -34,7 +34,7 @@
           },
           {
             "type": "command",
-            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/open_list_check.py\"",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/open_list_check.py\"; [ ! -f \"$f\" ] || python3 \"$f\"",
             "timeout": 15
           }
         ]
@@ -56,7 +56,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'gate: hosted is written by supabase db push only (CLAUDE.md, Hosted). apply_migration stamps its own version and splits the ledger (2026-08-13). For the local database use supabase db reset.' >&2; exit 2",
+            "command": "echo 'gate: apply_migration is off here. Hosted is written by supabase db push only (CLAUDE.md, Build and Run); locally, write the migration file and run supabase db reset.' >&2; exit 2",
             "onFailure": "block"
           }
         ]

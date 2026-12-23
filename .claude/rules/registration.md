@@ -1,9 +1,9 @@
 ---
 paths:
-  - "supabase/**"
-  - "tests/**"
-  - "web/**"
-  - "FXETennis/**"
+  - "**/supabase/**"
+  - "**/tests/**"
+  - "**/web/**"
+  - "**/FXETennis/**"
 ---
 
 # Who gets in, and when sign-up opens

@@ -1,7 +1,7 @@
 ---
 paths:
-  - "supabase/**"
-  - "tests/sql/**"
+  - "**/supabase/**"
+  - "**/tests/sql/**"
 ---
 
 # Database rules, with what each one cost

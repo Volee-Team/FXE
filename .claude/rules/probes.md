@@ -1,7 +1,7 @@
 ---
 paths:
-  - "tests/**"
-  - "supabase/migrations/**"
+  - "**/tests/**"
+  - "**/supabase/migrations/**"
 ---
 
 # Writing a probe
