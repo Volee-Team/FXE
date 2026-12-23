@@ -107,6 +107,30 @@ Deno.test({ name: "a fee whose webhook never came is asked about, once it is ten
   eq(b.calls.filter((c) => c.startsWith("POST")), []);
 } });
 
+const unheard = (n: number, minutes: number) => fee(n, { status: "processing", stripe_payment_intent_id: `pi_${n}`, updated_at: ago(minutes) });
+Deno.test({ name: "a canceled PaymentIntent took nothing: its fee fails, and is not a declined card", ...quiet, fn: async () => {
+  reset([unheard(1, 20)]);
+  b.outside = () => reply({ id: "pi_1", status: "canceled", livemode: true });
+  await tap();
+  eq([row(1).status, row(1).failure_reason, row(1).failure_code], ["failed", "canceled", null]);
+} });
+
+Deno.test({ name: "one odd answer skips that fee; three, or no connection, end the asking", ...quiet, fn: async () => {
+  const asked = () => new Set(b.calls.filter((c) => c.startsWith("GET /v1/payment_intents/"))).size;
+  const odd = () => reply({ error: { type: "invalid_request_error", message: "odd" } }, 400);
+  const five = () => reset([1, 2, 3, 4, 5].map((n) => unheard(n, 60 - n)));
+  five();
+  b.outside = (_req, url) => url.pathname.endsWith("pi_1") ? odd() : reply({ id: url.pathname.split("/").pop(), status: "succeeded", livemode: true });
+  await tap();
+  eq([1, 2, 3, 4, 5].map((n) => row(n).status), ["processing", "succeeded", "succeeded", "succeeded", "succeeded"]);
+  five(); b.outside = odd;
+  await tap();
+  eq(asked(), 3, "odd answers");
+  five(); b.outside = () => { throw new TypeError("no connection"); };
+  await tap();
+  eq(asked(), 1, "no connection");
+} });
+
 Deno.test({ name: "more than 25 pending rows are all sent in one call, each once", ...quiet, fn: async () => {
   reset(Array.from({ length: 60 }, (_, i) => fee(i + 1))); stripe("succeeded");
   const out = await tap();

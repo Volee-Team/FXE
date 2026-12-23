@@ -90,12 +90,14 @@ export function failureColumns(err: StripeishError | null | undefined) {
 /** What a PaymentIntent read back from Stripe says about its fee, in the words
  * the webhook would have written. Null while Stripe has not decided. Every
  * PaymentIntent here is made with a card and confirmed in one call, so
- * requires_payment_method with an error is a try that failed: no money moved. */
+ * requires_payment_method with an error is a try that failed: no money moved.
+ * A canceled one can never take money. */
 export function settledOutcome(pi: { status: string; last_payment_error?: StripeishError | null }) {
   if (pi.status === "succeeded") return { status: "succeeded", failure_reason: null, failure_code: null };
   if (pi.status === "requires_payment_method" && pi.last_payment_error) {
     return { status: "failed", ...failureColumns(pi.last_payment_error) };
   }
+  if (pi.status === "canceled") return { status: "failed", ...failureColumns(pi.last_payment_error ?? { code: "canceled" }) };
   return null;
 }
 
