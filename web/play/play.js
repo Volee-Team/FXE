@@ -88,7 +88,9 @@ const declineLine = (code) =>
 const S = {
   user: null, account: null, player: null, waiver: null,
   cardConsent: false, paymentsEnabled: false, cardRequired: false,
-  clinics: [], regs: [], unread: 0, loaded: false,
+  clinics: [], regs: [], unread: 0,
+  phase: null,      // loadProfile's answer; only "signedIn" may leave its page
+  form: false,      // the page on screen is a form (route clears it)
 };
 const isMember = () => S.player?.is_member === true;
 // SessionStore.genderNeeded (decision 0044): asked once, never of Tara or a pro.
@@ -205,7 +207,10 @@ function confirmDialog(title, yes, no) {
 // ---------------------------------------------------------- data reads ----
 
 async function loadProfile() {
-  const { data: { user } } = await sb.auth.getUser();
+  const { data: { user }, error: uErr } = await sb.auth.getUser();
+  // Only a refused session is signed out. No signal, a busy server or a rate
+  // limit is not an answer: boot offers Try again.
+  if (uErr && !(uErr.status >= 400 && uErr.status < 500 && uErr.status !== 429)) throw uErr;
   S.user = user;
   if (!user) return "signedOut";
   const { data: acct, error: aErr } = await sb.from("accounts").select("*").eq("id", user.id).maybeSingle();
@@ -340,7 +345,7 @@ function renderAuth(mode = "signIn", message = "", isError = true) {
 }
 
 // CompleteProfileView
-function renderCompleteProfile(error = "") {
+function renderCompleteProfile() {
   chrome({});
   // notPlaying: a parent who does not play answers this instead of a rating
   // (Tara, 2026-12-07); it saves no rating.
@@ -365,7 +370,7 @@ function renderCompleteProfile(error = "") {
       <p class="emph" style="margin:12px 0 0">Note for Tara (optional)</p>
       <textarea id="level-note" placeholder="Just coming back from a back injury - probably a low 3.5" maxlength="${NOTE_LIMIT}"></textarea>
       <p class="caption" style="margin:0">Only Tara sees this.</p>
-      <p class="error" id="cp-error">${esc(error)}</p>
+      <p class="error" id="cp-error" role="status"></p>
       <button class="btn primary" id="cp-go" disabled>Continue</button>
       <p class="caption" id="cp-why">Add your name, phone number, and tennis rating. Please answer the membership and gender questions to continue</p>
     </div>
@@ -396,14 +401,14 @@ function renderCompleteProfile(error = "") {
     check();
   };
   document.getElementById("cp-go").onclick = async () => {
-    const btn = document.getElementById("cp-go");
-    btn.disabled = true; btn.textContent = "Saving…";
+    const btn = document.getElementById("cp-go"), line = document.getElementById("cp-error");
+    btn.disabled = true; btn.textContent = "Saving…"; line.textContent = "";
     const note = v("level-note");
     const { data: playerId, error } = await sb.rpc("create_my_account", {
       p_first_name: v("first"), p_last_name: v("last"), p_phone: v("phone") || null,
       p_is_member: member, p_adult_rating: rating, p_level_note: note || null,
     });
-    if (error) { renderCompleteProfile(authFriendly(error)); return; }
+    if (error) { line.textContent = authFriendly(error); btn.disabled = false; btn.textContent = "Continue"; return; }
     // The answer from the same form (decision 0044). If it does not save,
     // the one-time question asks again before Home.
     if (playerId) await sb.rpc("set_my_gender", { p_player: playerId, p_gender: gender });
@@ -431,6 +436,7 @@ function wireGenderChoices(onPick) {
 // GenderQuestionView: asked once of a player who signed up before the
 // question existed. Answered, it never comes back (only Tara changes it).
 function renderGenderQuestion(error = "") {
+  S.form = true;
   chrome({});
   let gender = null;
   view.innerHTML = `
@@ -501,7 +507,7 @@ function waiverParagraphs(body) {
 
 // WaiverView
 async function renderWaiver(error = "") {
-  S.onWaiver = true;
+  S.form = true;
   const gen = renderGen;
   chrome({ title: "Waiver" });
   view.innerHTML = `<div class="placeholder"></div><div class="placeholder"></div>`;
@@ -537,15 +543,17 @@ async function renderWaiver(error = "") {
   document.getElementById("w-agree").onchange = check;
   document.getElementById("w-name").oninput = check;
   document.getElementById("w-sign").onclick = async () => {
-    const btn = document.getElementById("w-sign");
-    btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>`;
+    const btn = document.getElementById("w-sign"), line = document.getElementById("w-error");
+    btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>`; line.textContent = "";
     const { error: e } = await sb.rpc("accept_waiver", { p_version: w.version, p_legal_name: name(), p_app_version: "web" });
     if (!e) { S.waiver = true; go("#/home"); return; }
     const m = raw(e);
-    if (m.includes("legal_name_required")) renderWaiver("Type your first and last name.");
-    else if (m.includes("waiver_version_stale")) renderWaiver("The waiver was updated. Read it again and sign.");
-    else if (m.includes("account_not_found") || m.includes("not_authenticated")) renderWaiver("Couldn't find your account. Sign out and sign in again.");
-    else renderWaiver(failureLine(e) || "Couldn't save your signature.");
+    // New words to read: only this one redraws the page.
+    if (m.includes("waiver_version_stale")) { renderWaiver("The waiver was updated. Read it again and sign."); return; }
+    btn.disabled = false; btn.textContent = "Agree and sign";
+    if (m.includes("legal_name_required")) line.textContent = "Type your first and last name.";
+    else if (m.includes("account_not_found") || m.includes("not_authenticated")) line.textContent = "Couldn't find your account. Sign out and sign in again.";
+    else line.textContent = failureLine(e) || "Couldn't save your signature.";
   };
   wireExitFooter();
 }
@@ -816,6 +824,7 @@ function downloadIcs(c) {
 // CardStepView: opened when Register or Accept is refused for the card, or a
 // child's sign-up or drop-in request (back is then the child's page).
 function renderCardStep(returnTo = null, notice = "", back = returnTo ? `#/clinic/${returnTo}` : null, junior = false) {
+  S.form = true;
   chrome({ title: "Add a card", back: true });
   view.innerHTML = `${notice ? `<p class="notice">${esc(notice)}</p>` : ""}<div id="card-area"></div>
     ${back ? `<a class="btn quiet" style="margin-top:16px" href="${esc(back)}" id="card-close">Close</a>` : ""}`;
@@ -1029,7 +1038,8 @@ function renderProfile() {
 }
 
 // EditProfileView
-function renderEdit(error = "") {
+function renderEdit() {
+  S.form = true;
   chrome({ title: "Edit details", back: true });
   const a = S.account, p = S.player;
   let rating = p.adult_rating;
@@ -1048,7 +1058,7 @@ function renderEdit(error = "") {
       <p class="caption" style="margin:0">Only Tara sees this.</p>
       <!-- Membership is Tara's (decision 5); no caption (Tara, 2026-09-28, decision 0024). -->
       <div class="card" style="margin:8px 0 0;border-radius:var(--fxe-radius-md)">${p.is_member ? "FXE Member" : "Non-member"}</div>
-      <p class="error">${esc(error)}</p>
+      <p class="error" id="e-error" role="status"></p>
       <button class="btn primary" id="e-save">Save</button>
       <a class="btn quiet" href="#/profile">Cancel</a>
     </div>`;
@@ -1067,15 +1077,22 @@ function renderEdit(error = "") {
   };
   document.getElementById("e-save").onclick = async () => {
     const v = (id) => document.getElementById(id).value.trim();
-    if (!v("e-first") || !v("e-last")) { renderEdit("Add your first and last name."); return; }
+    const line = document.getElementById("e-error"); line.textContent = "";
+    if (!v("e-first") || !v("e-last")) { line.textContent = "Add your first and last name."; return; }
     const btn = document.getElementById("e-save"); btn.disabled = true; btn.textContent = "Saving…";
-    const one = await sb.from("accounts").update({ first_name: v("e-first"), last_name: v("e-last"), phone: v("e-phone") || null }).eq("id", a.id);
+    const contact = { first_name: v("e-first"), last_name: v("e-last"), phone: v("e-phone") || null };
+    const one = await sb.from("accounts").update(contact).eq("id", a.id);
     const fields = { first_name: v("e-first"), last_name: v("e-last"), level_note: v("e-note") || null };
     // Always sent, null included, so "not playing" clears an old rating.
     fields.adult_rating = rating ?? null;
     const two = one.error ? one : await sb.from("players").update(fields).eq("id", p.id);
-    if (one.error || two.error) { renderEdit("That didn't save. Check your connection and try again."); return; }
-    await loadProfile();
+    if (one.error || two.error) {
+      line.textContent = "That didn't save. Check your connection and try again.";
+      btn.disabled = false; btn.textContent = "Save"; return;
+    }
+    // Saved. If the re-read fails, show what was saved, not the old values.
+    Object.assign(a, contact); Object.assign(p, fields);
+    await loadProfile().catch(() => {});
     go("#/profile");
   };
 }
@@ -1168,6 +1185,7 @@ async function renderChildren() {
 
 // AddChildView / EditChildView: first and last name and a birthday.
 async function renderChildForm(id = null, error = "", values = null) {
+  S.form = true;
   const gen = renderGen;
   chrome({ title: id ? "Edit details" : "Add a Child", back: true, tab: "profile" });
   let k = values;
@@ -1335,6 +1353,7 @@ async function renderChild(id, error = "", flash = null) {
 // child (accept_child_waiver). The adult waiver's mechanism (decision 0013):
 // a checkbox, the signer's full legal name, the time recorded by the server.
 async function renderChildWaiver(id, error = "") {
+  S.form = true;
   const gen = renderGen;
   chrome({ title: "Waiver", back: true, tab: "profile" });
   view.innerHTML = `<div class="placeholder"></div><div class="placeholder"></div>`;
@@ -1373,12 +1392,15 @@ async function renderChildWaiver(id, error = "") {
   document.getElementById("cw-agree").onchange = check;
   document.getElementById("cw-name").oninput = check;
   document.getElementById("cw-sign").onclick = async () => {
-    const btn = document.getElementById("cw-sign");
-    btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>`;
+    const btn = document.getElementById("cw-sign"), line = document.getElementById("cw-error");
+    btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>`; line.textContent = "";
     const { error: e } = await sb.rpc("accept_child_waiver",
       { p_child: id, p_version: w.version, p_legal_name: name(), p_app_version: "web" });
     if (!e) { go(`#/child/${id}`); return; }
-    renderChildWaiver(id, juniorLine(e, "Couldn't save your signature."));
+    const words = juniorLine(e, "Couldn't save your signature.");
+    // New words to read: only this one redraws the page.
+    if (raw(e).includes("waiver_version_stale")) { renderChildWaiver(id, words); return; }
+    line.textContent = words; btn.disabled = false; btn.textContent = "Sign agreement";
   };
 }
 
@@ -1712,8 +1734,9 @@ function familyBookings(rows) {
 // --------------------------------------------------------------- router ----
 
 async function route() {
-  if (!S.user) return;
-  S.onWaiver = false;
+  // Half way through sign-up there is nowhere to go yet.
+  if (S.phase !== "signedIn") return;
+  S.form = false;
   renderGen++;
   if (waiverWallDue()) { renderWaiver(); return; }
   if (genderNeeded()) { renderGenderQuestion(); return; }
@@ -1742,23 +1765,28 @@ async function route() {
 window.addEventListener("hashchange", route);
 // Coming back to the tab shows what changed meanwhile (reloadOnForeground).
 document.addEventListener("visibilitychange", () => {
-  // Not over an open waiver: a refusal can open it for a parent who does
-  // not play (decision 0069), and a re-route would drop the typed name.
-  if (document.visibilityState === "visible" && S.user && !S.onWaiver && !waiverWallDue() && !genderNeeded()) route();
+  if (document.visibilityState === "visible" && !halfDone()) route();
 });
+// Something a redraw would throw away: a form, an open question or box, a
+// picked date, typed words.
+function halfDone() {
+  return S.form || document.getElementById("confirm").open
+    || !!view.querySelector("#late-cancel > *, [data-ask]:not([hidden]), [data-dropin-date][aria-pressed=true]")
+    || [...view.querySelectorAll("input, textarea")].some((f) => f.value !== f.defaultValue || f.checked !== f.defaultChecked);
+}
 
 async function boot() {
   view.innerHTML = `<div class="center" style="padding:48px"><span class="spinner"></span></div>`;
-  let phase;
-  try { phase = await loadProfile(); } catch (e) {
+  S.phase = null;
+  try { S.phase = await loadProfile(); } catch (e) {
     chrome({});
     view.innerHTML = `<p class="error">${esc(failureLine(e) || "Something went wrong. Please try again.")}</p>
       <button class="btn primary" id="retry">Try again</button>`;
     document.getElementById("retry").onclick = boot;
     return;
   }
-  if (phase === "signedOut") return renderAuth();
-  if (phase === "needsProfile") return renderCompleteProfile();
+  if (S.phase === "signedOut") return renderAuth();
+  if (S.phase === "needsProfile") return renderCompleteProfile();
   route();
 }
 
