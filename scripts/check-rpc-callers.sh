@@ -38,11 +38,11 @@ for m in re.finditer(r'\b(grant execute|revoke (?:all|execute)(?: privileges)?|d
 print('\n'.join(sorted(live)))")
 [ -n "$granted" ] || { echo "FAIL: found no granted functions; the pattern no longer matches the migrations"; exit 1; }
 
-# A call, not a mention: the name passed to rpc( or call( in a tracked
-# client file. A comment, a column with the same name or a settings key
+# A call, not a mention: the name passed to rpc(, call(, callRpc( or
+# withCount( (web/index.html) in a tracked client file. A comment, a column with the same name or a settings key
 # does not count (review of #191).
 has_caller() {
-  git grep -qE "(rpc|call)\([[:space:]]*[\"']$1[\"']" -- 'web/*.js' 'web/*.html' 'web/**/*.js' 'web/**/*.html' \
+  git grep -qE "((rpc|call|callRpc)\([[:space:]]*|withCount\([^\"']*, *)[\"']$1[\"']" -- 'web/*.js' 'web/*.html' 'web/**/*.js' 'web/**/*.html' \
     ':!web/tests' ':!web/vendor' 'FXETennis/**/*.swift' 'supabase/functions/**/*.ts'
 }
 listed() { grep -E "^$1[[:space:]]" "$LIST" | sed -E "s/^$1[[:space:]]+//"; }

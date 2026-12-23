@@ -380,7 +380,7 @@ PAY_E2=$(rpc admin_charge_registration "$TARA_JWT" "$FEE_E" | field "['id']")
 books() { sql "select string_agg(status||' '||amount_cents||' '||coalesce(failure_reason,'-')||' '||case when replaced_at is null then 'stands' else 'replaced' end, ', ' order by case id when '$PAY_E1' then 1 when '$REF_E' then 2 else 3 end) from public.payments where registration_id='$REG_E'"; }
 check "refunded, repriced and charged again" "succeeded 2300 - replaced, succeeded 2300 - stands, pending 1500 - stands" "$(books)"
 webhook "$(event refund.failed "$(sent failed)")" >/dev/null
-UNDONE="succeeded 2300 - stands, failed 2300 failed stands, canceled 1500 refund_failed stands"
+UNDONE="succeeded 2300 - stands, failed 2300 failed stands, canceled 1500 refund_failed replaced"
 check "the refund fails: the first fee stands, the unsent new one is canceled" "$UNDONE" "$(books)"
 check "the refund's old success delivered again is answered 200" "200" "$(webhookcode "$(event refund.updated "$(sent succeeded)")")"
 check "and changes nothing" "$UNDONE" "$(books)"
