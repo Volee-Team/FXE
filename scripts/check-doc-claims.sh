@@ -62,6 +62,7 @@ echo "Derived now: probes=$PROBES shell-probes=$SHPROBES unit=$UNIT xcuitests=$U
 DOCS="docs/roadmap.md docs/architecture.md docs/launch-checklist.md README.md web/README.md supabase/functions/README.md"
 TMP=$(mktemp); trap 'rm -f "$TMP"' EXIT
 for f in $DOCS; do [ -f "$f" ] && awk -v F="$f" '{print F ":" NR ":" $0}' "$f"; done > "$TMP"
+for f in .claude/rules/*.md; do awk -v F="$f" '{print F ":" NR ":" $0}' "$f"; done >> "$TMP"
 # CLAUDE.md above the changelog only
 awk '/^## Changelog/{exit} {print "CLAUDE.md:" NR ":" $0}' CLAUDE.md >> "$TMP"
 # A count broken across two lines ("... and 13" / "XCUITests: 8 player

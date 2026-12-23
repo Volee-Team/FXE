@@ -20,9 +20,9 @@
 # HOW IT WORKS
 # ------------
 # Claude Code passes the submitted prompt as JSON on stdin. We append it to
-# docs/prompt-log/YYYY-MM.md and print NOTHING: anything this script writes to
-# stdout gets injected into Claude's context, and echoing the prompt back would
-# duplicate every message. Silence is correct here.
+# docs/prompt-log/YYYY-MM.md and print NOTHING when it worked: anything this
+# script writes to stdout gets injected into Claude's context. It prints one
+# line only when a message could not be saved.
 #
 # The hook must never block Alex. Every failure path exits 0.
 #
@@ -41,6 +41,7 @@
 # content that matters for context is what Tara DECIDED, never the addresses.
 
 set -uo pipefail
+HOOKS=$(cd "$(dirname "$0")" && pwd)
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 
 LOG_DIR="docs/prompt-log"
@@ -52,29 +53,17 @@ mkdir -p "$LOG_DIR" 2>/dev/null || exit 0
 # macOS ships python3 and does not ship jq, and a missing tool here would
 # silently stop the log without anyone noticing, which is the failure mode this
 # whole hook exists to prevent.
-PROMPT=$(python3 -c '
-import json, re, sys
-try:
-    raw = json.load(sys.stdin).get("prompt", "")
-    # The desktop app puts <system-reminder> notes in front of what a person
-    # typed. Take the notes out and keep the words. From 2026-12-06 to
-    # 2026-12-22 this hook skipped any prompt that STARTED with one, so nearly
-    # everything Alex wrote was dropped without an error. A prompt that is
-    # only notes is marked so the empty check below stays quiet.
-    text = re.sub(r"<system-reminder>.*?</system-reminder>", "", raw, flags=re.S).strip()
-    print(text if text or not raw.strip() else "<only-harness-notes>", end="")
-except Exception:
-    pass
-' 2>/dev/null) || exit 0
-
-# An empty prompt means the payload shape changed or parsing failed. Leave a
-# marker rather than nothing, so a silent break is visible in the log itself
-# instead of looking like a quiet week.
-if [ -z "$PROMPT" ]; then
-  printf '\n---\n\n## %s\n\n_(hook could not read the prompt payload: check .claude/hooks/log-prompt.sh)_\n' \
-    "$(date '+%Y-%m-%d %H:%M:%S %Z')" >> "$LOG_FILE" 2>/dev/null
+# A log nobody can hear breaking is the failure this hook had twice, so it
+# says so: what a UserPromptSubmit hook prints reaches Claude in that turn.
+broken() {
+  printf '\n---\n\n## %s\n\n_(this message could not be logged: %s)_\n' "$(date '+%Y-%m-%d %H:%M:%S %Z')" "$1" >> "$LOG_FILE" 2>/dev/null
+  echo "PROMPT LOG BROKEN: this message was not saved to docs/prompt-log/ ($1). Fix .claude/hooks/log-prompt.sh now, then run: python3 scripts/check-prompt-log.py <transcript> --fill"
   exit 0
-fi
+}
+[ -f .claude/.cache/reply-log-broken ] && { rm -f .claude/.cache/reply-log-broken
+  echo "PROMPT LOG BROKEN: Claude's last reply was not saved. Fix .claude/hooks/log-response.sh now."; }
+PROMPT=$(python3 "$HOOKS/hook_text.py" prompt 2>/dev/null) || broken "the payload could not be read"
+[ -n "$PROMPT" ] || broken "the payload had no prompt in it"
 
 # Background-task notices arrive through the same hook as Alex's prompts but
 # are written by the harness, not by him. 154 of them had piled into the
@@ -101,57 +90,9 @@ if [ ! -s "$LOG_FILE" ]; then
 fi
 
 
-# Redact anything that looks like a government id, a bank or card number, or
-# an SSN line before it touches the log. Tara sent her SSN and bank details in
-# a message on 2026-09-16 and this hook copied them into a file that lives in
-# a public repository until scrubbed by hand. Never again: the log is for what
-# she decided, not for what she is.
-redact() {
-  python3 -c '
-import re, sys
-t = sys.stdin.read()
-t = re.sub(r"\b\d{3}-\d{2}-\d{4}\b", "[redacted id number]", t)
-t = re.sub(r"(?i)\b(ssn|social security)[^\n]*", r"\1 [redacted]", t)
-t = re.sub(r"(?i)\b(routing|account|acct|iban|card)( number| no\.?| #)?[ :#\s]*\d[\d -]{6,}", r"\1 [redacted]", t)
-# 2026-10-14: a bank page puts the label on one line and the number on the
-# next ("Account Number\n5533..."), which the line above missed, and nothing
-# caught a SWIFT code. Any bare run of 9 to 17 digits is now redacted (a bank
-# account or ABA routing number; a phone without separators too, harmlessly),
-# and so is a SWIFT/BIC code, by label or by its shape (a digit in it).
-t = re.sub(r"(?<![\w.-])(?!20\d{12}(?!\d))\d{9,17}(?![\w.-])", "[redacted number]", t)  # a migration version (20 + 12 digits) is kept
-t = re.sub(r"(?i)\b(swift|bic)( code)?[\s:#]*[A-Z0-9]{8,11}\b", r"\1 [redacted]", t)
-t = re.sub(r"\b[A-Z]{6}\d[A-Z0-9](?:[A-Z0-9]{3})?\b", "[redacted SWIFT]", t)
-t = re.sub(r"\b(?:\d[ -]?){13,19}\b", "[redacted long number]", t)
-# Keys and secrets (2026-09-27, before Alex set up Stripe): this log is
-# committed to a public repository, so a key pasted into a prompt would be
-# published. Stripe secret and restricted keys, webhook signing secrets,
-# Supabase secret keys, and long JWTs. Publishable keys (pk_) are public by
-# design and stay readable.
-t = re.sub(r"\b(sk|rk)_(test|live)_[A-Za-z0-9]{8,}", r"[redacted Stripe \2 key]", t)
-t = re.sub(r"\bwhsec_[A-Za-z0-9]{8,}", "[redacted webhook secret]", t)
-# 2026-12-06, from the recruiting chat (its version of this hook): Anthropic, GitHub and
-# Google tokens, the ones most likely to be pasted while setting up tools.
-t = re.sub(r"\bsk-ant-[A-Za-z0-9_-]{16,}", "[redacted Anthropic key]", t)
-t = re.sub(r"\b(ghp|gho|ghs|ghu|ghr)_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}", "[redacted GitHub token]", t)
-t = re.sub(r"\bya29\.[A-Za-z0-9_-]{20,}", "[redacted Google token]", t)
-t = re.sub(r"\bsb_secre[t]_[A-Za-z0-9_-]{8,}", "[redacted Supabase secret]", t)
-t = re.sub(r"\beyJ[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{20,}\.[A-Za-z0-9_-]{10,}", "[redacted token]", t)
-# A reset link is a one-hour sign-in as the member (decision 0017).
-t = re.sub(r"token_hash=[0-9A-Fa-f]{20,}", "token_hash=[redacted]", t)
-# 2026-10-04: a Stripe activation summary pasted into a prompt carried
-# Tara: her date of birth, home address and phone, and the EIN letter was one
-# photo away. None reached a commit (scrubbed by hand), but the rules above
-# would not have caught them. An EIN (12-3456789), a date of birth after its
-# label, and a street address with a number and a street-type word.
-t = re.sub(r"\b\d{2}-\d{7}\b", "[redacted EIN]", t)
-t = re.sub(r"(?i)\b(born on|date of birth|dob)\b[: ]*[^\n]*", r"\1 [redacted]", t)
-t = re.sub(r"\b\d{2,6} (?:[A-Z][a-z]+ ){1,3}(?:Lane|Ln|Street|St|Road|Rd|Drive|Dr|Avenue|Ave|Court|Ct|Circle|Cir|Way|Boulevard|Blvd|Place|Pl|Trail|Trl)\b\.?", "[redacted address]", t)
-# A phone in the "+1 (704) 555-0100" form that Stripe prints.
-t = re.sub(r"\+1 \(\d{3}\) \d{3}-\d{4}", "[redacted phone]", t)
-sys.stdout.write(t)
-'
-}
-PROMPT=$(printf '%s' "$PROMPT" | redact)
+# Ids, bank and card numbers, keys and addresses never reach the log
+# (hook_text.py redact; Tara sent an SSN and bank details on 2026-09-16).
+PROMPT=$(printf '%s' "$PROMPT" | python3 "$HOOKS/hook_text.py" redact) || broken "the redaction step failed"
 
 BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")
 
@@ -163,6 +104,6 @@ BRANCH=$(git rev-parse --abbrev-ref HEAD 2>/dev/null || echo "unknown")
   printf '~~~~text\n'
   printf '%s\n' "$PROMPT"
   printf '~~~~\n'
-} >> "$LOG_FILE" 2>/dev/null
+} >> "$LOG_FILE" 2>/dev/null || broken "the log file could not be written"
 
 exit 0

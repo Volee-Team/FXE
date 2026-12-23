@@ -14,6 +14,11 @@ the four status files, below), so it does not go stale.
 | A correction you type is queued until it is saved, and that chat's push waits for it | `scripts/lessons.py`, `.claude/hooks/gate.sh` |
 | A warning when the folder is behind `main`, your own open PRs with their age, and issues someone has claimed | `.claude/hooks/session-start.sh` |
 | Working state at session start: branch, uncommitted files, recent commits, overdue audits, unread Tara answers | `.claude/hooks/session-start.sh` |
+| `CLAUDE.md` holds what every session must know; the detail for a kind of file loads when one is opened | `.claude/rules/` |
+| A stopped turn is logged and handed to Claude with your next message; a long message comes with a reminder to list every ask | `.claude/hooks/log-interrupt.sh`, `scripts/lessons.py` |
+| A "Still open" list that names a merged or closed PR or issue is sent back once | `.claude/hooks/open_list_check.py` |
+| What `/code-review` looks for here | `REVIEW.md`, `supabase/REVIEW.md` |
+| A week whose clinics do not open for sign-up together opens an issue, with nobody's laptop on | `.github/workflows/sign-up-times-watch.yml` |
 | Guardrails: no merge with a red check, no push that fails the doc checks, no database reset during a UI run | `.claude/hooks/gate.sh`, plus GitHub's 15 required checks on `main` |
 | Every doc, decision, question and probe | `git pull` before starting, every time |
 | The teammate's open PRs and the files they touch, at session start; a warning the moment an edit lands on one of those files | `.claude/hooks/session-start.sh`, `.claude/hooks/overlap-check.sh` |

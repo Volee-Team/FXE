@@ -1,0 +1,56 @@
+name: Sign-up times watch
+
+# Every quarter hour, on GitHub's machines, so it does not need anyone's laptop
+# awake: do all of a week's clinics open for sign-up together? If not, one
+# issue per week, assigned to Alex (GitHub emails him), closed again by this
+# job once the times agree. scripts/check-week-opens-together.sh says why.
+#
+# GitHub starts scheduled jobs late when it is busy, sometimes by many minutes:
+# this shortens how long a wrong time goes unseen, it is not an exact alarm.
+# Read-only, with the secret the nightly backup already uses.
+on:
+  schedule:
+    - cron: "8,23,38,53 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: sign-up-times-watch
+
+jobs:
+  watch:
+    name: A week's clinics open together
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ask the database
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          bash scripts/check-week-opens-together.sh > mixed.txt
+          echo "$(wc -l < mixed.txt | tr -d ' ') week(s) with mixed sign-up times"
+      - name: One issue per week, closed when it is right again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh label create sign-up-times --color B3261E --description "A week's clinics do not open for sign-up together" --force >/dev/null
+          gh issue list --state open --label sign-up-times --limit 50 --json number,title -q '.[] | "\(.number)|\(.title)"' > open.txt
+          while IFS='|' read -r week total odd; do
+            title="Sign-up times differ in the week of $week"
+            grep -qF "|$title" open.txt && continue
+            gh issue create --label sign-up-times --assignee Alex-Epstein --title "$title" --body "$odd of the $total published clinics in that week open for sign-up at a different time from the rest.
+
+          On Tara's laptop: This week tab, the Sign-up times button beside that week's heading, set both times, Save. It sets every clinic in the week. If she meant one clinic to differ, leave this open until the week is over.
+
+          This job closes the issue once the times agree."
+          done < mixed.txt
+          while IFS='|' read -r number title; do
+            week=${title##* }
+            grep -q "^$week|" mixed.txt || gh issue close "$number" --comment "The week's clinics open together again, or the week is over."
+          done < open.txt

@@ -125,7 +125,7 @@ them apart and does not need to, because it never trusts the caller.
 
 ## 4. The client (iOS app)
 
-Tara's two AI-made mockups live in `media/` (`FXE 1@2x.png`, `FXE 2@2x.png`, with PDFs). They are a style guide, never a spec (CLAUDE.md, "On the wireframe mockups"); there are no wireframes of the screens as built, and the screenshot set per TestFlight upload (`docs/launch-checklist.md` §C) will be the record of what shipped.
+Tara's two AI-made mockups live in `media/` (`FXE 1@2x.png`, `FXE 2@2x.png`, with PDFs). They are a style guide, never a spec (`.claude/rules/tara-decisions.md`, "On the wireframe mockups"); there are no wireframes of the screens as built, and the screenshot set per TestFlight upload (`docs/launch-checklist.md` §C) will be the record of what shipped.
 
 SwiftUI, deployment target **iOS 17.0**. iPhone only for v1. Two dependencies
 (`project.yml`): **supabase-swift** (2.41.1, pinned), configured for the
@@ -1228,7 +1228,7 @@ repository secret. Nightly (`backup.yml`): `pg_dump` of hosted (`public`, `auth`
 and `supabase_migrations`, so a restore keeps the ledger `db push` reads),
 encrypted with `age` to the public key in `.github/backup-recipient.txt`, to
 an artifact, with a size floor so an empty dump fails loudly, and a keep-warm
-query. Nightly too (`hosted-watch.yml`, 2026-10-01): the auth health endpoint answers, `scripts/hosted-smoke.sh` against production, and the admin site, `/app` and the privacy page answer 200, so a change to production between pull requests (a dashboard click, a pause, a platform upgrade) is caught the next morning. `review-watch.yml` opens a `tara-answers` issue whenever Tara saves on her review page (never her words). The website deploys itself on every merge that touches `web/` (`deploy-web.yml`, 2026-10-24): the job runs `scripts/deploy-web.sh` with a Vercel token from the repository's secrets, so the live site is still compared byte for byte with `main` and the job goes red if it differs. The day itself: `docs/launch-runbook.md`.
+query. Nightly too (`hosted-watch.yml`, 2026-10-01): the auth health endpoint answers, `scripts/hosted-smoke.sh` against production, and the admin site, `/app` and the privacy page answer 200, so a change to production between pull requests (a dashboard click, a pause, a platform upgrade) is caught the next morning. Every quarter hour (`sign-up-times-watch.yml`, 2026-12-23) `scripts/check-week-opens-together.sh` asks hosted whether each week's published adult clinics open for sign-up together, and keeps one `sign-up-times` issue per week that does not. `review-watch.yml` opens a `tara-answers` issue whenever Tara saves on her review page (never her words). The website deploys itself on every merge that touches `web/` (`deploy-web.yml`, 2026-10-24): the job runs `scripts/deploy-web.sh` with a Vercel token from the repository's secrets, so the live site is still compared byte for byte with `main` and the job goes red if it differs. The day itself: `docs/launch-runbook.md`.
 
 Merging: CI is the gate; there is no code review by a second person. Branch
 protection on `main` requires all 15 checks green, admins included (`gh api
