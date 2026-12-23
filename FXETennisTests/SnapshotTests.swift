@@ -44,6 +44,18 @@ final class SnapshotTests: XCTestCase {
         XCTAssertNil(store.load(for: rob), "Rob signing in on Maria's phone must not open on her clinics")
     }
 
+    /// The next launch with no signal opens on what was just signed, not on
+    /// the waiver again.
+    @MainActor func testSigningTheWaiverIsKeptForTheNextLaunch() {
+        let session = SessionStore()
+        session.account = account(maria, "Maria")
+        session.waiverAccepted = false
+        session.saveSnapshot(user: maria, in: store)
+        session.waiverSigned(user: maria, in: store)
+        XCTAssertEqual(session.waiverAccepted, true)
+        XCTAssertEqual(store.load(for: maria)?.waiverAccepted, true)
+    }
+
     func testRemoveAllLeavesNothingForAnyone() {
         store.update(for: maria) { $0.account = account(maria, "Maria") }
         store.update(for: rob) { $0.account = account(rob, "Rob") }

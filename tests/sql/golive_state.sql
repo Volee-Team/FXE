@@ -27,7 +27,6 @@ select 'payments_enabled_at_reads_null', 'null', coalesce(public.payments_enable
 
 select check_name, expected, actual,
        case when actual = expected
-              or (expected ~ '[a-z]' and actual like '%' || expected || '%')
             then 'PASS' else 'FAIL' end as result
 from _probe_result;
 rollback;

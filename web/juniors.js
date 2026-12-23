@@ -12,9 +12,12 @@
 // The same open requests are an Action Needed card on This week
 // (requestRows below, drawn by index.html's loadActionNeeded).
 
+import { readAll } from "./read.js";
+import { esc, dialable, friendly, show, opened } from "./helpers.js";
+
 // A program's refusals in words, then the page's own friendly(). Program
 // errors come first because friendly() reads name_required as a clinic's.
-function programLine(e, friendly) {
+function programLine(e) {
   const m = (e?.message || String(e || "")).toLowerCase();
   if (m.includes("name_required")) return "A program needs a name.";
   if (m.includes("program_name_taken")) return "A program already has that name.";
@@ -28,13 +31,9 @@ function programLine(e, friendly) {
 
 const day = (iso) => new Date(iso).toLocaleDateString("en-US",
   { timeZone: "America/New_York", month: "short", day: "numeric" });
-const dialable = (phone) => {
-  const v = (phone || "").trim(), digits = v.replace(/\D/g, "");
-  return digits.length >= 7 ? (v.startsWith("+") ? "+" : "") + digits : null;
-};
 
 // One parent's request, the same row on Action Needed and on the Juniors tab.
-export function requestRow(r, esc) {
+export function requestRow(r) {
   const parent = [r.parent_first_name, r.parent_last_name].filter(Boolean).join(" ");
   const dial = dialable(r.parent_phone);
   const phone = r.parent_phone
@@ -51,7 +50,7 @@ export function requestRow(r, esc) {
 }
 
 // What the Players tab says about a child's programs.
-export function approvalWords(rows, esc) {
+export function approvalWords(rows) {
   const by = { approved: [], requested: [], declined: [] };
   for (const r of rows || []) by[r.status]?.push(r.program_name);
   return [
@@ -61,14 +60,17 @@ export function approvalWords(rows, esc) {
   ].filter(Boolean);
 }
 
-export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlayers }) {
+export function wireJuniors(sb, { $, note, reloadWeek, reloadPlayers }) {
   let programs = [];
   let approvals = [];
-  let editing = null;
+  let editing = null;      // the program in the dialog, null for a new one
   let seq = 0;
 
   async function readApprovals() {
-    const { data, error } = await sb.rpc("admin_program_approvals");
+    // Requests first, oldest first; a page at a time (read.js).
+    const { data, error } = await readAll(() => sb.rpc("admin_program_approvals")
+      .order("status", { ascending: false }).order("requested_at", { nullsFirst: false })
+      .order("child_last_name").order("child_first_name").order("player_id").order("program_id"));
     return { rows: data || [], error };
   }
 
@@ -88,7 +90,7 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
       </div>`;
     };
     $("jr-approvals").innerHTML =
-      (open.length ? open.map(r => requestRow(r, esc)).join("") : `<p class="muted">No requests waiting.</p>`)
+      (open.length ? open.map(r => requestRow(r)).join("") : `<p class="muted">No requests waiting.</p>`)
       + (done.length ? `<p class="name" style="margin:16px 0 4px">Decided</p>` + done.map(decided).join("") : "");
   }
 
@@ -115,7 +117,7 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
     const gen = ++seq;
     const [a, g] = await Promise.all([readApprovals(), sb.rpc("admin_junior_programs")]);
     if (gen !== seq) return;
-    if (a.error || g.error) return note($("jr-msg"), programLine(a.error || g.error, friendly));
+    if (a.error || g.error) return note($("jr-msg"), programLine(a.error || g.error));
     note($("jr-msg"), "");
     programs = g.data || [];
     approvals = a.rows;
@@ -155,7 +157,7 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
   $("jr-program").addEventListener("change", searchChildren);
 
   function openProgram(g) {
-    editing = g ? g.id : null;
+    editing = g;
     $("pg-title").textContent = g ? "Edit program" : "New program";
     $("pg-name").value = g ? g.name : "";
     $("pg-ages").value = g ? g.age_guidance : "";
@@ -163,24 +165,34 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
     $("pg-order").value = g ? g.sort_order : (programs.reduce((n, x) => Math.max(n, x.sort_order), 0) + 1);
     $("pg-approval").checked = g ? g.needs_approval : false;
     note($("program-msg"), "");
-    $("program").showModal(); $("pg-name").focus();
+    show($("program")); $("pg-name").focus();
   }
-  $("jr-new").addEventListener("click", () => openProgram(null));
+  // A program as it is now: Edit, Archive and Restore send every field back,
+  // and the list on screen can be hours old.
+  async function readProgram(id) {
+    const { data, error } = await sb.rpc("admin_junior_programs");
+    if (error) throw error;
+    const g = (data || []).find(x => x.id === id);
+    if (!g) throw new Error("program_not_found");
+    return g;
+  }
+  let opening = 0;   // the last Edit or New clicked is the one that opens
+  $("jr-new").addEventListener("click", () => { opening++; openProgram(null); });
   $("pg-cancel").addEventListener("click", () => $("program").close());
   $("pg-save").addEventListener("click", async () => {
     const name = $("pg-name").value.trim();
     if (!name) return note($("program-msg"), "A program needs a name.");
-    const g = programs.find(x => x.id === editing);
+    const g = editing, still = opened($("program"));
     $("pg-save").disabled = true;
     try {
       const { error } = await sb.rpc("admin_save_junior_program", {
-        p_id: editing, p_name: name, p_description: $("pg-desc").value, p_age_guidance: $("pg-ages").value,
+        p_id: g ? g.id : null, p_name: name, p_description: $("pg-desc").value, p_age_guidance: $("pg-ages").value,
         p_needs_approval: $("pg-approval").checked, p_sort_order: Number($("pg-order").value) || 0,
         p_active: g ? g.active : true });
       if (error) throw error;
-      $("program").close();
+      if (still()) $("program").close();
       await load();
-    } catch (err) { note($("program-msg"), programLine(err, friendly)); }
+    } catch (err) { note(still() ? $("program-msg") : $("jr-msg"), programLine(err)); }
     finally { $("pg-save").disabled = false; }
   });
 
@@ -190,7 +202,14 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
     const b = e.target.closest("button"); if (!b) return;
     const d = b.dataset;
     if (!(d.progapprove || d.progdecline || d.progpre || d.progedit || d.progarchive || d.progrestore)) return;
-    if (d.progedit) return openProgram(programs.find(g => g.id === d.progedit));
+    if (d.progedit) {
+      const mine = ++opening;
+      b.disabled = true;
+      try { const g = await readProgram(d.progedit); if (mine === opening) openProgram(g); }
+      catch (err) { note($("jr-msg"), programLine(err)); }
+      b.disabled = false;
+      return;
+    }
     const onWeek = !!b.closest("#action");
     const msg = onWeek ? $("msg") : (b.closest("#jr-results") ? $("jr-pre-msg") : $("jr-msg"));
     b.disabled = true;
@@ -205,18 +224,19 @@ export function wireJuniors(sb, { $, esc, friendly, note, reloadWeek, reloadPlay
         if (!program) { note(msg, "Choose a program."); b.disabled = false; return; }
         r = await sb.rpc("admin_preapprove_program", { p_child: d.progpre, p_program: program });
       } else {
-        const g = programs.find(x => x.id === (d.progarchive || d.progrestore));
+        const g = await readProgram(d.progarchive || d.progrestore);
         r = await sb.rpc("admin_save_junior_program", {
           p_id: g.id, p_name: g.name, p_description: g.description, p_age_guidance: g.age_guidance,
           p_needs_approval: g.needs_approval, p_sort_order: g.sort_order, p_active: !!d.progrestore });
       }
       if (r.error) throw r.error;
       if (d.progpre && b.closest("#jr-results")) { said = "Approved."; ok = true; }
-    } catch (err) { said = programLine(err, friendly); }
+    } catch (err) { said = programLine(err); }
     // Read everything again first: the week's reload clears its message line.
     await Promise.all([load(), reloadWeek(), reloadPlayers()]);
     b.disabled = false;
-    note(msg, said, ok);
+    // A reload that failed has said so on its own line: leave that standing.
+    if (said || msg === $("jr-pre-msg")) note(msg, said, ok);
   });
 
   return { load, readApprovals };

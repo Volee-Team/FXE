@@ -19,8 +19,9 @@
 //
 //  "Register for Session", "Request Drop-In" and "Can't Attend" are Tara's
 //  labels (spec of 2026-11-07); "Drop-ins are only when there is space." is
-//  her 2026-12-01 text. Every other word is the site's chrome
-//  (docs/copy-review.md).
+//  her 2026-12-01 text. "Drop In", for a program that needs no approval
+//  (decision 0070), is John's of 2026-12-13. Every other word is the site's
+//  chrome (docs/copy-review.md).
 //
 
 import SwiftUI
@@ -35,6 +36,7 @@ struct ChildSessionsSection: View {
     let requestApproval: (UUID?, String?) -> (() -> Void)?
 
     @Environment(SessionStore.self) private var session
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var working = false
     /// One session's line after an action, as the site's flash.
@@ -81,10 +83,19 @@ struct ChildSessionsSection: View {
                         .overlay(RoundedRectangle(cornerRadius: Brand.Radius.lg).stroke(Brand.hairline))
                         .accessibilityIdentifier("sessions.empty")
                 } else {
-                    ForEach(sessions) { s in card(s, now: .now) }
+                    // Redrawn at each opening and class start, so Register
+                    // appears on the second, as on the clinic page.
+                    TimelineView(.explicit(RedrawSchedule.at(sessions.flatMap { JuniorSessionPlan.moments($0) }))) { _ in
+                        VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
+                            ForEach(sessions) { s in card(s, now: .now) }
+                        }
+                    }
                 }
             }
         }
+        // Signed, or a card saved: the line that asked for it is out of date.
+        .onChange(of: session.stepsPassed) { old, new in if new > old { notice = nil } }
+        .onChange(of: child.waiverStatus) { _, new in if new == .signed { notice = nil } }
         .confirmationDialog(Text(pendingQuestion), isPresented: Binding(
             get: { pending != nil }, set: { if !$0 { pending = nil } }
         ), titleVisibility: .visible, presenting: pending) { p in
@@ -263,7 +274,8 @@ struct ChildSessionsSection: View {
         }
     }
 
-    /// Request Drop-In, and each date already asked for. Any session the
+    /// Request Drop-In (Drop In where the program needs no approval,
+    /// decision 0070), and each date already asked for. Any session the
     /// child is not signed up for, full or not (decision 0063 §3).
     @ViewBuilder
     private func dropins(_ s: JuniorSession, now: Date) -> some View {
@@ -277,12 +289,16 @@ struct ChildSessionsSection: View {
                     .foregroundStyle(Brand.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityIdentifier("session.dropinSpace")
-                Text(JuniorSessionCopy.dropinConfirmLine)
-                    .brandFont(.caption)
-                    .foregroundStyle(Brand.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if JuniorSessionPlan.showsDropinConfirmLine(s, rows: rows) {
+                    Text(JuniorSessionCopy.dropinConfirmLine)
+                        .brandFont(.caption)
+                        .foregroundStyle(Brand.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("session.dropinConfirm")
+                }
                 if !offered.isEmpty {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 116), spacing: Brand.Spacing.xs)],
+                    LazyVGrid(columns: [typeSize.isAccessibilitySize ? GridItem(.flexible())
+                                                                       : GridItem(.adaptive(minimum: 116), spacing: Brand.Spacing.xs)],
                               alignment: .leading, spacing: Brand.Spacing.xs) {
                         ForEach(offered, id: \.self) { d in
                             datePill(s, date: d, on: chosen.contains(d))
@@ -291,7 +307,7 @@ struct ChildSessionsSection: View {
                     Button {
                         Task { await requestDropins(s, dates: offered.filter(chosen.contains)) }
                     } label: {
-                        Text("Request Drop-In")
+                        Text(JuniorSessionCopy.dropinButton(needsApproval: s.needsApproval))
                             .brandFont(.button)
                             .frame(maxWidth: .infinity)
                             .frame(minHeight: Brand.Layout.minTapTarget)
@@ -343,7 +359,7 @@ struct ChildSessionsSection: View {
         } label: {
             Text(JuniorSessionWords.classDay(date))
                 .brandFont(.subheadline)
-                .lineLimit(1)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
                 .minimumScaleFactor(0.8)
                 .frame(maxWidth: .infinity)
                 .frame(minHeight: Brand.Layout.minTapTarget)
@@ -358,7 +374,7 @@ struct ChildSessionsSection: View {
     }
 
     private func dropinRow(_ s: JuniorSession, _ row: JuniorDropinRow) -> some View {
-        HStack(spacing: Brand.Spacing.sm) {
+        typeSize.rowOrStack(spacing: Brand.Spacing.sm) {
             Text(JuniorSessionWords.classDay(row.date))
                 .brandFont(.body)
                 .foregroundStyle(Brand.textPrimary)
@@ -415,8 +431,8 @@ struct ChildSessionsSection: View {
             if let line = out.notice { notice = (sessionId, line) }
             switch out.reopens {
             // Tara's juniors sentence on the card step (2026-12-02).
-            case .card?: await session.reopen(.card, policy: CardPolicy.forJuniorRefusal(.card) ?? .juniors)
-            case .cardDeclined?: await session.reopen(.cardDeclined, policy: CardPolicy.forJuniorRefusal(.cardDeclined) ?? .juniors)
+            case .card?: await session.reopen(.card, policy: .juniors)
+            case .cardDeclined?: await session.reopen(.cardDeclined, policy: .juniors)
             case .waiver?: openWaiver()
             case nil: break
             }

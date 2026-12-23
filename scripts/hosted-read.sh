@@ -13,6 +13,10 @@
 # by hand three times when the scratchpad was cleared.
 set -euo pipefail
 [ $# -eq 1 ] || { echo "usage: $0 \"<select ...>\"" >&2; exit 2; }
+# A semicolon could end the read-only transaction and start a writing one.
+case "$(printf '%s' "$1" | sed -e '$s/[[:space:]]*$//' -e '$s/;$//')" in
+  *";"*) echo "one statement only: no semicolon except at the end" >&2; exit 2 ;;
+esac
 REF=amnaxvznkadkgzdxzegw
 TOK=$(security find-generic-password -s "Supabase CLI" -w 2>/dev/null | sed 's/^go-keyring-base64://' | (base64 -d 2>/dev/null || cat))
 SQL="begin transaction read only;

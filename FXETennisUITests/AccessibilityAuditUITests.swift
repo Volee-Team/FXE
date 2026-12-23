@@ -244,51 +244,48 @@ final class AccessibilityAuditUITests: XCTestCase {
 
         // My Clinics, from Profile
         let myClinics = app.buttons["profile.myClinics"]
-        if myClinics.waitForExistence(timeout: 5) {
-            myClinics.tap(); sleep(2)
-            audit("my clinics")
-            app.navigationBars.buttons.firstMatch.tap()
-        }
+        XCTAssertTrue(myClinics.waitForExistence(timeout: 15), "No My Clinics on Profile")
+        myClinics.tap()
+        XCTAssertTrue(app.navigationBars["My Clinics"].waitForExistence(timeout: 15), "My Clinics did not open")
+        sleep(2)
+        audit("my clinics")
+        app.navigationBars.buttons.firstMatch.tap()
 
         // My Children and the Programs list, from Profile (decision 0061).
         let myChildren = app.buttons["profile.myChildren"]
-        if myChildren.waitForExistence(timeout: 5) {
-            myChildren.tap()
-            XCTAssertTrue(app.buttons["children.add"].waitForExistence(timeout: 15))
-            sleep(2)
-            audit("my children")
-            let programs = app.buttons["children.programs"]
-            if programs.waitForExistence(timeout: 5) {
-                programs.tap()
-                XCTAssertTrue(app.descendants(matching: .any)["programs.card"].firstMatch.waitForExistence(timeout: 15))
-                sleep(2)
-                audit("programs")
-                app.navigationBars.buttons.firstMatch.tap()
-            }
-            app.navigationBars.buttons.firstMatch.tap()
-            XCTAssertTrue(app.buttons["profile.signOut"].waitForExistence(timeout: 15))
-        }
+        XCTAssertTrue(myChildren.waitForExistence(timeout: 15), "No My Children on Profile")
+        myChildren.tap()
+        XCTAssertTrue(app.buttons["children.add"].waitForExistence(timeout: 15))
+        sleep(2)
+        audit("my children")
+        let programs = app.buttons["children.programs"]
+        XCTAssertTrue(programs.waitForExistence(timeout: 15), "No Programs on My Children")
+        programs.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["programs.card"].firstMatch.waitForExistence(timeout: 15))
+        sleep(2)
+        audit("programs")
+        app.navigationBars.buttons.firstMatch.tap()
+        app.navigationBars.buttons.firstMatch.tap()
+        XCTAssertTrue(app.buttons["profile.signOut"].waitForExistence(timeout: 15))
 
         // Edit details
         let edit = app.buttons["profile.edit"]
-        if edit.waitForExistence(timeout: 5) {
-            for _ in 0..<3 where edit.frame.maxY > app.frame.height - 120 { app.swipeUp() }
-            edit.tap(); sleep(1)
-            settle(app.buttons["edit.save"])
-            audit("edit details")
-            app.swipeDown(velocity: .fast)
-        }
+        XCTAssertTrue(edit.waitForExistence(timeout: 15), "No Edit on Profile")
+        for _ in 0..<3 where edit.frame.maxY > app.frame.height - 120 { app.swipeUp() }
+        edit.tap(); sleep(1)
+        settle(app.buttons["edit.save"])
+        audit("edit details")
+        app.swipeDown(velocity: .fast)
 
         // The bell, from Home
         let home = app.tabBars.buttons["Home"].exists ? app.tabBars.buttons["Home"] : app.buttons["Home"].firstMatch
         home.tap()
         let bell = app.buttons["home.bell"]
-        if bell.waitForExistence(timeout: 10) {
-            bell.tap(); sleep(1)
-            settle(app.buttons["notifications.done"])
-            audit("notifications")
-            if app.buttons["notifications.done"].exists { app.buttons["notifications.done"].tap() }
-        }
+        XCTAssertTrue(bell.waitForExistence(timeout: 15), "No bell on Home")
+        bell.tap(); sleep(1)
+        settle(app.buttons["notifications.done"])
+        audit("notifications")
+        if app.buttons["notifications.done"].exists { app.buttons["notifications.done"].tap() }
     }
 
     /// The brightest and darkest pixel (as r+g+b) where the status bar's
@@ -410,14 +407,17 @@ final class AccessibilityAuditUITests: XCTestCase {
         sleep(1)
         audit("manage")
 
-        cards.firstMatch.tap(); sleep(2)
+        cards.firstMatch.tap()
+        XCTAssertTrue(app.buttons["admin.messagePlayers"].waitForExistence(timeout: 15), "The roster did not open")
+        sleep(2)
         audit("roster")
         app.navigationBars.buttons.firstMatch.tap()
 
         let players = app.buttons["admin.players"]
-        if players.waitForExistence(timeout: 10) {
-            players.tap(); sleep(2)
-            audit("players")
-        }
+        XCTAssertTrue(players.waitForExistence(timeout: 15), "No Players on Manage")
+        players.tap()
+        XCTAssertTrue(app.textFields["admin.players.search"].waitForExistence(timeout: 15), "Players did not open")
+        sleep(2)
+        audit("players")
     }
 }

@@ -2,12 +2,20 @@
 # request_notify_race.sh
 #
 # 20261211000004 (issue #203, ask 1): a parent's new program approval
-# request, or a drop-in call that creates a date, tells every admin once.
-# "New" is decided by the insert itself: request_program_approval asks the
-# inserted row (xmax = 0) and junior_request_dropins collects the dates its
-# insert returned, so two taps at once cannot both see "nothing yet" and
-# both tell Tara. A check before the insert would: the second tap's check
-# runs while the first tap's row is still uncommitted.
+# request, or a drop-in call that creates a date waiting for Tara, tells
+# every admin once. "New" is decided by the insert itself:
+# request_program_approval asks the inserted row (xmax = 0) and
+# junior_request_dropins collects the dates its insert returned, so two taps
+# at once cannot both see "nothing yet" and both tell Tara. A check before
+# the insert would: the second tap's check runs while the first tap's row is
+# still uncommitted.
+#
+# Since 20261213000001 (decision 0070) junior_request_dropins holds the
+# session row FOR UPDATE, so two drop-in taps on one session run one after
+# the other whatever decides "new": the drop-in half now pins the outcome
+# (each admin told once), and the program approval half still pins the
+# insert's own answer. The session's program needs approval, so its dates
+# wait for Tara (in one that does not, an open date tells nobody).
 #
 #   The parent's first tap holds its transaction open for three seconds; a
 #   second, identical tap starts one second in. Once for a program approval,
@@ -27,6 +35,32 @@ TMP=$(mktemp -d)
 FAIL=0
 
 PREV=$(psql -tAqc "select coalesce((select value from public.app_settings where key = 'junior_waiver_version'), '<none>');" | tr -d '[:space:]')
+# Put everything back however the script ends, Ctrl-C included: this one
+# changes settings or seed rows that every other probe reads.
+cleanup() {
+  wait
+  local id
+  for id in UID_ KID SESSION; do [ -n "${!id:-}" ] || printf -v "$id" '%s' 00000000-0000-0000-0000-000000000000; done
+  psql -q <<SQL >/dev/null
+delete from public.notifications nt using public.players p where p.id = nt.entity_id and p.account_id = '$UID_';
+delete from public.junior_dropins where player_id = '$KID';
+delete from public.program_approvals a using public.players p where p.id = a.player_id and p.account_id = '$UID_';
+delete from public.junior_sessions where id = '$SESSION';
+delete from public.junior_programs where name = 'Notify Race Elite';
+delete from public.junior_waiver_acceptances where player_id = '$KID';
+delete from public.players where account_id = '$UID_';
+delete from auth.users where email = '$EMAIL';
+SQL
+  if [ "$PREV" = "<none>" ]; then
+    psql -q -c "delete from public.app_settings where key = 'junior_waiver_version';" >/dev/null
+  else
+    psql -q -c "update public.app_settings set value = '$PREV' where key = 'junior_waiver_version';" >/dev/null
+  fi
+  psql -q -c "delete from public.waivers w where w.version = 'race-notify' and w.kind = 'junior'
+              and not exists (select 1 from public.junior_waiver_acceptances x where x.version = w.version);" >/dev/null
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 psql -q <<'SQL'
 insert into public.waivers (version, kind, title, organizer, body)
 values ('race-notify', 'junior', 'Race Probe Waiver', 'Probe', 'probe') on conflict do nothing;
@@ -35,7 +69,7 @@ on conflict (key) do update set value = excluded.value;
 SQL
 
 # A fresh parent with a card, a signed child, a program Tara approves, and a
-# published session next week.
+# published session of it next week.
 psql -q <<SQL
 do \$\$
 declare uid uuid := gen_random_uuid(); kid uuid; prog uuid; d date;
@@ -47,8 +81,10 @@ begin
   insert into public.accounts (id, first_name, last_name, email, role, stripe_customer_id, card_last4)
   values (uid, 'Notify', 'Racer', '$EMAIL', 'member', 'cus_notify_race', '4242');
   insert into public.junior_programs (name, age_guidance, needs_approval, sort_order)
-  values ('Notify Race Elite', '', true, 95), ('Notify Race Dot', '', false, 96);
-  select id into prog from public.junior_programs where name = 'Notify Race Dot';
+  values ('Notify Race Elite', '', true, 95);
+  -- A program that asks Tara for every drop-in date: one that does not
+  -- approves a date with space at once and tells nobody (decision 0070).
+  select id into prog from public.junior_programs where name = 'Notify Race Elite';
   d := public.new_york_date(now()) + 7;
   insert into public.junior_sessions (program_id, title, first_date, last_date, start_time, end_time, capacity,
       member_price_cents, nonmember_price_cents, dropin_member_price_cents, dropin_nonmember_price_cents,
@@ -141,26 +177,6 @@ printf '  %-34s %s at once from 9: each admin told %s in all (want %s); requests
   "the cap under concurrency" "$BURST" "$CAPPED" "$WANT10" "$SAVED" "$BURST"
 [ "$CAPPED" = "$WANT10" ] || { echo "FAIL: the cap under concurrency: admins told $CAPPED, expected $WANT10"; FAIL=1; }
 [ "$SAVED" = "$BURST" ] || { echo "FAIL: the cap under concurrency: $SAVED of $BURST requests saved"; FAIL=1; }
-
-# Clean up the probe's own rows only.
-psql -q <<SQL >/dev/null
-delete from public.notifications nt using public.players p where p.id = nt.entity_id and p.account_id = '$UID_';
-delete from public.junior_dropins where player_id = '$KID';
-delete from public.program_approvals a using public.players p where p.id = a.player_id and p.account_id = '$UID_';
-delete from public.junior_sessions where id = '$SESSION';
-delete from public.junior_programs where name in ('Notify Race Elite', 'Notify Race Dot');
-delete from public.junior_waiver_acceptances where player_id = '$KID';
-delete from public.players where account_id = '$UID_';
-delete from auth.users where email = '$EMAIL';
-SQL
-if [ "$PREV" = "<none>" ]; then
-  psql -q -c "delete from public.app_settings where key = 'junior_waiver_version';" >/dev/null
-else
-  psql -q -c "update public.app_settings set value = '$PREV' where key = 'junior_waiver_version';" >/dev/null
-fi
-psql -q -c "delete from public.waivers w where w.version = 'race-notify' and w.kind = 'junior'
-            and not exists (select 1 from public.junior_waiver_acceptances x where x.version = w.version);" >/dev/null
-rm -rf "$TMP"
 
 echo ""
 [ "$FAIL" -eq 0 ] && echo "PASS: two first taps at once tell each admin once, for a program approval and for a drop-in; the cap holds at exactly 10 under concurrency"

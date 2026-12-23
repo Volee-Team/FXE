@@ -83,6 +83,12 @@ async function signInAdmin(page) {
   await page.getByLabel("Password").fill(PW);
   await page.getByRole("button", { name: "Sign In" }).click();
   await expect(page.getByRole("tab", { name: "This week" })).toBeVisible();
+  // The tabs show before the page's own sign-in player list is read (it waits
+  // for every clinic first). A search typed sooner was redrawn by that late
+  // list, which closed the open note box under the test: fill() then waited
+  // 30 s for a hidden textarea (CI, 2026-12-21, audit D1). Wait for that
+  // first list instead.
+  await expect(page.locator("#p-results [data-player-row]").first()).toBeAttached({ timeout: 15_000 });
 }
 
 test.describe("a parent on the members' site", () => {

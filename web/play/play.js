@@ -88,7 +88,9 @@ const declineLine = (code) =>
 const S = {
   user: null, account: null, player: null, waiver: null,
   cardConsent: false, paymentsEnabled: false, cardRequired: false,
-  clinics: [], regs: [], unread: 0, loaded: false,
+  clinics: [], regs: [], unread: 0,
+  phase: null,      // loadProfile's answer; only "signedIn" may leave its page
+  form: false,      // the page on screen is a form (route clears it)
 };
 const isMember = () => S.player?.is_member === true;
 // SessionStore.genderNeeded (decision 0044): asked once, never of Tara or a pro.
@@ -139,7 +141,7 @@ function authFriendly(e) {
   const m = raw(e);
   if (/weak_password|password should/i.test(m)) {
     const found = m.match(/Password should[^.]*\./);
-    return found ? found[0] : "Password should be at least 6 characters.";
+    return found ? found[0] : "Password should be at least 8 characters.";
   }
   if (/already registered/i.test(m)) return "That email already has an account. Sign in instead.";
   if (/invalid/i.test(m)) return "That email or password didn't work.";
@@ -205,7 +207,10 @@ function confirmDialog(title, yes, no) {
 // ---------------------------------------------------------- data reads ----
 
 async function loadProfile() {
-  const { data: { user } } = await sb.auth.getUser();
+  const { data: { user }, error: uErr } = await sb.auth.getUser();
+  // Only a refused session is signed out. No signal, a busy server or a rate
+  // limit is not an answer: boot offers Try again.
+  if (uErr && !(uErr.status >= 400 && uErr.status < 500 && uErr.status !== 429)) throw uErr;
   S.user = user;
   if (!user) return "signedOut";
   const { data: acct, error: aErr } = await sb.from("accounts").select("*").eq("id", user.id).maybeSingle();
@@ -256,7 +261,6 @@ async function loadClinics() {
   }
   // Ended clinics are not upcoming.
   S.clinics = clinics.filter((c) => t(c.ends_at) > now());
-  S.loaded = true;
 }
 
 async function refreshUnread() {
@@ -297,7 +301,7 @@ function renderAuth(mode = "signIn", message = "", isError = true) {
     <form id="auth" class="stack" novalidate>
       <input type="email" id="email" autocomplete="email" placeholder="Email" aria-label="Email" required>
       <input type="password" id="password" autocomplete="${["current-password", "new-password"][signUp ? 1 : 0]}" placeholder="Password" aria-label="Password" required>
-      ${signUp ? `<p class="caption" style="margin:0">At least 6 characters.</p>` : ""}
+      ${signUp ? `<p class="caption" style="margin:0">At least 8 characters.</p>` : ""}
       <p id="auth-msg" class="${isError ? "error" : "muted"}" role="status">${esc(message)}</p>
       <button class="btn primary" id="auth-go">${signUp ? "Create Account" : "Sign In"}</button>
     </form>
@@ -325,6 +329,8 @@ function renderAuth(mode = "signIn", message = "", isError = true) {
     ev.preventDefault();
     const email = document.getElementById("email").value.trim();
     const password = document.getElementById("password").value;
+    // Only a new password: an older, shorter one still signs in.
+    if (signUp && password.length < 8) { msg.className = "error"; msg.textContent = "Password should be at least 8 characters."; return; }
     msg.textContent = ""; busy(true);
     const { data, error } = signUp
       ? await sb.auth.signUp({ email, password })
@@ -340,7 +346,7 @@ function renderAuth(mode = "signIn", message = "", isError = true) {
 }
 
 // CompleteProfileView
-function renderCompleteProfile(error = "") {
+function renderCompleteProfile() {
   chrome({});
   // notPlaying: a parent who does not play answers this instead of a rating
   // (Tara, 2026-12-07); it saves no rating.
@@ -365,7 +371,7 @@ function renderCompleteProfile(error = "") {
       <p class="emph" style="margin:12px 0 0">Note for Tara (optional)</p>
       <textarea id="level-note" placeholder="Just coming back from a back injury - probably a low 3.5" maxlength="${NOTE_LIMIT}"></textarea>
       <p class="caption" style="margin:0">Only Tara sees this.</p>
-      <p class="error" id="cp-error">${esc(error)}</p>
+      <p class="error" id="cp-error" role="status"></p>
       <button class="btn primary" id="cp-go" disabled>Continue</button>
       <p class="caption" id="cp-why">Add your name, phone number, and tennis rating. Please answer the membership and gender questions to continue</p>
     </div>
@@ -396,14 +402,14 @@ function renderCompleteProfile(error = "") {
     check();
   };
   document.getElementById("cp-go").onclick = async () => {
-    const btn = document.getElementById("cp-go");
-    btn.disabled = true; btn.textContent = "Saving…";
+    const btn = document.getElementById("cp-go"), line = document.getElementById("cp-error");
+    btn.disabled = true; btn.textContent = "Saving…"; line.textContent = "";
     const note = v("level-note");
     const { data: playerId, error } = await sb.rpc("create_my_account", {
       p_first_name: v("first"), p_last_name: v("last"), p_phone: v("phone") || null,
       p_is_member: member, p_adult_rating: rating, p_level_note: note || null,
     });
-    if (error) { renderCompleteProfile(authFriendly(error)); return; }
+    if (error) { line.textContent = authFriendly(error); btn.disabled = false; btn.textContent = "Continue"; return; }
     // The answer from the same form (decision 0044). If it does not save,
     // the one-time question asks again before Home.
     if (playerId) await sb.rpc("set_my_gender", { p_player: playerId, p_gender: gender });
@@ -431,6 +437,7 @@ function wireGenderChoices(onPick) {
 // GenderQuestionView: asked once of a player who signed up before the
 // question existed. Answered, it never comes back (only Tara changes it).
 function renderGenderQuestion(error = "") {
+  S.form = true;
   chrome({});
   let gender = null;
   view.innerHTML = `
@@ -470,8 +477,10 @@ function wireExitFooter() {
 }
 
 async function signOut() {
-  await sb.auth.signOut();
-  Object.assign(S, { user: null, account: null, player: null, clinics: [], regs: [], loaded: false });
+  // This browser only: her phone stays signed in. A new password still signs
+  // out everywhere (reset.html, decision 0017).
+  await sb.auth.signOut({ scope: "local" });
+  Object.assign(S, { user: null, account: null, player: null, clinics: [], regs: [], phase: null });
   location.hash = "";
   renderAuth();
 }
@@ -501,7 +510,7 @@ function waiverParagraphs(body) {
 
 // WaiverView
 async function renderWaiver(error = "") {
-  S.onWaiver = true;
+  S.form = true;
   const gen = renderGen;
   chrome({ title: "Waiver" });
   view.innerHTML = `<div class="placeholder"></div><div class="placeholder"></div>`;
@@ -537,15 +546,17 @@ async function renderWaiver(error = "") {
   document.getElementById("w-agree").onchange = check;
   document.getElementById("w-name").oninput = check;
   document.getElementById("w-sign").onclick = async () => {
-    const btn = document.getElementById("w-sign");
-    btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>`;
+    const btn = document.getElementById("w-sign"), line = document.getElementById("w-error");
+    btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>`; line.textContent = "";
     const { error: e } = await sb.rpc("accept_waiver", { p_version: w.version, p_legal_name: name(), p_app_version: "web" });
     if (!e) { S.waiver = true; go("#/home"); return; }
     const m = raw(e);
-    if (m.includes("legal_name_required")) renderWaiver("Type your first and last name.");
-    else if (m.includes("waiver_version_stale")) renderWaiver("The waiver was updated. Read it again and sign.");
-    else if (m.includes("account_not_found") || m.includes("not_authenticated")) renderWaiver("Couldn't find your account. Sign out and sign in again.");
-    else renderWaiver(failureLine(e) || "Couldn't save your signature.");
+    // New words to read: only this one redraws the page.
+    if (m.includes("waiver_version_stale")) { renderWaiver("The waiver was updated. Read it again and sign."); return; }
+    btn.disabled = false; btn.textContent = "Agree and sign";
+    if (m.includes("legal_name_required")) line.textContent = "Type your first and last name.";
+    else if (m.includes("account_not_found") || m.includes("not_authenticated")) line.textContent = "Couldn't find your account. Sign out and sign in again.";
+    else line.textContent = failureLine(e) || "Couldn't save your signature.";
   };
   wireExitFooter();
 }
@@ -580,7 +591,7 @@ function icon(name) {
 }
 
 const greeting = () => {
-  const h = Number(fmt(new Date().toISOString(), { hour: "numeric", hour12: false }));
+  const h = Number(fmt(new Date().toISOString(), { hour: "numeric", hourCycle: "h23" }));
   return h < 12 ? "Good Morning" : h < 17 ? "Good Afternoon" : "Good Evening";
 };
 
@@ -763,8 +774,11 @@ async function renderClinic(id, notice = "") {
   on("a-late", async () => {
     const btn = document.getElementById("a-late"); btn.disabled = true;
     const { error } = await sb.rpc("request_late_spot", { p_clinic: c.id, p_player: S.player.id, p_message: null });
+    if (gen !== renderGen) return;          // she moved on meanwhile
     if (error && !/23505|duplicate key/.test(raw(error))) {
       const out = actionOutcome(error);
+      // A spot needs a working card however it is asked for, as at Register.
+      if (out.reopens === "card") { await refreshAccount(); renderCardStep(id, out.notice); return; }
       // An adult with no waiver (20261210000002) signs, as at Register.
       if (out.reopens === "waiver") { S.waiver = false; await renderWaiver(); return; }
       renderClinic(id, out.notice); return;
@@ -816,6 +830,7 @@ function downloadIcs(c) {
 // CardStepView: opened when Register or Accept is refused for the card, or a
 // child's sign-up or drop-in request (back is then the child's page).
 function renderCardStep(returnTo = null, notice = "", back = returnTo ? `#/clinic/${returnTo}` : null, junior = false) {
+  S.form = true;
   chrome({ title: "Add a card", back: true });
   view.innerHTML = `${notice ? `<p class="notice">${esc(notice)}</p>` : ""}<div id="card-area"></div>
     ${back ? `<a class="btn quiet" style="margin-top:16px" href="${esc(back)}" id="card-close">Close</a>` : ""}`;
@@ -852,21 +867,30 @@ function mountCardOnFile(el, afterRedirect = false, junior = false) {
   const sync = () => { add.disabled = !perm.checked; add.style.opacity = perm.checked ? 1 : 0.4; };
   perm.onchange = sync; sync();
 
+  // The webhook stamps card_added_at on every save, so a change of card is
+  // over when the stamp moves, not when any card is there. After a bank's
+  // check the page has reloaded and the old stamp is not known.
+  const saved = async () => await refreshAccount().catch(() => false)
+    && (afterRedirect || S.account.card_added_at !== a.card_added_at);
+  const showSaved = () => {
+    if (!el.isConnected) return;            // the visitor moved on meanwhile
+    mountCardOnFile(el, false, junior); document.getElementById("c-note").textContent = "Saved.";
+  };
   const waitForCard = async () => {
     note.textContent = "Saved. It may take a moment to show here.";
     for (let i = 0; i < 15; i++) {          // CardSavePoll: every 2 s, about 30 s
       await new Promise((r) => setTimeout(r, 2000));
-      if (await refreshAccount().catch(() => false)) { mountCardOnFile(el, false, junior); document.getElementById("c-note").textContent = "Saved."; return; }
+      if (await saved()) { showSaved(); return; }
     }
-    document.getElementById("c-refresh").hidden = false;
+    refresh.hidden = false;
   };
-  document.getElementById("c-refresh").onclick = async () => {
-    if (await refreshAccount().catch(() => false)) { mountCardOnFile(el, false, junior); document.getElementById("c-note").textContent = "Saved."; }
-  };
+  const refresh = document.getElementById("c-refresh");
+  refresh.onclick = async () => { if (await saved()) showSaved(); };
   if (afterRedirect) waitForCard();
 
   add.onclick = async () => {
     if (!perm.checked) return;
+    S.form = true;      // leaving to read a card number must not close this
     add.disabled = true; note.textContent = "";
     if (!S.cardConsent) {
       const { error } = await sb.rpc("record_card_consent", { p_app_version: "web" });
@@ -942,7 +966,7 @@ async function renderNotifications(error = "") {
   const { data, error: e } = await sb.from("notifications")
     .select("id,type,entity_type,entity_id,body,created_at,read_at").order("created_at", { ascending: false }).limit(50);
   if (gen !== renderGen) return;
-  if (e) { view.innerHTML = `<p class="error">${esc(failureLine(e) || "Couldn't load notifications. Pull to try again.")}</p>`; return; }
+  if (e) { view.innerHTML = `<p class="error">${esc(failureLine(e) || "Couldn't load notifications.")}</p>`; return; }
   const items = data || [];
   if (!items.length) { view.innerHTML = `<p class="muted center">No notifications yet</p>`; return; }
   const unread = items.some((n) => !n.read_at);
@@ -962,7 +986,11 @@ async function renderNotifications(error = "") {
   for (const b of view.querySelectorAll("[data-n]")) b.onclick = async () => {
     const n = items.find((x) => x.id === b.dataset.n);
     if (!n.read_at) await sb.from("notifications").update({ read_at: new Date().toISOString() }, { returning: "minimal" }).eq("id", n.id);
-    // NotificationRouter: a registration points at its clinic.
+    // A child's notice opens the child's page. NotificationRouter: a
+    // registration points at its clinic.
+    const kid = await noticeChild(n).catch(() => null);
+    if (gen !== renderGen) return;
+    if (kid) { go(`#/child/${kid}`); return; }
     let clinicId = null;
     if (n.entity_type === "clinic") clinicId = n.entity_id;
     else if (n.entity_type === "registration") {
@@ -971,6 +999,21 @@ async function renderNotifications(error = "") {
     }
     if (clinicId) go(`#/clinic/${clinicId}`); else renderNotifications();
   };
+}
+
+// Which of this account's children a notification is about, or null. The row
+// names the child, or a juniors clinic or registration, which clinics_public
+// and my_registrations leave out.
+async function noticeChild(n) {
+  const kids = await readChildren();
+  if (n.entity_type === "player") return kids.find((k) => k.id === n.entity_id)?.id || null;
+  const key = { clinic: "clinic_id", registration: "registration_id" }[n.entity_type];
+  if (!key) return null;
+  for (const k of kids) {
+    const { data } = await sb.rpc("junior_clinics_for_child", { p_child: k.id });
+    if ((data || []).some((c) => c[key] === n.entity_id)) return k.id;
+  }
+  return null;
 }
 
 // ProfileView
@@ -1029,7 +1072,8 @@ function renderProfile() {
 }
 
 // EditProfileView
-function renderEdit(error = "") {
+function renderEdit() {
+  S.form = true;
   chrome({ title: "Edit details", back: true });
   const a = S.account, p = S.player;
   let rating = p.adult_rating;
@@ -1048,7 +1092,7 @@ function renderEdit(error = "") {
       <p class="caption" style="margin:0">Only Tara sees this.</p>
       <!-- Membership is Tara's (decision 5); no caption (Tara, 2026-09-28, decision 0024). -->
       <div class="card" style="margin:8px 0 0;border-radius:var(--fxe-radius-md)">${p.is_member ? "FXE Member" : "Non-member"}</div>
-      <p class="error">${esc(error)}</p>
+      <p class="error" id="e-error" role="status"></p>
       <button class="btn primary" id="e-save">Save</button>
       <a class="btn quiet" href="#/profile">Cancel</a>
     </div>`;
@@ -1067,15 +1111,22 @@ function renderEdit(error = "") {
   };
   document.getElementById("e-save").onclick = async () => {
     const v = (id) => document.getElementById(id).value.trim();
-    if (!v("e-first") || !v("e-last")) { renderEdit("Add your first and last name."); return; }
+    const line = document.getElementById("e-error"); line.textContent = "";
+    if (!v("e-first") || !v("e-last")) { line.textContent = "Add your first and last name."; return; }
     const btn = document.getElementById("e-save"); btn.disabled = true; btn.textContent = "Saving…";
-    const one = await sb.from("accounts").update({ first_name: v("e-first"), last_name: v("e-last"), phone: v("e-phone") || null }).eq("id", a.id);
+    const contact = { first_name: v("e-first"), last_name: v("e-last"), phone: v("e-phone") || null };
+    const one = await sb.from("accounts").update(contact).eq("id", a.id);
     const fields = { first_name: v("e-first"), last_name: v("e-last"), level_note: v("e-note") || null };
     // Always sent, null included, so "not playing" clears an old rating.
     fields.adult_rating = rating ?? null;
     const two = one.error ? one : await sb.from("players").update(fields).eq("id", p.id);
-    if (one.error || two.error) { renderEdit("That didn't save. Check your connection and try again."); return; }
-    await loadProfile();
+    if (one.error || two.error) {
+      line.textContent = "That didn't save. Check your connection and try again.";
+      btn.disabled = false; btn.textContent = "Save"; return;
+    }
+    // Saved. If the re-read fails, show what was saved, not the old values.
+    Object.assign(a, contact); Object.assign(p, fields);
+    await loadProfile().catch(() => {});
     go("#/profile");
   };
 }
@@ -1089,8 +1140,7 @@ function renderEdit(error = "") {
 // update_my_child, remove_my_child, current_junior_waiver,
 // accept_child_waiver, list_junior_programs, my_program_approvals,
 // request_program_approval); the server decides who owns which child.
-// The words are new and wait for John's sign-off
-// (docs/juniors/copy-for-john-phase1-web.md). The app has none of them yet.
+// Its words: docs/juniors/copy-for-john-phase1-web.md.
 
 // A birthday is a calendar date with no time zone: read and shown as one.
 const birthday = (ymd) => {
@@ -1168,6 +1218,7 @@ async function renderChildren() {
 
 // AddChildView / EditChildView: first and last name and a birthday.
 async function renderChildForm(id = null, error = "", values = null) {
+  S.form = true;
   const gen = renderGen;
   chrome({ title: id ? "Edit details" : "Add a Child", back: true, tab: "profile" });
   let k = values;
@@ -1335,6 +1386,7 @@ async function renderChild(id, error = "", flash = null) {
 // child (accept_child_waiver). The adult waiver's mechanism (decision 0013):
 // a checkbox, the signer's full legal name, the time recorded by the server.
 async function renderChildWaiver(id, error = "") {
+  S.form = true;
   const gen = renderGen;
   chrome({ title: "Waiver", back: true, tab: "profile" });
   view.innerHTML = `<div class="placeholder"></div><div class="placeholder"></div>`;
@@ -1373,12 +1425,15 @@ async function renderChildWaiver(id, error = "") {
   document.getElementById("cw-agree").onchange = check;
   document.getElementById("cw-name").oninput = check;
   document.getElementById("cw-sign").onclick = async () => {
-    const btn = document.getElementById("cw-sign");
-    btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>`;
+    const btn = document.getElementById("cw-sign"), line = document.getElementById("cw-error");
+    btn.disabled = true; btn.innerHTML = `<span class="spinner"></span>`; line.textContent = "";
     const { error: e } = await sb.rpc("accept_child_waiver",
       { p_child: id, p_version: w.version, p_legal_name: name(), p_app_version: "web" });
     if (!e) { go(`#/child/${id}`); return; }
-    renderChildWaiver(id, juniorLine(e, "Couldn't save your signature."));
+    const words = juniorLine(e, "Couldn't save your signature.");
+    // New words to read: only this one redraws the page.
+    if (raw(e).includes("waiver_version_stale")) { renderChildWaiver(id, words); return; }
+    line.textContent = words; btn.disabled = false; btn.textContent = "Sign agreement";
   };
 }
 
@@ -1391,8 +1446,9 @@ async function renderChildWaiver(id, error = "") {
 // Writes: junior_sign_up, junior_request_dropins, junior_cancel_dropin and
 // junior_cant_attend. The server decides every one; this page only shows.
 // "Register for Session", "Request Drop-In" and "Can't Attend" are Tara's
-// labels (spec of 2026-11-07); the space line is her 2026-12-01 text. Every
-// other word is chrome awaiting John (docs/copy-review.md).
+// labels (spec of 2026-11-07); the space line is her 2026-12-01 text. "Drop
+// In" (decision 0070) is John's of 2026-12-13. Every other word is chrome
+// awaiting John (docs/copy-review.md).
 
 const WEEKDAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
 // A class date (date) and a class time (time, no zone) are New York's wall
@@ -1520,6 +1576,10 @@ function sessionCard(s, k, bookings, notice) {
 
   // Request Drop-In: any session, full or not, until a class starts. A child
   // signed up for the whole session does not also drop in (decision 0063 §3).
+  // A program that needs no approval says Drop In: a date with space is
+  // approved when asked (decision 0070). "Tara will confirm each date." shows
+  // where she still confirms: a program that needs approval, or a date of
+  // this child's here that waits for her (a full day).
   let dropins = "";
   if (!signedUp) {
     const taken = new Set(drops.filter((x) => x.status !== "canceled").map((x) => x.class_date));
@@ -1531,10 +1591,11 @@ function sessionCard(s, k, bookings, notice) {
       </div>`).join("");
     if (pickable.length || rows) dropins = `<div class="stack" style="gap:8px;margin-top:16px" data-dropins="${sid}">
         <p style="margin:0">Drop-ins are only when there is space.</p>
-        <p class="caption" style="margin:0">Tara will confirm each date.</p>
+        ${s.needs_approval || drops.some((x) => x.status === "requested")
+          ? `<p class="caption" style="margin:0" data-dropin-confirm>Tara will confirm each date.</p>` : ""}
         ${pickable.length ? `<div class="pills">${pickable.map((d) =>
           `<button type="button" class="pill" data-dropin-date="${esc(d)}" aria-pressed="false">${esc(classDay(d))}</button>`).join("")}</div>
-          <button class="btn secondary" data-request-dropins="${sid}" disabled>Request Drop-In</button>` : ""}
+          <button class="btn secondary" data-request-dropins="${sid}" disabled>${s.needs_approval ? "Request Drop-In" : "Drop In"}</button>` : ""}
         ${rows ? `<div>${rows}</div>` : ""}
         ${textTara(s, k, drops)}
       </div>`;
@@ -1677,10 +1738,10 @@ function wireJuniorClinics(id, k, days, gen) {
     const { data: hours } = await sb.rpc("cancel_cutoff_hours");
     const cutoff = typeof hours === "number" ? hours : 3;
     const inside = () => t(c.starts_at) - now() < cutoff * 3600 * 1000;
-    const ok = inside()
-      ? await confirmDialog("This cancellation is within 3 hours of clinic and the full clinic fee will apply.", "Cancel my spot", "Keep my spot")
-      : await confirmDialog("Cancel Registration", "Yes, cancel my spot", "Keep my spot");
-    if (ok) run(c.clinic_id, () => sb.rpc("cancel_registration", { p_registration: c.registration_id, p_note: null }));
+    if (!inside() && !(await confirmDialog("Cancel Registration", "Yes, cancel my spot", "Keep my spot"))) return;
+    // The clock again after that yes: late now means the fee's own question.
+    if (inside() && !(await confirmDialog("This cancellation is within 3 hours of clinic and the full clinic fee will apply.", "Cancel my spot", "Keep my spot"))) return;
+    run(c.clinic_id, () => sb.rpc("cancel_registration", { p_registration: c.registration_id, p_note: null }));
   });
 }
 
@@ -1706,8 +1767,9 @@ function familyBookings(rows) {
 // --------------------------------------------------------------- router ----
 
 async function route() {
-  if (!S.user) return;
-  S.onWaiver = false;
+  // Half way through sign-up there is nowhere to go yet.
+  if (S.phase !== "signedIn") return;
+  S.form = false;
   renderGen++;
   if (waiverWallDue()) { renderWaiver(); return; }
   if (genderNeeded()) { renderGenderQuestion(); return; }
@@ -1724,11 +1786,17 @@ async function route() {
     case "child": return arg === "new" ? renderChildForm() : renderChild(arg);
     case "child-edit": return renderChildForm(arg);
     case "child-waiver": return renderChildWaiver(arg);
-    case "card": return renderCardStep();
     case "card-saved": {
+      // Back from the bank's check. Stripe says in the address whether it
+      // passed; read once, so a reload does not say it again.
+      const failed = new URLSearchParams(location.search).get("redirect_status") === "failed";
+      history.replaceState(null, "", `${location.pathname}#/profile`);
+      S.form = true;
       chrome({ title: "Add a card", back: true });
       view.innerHTML = `<div id="card-area"></div>`;
-      return mountCardOnFile(document.getElementById("card-area"), true);
+      mountCardOnFile(document.getElementById("card-area"), !failed);
+      if (failed) document.getElementById("c-note").textContent = "That didn't work.";
+      return;
     }
     default: return renderHome();
   }
@@ -1736,23 +1804,28 @@ async function route() {
 window.addEventListener("hashchange", route);
 // Coming back to the tab shows what changed meanwhile (reloadOnForeground).
 document.addEventListener("visibilitychange", () => {
-  // Not over an open waiver: a refusal can open it for a parent who does
-  // not play (decision 0069), and a re-route would drop the typed name.
-  if (document.visibilityState === "visible" && S.user && !S.onWaiver && !waiverWallDue() && !genderNeeded()) route();
+  if (document.visibilityState === "visible" && !halfDone()) route();
 });
+// Something a redraw would throw away: a form, an open question or box, a
+// picked date, typed words.
+function halfDone() {
+  return S.form || document.getElementById("confirm").open
+    || !!view.querySelector("#late-cancel > *, [data-ask]:not([hidden]), [data-dropin-date][aria-pressed=true]")
+    || [...view.querySelectorAll("input, textarea")].some((f) => f.value !== f.defaultValue || f.checked !== f.defaultChecked);
+}
 
 async function boot() {
   view.innerHTML = `<div class="center" style="padding:48px"><span class="spinner"></span></div>`;
-  let phase;
-  try { phase = await loadProfile(); } catch (e) {
+  S.phase = null;
+  try { S.phase = await loadProfile(); } catch (e) {
     chrome({});
     view.innerHTML = `<p class="error">${esc(failureLine(e) || "Something went wrong. Please try again.")}</p>
       <button class="btn primary" id="retry">Try again</button>`;
     document.getElementById("retry").onclick = boot;
     return;
   }
-  if (phase === "signedOut") return renderAuth();
-  if (phase === "needsProfile") return renderCompleteProfile();
+  if (S.phase === "signedOut") return renderAuth();
+  if (S.phase === "needsProfile") return renderCompleteProfile();
   route();
 }
 

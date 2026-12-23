@@ -14,9 +14,9 @@ final class ProJuniorsTests: XCTestCase {
                      kind: String?, first: String = "Ava", last: String = "Lee", age: Int? = 8,
                      absent: Bool = false, noShow: Bool = false, id: UUID = UUID()) -> ProJuniorRow {
         let s = iso.date(from: start)!
-        return ProJuniorRow(sessionId: sid, programName: "Orange Dot", sessionTitle: "Winter", classDate: date,
+        return ProJuniorRow(sessionId: sid, programName: "Orange Dot", classDate: date,
                             startsAt: s, endsAt: s.addingTimeInterval(3600),
-                            kind: kind, rowId: kind == nil ? nil : id, childId: kind == nil ? nil : UUID(),
+                            kind: kind, rowId: kind == nil ? nil : id,
                             firstName: kind == nil ? nil : first, lastName: kind == nil ? nil : last,
                             age: kind == nil ? nil : age,
                             parentFirstName: "Maria", parentLastName: "Lee", parentPhone: "704-555-0102",
@@ -80,7 +80,7 @@ final class ProJuniorsTests: XCTestCase {
         let clinicStart = iso.date(from: "2026-12-14T14:00:00Z")!
         let clinic = ProTodayRow(clinicId: other, clinicName: "Coed", startsAt: clinicStart,
                                  endsAt: clinicStart.addingTimeInterval(3600), registrationId: nil, firstName: nil,
-                                 lastName: nil, courtNumber: nil, noShow: nil, lateCancel: nil)
+                                 lastName: nil, courtNumber: nil, noShow: nil)
         let days = ProToday.days([clinic], juniors: [
             row(session, kind: "session"),
             row(session, date: "2026-12-16", start: "2026-12-16T21:00:00Z", kind: "session"),
@@ -93,9 +93,9 @@ final class ProJuniorsTests: XCTestCase {
     /// The juniors refusals read as the clinic ones do: never about money.
     func testRefusalsInWords() {
         for e in ["class_not_started", "dropin_not_approved", "signup_not_found", "not_a_class_date"] {
-            XCTAssertEqual(ProToday.message(forDescription: e), ProToday.changedUnderYou, e)
+            XCTAssertEqual(ProToday.message(for: refusal(e)), ServerRefusal.changedUnderYou, e)
         }
-        XCTAssertEqual(ProToday.message(forDescription: "clinic_locked"), ProToday.onlyTara)
+        XCTAssertEqual(ProToday.message(for: refusal("clinic_locked")), ProToday.onlyTara)
     }
 
     /// Spec 05 (20261210000005): a child not yet in the app shows on the
@@ -120,14 +120,14 @@ final class ProJuniorsTests: XCTestCase {
         XCTAssertTrue(ProJuniors.walkinReady(first: "Zoe", last: "Newkid", parent: "Pat", phone: "704-555-0199"))
         XCTAssertFalse(ProJuniors.walkinReady(first: "Zoe", last: "Newkid", parent: "Pat", phone: "  "))
         XCTAssertFalse(ProJuniors.walkinReady(first: "", last: "Newkid", parent: "Pat", phone: "1"))
-        XCTAssertEqual(ProJuniors.walkinLine("P0001: walkin_already_added"), "That child is already on this class.")
-        XCTAssertEqual(ProJuniors.walkinLine("not_today"), "Walk-ins are for today's class.")
-        XCTAssertEqual(ProJuniors.walkinLine("dropin_declined"), "Tara declined this child's drop-in today.")
-        XCTAssertEqual(ProJuniors.walkinLine("age_out_of_range"), "Only Tara can add a child outside this program's ages.")
-        XCTAssertEqual(ProJuniors.walkinLine("note_too_long"), "Keep the note under 280 characters.")
-        XCTAssertEqual(ProJuniors.walkinLine("name_too_long"), "That name is too long.")
-        XCTAssertEqual(ProJuniors.walkinLine("try_again"), "That just changed. Try again.")
-        XCTAssertNil(ProJuniors.walkinLine("something_else"))
+        XCTAssertEqual(ProJuniors.walkinLine(for: refusal("walkin_already_added")), "That child is already on this class.")
+        XCTAssertEqual(ProJuniors.walkinLine(for: refusal("not_today")), "Walk-ins are for today's class.")
+        XCTAssertEqual(ProJuniors.walkinLine(for: refusal("dropin_declined")), "Tara declined this child's drop-in today.")
+        XCTAssertEqual(ProJuniors.walkinLine(for: refusal("age_out_of_range")), "Only Tara can add a child outside this program's ages.")
+        XCTAssertEqual(ProJuniors.walkinLine(for: refusal("note_too_long")), "Keep the note under 280 characters.")
+        XCTAssertEqual(ProJuniors.walkinLine(for: refusal("name_too_long")), "That name is too long.")
+        XCTAssertEqual(ProJuniors.walkinLine(for: refusal("try_again")), "That just changed. Try again.")
+        XCTAssertEqual(ProJuniors.walkinLine(for: refusal("something_else")), "That didn't save.")
     }
 
     func testAgeLine() {

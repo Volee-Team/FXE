@@ -89,6 +89,12 @@ begin
       8, 16000, 18000, 2000, 2500, now() - interval '2 days', now() - interval '1 day', true);
   perform public.admin_publish_junior_session(s) from unnest(array[s_now, s_late, s_week, s_tom]) s;
 
+  -- This probe keeps pending requests apart from approved ones, so its
+  -- program asks Tara for every date (decision 0070); Ava, signed up
+  -- below, is approved for it. Rolled back with the rest.
+  update public.junior_programs set needs_approval = true where id = orange;
+  perform public.admin_preapprove_program(ava, orange);
+
   perform pg_temp.as_user(MARIA);
   select signup_id into sg_ava from public.junior_sign_up(s_now, ava);
   select signup_id into sg_late from public.junior_sign_up(s_late, ava);
@@ -125,8 +131,6 @@ begin
   -- Day 7 (Ava's Can't Attend, Cal's canceled drop-in) is past the week.
   insert into _probe_result values ('w1a_the_week_and_only_it',
     'Late/0/session/Ava/10/false,Now/0/dropin/Eli/10/false,Now/0/session/Ava/10/false,Week/6/requested/Eli/10/false', v);
-  -- A count, not text: the harness passes any actual that contains a
-  -- lettered expected, so extra rows after w1a's would not fail it.
   select count(*) into n from public.pro_junior_week() w where w.session_id in (s_now, s_late, s_week);
   insert into _probe_result values ('w1e_four_rows_exactly', '4', n::text);
   select w.parent_first_name || ' ' || w.parent_phone into v
@@ -311,7 +315,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

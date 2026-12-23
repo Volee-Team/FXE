@@ -1,0 +1,380 @@
+// The members' site and the reset page with every server answer written here,
+// for what a seeded stack cannot give on demand: no signal, a refused card, a
+// clock about to cross the cutoff, a bank's check that fails. No database.
+import { test, expect } from "@playwright/test";
+
+const API = "http://localhost:54321";
+const USER = { id: "99999999-9999-9999-9999-999999999999", aud: "authenticated", role: "authenticated", email: "stub@fxe.test" };
+const ME = "aaaaaaaa-0000-0000-0000-000000000001", KID = "aaaaaaaa-0000-0000-0000-000000000002";
+const CLINIC = "cccccccc-0000-0000-0000-000000000001", REG = "dddddddd-0000-0000-0000-000000000001";
+const H = 3600_000;
+const at = (ms) => new Date(Date.now() + ms).toISOString();
+const NO_SIGNAL = "Couldn't reach the server. Check your connection.";
+const CORS = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*",
+               "access-control-expose-headers": "*", "x-supabase-api-version": "2024-01-01" };
+// A refusal as PostgREST sends one.
+const refused = (message, hint = null) => ({ status: 400, body: { code: "P0001", message, hint, details: null } });
+
+const account = (over = {}) => ({ id: USER.id, role: "player", first_name: "Stub", last_name: "Member", email: USER.email,
+  phone: "704-555-0100", card_brand: "visa", card_last4: "4242", card_added_at: "2026-01-01T00:00:00Z", card_declined_at: null, ...over });
+const player = (over = {}) => ({ id: ME, account_id: USER.id, kind: "adult", first_name: "Stub", last_name: "Member",
+  is_member: true, gender: "female", adult_rating: 3, level_note: null, ...over });
+const clinic = (over = {}) => ({ id: CLINIC, name: "Stub Clinic", audience: "coed", status: "published", description: null,
+  starts_at: at(48 * H), ends_at: at(49 * H), member_opens_at: at(-48 * H), public_opens_at: at(-24 * H), closes_at: at(45 * H),
+  member_price_cents: 1800, nonmember_price_cents: 2200, duration_minutes: 60, min_rating: null, ...over });
+const kid = { id: KID, first_name: "Quinn", last_name: "Member", date_of_birth: "2016-05-01", age: 10, waiver_status: "signed" };
+const eliteDay = (over = {}) => ({ clinic_id: CLINIC, name: "Elite Day", program_id: "p1", program_name: "Junior Elite", description: null,
+  starts_at: at(48 * H), ends_at: at(49 * H), duration_minutes: 60, clinic_status: "published", price_cents: 4000, opens_at: at(-48 * H),
+  closes_at: at(45 * H), needs_approval: false, approval_status: null, registration_id: REG, registration_status: "in", ...over });
+
+// One answer per path ("rpc/x", a table's name, "auth/user"): rows, or
+// { status, body }, or "offline", or a function giving one of those.
+async function serve(page, answers = {}) {
+  const all = {
+    "auth/user": () => ({ status: 200, body: USER }), "auth/logout": { status: 204 },
+    accounts: [account()], players: [player()], notifications: [], clinics_public: [clinic()], my_registrations: [],
+    my_clinic_messages: [], level_approvals: [], my_past_clinics: [],
+    app_settings: [{ key: "payments_enabled", value: "true" }, { key: "card_required", value: "true" }],
+    "rpc/my_waiver_accepted": { status: 200, body: true }, "rpc/my_card_consent": { status: 200, body: true },
+    "rpc/cancel_cutoff_hours": { status: 200, body: 3 }, "rpc/my_children": [], "rpc/my_junior_bookings": [],
+    "rpc/junior_clinics_for_child": [], "rpc/junior_sessions_for_child": [], "rpc/junior_programs_for_child": [],
+    "rpc/my_program_approvals": [], "rpc/tara_text_phone": { status: 200, body: null },
+    "fn/stripe-setup-intent": { status: 200, body: { publishableKey: "pk_stub", setupIntentClientSecret: "seti_stub" } },
+    ...answers,
+  };
+  const calls = [];
+  // Nothing leaves this machine: Stripe is a stand-in, everything else is refused.
+  await page.route((u) => u.hostname !== "localhost", (r) => r.request().url().startsWith("https://js.stripe.com/")
+    ? r.fulfill({ contentType: "application/javascript", body: `window.Stripe = () => ({
+        elements: () => ({ create: () => ({ mount: (s) => { document.querySelector(s).innerHTML = '<input aria-label="Card number">'; } }) }),
+        confirmSetup: async () => ({}) });` })
+    : r.abort());
+  await page.route(`${API}/**`, async (route) => {
+    const req = route.request(), url = new URL(req.url());
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
+    const path = url.pathname.replace("/rest/v1/", "").replace("/auth/v1/", "auth/").replace("/functions/v1/", "fn/");
+    const call = { path, method: req.method(), query: url.search, body: req.postDataJSON?.() ?? null };
+    calls.push(call);
+    let a = all[path];
+    if (typeof a === "function") a = await a(call);
+    if (a === "offline") return route.abort();
+    if (a === undefined) return route.fulfill({ status: 404, headers: CORS, json: { message: `no answer for ${path}` } });
+    const { status = 200, body = null } = Array.isArray(a) ? { body: a } : a;
+    const one = Array.isArray(body) && (req.headers().accept || "").includes("pgrst.object");
+    if (status === 204) return route.fulfill({ status, headers: CORS });
+    return route.fulfill({ status, headers: CORS, json: one ? body[0] ?? null : body });
+  });
+  return { calls, all, sent: (path) => calls.filter((c) => c.path === path) };
+}
+async function signedIn(page) {
+  await page.addInitScript((user) => {
+    const enc = (o) => btoa(JSON.stringify(o)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
+    const exp = Math.floor(Date.now() / 1000) + 86_400;
+    if (!sessionStorage.stubbed) localStorage.setItem("fxe-play-auth", JSON.stringify({ access_token: `${enc({ alg: "HS256", typ: "JWT" })}.${enc({ sub: user.id, exp })}.c2ln`,
+      refresh_token: "stub", token_type: "bearer", expires_in: 86_400, expires_at: exp, user }));
+    sessionStorage.stubbed = "1";
+  }, USER);
+}
+const comeBack = async (page) => {
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await page.waitForTimeout(400);
+};
+
+test.describe("coming back to the tab keeps what was half done", () => {
+  test("the sign-up profile form stays, with what was typed, and no address leads out of it", async ({ page }) => {
+    await serve(page, { accounts: [], players: [] });
+    await signedIn(page);
+    await page.goto("/play/");
+    await page.getByLabel("First Name").fill("Nora");
+    await comeBack(page);
+    await expect(page.getByLabel("First Name")).toHaveValue("Nora");
+    await page.evaluate(() => { location.hash = "#/clinics"; });
+    await page.waitForTimeout(400);
+    await expect(page.getByLabel("First Name")).toHaveValue("Nora");
+  });
+
+  test("a page that could not load stays on Try again", async ({ page }) => {
+    await serve(page, { accounts: "offline" });
+    await signedIn(page);
+    await page.goto("/play/");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
+    await comeBack(page);
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+  });
+
+  test("the card form opened from Register stays", async ({ page }) => {
+    await serve(page, { "rpc/register_for_clinic": refused("card_required"), accounts: [account({ card_last4: null, card_added_at: null })] });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.getByRole("button", { name: "Register" }).click();
+    await page.getByRole("button", { name: "Add a card" }).click();
+    await page.getByLabel("Card number").fill("4242");
+    await comeBack(page);
+    await expect(page.locator("#bar-title")).toHaveText("Add a card");
+    await expect(page.getByLabel("Card number")).toHaveValue("4242");
+  });
+
+  test("Edit details, the child form and a clinic note stay", async ({ page }) => {
+    await serve(page);
+    await signedIn(page);
+    await page.goto("/play/#/edit");
+    await page.locator("#e-note").fill("Back from an injury");
+    await comeBack(page);
+    await expect(page.locator("#e-note")).toHaveValue("Back from an injury");
+    await page.goto("/play/#/child/new");
+    await page.getByLabel("First Name").fill("Quinn");
+    await comeBack(page);
+    await expect(page.getByLabel("First Name")).toHaveValue("Quinn");
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.locator("#note").fill("With my friend");
+    await comeBack(page);
+    await expect(page.locator("#note")).toHaveValue("With my friend");
+  });
+
+  test("the late-cancel box stays open, and a page nobody touched still refreshes", async ({ page }) => {
+    const s = await serve(page, { clinics_public: [clinic({ starts_at: at(2 * H), ends_at: at(3 * H) })],
+      my_registrations: [{ id: REG, clinic_id: CLINIC, status: "in", player_note: null }] });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await expect(page.getByRole("button", { name: "Cancel Registration" })).toBeVisible();
+    const before = s.sent("clinics_public").length;
+    await comeBack(page);
+    expect(s.sent("clinics_public").length).toBe(before + 1);
+    await page.getByRole("button", { name: "Cancel Registration" }).click();
+    await expect(page.locator("#lc-note")).toBeVisible();
+    await comeBack(page);
+    await expect(page.locator("#lc-note")).toBeVisible();
+  });
+});
+
+test.describe("no answer is not signed out", () => {
+  test("no signal offers Try again, and then she is still signed in", async ({ page }) => {
+    const s = await serve(page, { "auth/user": "offline" });
+    await signedIn(page);
+    await page.goto("/play/");
+    await expect(page.locator("#view .error")).toHaveText(NO_SIGNAL);
+    await expect(page.getByRole("button", { name: "Sign In" })).toHaveCount(0);
+    s.all["auth/user"] = { status: 200, body: USER };
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator("h2.display")).toContainText(", Stub!");
+  });
+
+  test("a session the server ended gets the sign-in screen", async ({ page }) => {
+    await serve(page, { "auth/user": { status: 403, body: { code: "session_not_found", message: "Session from session_id claim in JWT does not exist" } } });
+    await signedIn(page);
+    await page.goto("/play/");
+    await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+  });
+});
+
+test.describe("an error keeps what was typed", () => {
+  test("on the profile form", async ({ page }) => {
+    await serve(page, { accounts: [], players: [], "rpc/create_my_account": "offline" });
+    await signedIn(page);
+    await page.goto("/play/");
+    await page.getByLabel("First Name").fill("Nora");
+    await page.getByLabel("Last Name").fill("New");
+    await page.getByLabel("Phone").fill("704-555-0111");
+    await page.getByRole("button", { name: "No", exact: true }).click();
+    await page.getByRole("button", { name: "Female", exact: true }).click();
+    await page.getByRole("button", { name: "USTA 3.0" }).click();
+    await page.getByRole("button", { name: "Continue" }).click();
+    await expect(page.locator("#cp-error")).toHaveText(NO_SIGNAL);
+    await expect(page.getByLabel("First Name")).toHaveValue("Nora");
+    await expect(page.getByRole("button", { name: "USTA 3.0" })).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByRole("button", { name: "Continue" })).toBeEnabled();
+  });
+
+  test("on Edit details", async ({ page }) => {
+    await serve(page);
+    await signedIn(page);
+    await page.goto("/play/#/edit");
+    await page.locator("#e-note").fill("Back from an injury");
+    await page.getByLabel("Last Name").fill("");
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText("Add your first and last name.")).toBeVisible();
+    await expect(page.locator("#e-note")).toHaveValue("Back from an injury");
+  });
+
+  test("on the waiver", async ({ page }) => {
+    await serve(page, { "rpc/my_waiver_accepted": { status: 200, body: false }, "rpc/accept_waiver": refused("legal_name_required"),
+      "rpc/current_waiver": [{ version: "v1", title: "Waiver", organizer: "FXE", body: "Some words." }] });
+    await signedIn(page);
+    await page.goto("/play/");
+    await page.getByRole("checkbox").check();
+    await page.getByLabel("Full legal name").fill("Stub Member");
+    await page.getByRole("button", { name: "Agree and sign" }).click();
+    await expect(page.locator("#w-error")).toHaveText("Type your first and last name.");
+    await expect(page.getByLabel("Full legal name")).toHaveValue("Stub Member");
+    await expect(page.getByRole("checkbox")).toBeChecked();
+  });
+});
+
+test.describe("the card step", () => {
+  test("Change card says Saved only once the new card is there", async ({ page }) => {
+    let reads = 0, added = false;
+    const s = await serve(page, { accounts: () => {
+      if (!added) return [account()];
+      return [++reads < 2 ? account() : account({ card_last4: "1881", card_added_at: "2026-02-02T00:00:00Z" })];
+    } });
+    await signedIn(page);
+    await page.goto("/play/#/profile");
+    await page.getByRole("button", { name: "Change card" }).click();
+    await page.getByLabel("Card number").fill("1881");
+    added = true;
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator("#c-note")).toHaveText("Saved.", { timeout: 10_000 });
+    await expect(page.locator("#card-area")).toContainText("•••• 1881");
+    expect(s.sent("accounts").length).toBeGreaterThan(0);
+  });
+
+  test("a bank check that failed does not say Saved", async ({ page }) => {
+    await serve(page);
+    await signedIn(page);
+    await page.goto("/play/?setup_intent=seti_stub&redirect_status=failed#/card-saved");
+    await expect(page.locator("#c-note")).toHaveText("That didn't work.");
+    expect(page.url()).not.toContain("setup_intent");
+    await page.waitForTimeout(2500);
+    await expect(page.locator("#c-note")).toHaveText("That didn't work.");
+  });
+
+  test("a bank check that passed still says Saved", async ({ page }) => {
+    await serve(page);
+    await signedIn(page);
+    await page.goto("/play/?setup_intent=seti_stub&redirect_status=succeeded#/card-saved");
+    await expect(page.locator("#c-note")).toHaveText("Saved.", { timeout: 10_000 });
+  });
+
+  for (const [word, line] of [["card_required", "Add a card on your Profile to register."], ["card_declined", "Declined: Card expired"]]) {
+    test(`a late request refused for ${word} opens the card step`, async ({ page }) => {
+      await serve(page, { clinics_public: [clinic({ starts_at: at(2 * H), ends_at: at(3 * H), closes_at: at(-1 * H) })],
+        "rpc/request_late_spot": refused(word, "expired_card") });
+      await signedIn(page);
+      await page.goto(`/play/#/clinic/${CLINIC}`);
+      await page.getByRole("button", { name: "Message Tara" }).click();
+      await expect(page.locator("#bar-title")).toHaveText("Add a card");
+      await expect(page.locator(".notice")).toHaveText(line);
+      await page.getByRole("link", { name: "Close" }).click();
+      await expect(page.getByRole("button", { name: "Message Tara" })).toBeVisible();
+    });
+  }
+});
+
+test("a child's cancel that crosses the cutoff while the question is open asks about the fee", async ({ page }) => {
+  const s = await serve(page, { "rpc/my_children": [kid], "rpc/cancel_registration": { status: 200, body: null },
+    "rpc/junior_clinics_for_child": [eliteDay({ starts_at: at(3 * H + 60_000), ends_at: at(4 * H) })] });
+  await signedIn(page);
+  await page.goto(`/play/#/child/${KID}`);
+  await page.getByRole("button", { name: "Cancel Registration" }).click();
+  await expect(page.locator("#confirm-title")).toHaveText("Cancel Registration");
+  await page.clock.setFixedTime(new Date(Date.now() + 120_000));
+  await page.locator("#confirm-yes").click();
+  await expect(page.locator("#confirm-title")).toHaveText("This cancellation is within 3 hours of clinic and the full clinic fee will apply.");
+  expect(s.sent("rpc/cancel_registration")).toEqual([]);
+  await page.locator("#confirm-yes").click();
+  await expect.poll(() => s.sent("rpc/cancel_registration").length).toBe(1);
+});
+
+test.describe("a notification about a child opens the child's page", () => {
+  const note = (over) => ({ id: "n1", type: "x", body: "About Quinn", created_at: at(-H), read_at: null, ...over });
+  for (const [what, row] of [["naming the child", { entity_type: "player", entity_id: KID }],
+                             ["naming the child's registration", { entity_type: "registration", entity_id: REG }],
+                             ["naming the child's clinic", { entity_type: "clinic", entity_id: CLINIC }]]) {
+    test(what, async ({ page }) => {
+      await serve(page, { notifications: [note(row)], "rpc/my_children": [kid], "rpc/junior_clinics_for_child": [eliteDay()] });
+      await signedIn(page);
+      await page.goto("/play/#/notifications");
+      await page.locator("[data-n]").click();
+      await expect(page.locator("h2.display")).toHaveText("Quinn Member");
+    });
+  }
+
+  test("one about the parent's own registration still opens the clinic", async ({ page }) => {
+    await serve(page, { notifications: [note({ entity_type: "registration", entity_id: REG })], "rpc/my_children": [kid],
+      my_registrations: [{ id: REG, clinic_id: CLINIC, status: "in", player_note: null }] });
+    await signedIn(page);
+    await page.goto("/play/#/notifications");
+    await page.locator("[data-n]").click();
+    await expect(page.locator("h2.display")).toHaveText("Stub Clinic");
+  });
+});
+
+test("signing out ends this browser's session only", async ({ page }) => {
+  const s = await serve(page);
+  await signedIn(page);
+  await page.goto("/play/#/profile");
+  await page.getByRole("button", { name: "Sign Out" }).click();
+  await page.locator("#confirm-yes").click();
+  await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+  expect(s.sent("auth/logout").map((c) => c.query)).toEqual(["?scope=local"]);
+});
+
+test("a new password needs 8 characters; an old shorter one still signs in", async ({ page }) => {
+  const s = await serve(page, { "auth/signup": { status: 500, body: {} }, "auth/token": { status: 400, body: { code: "invalid_credentials", message: "Invalid login credentials" } } });
+  await page.goto("/play/");
+  await page.getByRole("button", { name: "Create an account" }).click();
+  await expect(page.getByText("At least 8 characters.")).toBeVisible();
+  await page.getByLabel("Email").fill("new@fxe.test");
+  await page.getByLabel("Password").fill("seven77");
+  await page.getByRole("button", { name: "Create Account" }).click();
+  await expect(page.locator("#auth-msg")).toHaveText("Password should be at least 8 characters.");
+  expect(s.sent("auth/signup")).toEqual([]);
+  await page.getByRole("button", { name: "Sign in", exact: true }).click();
+  await page.getByLabel("Email").fill("old@fxe.test");
+  await page.getByLabel("Password").fill("sixsix");
+  await page.getByRole("button", { name: "Sign In", exact: true }).click();
+  await expect.poll(() => s.sent("auth/token").length).toBe(1);
+});
+
+test("half past midnight in New York is morning", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-12-23T05:30:00Z"));
+  // Phones whose browser reads hour12: false as 24 o'clock at midnight; the
+  // Chromium these tests run already says 0.
+  await page.addInitScript(() => {
+    const Real = Intl.DateTimeFormat;
+    Intl.DateTimeFormat = function (locale, { hour12, ...o } = {}) { return new Real(locale, hour12 === false ? { ...o, hourCycle: "h24" } : { ...o, ...(hour12 === undefined ? {} : { hour12 }) }); };
+  });
+  await serve(page);
+  await signedIn(page);
+  await page.goto("/play/");
+  await expect(page.locator("h2.display")).toHaveText("Good Morning, Stub!");
+});
+
+test.describe("the reset page", () => {
+  const LINK = "/reset.html#token_hash=stub&type=recovery";
+  const SESSION = { access_token: "a.b.c", refresh_token: "r", token_type: "bearer", expires_in: 3600, user: USER };
+
+  test("no signal keeps the link good: Try again finishes it", async ({ page }) => {
+    const s = await serve(page, { "auth/verify": "offline" });
+    await page.goto(LINK);
+    await expect(page.locator("#intro")).toHaveText(NO_SIGNAL);
+    expect(page.url()).toContain("token_hash");
+    s.all["auth/verify"] = { status: 200, body: SESSION };
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator("#f")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
+    expect(page.url()).not.toContain("token_hash");
+  });
+
+  test("a spent link says so and leaves the address", async ({ page }) => {
+    await serve(page, { "auth/verify": { status: 403, body: { code: "otp_expired", message: "Email link is invalid or has expired" } } });
+    await page.goto(LINK);
+    await expect(page.locator("#intro")).toContainText("This link has expired or was already used.");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeHidden();
+    expect(page.url()).not.toContain("token_hash");
+  });
+
+  test("the same password again gets the server's reason, no signal gets its own line", async ({ page }) => {
+    const SAME = "New password should be different from the old password.";
+    const s = await serve(page, { "auth/verify": { status: 200, body: SESSION }, "auth/user": { status: 422, body: { code: "same_password", message: SAME } } });
+    await page.goto(LINK);
+    await page.getByLabel("New password").fill("password1");
+    await page.getByLabel("Type it again").fill("password1");
+    await page.getByRole("button", { name: "Save password" }).click();
+    await expect(page.locator("#msg")).toHaveText(SAME);
+    s.all["auth/user"] = "offline";
+    await page.getByRole("button", { name: "Save password" }).click();
+    await expect(page.locator("#msg")).toHaveText(NO_SIGNAL);
+    await expect(page.locator("#f")).toBeVisible();
+  });
+});

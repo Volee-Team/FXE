@@ -98,6 +98,33 @@ struct RoundPersonRow: Decodable, Sendable, Equatable {
 /// The rounds' shape and the arithmetic on it, kept out of the views so it
 /// can be tested: up to 3 rounds, courts 1 to 5, two sides of up to 3.
 enum Rounds {
+    /// The sheet edits only on top of what was read: the saved rounds, and
+    /// the list to pick from. A save replaces a whole court, so rounds that
+    /// failed to load would be saved over (audit 2026-12-21, S5).
+    static func canEdit(editable: Bool, roundsLoaded: Bool, peopleLoaded: Bool) -> Bool {
+        editable && roundsLoaded && peopleLoaded
+    }
+
+    /// Who a spot can be given to: the list, plus anyone already placed who is
+    /// missing from it. When the roster or the guests failed to load, their
+    /// spots would otherwise look open and be given away.
+    static func pickable(from people: [RoundPerson], placed spots: [RoundSpot]) -> [RoundPerson] {
+        var out = people
+        for s in spots where !s.gone && !out.contains(where: { $0.id == s.personId }) {
+            out.append(RoundPerson(id: s.personId, name: s.displayName, isGuest: s.isGuest))
+        }
+        return out
+    }
+
+    /// Picks for anyone who left the clinic since, taken back out: the server
+    /// refuses the whole court while one of them is on it (not_in_clinic), and
+    /// the picker shows their spot as open. `gone`: who they were.
+    static func dropGone(_ draft: [Int: [UUID?]], still people: [RoundPerson]) -> (draft: [Int: [UUID?]], gone: Set<UUID>) {
+        let here = Set(people.map(\.id))
+        let gone = Set(draft.values.joined().compactMap { $0 }).subtracting(here)
+        return (draft.mapValues { $0.map { id in id.flatMap { here.contains($0) ? $0 : nil } } }, gone)
+    }
+
     static let rounds = 1...3
     static let courts = 1...5
     static let perSide = 3
@@ -173,7 +200,7 @@ private struct GuestCourtParams: Encodable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(p_guest, forKey: .p_guest)
-        if let court = p_court { try c.encode(court, forKey: .p_court) } else { try c.encodeNil(forKey: .p_court) }
+        try c.encode(p_court, forKey: .p_court)
     }
 }
 private struct RegistrationPriceParams: Encodable {
@@ -183,7 +210,7 @@ private struct RegistrationPriceParams: Encodable {
     func encode(to encoder: Encoder) throws {
         var c = encoder.container(keyedBy: CodingKeys.self)
         try c.encode(p_registration, forKey: .p_registration)
-        if let cents = p_cents { try c.encode(cents, forKey: .p_cents) } else { try c.encodeNil(forKey: .p_cents) }
+        try c.encode(p_cents, forKey: .p_cents)
     }
 }
 private struct ClinicPricesParams: Encodable { let p_clinic: UUID; let p_member_cents: Int; let p_nonmember_cents: Int }
@@ -191,7 +218,7 @@ private struct RainParams: Encodable { let p_clinic: UUID; let p_on: Bool }
 private struct ClinicPrivateParams: Encodable { let p_clinic: UUID; let p_private: Bool }
 /// Six ids, nil for an empty spot, each written out (a nil must reach the
 /// server as null, not be dropped from the array).
-private struct RoundCourtParams: Encodable {
+struct RoundCourtParams: Encodable {
     let p_clinic: UUID
     let p_round: Int
     let p_court: Int
@@ -202,10 +229,7 @@ private struct RoundCourtParams: Encodable {
         try c.encode(p_clinic, forKey: .p_clinic)
         try c.encode(p_round, forKey: .p_round)
         try c.encode(p_court, forKey: .p_court)
-        var list = c.nestedUnkeyedContainer(forKey: .p_people)
-        for id in p_people {
-            if let id { try list.encode(id) } else { try list.encodeNil() }
-        }
+        try c.encode(p_people, forKey: .p_people)
     }
 }
 
@@ -215,7 +239,7 @@ extension AdminRepository {
 
     /// One clinic as it is now: after a price change, the rain switch or
     /// Private, the page shows the new state without going back to the list.
-    /// Every column, as `allClinics`, so a server without `is_private` still
+    /// Every column, as `currentClinics`, so a server without `is_private` still
     /// answers.
     static func clinic(_ id: UUID) async throws -> ClinicAdmin? {
         let rows: [ClinicAdmin] = try await supabase
@@ -227,8 +251,8 @@ extension AdminRepository {
         return rows.first
     }
 
-    static func guests(clinic: UUID) async throws -> [ClinicGuest] {
-        try await supabase.rpc("admin_clinic_guests", params: ClinicsParam(p_clinics: [clinic])).execute().value
+    static func guests(clinics: [UUID]) async throws -> [ClinicGuest] {
+        try await supabase.rpc("admin_clinic_guests", params: ClinicsParam(p_clinics: clinics)).execute().value
     }
 
     static func addGuest(clinic: UUID, first: String, last: String) async throws {
@@ -279,31 +303,10 @@ enum RoundsRepository {
     }
 
     /// Who a round can be picked from: You're In! then live guests, by last
-    /// name (clinic_round_people). A pro's sheet reads this; Tara's builds
-    /// the same list from her roster.
+    /// name (clinic_round_people).
     static func people(clinic: UUID) async throws -> [RoundPerson] {
         let rows: [RoundPersonRow] = try await supabase
             .rpc("clinic_round_people", params: ClinicIdParam(p_clinic: clinic)).execute().value
         return rows.map(\.person)
-    }
-}
-
-/// The server's refusals for guests, prices and rounds, in words. Anything
-/// else is most likely the connection.
-enum ClinicExtrasError {
-    static func message(_ error: Error) -> String {
-        let e = String(describing: error)
-        if e.contains("guest_already_added") { return "That guest is already on this clinic." }
-        if e.contains("name_required") { return "Enter a first and last name." }
-        if e.contains("name_too_long") { return "That name is too long." }
-        if e.contains("invalid_price") { return "Enter a price above $0." }
-        if e.contains("already_paid") { return "Already marked paid." }
-        if e.contains("charged_refund_first") { return "Already charged: refund it first." }
-        if e.contains("clinic_canceled") { return "That clinic is canceled." }
-        // A pro saving rounds on a clinic that has left their week (0056).
-        if e.contains("not_this_week") { return "That clinic isn't in your week anymore." }
-        if e.contains("not_in_clinic") || e.contains("nothing_owed") || e.contains("guest_not_found")
-            || e.contains("already_in_round") { return "That just changed. Here's the latest." }
-        return "That didn't go through. Check your connection and try again."
     }
 }

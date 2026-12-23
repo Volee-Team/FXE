@@ -34,6 +34,11 @@
 #      answered in decisions 0024 and 0040 still listed as open.
 #   4. docs/.last-doc-audit is recent: a warning past 21 days, a failure past
 #      45. The audit is the human-shaped check this script cannot do.
+#      DOC_DATES=warn (2026-12-21, audit finding E1) turns the 45-day failure
+#      into a GitHub warning titled "Doc date overdue"; every other check
+#      still fails. Unset is strict, which the pre-push gate relies on. Pull
+#      requests run warn; the daily doc-dates.yml runs strict. Set
+#      TODAY=YYYY-MM-DD to test the age rule.
 #
 # Exit 1 on any failure; prints one line per finding.
 
@@ -177,10 +182,13 @@ grep -q FAIL "$TMP.qa" && FAIL=1; rm -f "$TMP.qa"
 # ------------------------------------------------------- 4. audit age ----
 if [ -f docs/.last-doc-audit ]; then
   LAST=$(tr -d '[:space:]' < docs/.last-doc-audit)
-  if date -j >/dev/null 2>&1; then AGE=$(( ( $(date +%s) - $(date -j -f %Y-%m-%d "$LAST" +%s) ) / 86400 ));
-  else AGE=$(( ( $(date +%s) - $(date -d "$LAST" +%s) ) / 86400 )); fi
+  epoch() { if date -j >/dev/null 2>&1; then date -j -f %Y-%m-%d "$1" +%s; else date -d "$1" +%s; fi; }
+  if [ -n "${TODAY:-}" ]; then NOW=$(epoch "$TODAY"); else NOW=$(date +%s); fi
+  AGE=$(( ( NOW - $(epoch "$LAST") ) / 86400 ))
   say "last docs audit: $LAST ($AGE days ago)"
-  if [ "$AGE" -gt 45 ]; then fail "docs audit is $AGE days old (limit 45). Run the audit (CLAUDE.md, 'Audit this file periodically') and write today's date to docs/.last-doc-audit";
+  AUDIT_MSG="docs audit is $AGE days old (limit 45). Run the audit (CLAUDE.md, 'Audit this file periodically') and write today's date to docs/.last-doc-audit"
+  if [ "$AGE" -gt 45 ] && [ "${DOC_DATES:-}" = warn ]; then echo "::warning title=Doc date overdue::$AUDIT_MSG";
+  elif [ "$AGE" -gt 45 ]; then fail "$AUDIT_MSG";
   elif [ "$AGE" -gt 21 ]; then echo "::warning::docs audit is $AGE days old; due at 45"; fi
 else
   fail "docs/.last-doc-audit is missing"

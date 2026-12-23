@@ -2,11 +2,10 @@
 
 Source of truth for copy: Tara, 2026-08-02.
 
-`FXETennis/Models/NotificationCopy.swift` transcribes this catalogue. The app
-uses it in two places only: `RegistrationReminder.swift` (the "Remind me"
-reminder, #10's body) and `NextClinic.swift` (Siri's answer, its day, date and
-time format). `FXEPayment` in the same file has no caller (`grep -rn
-'FXENotification\|FXEPayment' FXETennis`, 2026-10-12). Every notification
+`FXETennis/Models/NotificationCopy.swift` holds only what the phone writes
+itself: the "Remind me" reminder (#10's body, `RegistrationReminder.swift`)
+and the day, date and time format Siri's answer uses (`NextClinic.swift`).
+The rest of the file went on 2026-12-23: nothing read it. Every notification
 that reaches a player from the server is a `notifications` row written by a
 SQL RPC with its body built in SQL. Those bodies are her words for #1, #3, #5
 and #6, the catalogue's for #13, #14 and #15, and her 2026-09-28 words for a
@@ -24,7 +23,7 @@ Two rules constrain every string in this file:
    member club and must not read as open to the public. There is no `location`
    parameter in the catalogue, by design.
 
-By omission, no string reveals capacity, spots remaining, Player Pool size,
+By omission, no string reveals capacity, spots remaining, Waitlist size,
 another player's name, a court number, or another player's payment status.
 Those are the nine hidden facts from the Developer Guide, and they are hidden at
 the database layer as well. Do not add a count to a body string here.
@@ -35,7 +34,7 @@ the database layer as well. Do not add a count to a body string here.
 
 The catalogue below is what she wrote and what should fire. This table is what
 the database does: the newest definition, across `supabase/migrations/`, of
-every function that calls `notify_account`. There are twenty (re-derived
+every function that calls `notify_account`. There are twenty-one (re-derived
 2026-12-11 from the local database with 20261211000004 applied, `select
 proname from pg_proc where prosrc ~ 'notify_account\s*\('`): `cancel_clinic`,
 `cancel_invitation`, `cancel_registration`, `invite_from_pool`,
@@ -46,7 +45,9 @@ proname from pg_proc where prosrc ~ 'notify_account\s*\('`): `cancel_clinic`,
 `admin_message_everyone` (20261130000006), `admin_decide_dropin`
 (20261203000004), the trigger function `junior_signup_notice`
 (20261210000006), `admin_message_junior_session` (20261211000003), and
-`request_program_approval` and `junior_request_dropins` (20261211000004). `notification_targets.sql`
+`request_program_approval` and `junior_request_dropins` (20261211000004),
+and `admin_cancel_court_booking` (20261211000005, court reservations,
+decision 0058). `notification_targets.sql`
 names nine of them in `the_nine_known_producers_are_found`;
 `cancel_invitation` (20260928500001) is the one it does not name, though its
 enumerating checks cover it.
@@ -70,16 +71,17 @@ her yes before it reaches a real player.
 | `respond_to_invitation` | `invitation_accepted_player` | The player who accepted (never #1 as well; not when Tara has canceled the clinic, where "Your spot is confirmed" would be false; a decline sends the player nothing; an Accept refused `card_required` or `card_declined` moves nothing and sends nothing, decision 0040) | #3, hers | 3 |
 | `respond_to_invitation` | `invitation_accepted` / `invitation_declined` | Every admin | `{player} accepted their spot in {clinic}.` / `{player} declined {clinic} and is back on the Waitlist.` (`{player} declined {clinic}.` when the decline cancels the spot: on clinic day, decision 0054, or an invitation from Invite player, 0051) | 13, 14 |
 | `cancel_registration` | `player_canceled` | Every admin, only when the player canceled their own spot (since 20260927100002 an admin's removal does not reach the admins; `admin_mark_late_cancel` tells nobody) | `{player} canceled {clinic} on {Weekday, Mon D} at {h:mm AM}.` (the day and time since 2026-12-10, Tara: "indicate which 105 day and time", 20261210000003) plus ` Late, fee applies.` on a late cancel, plus ` Note: "{cancel_note}"` when a note was left (the ` Late, courtesy used.` branch is still in the SQL but unreachable since `courtesy_cancel_days = 0`, decision 0013) | 15 |
-| `cancel_registration` | `removed_from_pool` | The player, when Tara (an admin who does not own the player) removes them from the Player Pool of a published clinic. Her removal from You're In! sends nothing. Offered since 2026-09-28: Remove on each Pool row, phone and laptop | `You've been removed from the Waitlist for {clinic}. Hope to see you at another clinic soon!` (#6, hers, with her 2026-10-30 rename, 20261030000002) | 6 |
-| `cancel_invitation` | `invitation_withdrawn` | The player whose invitation Tara takes back (they go back to the Player Pool, as Tara confirmed in question 94, decision 0040) | Hers, verbatim, 2026-09-28 (question 79, decision 0024): `The levels didn’t line up for this clinic, so we’ve released your spot. We keep each court close in level so everyone gets a great practice. We’ll catch you at the next clinic!` | 79 |
+| `cancel_registration` | `removed_from_pool` | The player, when Tara (an admin who does not own the player) removes them from the Waitlist of a published clinic. Her removal from You're In! sends nothing. Offered since 2026-09-28: Remove on each Pool row, phone and laptop | `You've been removed from the Waitlist for {clinic}. Hope to see you at another clinic soon!` (#6, hers, with her 2026-10-30 rename, 20261030000002) | 6 |
+| `cancel_invitation` | `invitation_withdrawn` | The player whose invitation Tara takes back (they go back to the Waitlist, as Tara confirmed in question 94, decision 0040) | Hers, verbatim, 2026-09-28 (question 79, decision 0024): `The levels didn’t line up for this clinic, so we’ve released your spot. We keep each court close in level so everyone gets a great practice. We’ll catch you at the next clinic!` | 79 |
 | `request_late_spot` | `LATE_REQUEST` | Every admin | `{player} is asking to join {clinic}.` plus the quoted message if any | not in her list |
 | `resolve_late_request` | `LATE_REQUEST_APPROVED` / `LATE_REQUEST_DECLINED` | The requesting player | `You're in for {clinic}.` / `Tara couldn't fit you into {clinic} this time.` | not in her list; see finding (e) |
 | `request_level_approval` | `level_request` | Every admin | `{player} ({rating}) asked to attend {level}+ clinics.` | not in her list |
 | `admin_set_level_approval` | `level_approved` | The player | `You're approved to attend {label} clinics.` (question 123) | not in her list |
-| `admin_decide_dropin` | `dropin_approved` / `dropin_declined` | The parent who asked, about the child | `We have space today at 4pm! See you then` (hers, question 186, 20261203000004) / `{child}'s drop-in on {Dy Mon D} wasn't approved.` (John approved 2026-12-10, 20261210000006) | 186 |
+| `admin_decide_dropin`; `junior_request_dropins` for a date approved when asked (decision 0070, `20261213000001`, approved only, no cap) | `dropin_approved` / `dropin_declined` | The parent who asked, about the child | `We have space today at 4pm! See you then` (hers, question 186, 20261203000004) / `{child}'s drop-in on {Dy Mon D} wasn't approved.` (John approved 2026-12-10, 20261210000006) | 186 |
 | `request_program_approval` | `program_request`, entity `player` (the child) | Every admin, only when the parent's tap creates the request: not a second tap, a note added to a waiting request, a request after Tara decided, or her own preapproval; at most 10 notices per parent in 24 hours, program and drop-in requests together, past which the request still saves (`20261211000004`, issue #203) | `{parent first} {parent last} asked to approve {child} for {program}.`; never the parent's note (ours; question 196 offers it to her) | 16 |
-| `junior_request_dropins` | `dropin_request`, entity `player` (the child) | Every admin, once per call that creates at least one new date; a repeat or a date already asked for tells nobody; the same cap of 10 in 24 hours (`20261211000004`, issue #203) | `{parent first} {parent last} asked to drop {child} into {program} on {dates}.`, the new dates only, as `Mon Jan 11`, `Mon Jan 11 and Mon Jan 18`, or `Mon Jan 11, Mon Jan 18 and Mon Jan 25` (ours; question 196 offers it to her) | 17 |
+| `junior_request_dropins` | `dropin_request`, entity `player` (the child) | Every admin, once per call that creates at least one new date waiting for her; a repeat, a date already asked for, or a date approved at once (decision 0070, `20261213000001`) tells no admin; the same cap of 10 in 24 hours (`20261211000004`, issue #203) | `{parent first} {parent last} asked to drop {child} into {program} on {dates}.`, the new waiting dates only, as `Mon Jan 11`, `Mon Jan 11 and Mon Jan 18`, or `Mon Jan 11, Mon Jan 18 and Mon Jan 25` (ours; question 196 offers it to her) | 17 |
 | `junior_sign_up`, `admin_add_to_session` (trigger `junior_signup_notice`) | `session_signed_up` | The account that booked, about the child | `{child} is in {program}, {Weekday}s at {h:mm AM}, starting {Mon D}.`; no weekday after a program named by one (John approved 2026-12-10, 20261210000006) | 186 |
+| `admin_cancel_court_booking` | `court_booking_canceled` | The member whose court booking Tara cancels, only when it has not started and is not her own. A member's own cancel and a block send nothing (a block cancels nobody). Entity `court_booking`: 1.0.3 and 1.0.4 show the body and open nothing on a tap | John's, 2026-11-16 (decision 0058): `Your court booking on {Dy, Mon D} at {time} was canceled by FXE.` | 18 |
 
 `{day}` and `{time}` in #1 are built in SQL from the clinic's start in New
 York, `to_char(starts_at at time zone 'America/New_York', 'FMDay')` and
@@ -122,9 +124,9 @@ player travelling out of state must still read the court time.
 | 2 | Invitation Received | Tara invites from the Waitlist on clinic day or inside the cutoff (`invite_from_pool`; before then it is Move In and #1, decision 0047), or invites anyone (`admin_invite_player`, 0051). Wired, but with our body, not hers: see What fires today. | The invited player's account | `Good News! A spot is available for {clinic}. Tap below to accept before it expires` |
 | 3 | Invitation Accepted | **Wired 2026-09-28.** `respond_to_invitation` on Accept, to the player, unless Tara has canceled the clinic in the meantime; Tara gets #13 either way. | The accepting player's account | `Awesome! Your spot is confirmed. See you soon!` |
 | 4 | Invitation Expired | **Not wired.** No expiry mechanism exists, and taking an invitation back sends her "released your spot" words instead (question 79). See contradiction (a). | The invited player's account | `Your invitation has expired, but we hope to see you next time!` |
-| 5 | Added to Player Pool | **Wired 2026-09-28.** `register_for_clinic` when the registration lands in the Player Pool (full, or after the members' head start). Not on decline, not on invitation cancel, not on Tara placing someone into the Pool. See finding (i). | The registering player's account | `Thanks for registering! I personally create each clinic based on playing levels and will send confirmations once lineups are set ASAP` |
-| 6 | Removed from Player Pool | **Wired 2026-09-28.** `cancel_registration` when Tara (an admin who does not own the player) removes someone from the Player Pool of a published clinic. A player's own cancel sends Tara #15 instead. Remove on each Pool row (phone and laptop, 2026-09-28) reaches it. See contradiction (b). | The removed player's account | `You've been removed from the Player Pool for {clinic}. Hope to see you at another clinic soon!` |
-| 7 | Clinic Canceled | Tara cancels a clinic (`cancel_clinic`). Sent to You're In!, Player Pool, and Response Needed; since 2026-11-25 a waiting late request, and since 2026-11-30 every pro. Wired, but with our body, not hers: see What fires today and contradiction (d). | Every account with a live registration | `Unfortunately today's {clinic} has been canceled due to weather.` |
+| 5 | Added to the Waitlist (her list: "Added to Player Pool") | **Wired 2026-09-28.** `register_for_clinic` when the registration lands on the Waitlist (full, or after the members' head start). Not on decline, not on invitation cancel, not on Tara placing someone there. See finding (i). | The registering player's account | `Thanks for registering! I personally create each clinic based on playing levels and will send confirmations once lineups are set ASAP` |
+| 6 | Removed from the Waitlist (her list: "Removed from Player Pool") | **Wired 2026-09-28.** `cancel_registration` when Tara (an admin who does not own the player) removes someone from the Waitlist of a published clinic. A player's own cancel sends Tara #15 instead. Remove on each Pool row (phone and laptop, 2026-09-28) reaches it. See contradiction (b). | The removed player's account | `You've been removed from the Player Pool for {clinic}. Hope to see you at another clinic soon!` (sent with "Waitlist" since her rename, 20261030000002) |
+| 7 | Clinic Canceled | Tara cancels a clinic (`cancel_clinic`). Sent to You're In!, Waitlist, and Response Needed; since 2026-11-25 a waiting late request, and since 2026-11-30 every pro. Wired, but with our body, not hers: see What fires today and contradiction (d). | Every account with a live registration | `Unfortunately today's {clinic} has been canceled due to weather.` |
 | 8 | Payment Reminder | **Switched off 2026-09-21 (decision 0013).** Built 2026-09-01 as a `send_clinic_message` with audience `unpaid`; the Remind unpaid control is rendered on neither admin surface while `app_settings.zelle_allowed` is `false`, which it is. | Unpaid registrants | Her sentence was `Just a quick reminder for payment from {clinic} on {date}. Thank you!`. The code still holds `Just a reminder that {clinic} ({date}) hasn't been paid yet. {payment line} Thanks!` (`web/index.html`, `AdminRepository.swift`) behind the `zelle_allowed` gate. See (g). |
 | 9 | New Announcement | **Not wired.** `publish_news` notifies nobody, and News has no surface (decision 0006). | Accounts matching the post's audience | `News from FXE!` |
 | 10 | Registration Is Open | **Not wired as a broadcast.** Requires a scheduled job at window open. See contradiction (c). Since 2026-09-28 the app shows it on one phone on request: "Remind me" on a clinic page schedules it on that phone for the moment the clinic opens to that player, under the clinic's name (`RegistrationReminder.swift`); the server sends nothing | Undecided, see (c). The reminder: only the phone that asked | `Registration is LIVE!! Hope to see you on the court` |
@@ -139,7 +141,19 @@ player travelling out of state must still read the court time.
 | 14 | Player Declined | Player declines an invitation. Wired in this wording since 2026-09-28 (it read `{player} declined.`). | Every admin account | `{player} declined {clinic} and is back on the Waitlist.` (`{player} declined {clinic}.` when the decline cancels the spot: on clinic day, decision 0054, or an invitation from Invite player, 0051) |
 | 15 | Player Canceled | Player cancels a registration. Also raises Action Needed. Wired in this wording since 2026-09-28 (it read `{player} canceled.`), followed by the late-fee and note suffixes (2026-09-12). | Every admin account | `{player} canceled {clinic}.`, with the clinic's day and time since 2026-12-10 (`... canceled 105 on Thursday, Dec 17 at 9:00 AM.`) |
 | 16 | Program Approval Requested | A parent asks Tara to approve a child for a program (`request_program_approval`), the first time only. Wired 2026-12-11 (issue #203). Our default words until she answers question 196. | Every admin account | `{parent} asked to approve {child} for {program}.` |
-| 17 | Drop-in Requested | A parent asks for one or more drop-in dates (`junior_request_dropins`), once per call that creates a new date, naming those dates. Wired 2026-12-11 (issue #203). Our default words until she answers question 196. | Every admin account | `{parent} asked to drop {child} into {program} on {dates}.` |
+| 17 | Drop-in Requested | A parent asks for one or more drop-in dates (`junior_request_dropins`), once per call that creates a new date waiting for her, naming those dates (a date approved at once tells nobody, decision 0070). Wired 2026-12-11 (issue #203). Our default words until she answers question 196. | Every admin account | `{parent} asked to drop {child} into {program} on {dates}.` |
+
+### Court reservations (decision 0058)
+
+Not Tara's catalogue: John's words. On 2026-11-16 he said yes to `Your court
+booking on Thu at 8:00 AM was canceled by FXE.`; the date after the weekday is
+ours (Tara can cancel a booking more than a week out, where "Thu" alone names
+two days) and is on his sign-off list, `docs/courts/copy-for-john.md`. Pinned
+character for character by `tests/sql/court_reservations.sql` (n2).
+
+| # | Notification | Trigger event | Recipient | Exact copy |
+|---|---|---|---|---|
+| 18 | Court Booking Canceled | Tara cancels a member's court booking (`admin_cancel_court_booking`) before it starts | The booker's account | `Your court booking on {Dy, Mon D} at {time} was canceled by FXE.` e.g. `Your court booking on Thu, Nov 19 at 8:00 AM was canceled by FXE.` |
 
 ### Measured lengths
 
@@ -165,6 +179,7 @@ before iOS truncates.
 | 15 | 42 | 1 |
 | 16 | 54 | 1 |
 | 17 | 64 (one date), 91 (three) | 1 |
+| 18 | 66 (longest, "Wed, Nov 25" at 10:30 AM) | 1 |
 
 Every one fits except #17 with many dates. #17 grows about 11 characters a
 date: 136 at seven dates, 148 at eight, and a parent may ask for up to 60 at
@@ -229,7 +244,7 @@ already files it there.
 **Since then.** Option 1's missing notify call exists, with her own words
 instead of #4: `cancel_invitation` sends "The levels didn’t line up for this
 clinic, so we’ve released your spot..." (question 79, decision 0024;
-20260928500001), and the player goes back to the Player Pool (question 94,
+20260928500001), and the player goes back to the Waitlist (question 94,
 decision 0040). Nothing expires on a clock (hard rule 2). Her #2 still says
 "before it expires", so the wording question below stands.
 
@@ -448,10 +463,7 @@ requirements but it is an inference, not something she said.
 so the lock-screen budget did not apply, and the Zelle line rides inside it:
 `Just a reminder that {clinic} ({date}) hasn't been paid yet. {payment line}
 Thanks!`. Both clients read the line through the `payment_instructions()` RPC
-(`FXETennis/Data/Repositories.swift`, `web/index.html`), as CLAUDE.md requires;
-`FXEPayment.line` in `NotificationCopy.swift` is a second, unused copy of the
-same string (`grep -rn FXEPayment FXETennis` finds no caller outside the file,
-2026-10-12).
+(`FXETennis/Data/Repositories.swift`, `web/index.html`), as CLAUDE.md requires.
 
 **Moot since decision 0013.** Card only, `zelle_allowed` is `false`, and the
 reminder is drawn on neither admin surface, so no Zelle line reaches a push.

@@ -1,0 +1,102 @@
+name: doc dates
+
+# WHY THIS EXISTS
+# ---------------
+# Three doc rules are about dates: a launch-checklist row past its due date,
+# a checklist not fully re-derived in 21 days, and a docs audit older than 45
+# days. Until 2026-12-21 they failed "Docs are consistent", a required check,
+# so a date passing blocked every merge, an urgent fix included, and the
+# quickest way back to green was to edit the date (audit finding E1: D4 was
+# re-dated twice that way). Pull requests now run them as warnings
+# (DOC_DATES=warn in probes.yml). This runs them strict once a day and keeps
+# ONE issue titled "Doc dates overdue" current: opened when a date passes,
+# commented when the list changes, told when it is clear. A person closes it.
+#
+# The issue carries only the checker's own lines (row IDs, dates, file
+# paths), never a name or anything private: the repository is public.
+on:
+  schedule:
+    - cron: "41 11 * * *"   # 06:41 New York, after hosted-watch
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: doc-dates
+  cancel-in-progress: false
+
+jobs:
+  dates:
+    name: Doc dates are within their limits
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      # Warn mode prints each overdue date as a "Doc date overdue" warning and
+      # still fails on anything else, so this collects exactly the date lines.
+      - name: Collect overdue dates
+        run: |
+          set +e
+          # In warn mode a failure is some other doc problem, or a checker that
+          # died before it named its dates: then no date line proves nothing.
+          bad=0
+          DOC_DATES=warn bash scripts/check-launch-checklist.sh > "$RUNNER_TEMP/checks.txt" 2>&1 || bad=1
+          DOC_DATES=warn bash scripts/check-doc-claims.sh >> "$RUNNER_TEMP/checks.txt" 2>&1 || bad=1
+          echo "CHECKS_BAD=$bad" >> "$GITHUB_ENV"
+          cat "$RUNNER_TEMP/checks.txt"
+          grep '^::warning title=Doc date overdue::' "$RUNNER_TEMP/checks.txt" \
+            | sed 's/^::warning title=Doc date overdue::/- /' > "$RUNNER_TEMP/overdue.md"
+          echo "$(wc -l < "$RUNNER_TEMP/overdue.md") overdue date(s)"
+          exit 0
+
+      - name: Open, update or clear the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="Doc dates overdue"
+          # The same overdue rows, whatever today's day count or line number.
+          norm() { grep '^- ' | sed -E 's/[0-9]+ days/N days/g; s/\.md:[0-9]+/.md/g'; }
+          n=$(gh issue list --state open --limit 200 --json number,title \
+                --jq "[.[] | select(.title == \"$title\")][0].number // empty")
+          # The newest text on the issue: its last comment, else its body.
+          last=""
+          [ -n "$n" ] && last=$(gh issue view "$n" --json body,comments --jq '(.comments | last | .body) // .body')
+          if [ -s "$RUNNER_TEMP/overdue.md" ]; then
+            { echo "These doc dates have passed (the daily strict run of the doc checks):"
+              echo
+              cat "$RUNNER_TEMP/overdue.md"
+              echo
+              echo "Do the work, or re-date the row with a reason. Pull requests only warn on these; this issue is where they fail."
+              echo
+              echo "Run: $RUN_URL"; } > "$RUNNER_TEMP/body.md"
+            if [ -z "$n" ]; then
+              gh issue create --title "$title" --body-file "$RUNNER_TEMP/body.md"
+            elif [ "$(norm <<< "$last")" = "$(norm < "$RUNNER_TEMP/overdue.md")" ]; then
+              echo "Issue #$n already lists exactly these; not commenting again."
+            else
+              gh issue comment "$n" --body-file "$RUNNER_TEMP/body.md"
+            fi
+          elif [ "$CHECKS_BAD" = 1 ]; then
+            echo "A doc check failed without naming a date; not saying clear. See the strict step."
+          elif [ -n "$n" ]; then
+            if grep -q '^Clear:' <<< "$last"; then
+              echo "Issue #$n already says clear."
+            else
+              gh issue comment "$n" --body "Clear: every doc date is within its limit. Close this issue once you have read it. Run: $RUN_URL"
+            fi
+          else
+            echo "No date has passed and no issue is open."
+          fi
+
+      # The job's own colour: red while a date has passed (GitHub emails the
+      # owner), and red on any other doc problem too.
+      - name: Strict verdict
+        run: |
+          rc=0
+          bash scripts/check-launch-checklist.sh || rc=1
+          bash scripts/check-doc-claims.sh || rc=1
+          exit $rc

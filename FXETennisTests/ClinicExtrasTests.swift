@@ -149,15 +149,26 @@ final class ClinicExtrasTests: XCTestCase {
                        "Are you sure you want to add Pat Visitor? Your clinic is full (25/25).")
     }
 
-    func testRefusalsInWords() {
-        struct E: Error, CustomStringConvertible { let description: String }
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "guest_already_added")), "That guest is already on this clinic.")
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "invalid_price")), "Enter a price above $0.")
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "already_paid")), "Already marked paid.")
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "not_in_clinic")), "That just changed. Here's the latest.")
-        // A pro saving rounds after the clinic left their week (decision 0056).
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "not_this_week")), "That clinic isn't in your week anymore.")
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "offline")),
-                       "That didn't go through. Check your connection and try again.")
+    /// S5 (audit 2026-12-21): rounds that failed to load showed every spot
+    /// Open, and Save then replaced the court with what was picked.
+    func testRoundsThatDidNotLoadCannotBeEdited() {
+        XCTAssertFalse(Rounds.canEdit(editable: true, roundsLoaded: false, peopleLoaded: true))
+        XCTAssertFalse(Rounds.canEdit(editable: true, roundsLoaded: true, peopleLoaded: false))
+        XCTAssertFalse(Rounds.canEdit(editable: false, roundsLoaded: true, peopleLoaded: true))
+        XCTAssertTrue(Rounds.canEdit(editable: true, roundsLoaded: true, peopleLoaded: true))
+    }
+
+    /// A guest already on a court stays pickable when the guest list failed
+    /// to load, so the spot never looks open; someone who left does not.
+    func testSomeonePlacedStaysPickableWithoutTheList() {
+        func spot(_ id: UUID, _ first: String, slot: Int, gone: Bool) -> RoundSpot {
+            RoundSpot(roundNumber: 1, courtNumber: 1, side: 1, slot: slot, personId: id,
+                      firstName: first, lastName: "X", isGuest: true, gone: gone)
+        }
+        let ken = RoundPerson(id: UUID(), name: "Ken X", isGuest: false)
+        let guest = UUID()
+        let out = Rounds.pickable(from: [ken], placed: [
+            spot(ken.id, "Ken", slot: 1, gone: false), spot(guest, "Gia", slot: 2, gone: false), spot(UUID(), "Lou", slot: 3, gone: true)])
+        XCTAssertEqual(out, [ken, RoundPerson(id: guest, name: "Gia X", isGuest: true)])
     }
 }

@@ -16,10 +16,7 @@
 //  NOT collected here, deliberately:
 //  * Email. It is already on the auth user and is read server-side; a client
 //    that could name its own email could impersonate someone.
-//  * The optional private note for Tara. It is in her Screen 4 spec but there is
-//    no column for it in `accounts` or `players` yet. Adding one is a schema
-//    decision, so it is a backlog item rather than an invented field.
-//  * Children. v1 is adults only (decision 0004).
+//  * Children. They are added later, from Profile, My Children (decision 0061).
 //
 
 import SwiftUI
@@ -235,6 +232,7 @@ struct CompleteProfileView: View {
                 .lineLimit(2...4)
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("profile.levelNote")
+                .onChange(of: levelNote) { _, new in levelNote = ClinicNote.limited(new, to: ClinicNote.levelLimit) }
             Text("Only Tara sees this.")
                 .brandFont(.caption)
                 .foregroundStyle(Brand.textSecondary)
@@ -299,10 +297,10 @@ struct CompleteProfileView: View {
                     _ = await session.completeProfile(
                         firstName: firstName.trimmingCharacters(in: .whitespaces),
                         lastName: lastName.trimmingCharacters(in: .whitespaces),
-                        phone: phone.trimmingCharacters(in: .whitespaces).isEmpty ? nil : phone,
+                        phone: ClinicNote.cleaned(phone),
                         isMember: isMember ?? false,
                         adultRating: rating?.rawValue,
-                        levelNote: levelNote.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : levelNote.trimmingCharacters(in: .whitespacesAndNewlines),
+                        levelNote: ClinicNote.cleaned(levelNote),
                         gender: gender
                     )
                     saving = false

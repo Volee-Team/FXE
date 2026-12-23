@@ -33,7 +33,32 @@ CASEY_P=a0000000-0000-0000-0000-000000000006
 
 # What the settings were, so they can be put back exactly.
 WAS_ON=$(psql -tAc "select value from public.app_settings where key = 'payments_enabled';" | tr -d '[:space:]')
+CARDS=$(psql -tAc "select format('update public.accounts set stripe_customer_id = %L, card_brand = %L, card_last4 = %L where id = %L;', stripe_customer_id, card_brand, card_last4, id)
+  from public.accounts where id in ('$MARIA', '$KEN', '$CASEY');")
 WAS_AT=$(psql -tAc "select coalesce((select value from public.app_settings where key = 'payments_enabled_at'), '<none>');" | tr -d '\n')
+TMP=$(mktemp -d)
+# Put everything back however the script ends, Ctrl-C included: this one
+# changes settings or seed rows that every other probe reads.
+cleanup() {
+  wait
+  local id
+  for id in R1 R2 R3 C1 C2 C3; do [ -n "${!id:-}" ] || printf -v "$id" '%s' 00000000-0000-0000-0000-000000000000; done
+  psql -q <<SQL >/dev/null
+delete from public.payments where registration_id in ('$R1', '$R2', '$R3');
+delete from public.notifications where entity_id in ('$R1', '$R2', '$R3', '$C1', '$C2', '$C3');
+delete from public.registrations where clinic_id in ('$C1', '$C2', '$C3');
+delete from public.clinics where id in ('$C1', '$C2', '$C3');
+$CARDS
+update public.app_settings set value = '$WAS_ON' where key = 'payments_enabled';
+SQL
+  if [ "$WAS_AT" = "<none>" ]; then
+    psql -q -c "delete from public.app_settings where key = 'payments_enabled_at';" >/dev/null
+  else
+    psql -q -c "update public.app_settings set value = '$WAS_AT' where key = 'payments_enabled_at';" >/dev/null
+  fi
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 psql -q <<SQL >/dev/null
 update public.app_settings set value = 'true' where key = 'payments_enabled';
 insert into public.app_settings (key, value) values ('payments_enabled_at', (now() - interval '10 days')::text)
@@ -59,7 +84,6 @@ C1=$(new_clinic one);   R1=$(put_in "$C1" "$CASEY_P")
 C2=$(new_clinic two);   R2=$(put_in "$C2" "$KEN_P")
 C3=$(new_clinic three); R3=$(put_in "$C3" "$MARIA_P")
 
-TMP=$(mktemp -d)
 as_tara() { # statement, seconds to hold the transaction open
   psql -tAq <<SQL 2>&1
 begin;
@@ -95,22 +119,6 @@ echo "  Casey removed while charged : $R1_STATUS, $R1_PAID payments   (must be c
 echo "  Ken marked no-show          : $R2_KINDS   (must be no_show)"
 echo "  clinic canceled while charged: $C3_STATUS, $R3_PAID payments   (must be canceled, 0)"
 echo ""
-
-psql -q <<SQL >/dev/null
-delete from public.payments where registration_id in ('$R1', '$R2', '$R3');
-delete from public.notifications where entity_id in ('$R1', '$R2', '$R3', '$C1', '$C2', '$C3');
-delete from public.registrations where clinic_id in ('$C1', '$C2', '$C3');
-delete from public.clinics where id in ('$C1', '$C2', '$C3');
-update public.accounts set stripe_customer_id = null, card_brand = null, card_last4 = null
- where id in ('$MARIA', '$KEN', '$CASEY');
-update public.app_settings set value = '$WAS_ON' where key = 'payments_enabled';
-SQL
-if [ "$WAS_AT" = "<none>" ]; then
-  psql -q -c "delete from public.app_settings where key = 'payments_enabled_at';" >/dev/null
-else
-  psql -q -c "update public.app_settings set value = '$WAS_AT' where key = 'payments_enabled_at';" >/dev/null
-fi
-rm -rf "$TMP"
 
 FAIL=0
 [ "$R1_STATUS" = "canceled" ] && [ "$R1_PAID" = "0" ] || { echo "FAIL: Casey was removed and still charged ($R1_STATUS, $R1_PAID)"; FAIL=1; }

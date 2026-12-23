@@ -32,6 +32,7 @@
     <input id="p2" type="password" autocomplete="new-password" minlength="8" required>
     <button type="submit" id="go">Save password</button>
   </form>
+  <button type="button" id="again" hidden>Try again</button>
   <div id="msg"></div>
 </div>
 <script type="module">
@@ -70,12 +71,30 @@ const expired = () => {
   $("intro").textContent = "This link has expired or was already used. Go back and request a new one.";
 };
 
+// No answer about the link or the password: no signal, a busy server, a rate
+// limit. Null when the server did answer.
+const noAnswer = (error) => {
+  if (error.status === 429) return "Too many attempts. Try again in a minute.";
+  if (error.status >= 400 && error.status < 500) return null;
+  return error.status >= 500 ? "Something went wrong. Please try again." : "Couldn't reach the server. Check your connection.";
+};
+
 const hash = new URLSearchParams(location.hash.slice(1));
-if (hash.get("token_hash")) {
+const verify = async () => {
+  $("again").disabled = true;
   const { error } = await sb.auth.verifyOtp({ token_hash: hash.get("token_hash"), type: "recovery" });
+  $("again").disabled = false;
+  const line = error && noAnswer(error);
+  $("again").hidden = !line;
+  // The link is still good: keep it, here and in the address bar.
+  if (line) { $("intro").textContent = line; return; }
   // The token is spent now; take it out of the address bar.
   history.replaceState(null, "", location.pathname);
   if (error) expired(); else ready();
+};
+if (hash.get("token_hash")) {
+  $("again").onclick = verify;
+  await verify();
 } else if (hash.get("error_code")) {
   expired();
 } else {
@@ -91,10 +110,14 @@ $("f").onsubmit = async (e) => {
   $("go").disabled = true;
   const { error } = await sb.auth.updateUser({ password: $("p1").value });
   $("go").disabled = false;
-  $("msg").innerHTML = error
-    ? '<div class="err">That didn’t save. Try again.</div>'
-    : '<div class="ok">Saved. You can sign in with it now, on your phone or here.</div>';
-  if (error) return;
+  if (error) {
+    $("msg").innerHTML = '<div class="err">That didn’t save. Try again.</div>';
+    // Trying the same password again can never work: say the server's reason.
+    const line = ["same_password", "weak_password"].includes(error.code) ? error.message : noAnswer(error);
+    if (line) $("msg").firstChild.textContent = line;
+    return;
+  }
+  $("msg").innerHTML = '<div class="ok">Saved. You can sign in with it now, on your phone or here.</div>';
   $("f").hidden = true;
   // Sign the account out everywhere, this page included: a session opened
   // from a link, by whoever held it, ends when the member chooses a password.

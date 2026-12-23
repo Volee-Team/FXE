@@ -266,6 +266,13 @@ enum JuniorSessionPlan {
         return .register
     }
 
+    /// When the card changes on its own: the opening, and each class's start
+    /// (a date leaves the drop-ins, the last one closes the session).
+    static func moments(_ s: JuniorSession, after now: Date = .now) -> [Date] {
+        ([s.signupOpensAt] + (s.classDates + [s.lastDate]).map { JuniorClock.start(date: $0, time: s.startTime) })
+            .compactMap { $0 }.filter { $0 > now }.sorted()
+    }
+
     /// This child's rows for this session.
     static func mine(_ s: JuniorSession, child: UUID, bookings: [JuniorBooking]) -> [JuniorBooking] {
         bookings.filter { $0.childId == child && $0.sessionId == s.sessionId }
@@ -316,7 +323,14 @@ enum JuniorSessionPlan {
         }
     }
 
-    /// The live sign-up's row: the one my_signup_id names.
+    /// "Tara will confirm each date." under a session card (decision 0070):
+    /// the program needs her approval, or one of the child's dates shown
+    /// there still waits for her.
+    static func showsDropinConfirmLine(_ s: JuniorSession, rows: [JuniorDropinRow]) -> Bool {
+        JuniorSessionCopy.showsDropinConfirmLine(needsApproval: s.needsApproval,
+                                                 waiting: rows.contains { $0.status == .requested })
+    }
+
     /// The dates Text Tara asks about: still requested, and the class not
     /// started (spec 02: a request is open until then; Tara's queue hides it
     /// after).
@@ -325,6 +339,7 @@ enum JuniorSessionPlan {
             .map(\.date)
     }
 
+    /// The live sign-up's row: the one my_signup_id names.
     static func signup(_ s: JuniorSession, bookings: [JuniorBooking]) -> JuniorBooking? {
         guard let id = s.mySignupId else { return nil }
         return bookings.first { $0.kind == .session && $0.id == id }
@@ -496,6 +511,20 @@ enum JuniorSessionCopy {
     // Tara's, 2026-12-01 (question 176), and the model's line under it.
     static let dropinSpaceLine = "Drop-ins are only when there is space."
     static let dropinConfirmLine = "Tara will confirm each date."
+
+    // Decision 0070 (Tara, 2026-12-13: "The only players that need approval
+    // is junior elite and elite. Not red dot."): in a program that does not
+    // need her approval a date with space is approved when asked, so the
+    // button says Drop In. The confirm line shows where she still confirms:
+    // a program that needs approval, or a date of the child's that waits for
+    // her there (a full day, or asked before the family's opening). John
+    // approved the words 2026-12-13.
+    static let requestDropinButton = "Request Drop-In"
+    static let dropInButton = "Drop In"
+    static func dropinButton(needsApproval: Bool) -> String {
+        needsApproval ? requestDropinButton : dropInButton
+    }
+    static func showsDropinConfirmLine(needsApproval: Bool, waiting: Bool) -> Bool { needsApproval || waiting }
 
     // Text Tara for Faster Approval (Tara's spec of 2026-11-07, section 02;
     // the button and the text John approved 2026-12-11, B1). It opens the

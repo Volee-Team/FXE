@@ -7,13 +7,15 @@
 //  status, per the Developer Guide's "one appropriate primary action" rule:
 //    not registered + open   -> Register
 //    You're In!              -> Cancel Registration
-//    Player Pool             -> Leave Player Pool
+//    Waitlist                -> Leave Waitlist
 //    Response Needed         -> Accept / Decline
 //    not open yet            -> "Registration opens ..."
 //    closed, not started     -> Message Tara (the late request)
 //    started, not registered -> no action (review, 2026-09-27: Register
 //                               stayed, and a tap met registration_closed)
 //    canceled clinic         -> Canceled banner, no action
+//    not known yet           -> a spinner, or Try again after a failed load
+//    no longer listed        -> no action
 //  The not-registered rows are ClinicPublic.door(isMember:now:), unit-tested.
 //
 //  Beside the one action (2026-09-28): "Add to Calendar" under You're In!
@@ -38,7 +40,17 @@ final class ClinicDetailModel {
     var messages: [ClinicMessage] = []
     var working = false
     var notice: String?      // friendly "someone got there first" / error text
+    /// A load has worked. Until then the page tries again when it comes back.
     var loaded = false
+    /// The server has said whether this player is in this clinic, or the list
+    /// that opened the page knew a spot. Until then nil means "not asked yet",
+    /// and Register would be a claim the page cannot make.
+    var knowsRegistration: Bool
+    /// The server no longer lists this clinic for this player (canceled before
+    /// they joined, made private): nothing to do here any more.
+    var gone = false
+    /// The last load failed; the action area offers Try again.
+    var loadFailed = false
     /// Set once the player has asked Tara to fit them in after registration
     /// closed. Kept on the model rather than derived from the server so the
     /// screen changes the instant she is messaged; `late_requests` has a unique
@@ -55,6 +67,27 @@ final class ClinicDetailModel {
     /// Remembered from the page's first load, so a reload after an action
     /// (which knows only the clinic) still reads the approvals.
     private var playerId: UUID?
+    /// Loads are numbered, and an answer older than the one on screen is
+    /// dropped: a push landing mid-load can overlap two.
+    private var asked = 0
+    private var shown = 0
+    /// What the last failed load said, while it is what `notice` says.
+    private var loadLine: String?
+    private let reads: Reads
+
+    /// The page's reads, so a test can answer them without a network.
+    struct Reads {
+        var registrations: () async throws -> [MyRegistration] = { try await RegistrationRepository.mine() }
+        var clinic: (UUID) async throws -> ClinicPublic? = { try await ClinicRepository.clinic(id: $0) }
+        var approvals: (UUID) async throws -> [LevelApproval] = { try await LevelRepository.mine(playerId: $0) }
+        var messages: (UUID) async throws -> [ClinicMessage] = { try await ClinicRepository.messages(clinicId: $0) }
+    }
+
+    init(registration: MyRegistration? = nil, reads: Reads = Reads()) {
+        self.registration = registration
+        knowsRegistration = registration != nil
+        self.reads = reads
+    }
 
     /// Ask Tara to fit this player in after registration has closed.
     ///
@@ -79,29 +112,48 @@ final class ClinicDetailModel {
     }
 
     /// `keepingNotice`: a reload nobody on this page asked for (a push, an
-    /// answer from a notification) leaves the line on screen alone.
+    /// answer from a notification) leaves the line on screen alone, unless it
+    /// only said that a load had failed.
     func load(clinicId: UUID, playerId: UUID? = nil, keepingNotice: Bool = false) async {
+        asked += 1
+        let request = asked
+        if let playerId { self.playerId = playerId }
+        loadFailed = false
         do {
-            let regs = try await RegistrationRepository.mine()
+            let regs = try await reads.registrations()
+            // Leniently: no answer keeps the copy the page opened with. An
+            // answer with no clinic in it is not that: it is gone.
+            let current: Result<ClinicPublic?, Error>
+            do { current = .success(try await reads.clinic(clinicId)) } catch { current = .failure(error) }
+            guard request >= shown else { return }
+            shown = request
             registration = regs.first { $0.clinicId == clinicId && $0.status != .canceled }
-            // Leniently: no answer keeps the copy the page opened with.
-            if let current = try? await ClinicRepository.clinic(id: clinicId) { freshClinic = current }
+            knowsRegistration = true
+            if case .success(let clinic) = current {
+                if let clinic { freshClinic = clinic }
+                gone = clinic == nil
+            }
             // Leniently too: a server without the table (an older build of
             // it) gates nothing, and the server still decides.
-            if let playerId { self.playerId = playerId }
-            if let id = self.playerId, let rows = try? await LevelRepository.mine(playerId: id) { levelApprovals = rows }
-            messages = try await ClinicRepository.messages(clinicId: clinicId)
+            if let id = self.playerId, let rows = try? await reads.approvals(id), request >= shown { levelApprovals = rows }
+            let board = try await reads.messages(clinicId)
+            guard request >= shown else { return }
+            messages = board
             // A load that worked clears an old "Couldn't reach the server"
             // (review, 2026-09-27: it stayed after a pull that succeeded).
             // `act` sets its own notice after this, so a refusal still shows.
-            if !keepingNotice { notice = nil }
+            if !keepingNotice || notice == loadLine { notice = nil }
+            loadLine = nil
+            loaded = true
         } catch {
+            guard request >= shown else { return }
             let failure = RequestFailure(error)
             if failure != .cancelled {
+                loadFailed = true
                 notice = failure.line ?? "Couldn't load this clinic."
+                loadLine = notice
             }
         }
-        loaded = true
     }
 
     /// What a failed action tells the player, and which onboarding step the
@@ -131,8 +183,8 @@ final class ClinicDetailModel {
             return FailureOutcome(notice: CardDecline.line((error as? PostgrestError)?.hint),
                                   reopens: .cardDeclined)
         }
-        // A new waiver version, or a check that failed at launch: the sheet
-        // reopens (decision 0013 §4). The words stay, under the sheet.
+        // A new waiver version, or Not now earlier: the waiver opens over
+        // this page (decision 0013 §4), and the words stay under it.
         if text.contains("waiver_required") {
             return FailureOutcome(notice: "Sign the waiver first.", reopens: .waiver)
         }
@@ -168,8 +220,6 @@ final class ClinicDetailModel {
         if text.contains("clinic_already_started") {
             return FailureOutcome(notice: "Registration has closed for this clinic.", reopens: nil)
         }
-        // Decision 0044: a Ladies or Men clinic not open to this player, met
-        // only on a page loaded before their answer. The reload drops it.
         // Decision 0048: below the clinic's level with no approval, met on a
         // page loaded before Tara removed one. The reload shows her button.
         if text.contains("level_approval_required") {
@@ -180,7 +230,10 @@ final class ClinicDetailModel {
         if text.contains("approval_not_needed") {
             return FailureOutcome(notice: "That just changed. Here's the latest.", reopens: nil)
         }
-        if text.contains("clinic_not_found") || text.contains("audience_mismatch") {
+        // The clinic is not theirs to join any more (decision 0044, or Tara
+        // canceled it: the reload drops the button), or a second cancel or
+        // Leave met a spot already gone. Nobody took a seat from anyone.
+        if ["clinic_not_found", "audience_mismatch", "already_canceled", "not_in_pool"].contains(where: text.contains) {
             return FailureOutcome(notice: "That just changed. Here's the latest.", reopens: nil)
         }
         // The note could not be saved: the clinic started, or the spot is
@@ -202,10 +255,10 @@ final class ClinicDetailModel {
     }
 
     /// The haptic after an action (2026-09-28). A success when Register,
-    /// Accept or Decline has landed the player in You're In! or the Player
-    /// Pool, read from the status the reload shows, not from the tap. A
+    /// Accept or Decline has landed the player in You're In! or on the
+    /// Waitlist, read from the status the reload shows, not from the tap. A
     /// warning when one of those was refused or could not reach the server.
-    /// Nothing for cancelling, leaving the Pool, the late request, or a
+    /// Nothing for cancelling, leaving the Waitlist, the late request, or a
     /// screen that went away. Unit-tested (PlayerFeelTests).
     enum Haptic: Equatable { case success, warning }
 
@@ -234,11 +287,14 @@ final class ClinicDetailModel {
     /// button reflects the new truth. Every transition is conditional server-side
     /// (hard rule 3); a race just means the reload shows the real state.
     /// `landing`: Register, Accept or Decline, whose result is a place in
-    /// You're In! or the Pool (the haptic above).
+    /// You're In! or on the Waitlist (the haptic above). Returns what went
+    /// wrong, or nil.
+    @discardableResult
     func act(clinicId: UUID, landing: Bool = false, _ work: @escaping () async throws -> Void,
              onChanged: () async -> Void,
-             reopen: (SessionStore.Gate) async -> Void = { _ in }) async {
+             reopen: (SessionStore.Gate) async -> Void = { _ in }) async -> FailureOutcome? {
         working = true; notice = nil
+        defer { working = false }
         do {
             try await work()
             await load(clinicId: clinicId)
@@ -246,14 +302,16 @@ final class ClinicDetailModel {
             // A happy moment: Register or Accept that landed in You're In!.
             if landing, registration?.status == .in_, ReviewPrompt.recordYoureIn() { askForReview &+= 1 }
             await onChanged()
+            return nil
         } catch {
             await load(clinicId: clinicId)
             let outcome = Self.outcome(for: error)
             notice = outcome.notice
+            loadLine = nil
             feel(Self.haptic(landing: landing, landedIn: registration?.status, failure: outcome))
             if let gate = outcome.reopens { await reopen(gate) }
+            return outcome
         }
-        working = false
     }
 }
 
@@ -261,7 +319,7 @@ final class ClinicDetailModel {
 ///
 /// Exists because all three irreversible taps used to fire instantly: one
 /// mistap standing courtside and you were out of the clinic, with re-registering
-/// possibly landing you at the BACK of the Player Pool. The spec's own rule is
+/// possibly landing you at the BACK of the Waitlist. The spec's own rule is
 /// that destructive actions confirm first. Identifiable so a single
 /// confirmationDialog serves every destructive button on the screen.
 private struct PendingAction: Identifiable {
@@ -297,8 +355,11 @@ struct ClinicDetailView: View {
     let isMember: Bool
     var onChanged: () async -> Void = {}
 
-    init(clinic: ClinicPublic, isMember: Bool, onChanged: @escaping () async -> Void = {}) {
+    /// `registration`: the spot the list already knew, so the page opens on it.
+    init(clinic: ClinicPublic, isMember: Bool, registration: MyRegistration? = nil,
+         onChanged: @escaping () async -> Void = {}) {
         self.initialClinic = clinic
+        _model = State(initialValue: ClinicDetailModel(registration: registration))
         self.isMember = isMember
         self.onChanged = onChanged
     }
@@ -308,7 +369,7 @@ struct ClinicDetailView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.requestReview) private var requestReview
     @Environment(\.openURL) private var openURL
-    @State private var model = ClinicDetailModel()
+    @State private var model: ClinicDetailModel
 
     var body: some View {
         ScrollView {
@@ -331,7 +392,7 @@ struct ClinicDetailView: View {
                         // do nothing at all when they tapped it (audit 2026-10-12):
                         // the server needs a player to register, so the controls are
                         // simply not offered to an account without one.
-                        if hasPlayer, model.registration != nil || levelGate == .open, ClinicNote.offered(status: model.registration?.status,
+                        if hasPlayer, model.knowsRegistration, !model.gone, model.registration != nil || levelGate == .open, ClinicNote.offered(status: model.registration?.status,
                                               door: clinic.door(isMember: isMember, now: now),
                                               isCanceled: clinic.isCanceled,
                                               startsAt: clinic.startsAt, now: now) {
@@ -388,20 +449,24 @@ struct ClinicDetailView: View {
             }
         }
         .sheet(item: $lateCancel) { reg in
-            LateCancelSheet { note in
-                await run {
+            LateCancelSheet(cutoffHours: cutoffHours) { note in
+                let failure = await run {
                     try await RegistrationRepository.cancelRegistration(registrationId: reg.id, note: note)
                 }
+                // Still in: the sheet stays, saying why, with the note in it.
+                return model.registration?.status == .in_ ? failure?.notice : nil
             }
         }
         .refreshable { await model.load(clinicId: clinic.id, playerId: session.activePlayer?.id); await syncReminder() }
-        // A Pool player who left this page open sees Response Needed when she
+        // A Waitlist player who left this page open sees Response Needed when she
         // comes back to the app, not the state from before (MVP audit item 8).
         .reloadOnForeground { await model.load(clinicId: clinic.id, playerId: session.activePlayer?.id); await syncReminder() }
         // An answer from the invitation's own buttons, or a push landing,
         // while this page is open (NotificationRouter).
         // A refusal line on screen stays: an unrelated push landing a moment
         // later must not wipe "Sign the waiver first." (review, 2026-09-28).
+        // Signed, or a card saved: the line that asked for it is out of date.
+        .onChange(of: session.stepsPassed) { old, new in if new > old { model.notice = nil } }
         .onChange(of: NotificationRouter.shared.reloads) {
             Task { await model.load(clinicId: clinic.id, playerId: session.activePlayer?.id, keepingNotice: true); await syncReminder() }
         }
@@ -409,10 +474,12 @@ struct ClinicDetailView: View {
 
     /// Every action on this screen goes through here, so a refusal for the
     /// waiver or the card reopens that step (SessionStore.reopen).
-    private func run(landing: Bool = false, _ work: @escaping () async throws -> Void) async {
-        await model.act(clinicId: clinic.id, landing: landing, work, onChanged: onChanged,
-                        reopen: { gate in await session.reopen(gate) })
+    @discardableResult
+    private func run(landing: Bool = false, _ work: @escaping () async throws -> Void) async -> ClinicDetailModel.FailureOutcome? {
+        let failure = await model.act(clinicId: clinic.id, landing: landing, work, onChanged: onChanged,
+                                      reopen: { gate in await session.reopen(gate) })
         await syncReminder()
+        return failure
     }
 
     /// The waiting reminder for this clinic. The page drops it once she
@@ -548,8 +615,22 @@ struct ClinicDetailView: View {
     private var hasPlayer: Bool { session.activePlayer != nil }
 
     @ViewBuilder private func actionArea(now: Date) -> some View {
-        if clinic.isCanceled || !hasPlayer {
+        if clinic.isCanceled || !hasPlayer || model.gone {
             EmptyView()
+        } else if !model.knowsRegistration {
+            if model.loadFailed {
+                Button {
+                    Task { await model.load(clinicId: clinic.id, playerId: session.activePlayer?.id) }
+                } label: {
+                    Text("Try again").modifier(QuietButtonLabel(stroke: Brand.hairline))
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("clinic.retry")
+            } else {
+                ProgressView()
+                    .tint(Brand.navy)
+                    .frame(maxWidth: .infinity, minHeight: Brand.Layout.comfortableTapTarget)
+            }
         } else if let reg = model.registration {
             switch reg.status {
             // Once the clinic has started there is nothing to cancel: a tap
@@ -560,15 +641,15 @@ struct ClinicDetailView: View {
                 EmptyView()
             case .in_:
                 if CancelPolicy.isInsideCutoff(startsAt: clinic.startsAt, cutoffHours: cutoffHours, now: now) {
-                    // Same button, different path: the server refuses a late
-                    // cancel without a note, so ask for it before the tap.
+                    // Same button, different path: the fee applies now, so
+                    // her sentence and the note come before the cancel.
                     Button(role: .destructive) { lateCancel = reg } label: {
                         actionLabel("Cancel Registration", fg: Brand.Status.canceled.ink, bg: Brand.surfaceRaised)
                             .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md).stroke(Brand.hairline))
                     }
                     .disabled(model.working)
                 } else {
-                    destructiveButton("Cancel Registration") {
+                    destructiveButton("Cancel Registration", confirm: "Yes, cancel my spot") {
                         // The clock again at the confirm: the cutoff can pass
                         // between the tap and "Yes, cancel my spot". Late now
                         // means the late sheet, never a silent fee.
@@ -588,7 +669,7 @@ struct ClinicDetailView: View {
                         .frame(maxWidth: .infinity)
                         .accessibilityIdentifier("clinic.waitlistPosition")
                 }
-                destructiveButton("Leave Waitlist") {
+                destructiveButton("Leave Waitlist", confirm: "Yes, leave the waitlist") {
                     try await RegistrationRepository.leavePool(registrationId: reg.id)
                 }
             case .responseNeeded:
@@ -812,13 +893,11 @@ struct ClinicDetailView: View {
         .disabled(model.working)
     }
 
-    private func destructiveButton(_ title: String, _ work: @escaping () async throws -> Void) -> some View {
+    private func destructiveButton(_ title: String, confirm: String, _ work: @escaping () async throws -> Void) -> some View {
         Button(role: .destructive) {
             // Ask first. The dialog's confirm button carries a DIFFERENT label
             // than this button, so "Cancel Registration" is never one ambiguous
             // tap away from "Cancel" meaning keep-my-spot.
-            let confirm = title == "Cancel Registration"
-                ? "Yes, cancel my spot" : "Yes, leave the pool"
             pending = PendingAction(title: title, confirmLabel: confirm, work: work)
         } label: {
             actionLabel(title, fg: Brand.Status.canceled.ink, bg: Brand.surfaceRaised)
@@ -916,24 +995,29 @@ private struct QuietButtonLabel: ViewModifier {
     }
 }
 
-/// The prompt inside the cutoff (decision 0013). The sentence is Tara's,
-/// verbatim from her 2026-09-16 answer to question 40 with the 3 hours she
-/// gave on 2026-09-21 ("3 hours instead of 4. Otherwise good"). No courtesy
-/// exists any more. The note is optional and is the player's own words.
-private struct LateCancelSheet: View {
-    let confirm: (String) async -> Void
+/// The prompt inside the cutoff (decision 0013), for a player's own clinic
+/// and a child's. The sentence is Tara's, from her 2026-09-16 answer to
+/// question 40, with the hours the server's setting gives (3 since
+/// 2026-09-21). The note is optional and is the person's own words.
+struct LateCancelSheet: View {
+    let cutoffHours: Int
+    /// Cancels. Returns the line to show when the spot is still held, or nil
+    /// when there is nothing left to do here.
+    let confirm: (String) async -> String?
     @Environment(\.dismiss) private var dismiss
     @State private var note = ""
     @State private var sending = false
+    @State private var error: String?
     @FocusState private var focused: Bool
 
     private var trimmed: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         NavigationStack {
+            ScrollView {
             VStack(alignment: .leading, spacing: Brand.Spacing.md) {
                 // Tara's words, 2026-09-22 round-two review (decision 0016).
-                Text("This cancellation is within 3 hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.")
+                Text("This cancellation is within \(cutoffHours) hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.")
                     .brandFont(.body)
                     .foregroundStyle(Brand.textPrimary)
                     .accessibilityIdentifier("lateCancel.sentence")
@@ -942,9 +1026,21 @@ private struct LateCancelSheet: View {
                     .textFieldStyle(.roundedBorder)
                     .focused($focused)
                     .accessibilityIdentifier("lateCancel.note")
+                    .onChange(of: note) { _, new in note = ClinicNote.limited(new, to: ClinicNote.cancelLimit) }
+                if let error {
+                    Text(error)
+                        .brandFont(.subheadline)
+                        .foregroundStyle(Brand.Status.canceled.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("lateCancel.error")
+                }
                 Button {
                     sending = true
-                    Task { await confirm(trimmed); sending = false; dismiss() }
+                    Task {
+                        error = await confirm(trimmed)
+                        sending = false
+                        if error == nil { dismiss() }
+                    }
                 } label: {
                     Group {
                         if sending { ProgressView().tint(Brand.textOnNavy) }
@@ -958,21 +1054,24 @@ private struct LateCancelSheet: View {
                 .buttonStyle(.plain)
                 .disabled(sending)
                 .accessibilityIdentifier("lateCancel.confirm")
-                Spacer()
             }
             .padding(Brand.Spacing.pageMargin)
-            .background(Brand.surfaceGradient)
+            }
+            .background(Brand.surfaceGradient.ignoresSafeArea())
             .crispTopEdge()
             .navyTitle("Cancel Registration")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Keep my spot") { dismiss() }
+                    .disabled(sending)
                     .tint(Brand.textOnNavy)
                 }
                 .onNavy()
             }
             .onAppear { focused = true }
         }
+        // The cancel is on its way: too late to say "keep my spot".
+        .interactiveDismissDisabled(sending)
     }
 }

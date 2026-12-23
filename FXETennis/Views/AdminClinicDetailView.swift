@@ -6,35 +6,86 @@
 //  Tara's primary operating screen for one clinic. Most work should happen here
 //  without navigating through multiple menus."
 //
-//  Three lists in the order she works them, per the guide:
-//    You're In!        name, member status, rating, Paid checkbox
-//    Player Pool       registration ORDER visible, with an Invite button
-//    Response Needed   invitation sent time, with Cancel Invitation
+//  Her lists in the order she works them: You're In! (with her guests), the
+//  Waitlist in registration order, Response Needed, late requests, Canceled.
 //
-//  HARD RULE 2 IS THE WHOLE DESIGN. Tara picks every invitation by hand and
-//  nothing is ever auto-promoted. Inviting does NOT confirm anyone: it moves
-//  them to Response Needed and they must accept. The guide is explicit that
-//  "Selecting a player from Player Pool never instantly confirms them."
+//  HARD RULE 2: Tara picks every Waitlist move by hand and nothing is ever
+//  auto-promoted. Before clinic day her tap is Move In and the player is in;
+//  on the day it is an invitation they accept (decision 0047).
 //
-//  The app also never blocks her. `for-tara.md` question 4 asked whether it
-//  should stop her inviting past capacity; her answer was no. So the count is
-//  shown and the button stays enabled. It is her program.
+//  The app never blocks her at capacity: it shows the count and asks once
+//  (ClinicFull). It is her program.
 //
 
 import SwiftUI
+
+/// What the page reads, as parameters so a failed read can be tested without
+/// a network (AdminClinicModelTests); `.live` is the app's.
+struct AdminClinicReads: Sendable {
+    var roster: @Sendable (UUID) async throws -> [RosterEntry] = { try await AdminRepository.roster(clinic: $0) }
+    var clinic: @Sendable (UUID) async throws -> ClinicAdmin? = { try await AdminRepository.clinic($0) }
+    var guests: @Sendable (UUID) async throws -> [ClinicGuest] = { try await AdminRepository.guests(clinics: [$0]) }
+    var rounds: @Sendable (UUID) async throws -> [RoundSpot] = { try await RoundsRepository.rounds(clinic: $0) }
+    var lateRequests: @Sendable (UUID) async throws -> [LateRequest] = { try await AdminRepository.pendingLateRequests(clinic: $0) }
+    var players: @Sendable ([UUID]) async throws -> [PlayerProfile] = { try await AdminRepository.players(ids: $0) }
+    var history: @Sendable ([UUID]) async throws -> [PlayerHistory] = { try await AdminRepository.playerHistory(players: $0) }
+    var feesDue: @Sendable (UUID) async throws -> [FeeDue] = { try await AdminRepository.feesDue(clinic: $0) }
+    var zelleAllowed: @Sendable () async throws -> Bool = { try await AdminRepository.zelleAllowed() }
+    var cutoffHours: @Sendable () async throws -> Int = { try await RegistrationRepository.cancelCutoffHours() }
+
+    static let live = AdminClinicReads()
+}
 
 @MainActor
 @Observable
 final class AdminClinicModel {
     var roster: [RosterEntry] = []
-    var loading = false
-    var error: String?
-    /// Registration ids with an action in flight, so a row can disable just
-    /// itself rather than freezing the whole screen.
-    var busy: Set<UUID> = []
+    /// The roster was read at least once: until then no list says it is empty.
+    private(set) var loaded = false
+    var guestsLoaded: Bool { loads.shownLoad(.guests) > 0 }
+    /// The roster can be here before the guests, who count too: until they
+    /// have answered, one way or the other, "11/12" could be a full clinic.
+    var countsKnown: Bool { loaded && (guestsLoaded || loads.missed.contains(.guests)) }
+    /// What could not be read. What was on screen stays.
+    var loadLine: String? {
+        loads.missed.count > 1 ? "Couldn't load everything." : loads.missed.first?.line
+    }
+    /// Taps that did not go through, one per row.
+    var failures = ActionFailures()
+    /// Rows with an action in flight, so a row can disable just itself; the
+    /// clinic's own id for its price, rain, Private, guests and Cancel.
+    private(set) var busy: Set<UUID> = []
+    /// Something was changed here that the list behind must show.
+    private(set) var changed = false
+    /// Tells the list behind; set while the page is closed.
+    private var tell: (() async -> Void)?
 
-    let clinic: ClinicAdmin
-    init(clinic: ClinicAdmin) { self.clinic = clinic }
+    /// The clinic as it is now (its prices, the rain half and Private can
+    /// change on this page); the row she opened until the first load.
+    private(set) var clinic: ClinicAdmin
+    private let reads: AdminClinicReads
+    private var loads = LatestLoad<Part>()
+
+    private enum Part {
+        case roster, guests, fees, rounds, clinic, asks, askers, history, settings
+
+        /// Said when this alone could not be read.
+        var line: String {
+            switch self {
+            case .roster: "Couldn't load the roster."
+            case .guests: "Couldn't load guests."
+            case .fees: "Couldn't load charges."
+            case .rounds: "Couldn't load the rounds."
+            case .clinic: "Couldn't load this clinic."
+            case .asks, .askers, .history, .settings: "Couldn't load everything."
+            }
+        }
+    }
+
+    init(clinic: ClinicAdmin, reads: AdminClinicReads = .live) {
+        self.clinic = clinic
+        self.reads = reads
+    }
 
     /// Court order, no court last: the list IS her court sheet.
     var youreIn: [RosterEntry] {
@@ -57,10 +108,6 @@ final class AdminClinicModel {
     var onClinic: Set<UUID> { Set((youreIn + pool + responseNeeded).map(\.registration.playerId)) }
     /// Her guests (decision 0052): in You're In!, after the players.
     var guests: [ClinicGuest] = []
-    /// The clinic as it is now (its prices and the rain half can change on
-    /// this page); the row she opened until the first load.
-    var current: ClinicAdmin?
-    var live: ClinicAdmin { current ?? clinic }
     /// The 105 rounds (decision 0054, item 8), when this is a 105.
     var rounds: [RoundSpot] = []
     var is105: Bool { Rounds.is105(name: clinic.name, category: clinic.category) }
@@ -78,7 +125,9 @@ final class AdminClinicModel {
     var zelleAllowed = false
     /// app_settings.cancel_cutoff_hours (3, decision 0013), for Late cancel.
     var cutoffHours = 3
-    /// Each Player Pool player's history (decision 0027 §1), by player id:
+    /// The two settings do not change while she is on a page: read once.
+    private var settingsRead = false
+    /// Each Waitlist player's history (decision 0027 §1), by player id:
     /// the line under the name that makes choosing who to invite one look.
     var history: [UUID: PlayerHistory] = [:]
     /// Who owes a fee now, by registration id (admin_fees_due,
@@ -89,6 +138,9 @@ final class AdminClinicModel {
     /// The clinic is over: the roster becomes the charge sheet. Came /
     /// No-show, Remove and Charge sit on a line under each name.
     func isOver(now: Date = Date()) -> Bool { !clinic.isCanceled && clinic.endsAt < now }
+
+    /// Came / No-show means something once the clinic has started.
+    func hasStarted(now: Date = Date()) -> Bool { clinic.startsAt <= now }
 
     /// Late cancel (20260927100002) is offered on a You're In! row inside the
     /// cutoff or later, on a clinic that is not canceled, while the row holds
@@ -105,87 +157,198 @@ final class AdminClinicModel {
     private(set) var loadCount = 0
 
     func load() async {
-        loading = true
-        defer { loading = false; loadCount &+= 1 }
-        do {
-            roster = try await AdminRepository.roster(clinic: clinic.id)
-            zelleAllowed = (try? await AdminRepository.zelleAllowed()) ?? false
-            cutoffHours = (try? await RegistrationRepository.cancelCutoffHours()) ?? 3
-            // Guests count toward the clinic's total, so a failed read is
-            // said rather than shown as none (the charges line below).
-            var guestsLine: String?
-            do { guests = try await AdminRepository.guests(clinic: clinic.id) } catch { guestsLine = "Couldn't load guests." }
-            if let fresh = try? await AdminRepository.clinic(clinic.id) { current = fresh }
-            if is105 { rounds = (try? await RoundsRepository.rounds(clinic: clinic.id)) ?? rounds }
-            let asks = (try? await AdminRepository.pendingLateRequests(clinic: clinic.id)) ?? []
-            let people = (try? await AdminRepository.players(ids: asks.map(\.playerId))) ?? []
-            let byId = Dictionary(uniqueKeysWithValues: people.map { ($0.id, $0) })
-            lateRequests = asks.map { ($0, byId[$0.playerId]) }
-            // One call for the whole Pool. Read leniently: without it a row
-            // simply shows no history line, and the roster still works.
-            let poolIds = Array(Set(pool.map(\.registration.playerId)))
-            let rows = (try? await AdminRepository.playerHistory(players: poolIds)) ?? []
-            history = Dictionary(rows.map { ($0.playerId, $0) }, uniquingKeysWith: { first, _ in first })
-            // Leniently, so the roster still works, but said: with no line, a
-            // failed read looked exactly like nobody owing (audit 2026-10-12).
-            // The laptop's words for the same.
-            var chargesLine: String?
-            do {
-                let due = try await AdminRepository.feesDue(clinic: clinic.id)
-                feesDue = Dictionary(due.map { ($0.registrationId, $0) }, uniquingKeysWith: { first, _ in first })
-            } catch {
-                feesDue = [:]
-                chargesLine = "Couldn't load charges."
+        let mine = loads.start()
+        let id = clinic.id
+        let reads = reads
+        let needsSettings = !settingsRead
+        let needsRounds = is105
+        async let rosterRead = try? reads.roster(id)
+        async let clinicRead = try? reads.clinic(id)
+        // On its own: Move In asks "your clinic is full" from this count.
+        async let guestsDone: Void = readGuests(mine)
+        async let roundsRead = needsRounds ? try? reads.rounds(id) : []
+        async let asksRead = try? reads.lateRequests(id)
+        async let feesRead = try? reads.feesDue(id)
+        async let zelleRead = needsSettings ? try? reads.zelleAllowed() : nil
+        async let cutoffRead = needsSettings ? try? reads.cutoffHours() : nil
+
+        // The roster draws as soon as it is here; a slow read below must not
+        // hide it. A fee read with the roster before it stands only on a row
+        // that has not changed since, so Charge never sits on someone just
+        // charged.
+        let newRoster = await rosterRead
+        if let rows = loads.take(mine, .roster, newRoster) {
+            if loads.shownLoad(.fees) < mine {
+                let before = Dictionary(roster.map { ($0.id, $0.registration) }, uniquingKeysWith: { first, _ in first })
+                let same = Set(rows.filter { before[$0.id] == $0.registration }.map(\.id))
+                feesDue = feesDue.filter { same.contains($0.key) }
             }
-            error = chargesLine ?? guestsLine
-        } catch {
-            self.error = "Couldn't load the roster. Pull to refresh."
+            roster = rows
+            loaded = true
         }
+
+        // Two reads need another's answer first: the Waitlist's history, and
+        // the names on the late requests.
+        let newAsks = await asksRead
+        let waiting = Array(Set((newRoster ?? roster).filter { $0.registration.status == .pool }.map(\.registration.playerId)))
+        let askers = Array(Set((newAsks ?? []).map(\.playerId)))
+        async let historyRead = waiting.isEmpty ? [] : try? reads.history(waiting)
+        async let askersRead = askers.isEmpty ? [] : try? reads.players(askers)
+        let (newHistory, newAskers) = await (historyRead, askersRead)
+        let (newClinic, newRounds, newFees) = await (clinicRead, roundsRead, feesRead)
+        await guestsDone
+        let (newZelle, newCutoff) = await (zelleRead, cutoffRead)
+
+        guard loads.isLive(mine) else { return }
+        defer { loadCount &+= 1 }
+
+        // A read that failed keeps what was on screen, and is said (loadLine).
+        // Fees older than the roster on screen could name someone charged
+        // between the two.
+        if mine >= loads.shownLoad(.roster) {
+            if let rows = loads.take(mine, .fees, newFees) {
+                feesDue = Dictionary(rows.map { ($0.registrationId, $0) }, uniquingKeysWith: { first, _ in first })
+            } else if loads.missed.contains(.fees) {
+                // The one that is not kept: an old Charge button could stand
+                // on someone just charged.
+                feesDue = [:]
+            }
+        }
+        if let rows = loads.take(mine, .rounds, newRounds) { rounds = rows }
+        if let row = loads.take(mine, .clinic, newClinic) { clinic = row }
+        if let rows = loads.take(mine, .asks, newAsks) {
+            let known = lateRequests.compactMap(\.player) + (newAskers ?? [])
+            let byId = Dictionary(known.map { ($0.id, $0) }, uniquingKeysWith: { _, new in new })
+            lateRequests = rows.map { ($0, byId[$0.playerId]) }
+        }
+        _ = loads.take(mine, .askers, newAskers)
+        if let rows = loads.take(mine, .history, newHistory) {
+            history = Dictionary(rows.map { ($0.playerId, $0) }, uniquingKeysWith: { first, _ in first })
+        }
+        if needsSettings {
+            if let newZelle { zelleAllowed = newZelle }
+            if let newCutoff { cutoffHours = newCutoff }
+            if newZelle != nil && newCutoff != nil { settingsRead = true }
+        }
+        _ = loads.take(mine, .settings, settingsRead ? true : nil)
     }
 
-    /// Runs one roster action and reloads.
+    private func readGuests(_ load: Int) async {
+        let answer = try? await reads.guests(clinic.id)
+        if let rows = loads.take(load, .guests, answer) { guests = rows }
+    }
+
+    /// Runs one action on one row, then reads it all again: the server
+    /// decides what the row becomes (a player may accept while Tara cancels),
+    /// so nothing is guessed here. After a failure too: the usual reason is
+    /// that the row had already changed, or that the answer was lost.
     ///
-    /// Always reloads from the server rather than mutating the local array: the
-    /// server decides the resulting status (a race with the player accepting is
-    /// real and named in CLAUDE.md), so guessing locally would show Tara a state
-    /// the database disagrees with.
-    func perform(_ id: UUID, _ work: @escaping () async throws -> Void) async {
-        busy.insert(id)
+    /// `saved` puts a price or a switch that did save on the page at once, so
+    /// a reload that fails cannot leave the old one showing. `row`: whose
+    /// failure it is, when that is not `id`.
+    func perform(_ id: UUID, row: AnyHashable? = nil, who: String? = nil, saved: (inout ClinicAdmin) -> Void = { _ in },
+                 _ work: () async throws -> Void) async {
+        guard busy.insert(id).inserted else { return }
         defer { busy.remove(id) }
+        let row = row ?? AnyHashable(id)
+        failures.clear(row)
         do {
             try await work()
-            await load()
+            saved(&clinic)
+            didChange(id)
         } catch {
-            let message = Self.message(for: error)
-            // A row that changed under her (hard rule 3): show the latest,
-            // then say so. load() clears the error, so the words go last.
-            if message == Self.changedUnderYou { await load() }
-            self.error = message
+            failures.add(row, who: who, ServerRefusal.line(for: error, ServerRefusal.tara))
+            if ServerRefusal.mayHaveLanded(error) { didChange(id) }
         }
+        await load()
     }
 
-    static let changedUnderYou = "That just changed. Here's the latest."
+    /// A guest by name. The clinic is busy meanwhile, but the failure is the
+    /// guest's own: adding the next one must not erase it.
+    func addGuest(first: String, last: String,
+                  _ send: (UUID, String, String) async throws -> Void = { try await AdminRepository.addGuest(clinic: $0, first: $1, last: $2) }) async {
+        let first = first.trimmingCharacters(in: .whitespacesAndNewlines)
+        let last = last.trimmingCharacters(in: .whitespacesAndNewlines)
+        failures.clear("guest")
+        guard !first.isEmpty, !last.isEmpty else {
+            failures.add("guest", "Enter a first and last name.")
+            return
+        }
+        let name = "\(first) \(last)", id = clinic.id
+        await perform(id, row: "guest \(name.lowercased())", who: name) { try await send(id, first, last) }
+    }
 
-    /// The server's named refusals in words (20260927100001/2); anything
-    /// else is most likely the connection.
-    static func message(for error: Error) -> String {
-        let e = String(describing: error)
-        if e.contains("charged_refund_first") { return "Already charged: refund it first." }
-        if e.contains("not_late_yet") { return "Not late yet." }
-        if e.contains("clinic_canceled") { return "That clinic is canceled." }
-        if e.contains("no_card_on_file") { return "No card on file for that player." }
-        if e.contains("payments_disabled") { return "Payments are switched off." }
-        if e.contains("clinic_not_over") { return "The clinic hasn't ended yet." }
-        if e.contains("not_owed") || e.contains("already_charged") || e.contains("not_waivable") { return changedUnderYou }
-        if e.contains("registration_not_in") || e.contains("already_canceled") { return changedUnderYou }
-        // Guests, prices and rounds (decision 0054).
-        return ClinicExtrasError.message(error)
+    /// Cancels the clinic; nil when it is canceled, else why not. Already
+    /// canceled (the laptop, or a first try whose answer was lost) is done.
+    func cancelClinic(_ work: () async throws -> Void) async -> String? {
+        guard busy.insert(clinic.id).inserted else { return "That didn't go through." }
+        defer { busy.remove(clinic.id) }
+        do { try await work() } catch {
+            if ServerRefusal.code(error) != "already_canceled" {
+                if ServerRefusal.mayHaveLanded(error) {
+                    didChange(clinic.id)
+                    // Not waited for: she reads what went wrong meanwhile.
+                    Task { await load() }
+                }
+                return ServerRefusal.line(for: error, ["message_too_long": "Keep the message under 500 characters."])
+            }
+        }
+        didChange(clinic.id)
+        return nil
+    }
+
+    /// The invite sheet changed the roster.
+    func didInvite() async {
+        didChange()
+        await load()
+    }
+
+    /// Something changed, or may have. What `id` (a row, or the clinic for
+    /// everyone) owes was read before it, so no Charge there until the fees
+    /// are read again.
+    private func didChange(_ id: UUID? = nil) {
+        loads.dropStarted()
+        if id == clinic.id { feesDue = [:] } else if let id { feesDue[id] = nil }
+        changed = true
+        tellIfClosed()
+    }
+
+    /// The page is closing: the list behind hears of a change now, or as soon
+    /// as an answer still on its way arrives.
+    func closed(tell: @escaping () async -> Void) {
+        self.tell = tell
+        tellIfClosed()
+    }
+
+    /// Back on screen (another tab, and back): tell at the next close again.
+    func opened() { tell = nil }
+
+    private func tellIfClosed() {
+        guard changed, let tell else { return }
+        changed = false
+        Task { await tell() }
+    }
+
+    /// The rain question, and who it will not touch (admin_set_rain_half
+    /// skips anyone paid, charged, or priced by hand).
+    var rainQuestion: String {
+        let question = clinic.rainHalf == true
+            ? "Charge the full price again for \(clinic.name)?"
+            : "Charge everyone who came half for \(clinic.name)? No-shows and late cancels still pay in full."
+        let fixed = youreIn.filter {
+            let r = $0.registration
+            return r.noShow != true && (r.paid || r.hasLiveCharge || r.priceSetByAdmin == true)
+        }.count
+        if fixed == 0 { return question }
+        return question + (fixed == 1
+            ? " 1 player already charged, paid or priced by hand won't change."
+            : " \(fixed) players already charged, paid or priced by hand won't change.")
     }
 }
 
 struct AdminClinicDetailView: View {
-    let clinic: ClinicAdmin
-    /// Called after a change the list behind this screen must reflect.
+    private var clinic: ClinicAdmin { model.clinic }
+    /// Called as the page closes, when something on it changed.
     let onChanged: () async -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -237,7 +400,6 @@ struct AdminClinicDetailView: View {
     @State private var focused = false
 
     init(clinic: ClinicAdmin, focus: AdminClinicFocus? = nil, onChanged: @escaping () async -> Void = {}) {
-        self.clinic = clinic
         self.focus = focus
         self.onChanged = onChanged
         _model = State(initialValue: AdminClinicModel(clinic: clinic))
@@ -248,6 +410,9 @@ struct AdminClinicDetailView: View {
     /// gave up type-checking it (2026-11-09).
     var body: some View {
         extrasDialogs(page)
+            .actionFailures($model.failures)
+            .onAppear { model.opened() }
+            .onDisappear { model.closed(tell: onChanged) }
     }
 
     private var page: some View {
@@ -259,15 +424,17 @@ struct AdminClinicDetailView: View {
                 VStack(alignment: .leading, spacing: Brand.Spacing.lg) {
                     header
 
-                    if let error = model.error {
-                        Text(error)
+                    if let line = model.loadLine {
+                        Text(line)
                             .brandFont(.subheadline)
                             .foregroundStyle(Brand.Status.canceled.ink)
+                            .accessibilityIdentifier("admin.loadLine")
                     }
+                    if !model.loaded && model.loadLine == nil { PlaceholderRows() }
 
                     rosterSection(
                         Brand.Status.youreIn, model.youreIn,
-                        empty: "Nobody is in yet.",
+                        empty: model.guestsLoaded ? "Nobody is in yet." : "",
                         controlsBelow: model.isOver(),
                         guests: model.guests
                     ) { entry in AnyView(youreInControls(entry)) }
@@ -321,7 +488,7 @@ struct AdminClinicDetailView: View {
             .refreshable { await model.load() }
             // Once, after the first load has drawn the sections.
             .onChange(of: model.loadCount) {
-                guard let focus, !focused else { return }
+                guard let focus, model.loaded, !focused else { return }
                 focused = true
                 withAnimation { reader.scrollTo(focus, anchor: .top) }
             }
@@ -338,17 +505,19 @@ struct AdminClinicDetailView: View {
                         // can see it and it has not ended.
                         if clinic.status == "published" && !model.isOver() {
                             Button("Invite a player") { invitingAnyone = true }
+                                .disabled(!model.countsKnown)
                         }
                         // Someone who isn't in the app (decision 0052).
                         Button("Add guest") { guestFirst = ""; guestLast = ""; addingGuest = true }
+                            .disabled(!model.countsKnown)
                         // Her rate, any time, and the rain half (decision
                         // 0053): the laptop's two buttons.
                         Button("Change price") {
-                            memberText = DollarsInput.text(model.live.memberPriceCents)
-                            nonmemberText = DollarsInput.text(model.live.nonmemberPriceCents)
+                            memberText = DollarsInput.text(clinic.memberPriceCents)
+                            nonmemberText = DollarsInput.text(clinic.nonmemberPriceCents)
                             pricing = true
                         }
-                        Button(model.live.rainHalf == true ? "Back to full price" : "Charge half (rain)") { confirmRain = true }
+                        Button(clinic.rainHalf == true ? "Back to full price" : "Charge half (rain)") { confirmRain = true }
                         // Charge clinic was here until 2026-10-02: Tara charges
                         // each person on the row instead (decision 0037).
                         Button("Cancel clinic", role: .destructive) { confirmCancelClinic = true }
@@ -361,11 +530,12 @@ struct AdminClinicDetailView: View {
                     }
                     .accessibilityIdentifier("admin.more")
                     .tint(Brand.textOnNavy)
+                    .disabled(model.busy.contains(clinic.id))
                 }
                 .onNavy()
             }
         }
-        // Canceling tells everyone in You're In!, the Player Pool and Response
+        // Canceling tells everyone in You're In!, the Waitlist and Response
         // Needed, and anyone still asking to get in. A confirmation with the
         // consequence spelled out, because a courtside mis-tap must not send
         // that message. Tara, 2026-11-23: "when canceling, allow me to send a
@@ -377,18 +547,14 @@ struct AdminClinicDetailView: View {
             TextField("Message to players (optional)", text: $cancelMessage, axis: .vertical)
                 .accessibilityIdentifier("admin.cancel.message")
             Button("Cancel clinic", role: .destructive) {
-                let message = cancelMessage
-                cancelMessage = ""
+                // Her words stay in the box until it is canceled: a failure
+                // must not cost her what she typed.
                 Task {
-                    do {
-                        try await AdminRepository.cancelClinic(clinic.id, message: message)
-                        await onChanged()
-                        dismiss()
-                    } catch {
-                        cancelError = String(describing: error).contains("message_too_long")
-                            ? "Keep the message under 500 characters."
-                            : "That didn't save. Check your connection and try again."
+                    let id = clinic.id, message = cancelMessage
+                    cancelError = await model.cancelClinic {
+                        try await AdminRepository.cancelClinic(id, message: message)
                     }
+                    if cancelError == nil { cancelMessage = ""; dismiss() }
                 }
             }
             Button("Keep the clinic", role: .cancel) { cancelMessage = "" }
@@ -402,7 +568,7 @@ struct AdminClinicDetailView: View {
         ) {
             Button("Remove", role: .destructive) {
                 if let entry = removing {
-                    Task { await model.perform(entry.id) {
+                    Task { await model.perform(entry.id, who: entry.displayName) {
                         try await RegistrationRepository.cancelRegistration(registrationId: entry.id)
                     } }
                 }
@@ -421,7 +587,7 @@ struct AdminClinicDetailView: View {
             Button("Late cancel", role: .destructive) {
                 if let entry = lateCanceling {
                     let note = lateNote
-                    Task { await model.perform(entry.id) {
+                    Task { await model.perform(entry.id, who: entry.displayName) {
                         try await AdminRepository.markLateCancel(registration: entry.id, note: note)
                     } }
                 }
@@ -452,12 +618,12 @@ struct AdminClinicDetailView: View {
         }
         .sheet(isPresented: $invitingAnyone) {
             InvitePlayerSheet(clinic: clinic, inCount: model.taken, onClinic: model.onClinic) {
-                await model.load()
+                await model.didInvite()
             }
         }
         .sheet(item: $messaging) { target in
-            MessageClinicSheet(clinic: clinic, unpaidCount: model.unpaidCount, roster: model.messageable,
-                               startWith: target.startWith)
+            MessageClinicSheet(clinic: clinic, unpaidCount: model.unpaidCount, zelleAllowed: model.zelleAllowed,
+                               roster: model.messageable, startWith: target.startWith)
         }
     }
 
@@ -485,15 +651,17 @@ struct AdminClinicDetailView: View {
             // Decision 0062, Tara 2026-11-23: "private events/clinics and
             // allow me to privately invite people to that clinic". Listed
             // only to who she invites or adds; switching tells nobody.
-            if model.live.isPrivate == true { PrivateChip() }
+            if clinic.isPrivate == true { PrivateChip() }
             if clinic.status != "canceled" { privateToggle }
 
-            HStack(spacing: Brand.Spacing.sm) {
-                countPill(Brand.Status.youreIn, model.taken, of: clinic.internalCapacity)
-                countPill(Brand.Status.playerPool, model.pool.count, of: nil)
+            if model.countsKnown {
+              HStack(spacing: Brand.Spacing.sm) {
+                CountPill(status: .youreIn, count: model.taken, capacity: clinic.internalCapacity)
+                CountPill(status: .playerPool, count: model.pool.count)
                 if !model.responseNeeded.isEmpty {
-                    countPill(Brand.Status.responseNeeded, model.responseNeeded.count, of: nil)
+                    CountPill(status: .responseNeeded, count: model.responseNeeded.count)
                 }
+              }
             }
 
             Button {
@@ -554,7 +722,7 @@ struct AdminClinicDetailView: View {
                                 try await AdminRepository.remindUnpaid(clinic: clinic)
                                 remindNote = "Reminder sent to \(model.unpaidCount)."
                             } catch {
-                                remindNote = "The reminder didn't send. Check your connection and try again."
+                                remindNote = ServerRefusal.messageLine(for: error)
                             }
                         }
                     }
@@ -585,14 +753,16 @@ struct AdminClinicDetailView: View {
             HStack {
                 StatusChip(status)
                 Spacer()
-                Text("\(entries.count + guests.count)")
-                    .brandFont(.chip)
-                    .foregroundStyle(Brand.textSecondary)
-                    .accessibilityIdentifier("roster.count")
+                if model.loaded {
+                    Text("\(entries.count + guests.count)")
+                        .brandFont(.chip)
+                        .foregroundStyle(Brand.textSecondary)
+                        .accessibilityIdentifier("roster.count")
+                }
             }
 
             if entries.isEmpty && guests.isEmpty {
-                if !empty.isEmpty {
+                if model.loaded && !empty.isEmpty {
                     Text(empty)
                         .brandFont(.body)
                         .foregroundStyle(Brand.textSecondary)
@@ -600,7 +770,7 @@ struct AdminClinicDetailView: View {
             } else {
                 VStack(spacing: 0) {
                     ForEach(Array(entries.enumerated()), id: \.element.id) { index, entry in
-                        // The Player Pool's rows carry the player's history
+                        // The Waitlist's rows carry the player's history
                         // (decision 0027 §1); the other lists do not.
                         let history = showsHistory ? model.history[entry.registration.playerId]?.line : nil
                         // Side by side at the usual text sizes, stacked at the
@@ -680,7 +850,7 @@ struct AdminClinicDetailView: View {
                     ForEach(model.lateRequests, id: \.request.id) { item in
                         HStack(spacing: Brand.Spacing.sm) {
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(item.player.map { "\($0.firstName) \($0.lastName)" } ?? "Unknown player")
+                                Text(item.player?.fullName ?? "Unknown player")
                                     .brandFont(.bodyEmphasis)
                                     .foregroundStyle(Brand.textPrimary)
                                 if let m = item.request.message, !m.isEmpty {
@@ -691,7 +861,7 @@ struct AdminClinicDetailView: View {
                             }
                             Spacer(minLength: Brand.Spacing.xs)
                             Button {
-                                Task { await model.perform(item.request.id) {
+                                Task { await model.perform(item.request.id, who: item.player?.fullName) {
                                     try await AdminRepository.resolveLateRequest(id: item.request.id, approve: false)
                                 } }
                             } label: {
@@ -706,7 +876,7 @@ struct AdminClinicDetailView: View {
                             // it); No room still clears the request.
                             if clinic.status != "canceled" {
                                 Button {
-                                    Task { await model.perform(item.request.id) {
+                                    Task { await model.perform(item.request.id, who: item.player?.fullName) {
                                         try await AdminRepository.resolveLateRequest(id: item.request.id, approve: true)
                                     } }
                                 } label: {
@@ -735,7 +905,7 @@ struct AdminClinicDetailView: View {
         }
     }
 
-    /// Name and subtitle, with the Player Pool's queue number when asked for:
+    /// Name and subtitle, with the Waitlist's queue number when asked for:
     /// the guide requires registration order to be visible, and it is what
     /// makes the queue legible to Tara.
     private func rosterIdentity(_ entry: RosterEntry, index: Int?, history: String? = nil) -> some View {
@@ -795,8 +965,7 @@ struct AdminClinicDetailView: View {
         }
     }
 
-    /// "Fri, Nov 27, 7:45 AM", in the phone's time zone like the page's
-    /// other times.
+    /// "Fri, Nov 27, 7:45 AM", like the page's other times.
     private static let canceledFormat = Date.FormatStyle.dateTime
         .weekday(.abbreviated).month(.abbreviated).day().hour().minute()
 
@@ -816,7 +985,7 @@ struct AdminClinicDetailView: View {
     @ViewBuilder private func waiveButton(_ entry: RosterEntry) -> some View {
         if entry.canWaive {
             Button {
-                Task { await model.perform(entry.id) {
+                Task { await model.perform(entry.id, who: entry.displayName) {
                     try await AdminRepository.setFeeWaived(registration: entry.id, waived: true)
                 } }
             } label: {
@@ -842,7 +1011,7 @@ struct AdminClinicDetailView: View {
                 .foregroundStyle(Brand.textSecondary)
                 .accessibilityIdentifier("admin.feeWaived")
             Button {
-                Task { await model.perform(entry.id) {
+                Task { await model.perform(entry.id, who: entry.displayName) {
                     try await AdminRepository.setFeeWaived(registration: entry.id, waived: false)
                 } }
             } label: {
@@ -860,8 +1029,7 @@ struct AdminClinicDetailView: View {
     }
 
     /// A declined card, courtside: the row reads "Declined" until a retry
-    /// goes through. The name and Stripe's reason are in Action Needed and in
-    /// the summary after Charge clinic.
+    /// goes through. Stripe's reason is in Action Needed.
     @ViewBuilder private func declinedLabel(_ entry: RosterEntry) -> some View {
         if entry.registration.chargeStatus == "failed" {
             Text("Declined")
@@ -878,10 +1046,7 @@ struct AdminClinicDetailView: View {
     private func courtMenu(_ entry: RosterEntry) -> some View {
         let current = entry.registration.courtNumber
         return Menu {
-            Button("No court") { assign(entry, nil) }
-            ForEach(1...5, id: \.self) { n in
-                Button("Court \(n)") { assign(entry, n) }
-            }
+            CourtChoices { assign(entry, $0) }
             Divider()
             // A player who told Tara inside the cutoff (a text an hour
             // before): off You're In!, marked late, the fee applies
@@ -914,13 +1079,14 @@ struct AdminClinicDetailView: View {
     }
 
     private func assign(_ entry: RosterEntry, _ court: Int?) {
-        Task { await model.perform(entry.id) {
+        guard court != entry.registration.courtNumber else { return }
+        Task { await model.perform(entry.id, who: entry.displayName) {
             try await AdminRepository.assignCourt(registration: entry.id, court: court)
         } }
     }
 
     /// A You're In! row's controls. Before the clinic ends: court, Paid
-    /// (while Zelle is allowed), Came / No-show. After (decision 0037): each
+    /// (while Zelle is allowed), and Came / No-show once it has started. After (decision 0037): each
     /// name is charged on its own tap, or removed so it never is.
     @ViewBuilder private func youreInControls(_ entry: RosterEntry) -> some View {
         if model.isOver() {
@@ -936,7 +1102,7 @@ struct AdminClinicDetailView: View {
             HStack(spacing: Brand.Spacing.xs) {
                 courtMenu(entry)
                 if model.zelleAllowed { paidToggle(entry) }
-                noShowToggle(entry)
+                if model.hasStarted() { noShowToggle(entry) }
                 declinedLabel(entry)
             }
         }
@@ -951,7 +1117,7 @@ struct AdminClinicDetailView: View {
         if let due = model.feesDue[entry.id] {
             if due.hasCard {
                 Button {
-                    Task { await model.perform(entry.id) {
+                    Task { await model.perform(entry.id, who: entry.displayName) {
                         try await AdminRepository.chargePlayer(registration: entry.id)
                     } }
                 } label: {
@@ -1020,7 +1186,7 @@ struct AdminClinicDetailView: View {
     private func noShowToggle(_ entry: RosterEntry) -> some View {
         let noShow = entry.registration.noShow ?? false
         return Button {
-            Task { await model.perform(entry.id) {
+            Task { await model.perform(entry.id, who: entry.displayName) {
                 try await AdminRepository.setNoShow(registration: entry.id, noShow: !noShow)
             } }
         } label: {
@@ -1041,7 +1207,7 @@ struct AdminClinicDetailView: View {
     private func paidToggle(_ entry: RosterEntry) -> some View {
         let paid = entry.registration.paid
         return Button {
-            Task { await model.perform(entry.id) {
+            Task { await model.perform(entry.id, who: entry.displayName) {
                 try await AdminRepository.setPaid(registration: entry.id, paid: !paid)
             } }
         } label: {
@@ -1070,13 +1236,13 @@ struct AdminClinicDetailView: View {
                 .background(Capsule().fill(Brand.navy))
         }
         .buttonStyle(.plain)
-        .disabled(model.busy.contains(entry.id))
+        .disabled(!model.countsKnown || model.busy.contains(entry.id))
         .accessibilityIdentifier("admin.invite")
         .accessibilityLabel(movesIn ? "Move \(entry.displayName) in" : "Invite \(entry.displayName)")
     }
 
     private func invite(_ entry: RosterEntry) {
-        Task { await model.perform(entry.id) {
+        Task { await model.perform(entry.id, who: entry.displayName) {
             try await AdminRepository.invite(registration: entry.id)
         } }
     }
@@ -1086,7 +1252,7 @@ struct AdminClinicDetailView: View {
     /// accept (decision 0047).
     private var movesIn: Bool { ServiceWeek.isBeforeClinicDay(clinic.startsAt) }
 
-    /// Out of the Player Pool, behind the same confirmation as You're In!'s
+    /// Off the Waitlist, behind the same confirmation as You're In!'s
     /// Remove. Until 2026-09-28 no screen could do this, so her own "You've
     /// been removed from the Player Pool" (#6, decision 0022) could never be
     /// sent; the server sends it from this same cancel_registration.
@@ -1107,7 +1273,7 @@ struct AdminClinicDetailView: View {
 
     private func cancelInviteButton(_ entry: RosterEntry) -> some View {
         Button {
-            Task { await model.perform(entry.id) {
+            Task { await model.perform(entry.id, who: entry.displayName) {
                 try await AdminRepository.cancelInvitation(registration: entry.id)
             } }
         } label: {
@@ -1155,7 +1321,7 @@ struct AdminClinicDetailView: View {
         ) {
             Button("Remove", role: .destructive) {
                 if let g = removingGuest {
-                    Task { await model.perform(g.id) { try await AdminRepository.removeGuest(g.id) } }
+                    Task { await model.perform(g.id, who: g.displayName) { try await AdminRepository.removeGuest(g.id) } }
                 }
                 removingGuest = nil
             }
@@ -1168,11 +1334,12 @@ struct AdminClinicDetailView: View {
                 .keyboardType(.decimalPad)
             Button("Save") {
                 guard let m = DollarsInput.cents(memberText), let n = DollarsInput.cents(nonmemberText) else {
-                    model.error = "Enter a price above $0."
+                    model.failures.add(clinic.id, "Enter a price above $0.")
                     return
                 }
-                Task { await model.perform(clinic.id) {
-                    try await AdminRepository.setClinicPrices(clinic: clinic.id, memberCents: m, nonmemberCents: n)
+                let id = clinic.id
+                Task { await model.perform(id, saved: { $0.memberPriceCents = m; $0.nonmemberPriceCents = n }) {
+                    try await AdminRepository.setClinicPrices(clinic: id, memberCents: m, nonmemberCents: n)
                 } }
             }
             Button("Cancel", role: .cancel) {}
@@ -1183,14 +1350,12 @@ struct AdminClinicDetailView: View {
         // that means everybody would be charged half if it were to rain".
         // The laptop's question, both ways.
         .confirmationDialog(
-            model.live.rainHalf == true
-                ? "Charge the full price again for \(clinic.name)?"
-                : "Charge everyone who came half for \(clinic.name)? No-shows and late cancels still pay in full.",
+            model.rainQuestion,
             isPresented: $confirmRain, titleVisibility: .visible
         ) {
-            Button(model.live.rainHalf == true ? "Back to full price" : "Charge half (rain)") {
-                let on = model.live.rainHalf != true
-                Task { await model.perform(clinic.id) { try await AdminRepository.setRainHalf(clinic: clinic.id, on: on) } }
+            Button(clinic.rainHalf == true ? "Back to full price" : "Charge half (rain)") {
+                let on = clinic.rainHalf != true, id = clinic.id
+                Task { await model.perform(id, saved: { $0.rainHalf = on }) { try await AdminRepository.setRainHalf(clinic: id, on: on) } }
             }
             Button("Cancel", role: .cancel) {}
         }
@@ -1204,9 +1369,9 @@ struct AdminClinicDetailView: View {
             Button("Save") {
                 if let entry = priceFor {
                     if let cents = DollarsInput.cents(priceText) {
-                        Task { await model.perform(entry.id) { try await AdminRepository.setRegistrationPrice(entry.id, cents: cents) } }
+                        Task { await model.perform(entry.id, who: entry.displayName) { try await AdminRepository.setRegistrationPrice(entry.id, cents: cents) } }
                     } else {
-                        model.error = "Enter a price above $0."
+                        model.failures.add(entry.id, who: entry.displayName, "Enter a price above $0.")
                     }
                 }
                 priceFor = nil
@@ -1214,7 +1379,7 @@ struct AdminClinicDetailView: View {
             if priceFor?.registration.priceSetByAdmin == true {
                 Button("Use the clinic's price") {
                     if let entry = priceFor {
-                        Task { await model.perform(entry.id) { try await AdminRepository.setRegistrationPrice(entry.id, cents: nil) } }
+                        Task { await model.perform(entry.id, who: entry.displayName) { try await AdminRepository.setRegistrationPrice(entry.id, cents: nil) } }
                     }
                     priceFor = nil
                 }
@@ -1224,9 +1389,9 @@ struct AdminClinicDetailView: View {
             Text("Only this player pays it. A clinic price change or half price leaves it alone.")
         }
         .sheet(isPresented: $showRounds) {
-            RoundsSheet(clinicId: clinic.id, clinicName: clinic.name, people: model.roundPeople, editable: true) {
-                await model.load()
-            }
+            RoundsSheet(clinicId: clinic.id, clinicName: clinic.name, people: model.roundPeople, editable: true,
+                        onSaved: { await model.load() },
+                        loadPeople: { [id = clinic.id] in try await RoundsRepository.people(clinic: id) })
         }
     }
 
@@ -1251,10 +1416,7 @@ struct AdminClinicDetailView: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             if clinic.status != "canceled" {
                 Menu {
-                    Button("No court") { assignGuest(guest, nil) }
-                    ForEach(1...5, id: \.self) { n in
-                        Button("Court \(n)") { assignGuest(guest, n) }
-                    }
+                    CourtChoices { assignGuest(guest, $0) }
                     Divider()
                     Button("Remove guest", role: .destructive) { removingGuest = guest }
                 } label: {
@@ -1275,17 +1437,13 @@ struct AdminClinicDetailView: View {
     }
 
     private func assignGuest(_ guest: ClinicGuest, _ court: Int?) {
-        Task { await model.perform(guest.id) { try await AdminRepository.setGuestCourt(guest.id, court: court) } }
+        guard court != guest.courtNumber else { return }
+        Task { await model.perform(guest.id, who: guest.displayName) { try await AdminRepository.setGuestCourt(guest.id, court: court) } }
     }
 
     private func addGuest() {
-        let first = guestFirst.trimmingCharacters(in: .whitespacesAndNewlines)
-        let last = guestLast.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !first.isEmpty, !last.isEmpty else {
-            model.error = "Enter a first and last name."
-            return
-        }
-        Task { await model.perform(clinic.id) { try await AdminRepository.addGuest(clinic: clinic.id, first: first, last: last) } }
+        let first = guestFirst, last = guestLast
+        Task { await model.addGuest(first: first, last: last) }
     }
 
     /// Item 10: a person who can still owe, nothing taken yet, not marked Paid.
@@ -1318,18 +1476,15 @@ struct AdminClinicDetailView: View {
     }
 
     /// Private on or off. On the raised surface, as the price line, for
-    /// contrast over the court backdrop. The list behind reloads too, so its
-    /// card shows the chip.
+    /// contrast over the court backdrop.
     private var privateToggle: some View {
         Toggle(isOn: Binding(
-            get: { model.live.isPrivate == true },
+            get: { clinic.isPrivate == true },
             set: { on in
-                Task {
-                    await model.perform(clinic.id) {
-                        try await AdminRepository.setClinicPrivate(clinic: clinic.id, isPrivate: on)
-                    }
-                    await onChanged()
-                }
+                let id = clinic.id
+                Task { await model.perform(id, saved: { $0.isPrivate = on }) {
+                    try await AdminRepository.setClinicPrivate(clinic: id, isPrivate: on)
+                } }
             }
         )) {
             Text("Private: only people you invite or add see it")
@@ -1348,21 +1503,12 @@ struct AdminClinicDetailView: View {
     /// "$18 member / $23 non-member", halved while it rains: the laptop's
     /// priceLine.
     private var priceLine: String {
-        let c = model.live
+        let c = clinic
         guard let m = c.memberPriceCents, let n = c.nonmemberPriceCents else { return "" }
         if c.rainHalf == true {
             return "\(Int((Double(m) / 2).rounded()).centsAsPrice) member / \(Int((Double(n) / 2).rounded()).centsAsPrice) non-member (half, rain)"
         }
         return "\(m.centsAsPrice) member / \(n.centsAsPrice) non-member"
-    }
-
-    private func countPill(_ status: Brand.Status, _ n: Int, of capacity: Int?) -> some View {
-        Text(capacity.map { "\(status.label) \(n)/\($0)" } ?? "\(status.label) \(n)")
-            .brandFont(.chip)
-            .foregroundStyle(status.ink)
-            .padding(.horizontal, Brand.Spacing.xs)
-            .padding(.vertical, 3)
-            .background(Capsule().fill(status.tint))
     }
 
     private var dateLine: String {
@@ -1374,235 +1520,14 @@ struct AdminClinicDetailView: View {
     }
 }
 
-// MARK: - Message sheet
-
-/// Compose a clinic message to one audience. Push only, no duplicate email, and
-/// it stays on the clinic page for that audience (decision 0005).
-private struct MessageClinicSheet: View {
-    let clinic: ClinicAdmin
-    let unpaidCount: Int
-    /// Everyone on this clinic who is not canceled, for "One player".
-    let roster: [RosterEntry]
-    /// A player to start on (a tapped roster name); nil starts on Everyone.
-    var startWith: UUID? = nil
-
-    /// A group, or one player (20261107000002). Tara, pointing at this
-    /// sheet's To menu, 2026-11-06: "For instance, here - option to message
-    /// individual".
-    enum To: Hashable {
-        case group(MessageAudience)
-        case onePlayer
-    }
-
-    @Environment(\.dismiss) private var dismiss
-    @State private var to: To = .group(.everyone)
-    @State private var player: UUID?
-    /// Send asks first, showing who gets it and the message (Tara,
-    /// 2026-11-23: "are you sure you want to send this message with a recap
-    /// of the message to players").
-    @State private var confirmSend = false
-    private var audience: MessageAudience? {
-        if case .group(let a) = to { return a }
-        return nil
-    }
-    @State private var body_ = ""
-    @State private var sending = false
-    @State private var error: String?
-    /// Her saved messages (decision 0030): the Saved menu and Save this message.
-    @State private var saved = SavedMessagesModel()
+/// "No court" and the five courts, for every court menu.
+struct CourtChoices: View {
+    let pick: (Int?) -> Void
 
     var body: some View {
-        NavigationStack {
-            ZStack {
-                Brand.surfaceGradient.ignoresSafeArea()
-
-                VStack(alignment: .leading, spacing: Brand.Spacing.md) {
-                    Text("To")
-                        .brandFont(.subheadline)
-                        .foregroundStyle(Brand.textSecondary)
-
-                    Picker("To", selection: $to) {
-                        ForEach(MessageAudience.allCases) { a in
-                            Text(a.label).tag(To.group(a))
-                        }
-                        if !roster.isEmpty {
-                            Text("One player").tag(To.onePlayer)
-                        }
-                    }
-                    .pickerStyle(.menu)
-                    .tint(Brand.navy)
-                    .accessibilityIdentifier("admin.messageAudience")
-
-                    if to == .onePlayer {
-                        Picker("Player", selection: $player) {
-                            Text("Choose a player").tag(UUID?.none)
-                            ForEach(roster) { entry in
-                                Text(entry.displayName).tag(UUID?.some(entry.registration.playerId))
-                            }
-                        }
-                        .pickerStyle(.menu)
-                        .tint(Brand.navy)
-                        .accessibilityIdentifier("admin.messagePlayer")
-                    }
-
-                    if audience == .unpaid {
-                        Text("\(unpaidCount) unpaid.")
-                            .brandFont(.caption)
-                            .foregroundStyle(Brand.textSecondary)
-                    }
-
-                    SavedMessagesMenu(model: saved, text: $body_)
-
-                    TextEditor(text: $body_)
-                        .brandFont(.body)
-                        .frame(minHeight: 140)
-                        .padding(Brand.Spacing.xs)
-                        .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.sm))
-                        .overlay(RoundedRectangle(cornerRadius: Brand.Radius.sm).stroke(Brand.border, lineWidth: Brand.Layout.borderWidth))
-                        .accessibilityIdentifier("admin.messageBody")
-                        .accessibilityLabel("Message")
-
-                    SaveMessageButton(model: saved, text: body_)
-
-                    if let error = error ?? saved.error {
-                        Text(error)
-                            .brandFont(.subheadline)
-                            .foregroundStyle(Brand.Status.canceled.ink)
-                    }
-
-                    Spacer()
-                }
-                .padding(Brand.Spacing.pageMargin)
-            }
-            .crispTopEdge()
-            .navyTitle("Message Players")
-            .navigationBarTitleDisplayMode(.inline)
-            .task { await saved.load() }
-            .onAppear {
-                if let startWith, roster.contains(where: { $0.registration.playerId == startWith }) {
-                    to = .onePlayer
-                    player = startWith
-                }
-            }
-            .alert("Send this message?", isPresented: $confirmSend) {
-                Button("Send") { send() }
-                    .accessibilityIdentifier("admin.sendMessage.confirm")
-                Button("Keep editing", role: .cancel) {}
-            } message: {
-                Text("To \(recipients):\n\n\(body_.trimmingCharacters(in: .whitespacesAndNewlines))")
-            }
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                    .tint(Brand.textOnNavy)
-                }
-                .onNavy()
-                ToolbarItem(placement: .confirmationAction) {
-                    Button(sending ? "Sending…" : "Send") { confirmSend = true }
-                        .disabled(sending || body_.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
-                                  || (to == .onePlayer && player == nil))
-                        .accessibilityIdentifier("admin.sendMessage")
-                    .tint(Brand.textOnNavy)
-                }
-                .onNavy()
-            }
+        Button("No court") { pick(nil) }
+        ForEach(Array(Rounds.courts), id: \.self) { n in
+            Button("Court \(n)") { pick(n) }
         }
-    }
-
-    /// Who the confirmation names: the group as the To menu says it, or the
-    /// player chosen.
-    private var recipients: String {
-        if let audience { return audience.label }
-        return roster.first(where: { $0.registration.playerId == player })?.displayName ?? "One player"
-    }
-
-    private func send() {
-        sending = true
-        let text = body_.trimmingCharacters(in: .whitespacesAndNewlines)
-        Task {
-            do {
-                if let audience {
-                    try await AdminRepository.sendMessage(clinic: clinic.id, audience: audience, body: text)
-                } else if let player {
-                    try await AdminRepository.messagePlayer(player, body: text, clinic: clinic.id)
-                }
-                dismiss()
-            } catch {
-                self.error = "The message didn't send. Check your connection and try again."
-            }
-            sending = false
-        }
-    }
-}
-
-/// What Tara reads after Charge clinic. Was "Charged 6. Already charged 0. No
-/// card 1.", which she marked Change on 2026-09-22 (decision 0016). Plain
-/// sentences, zero counts left out. Chrome, listed for Alex's tick.
-///
-/// Since 2026-09-27 "Charged" counts what Stripe accepted, not what was
-/// queued, and each declined card is named with its reason (the audit found
-/// "Charged 6" printed when all six declined). The web admin's
-/// chargeSummaryText is the same sentences.
-enum ChargeSummary {
-    /// One declined card: the cardholder and Stripe's reason in words.
-    struct Decline: Equatable, Sendable {
-        let name: String
-        let reason: String?
-    }
-
-    static func text(paid: Int, declined: [Decline] = [], processing: Int = 0, already: Int, noCard: Int) -> String {
-        var parts = [paid == 1 ? "Charged 1 card." : "Charged \(paid) cards."]
-        for d in declined {
-            if let reason = d.reason, !reason.isEmpty {
-                parts.append("\(d.name)'s card was declined: \(reason).")
-            } else {
-                parts.append("\(d.name)'s card was declined.")
-            }
-        }
-        if processing > 0 { parts.append(processing == 1 ? "1 is still processing." : "\(processing) are still processing.") }
-        if already > 0 { parts.append(already == 1 ? "1 was already charged." : "\(already) were already charged.") }
-        if noCard > 0 { parts.append(noCard == 1 ? "1 player has no card on file." : "\(noCard) players have no card on file.") }
-        return parts.joined(separator: " ")
-    }
-
-    static func text(_ o: ChargeOutcome) -> String {
-        text(paid: o.paid, declined: o.declined, processing: o.processing, already: o.already, noCard: o.noCard)
-    }
-}
-
-/// What one Charge clinic tap came to, from Stripe's answers.
-struct ChargeOutcome: Equatable, Sendable {
-    /// One of this clinic's fees that stripe-charge took, named by the ledger.
-    struct Fee: Sendable {
-        let id: UUID
-        let name: String
-        let reason: String?
-    }
-
-    var paid = 0
-    var declined: [ChargeSummary.Decline] = []
-    var processing = 0
-    var already = 0
-    var noCard = 0
-
-    /// `statuses`: Stripe's status per payment id, for every row stripe-charge
-    /// took (any clinic). `fees`: this clinic's fees among them. `queued`: rows
-    /// this tap created (admin_charge_clinic's `charged`); any Stripe has not
-    /// answered for yet count as still processing.
-    static func tally(statuses: [UUID: String], fees: [Fee], queued: Int, already: Int, noCard: Int) -> ChargeOutcome {
-        var outcome = ChargeOutcome(already: already, noCard: noCard)
-        var answered = 0
-        for fee in fees {
-            guard let status = statuses[fee.id] else { continue }
-            answered += 1
-            switch status {
-            case "succeeded": outcome.paid += 1
-            case "failed": outcome.declined.append(.init(name: fee.name, reason: fee.reason))
-            default: outcome.processing += 1
-            }
-        }
-        // Queued by this tap, not answered by Stripe yet.
-        outcome.processing += max(0, queued - answered)
-        return outcome
     }
 }

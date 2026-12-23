@@ -14,9 +14,14 @@ pro_clinic_messages           J9
 admin_app_versions            J9
 reset_my_calendar_feed        J9
 admin_charge_registration     internal: Tara's per-person Charge calls admin_charge_player since decision 0037; kept on the server
+admin_charge_clinic           internal: charging is one person at a time since decision 0037; kept for the shipped apps until it is dropped
+pro_today                     internal: pro_week replaced it; kept for apps before 1.0.4
+payments_enabled              internal: read inside the money functions; clients read the app_settings row
 admin_app_diagnostics         internal: no screen; crash reports are read from the table directly
 admin_delete_template         internal: never called by any client; a hard delete (hard rule 4 says archive), Tara only through require_admin; admin_set_template_archived replaced it
 create_clinic_from_template   internal: the laptop fills the form from a template and saves through admin_upsert_clinic
+mark_news_read                internal: news is not v1 (roadmap); the app half went 2026-12-23, the server half stays
+my_courtesy_available         internal: the courtesy cancel is set to 0 days; kept for the shipped apps
 publish_news                  internal: news is not v1 (roadmap); the server half stays
 audience_open_to              internal: used inside views and policies
 can_read_clinic_photo         internal: used by the storage policy on clinic photos
@@ -35,3 +40,8 @@ is_pro                        internal: used inside pro policies and functions
 new_york_date                 internal: used inside SQL date logic
 require_pro                   internal: called first by every pro function
 waiver_version                internal: read inside the waiver functions
+courts_available_for_me       J12
+court_day                     J12
+book_court                    J12
+cancel_court_booking          J12
+my_court_bookings             J12

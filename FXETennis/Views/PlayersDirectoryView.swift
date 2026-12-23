@@ -16,9 +16,7 @@ import SwiftUI
 struct PlayersDirectoryView: View {
     @State private var query = ""
     @State private var includeInactive = false
-    @State private var results: [PlayerSearchResult] = []
-    @State private var error: String?
-    @State private var searchTask: Task<Void, Never>?
+    @State private var found = NameSearch<PlayerSearchResult>()
     @State private var messagingEveryone = false
 
     var body: some View {
@@ -78,23 +76,23 @@ struct PlayersDirectoryView: View {
                         .accessibilityIdentifier("admin.players.inactive")
                         .onChange(of: includeInactive) { _, _ in search() }
 
-                    if let error {
+                    if let error = found.error {
                         Text(error)
                             .brandFont(.subheadline)
                             .foregroundStyle(Brand.Status.canceled.ink)
                     }
 
-                    if query.trimmingCharacters(in: .whitespaces).count < 2 {
+                    if found.state == .idle {
                         Text("Type at least two letters of a name.")
                             .brandFont(.body)
                             .foregroundStyle(Brand.textSecondary)
-                    } else if results.isEmpty {
+                    } else if found.foundNobody {
                         Text("Nobody by that name yet. They may need to sign up in the app first.")
                             .brandFont(.body)
                             .foregroundStyle(Brand.textSecondary)
-                    } else {
+                    } else if !found.results.isEmpty {
                         VStack(spacing: 0) {
-                            ForEach(results) { player in
+                            ForEach(found.results) { player in
                                 NavigationLink {
                                     PlayerAdminDetailView(player: player) { search() }
                                 } label: {
@@ -102,7 +100,7 @@ struct PlayersDirectoryView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .accessibilityIdentifier("admin.players.row")
-                                if player.id != results.last?.id {
+                                if player.id != found.results.last?.id {
                                     Divider().background(Brand.hairline)
                                 }
                             }
@@ -124,7 +122,7 @@ struct PlayersDirectoryView: View {
     private func row(_ player: PlayerSearchResult) -> some View {
         HStack(spacing: Brand.Spacing.sm) {
             VStack(alignment: .leading, spacing: 1) {
-                Text("\(player.firstName) \(player.lastName)")
+                Text(player.displayName)
                     .brandFont(.bodyEmphasis)
                     .foregroundStyle(Brand.textPrimary)
                 Text(subtitle(player))
@@ -147,6 +145,7 @@ struct PlayersDirectoryView: View {
 
     private func subtitle(_ p: PlayerSearchResult) -> String {
         var parts: [String] = []
+        if let junior = p.juniorLine { parts.append(junior) }
         if let r = p.adultRating, let bucket = NTRPRating(rating: r) { parts.append(bucket.label) }
         parts.append(p.isMember ? "Member" : "Non-member")
         if !p.isActive { parts.append("Inactive") }
@@ -156,18 +155,101 @@ struct PlayersDirectoryView: View {
     }
 
     private func search() {
-        searchTask?.cancel()
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard q.count >= 2 else { results = []; return }
-        searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
+        let inactive = includeInactive
+        found.search(query) { try await AdminRepository.searchPlayers($0, includeInactive: inactive) }
+    }
+}
+
+/// A switch that shows what the server holds, or the tap on its way to it:
+/// one that did not save goes back, instead of standing on a value nobody has.
+struct SavedSwitch: Equatable {
+    private(set) var saved: Bool
+    private(set) var pending: Bool?
+
+    init(_ saved: Bool) { self.saved = saved }
+
+    var shown: Bool { pending ?? saved }
+
+    /// False when there is nothing to send: no change, or one already out.
+    mutating func begin(_ value: Bool) -> Bool {
+        guard pending == nil, value != saved else { return false }
+        pending = value
+        return true
+    }
+
+    mutating func didSave() {
+        saved = shown
+        pending = nil
+    }
+
+    /// `truth`: the server's value read back, since a save whose answer was
+    /// lost may have gone through; nil when that could not be read either.
+    /// True when the server holds what she asked for: it did save.
+    @discardableResult
+    mutating func didFail(truth: Bool?) -> Bool {
+        let asked = pending
+        saved = truth ?? saved
+        pending = nil
+        return truth != nil && truth == asked
+    }
+}
+
+/// The taps on a player's page: one at a time, and what the last came to.
+@MainActor
+@Observable
+final class PlayerPageModel {
+    enum Card { case switches, levels, note }
+    struct Said: Equatable { let card: Card; let text: String; let failed: Bool }
+
+    private(set) var isMember: SavedSwitch
+    private(set) var isActive: SavedSwitch
+    private(set) var busy = false
+    /// What the last tap came to, said beside the card it was on.
+    private(set) var said: Said?
+    /// Tells the list behind that something saved.
+    private let onChange: () -> Void
+
+    init(isMember: Bool, isActive: Bool, onChange: @escaping () -> Void) {
+        self.isMember = SavedSwitch(isMember)
+        self.isActive = SavedSwitch(isActive)
+        self.onChange = onChange
+    }
+
+    func setMember(_ on: Bool, save: @escaping () async throws -> Void, truth: @escaping () async -> Bool?) {
+        flip(\.isMember, on, save, truth)
+    }
+
+    func setActive(_ on: Bool, save: @escaping () async throws -> Void, truth: @escaping () async -> Bool?) {
+        flip(\.isActive, on, save, truth)
+    }
+
+    private func flip(_ which: ReferenceWritableKeyPath<PlayerPageModel, SavedSwitch>, _ on: Bool,
+                      _ save: @escaping () async throws -> Void, _ truth: @escaping () async -> Bool?) {
+        guard !busy, self[keyPath: which].begin(on) else { return }
+        perform(.switches) {
             do {
-                results = try await AdminRepository.searchPlayers(q, includeInactive: includeInactive)
-                error = nil
+                try await save()
+                self[keyPath: which].didSave()
             } catch {
-                self.error = "Couldn't search right now. Check your connection and try again."
+                let held = await truth()
+                if !self[keyPath: which].didFail(truth: held) { throw error }
             }
+        }
+    }
+
+    func perform(_ card: Card, _ work: @escaping () async throws -> Void) {
+        guard !busy else { return }
+        busy = true
+        said = nil
+        Task {
+            do {
+                try await work()
+                said = Said(card: card, text: "Saved.", failed: false)
+                onChange()
+            } catch {
+                said = Said(card: card, text: ServerRefusal.saveLine(for: error), failed: true)
+            }
+            busy = false
         }
     }
 }
@@ -178,15 +260,13 @@ struct PlayersDirectoryView: View {
 /// Not private: a level request's notification opens it (NotificationRouter).
 struct PlayerAdminDetailView: View {
     let player: PlayerSearchResult
-    let onChange: () -> Void
 
-    @State private var isMember: Bool
-    @State private var isActive: Bool
-    @State private var note = ""
-    @State private var savedNote = ""
-    @State private var loadedNote = false
-    @State private var busy = false
-    @State private var message: String?
+    @Environment(\.dismiss) private var dismiss
+    @State private var model: PlayerPageModel
+    @State private var note = PrivateNoteDraft()
+    @State private var noteFailed = false
+    @State private var confirmDiscard = false
+    @State private var loadFailed = false
     /// Their history at a glance (decision 0027 §1), read each time the page
     /// opens; nil until it arrives, and stays nil if it cannot be read.
     @State private var history: PlayerHistory?
@@ -201,9 +281,7 @@ struct PlayerAdminDetailView: View {
 
     init(player: PlayerSearchResult, onChange: @escaping () -> Void) {
         self.player = player
-        self.onChange = onChange
-        _isMember = State(initialValue: player.isMember)
-        _isActive = State(initialValue: player.isActive)
+        _model = State(initialValue: PlayerPageModel(isMember: player.isMember, isActive: player.isActive, onChange: onChange))
     }
 
     var body: some View {
@@ -213,7 +291,7 @@ struct PlayerAdminDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Brand.Spacing.lg) {
                     VStack(alignment: .leading, spacing: Brand.Spacing.xxs) {
-                        Text("\(player.firstName) \(player.lastName)")
+                        Text(player.displayName)
                             .brandFont(.title)
                             .foregroundStyle(Brand.textPrimary)
                         // Tara, 2026-11-09: "would be great to have their cell
@@ -221,6 +299,12 @@ struct PlayerAdminDetailView: View {
                         // parents immediate". The account's number: a junior's is
                         // the parent's, and the label says so.
                         phoneLine
+                        if let junior = player.juniorLine {
+                            Text(junior)
+                                .brandFont(.subheadline)
+                                .foregroundStyle(Brand.textSecondary)
+                                .accessibilityIdentifier("admin.player.junior")
+                        }
                         if let r = player.adultRating, let bucket = NTRPRating(rating: r) {
                             Text("Rating \(bucket.label)")
                                 .brandFont(.subheadline)
@@ -253,6 +337,12 @@ struct PlayerAdminDetailView: View {
                         }
                     }
 
+                    if loadFailed {
+                        Text("Couldn't load everything.")
+                            .brandFont(.subheadline)
+                            .foregroundStyle(Brand.Status.canceled.ink)
+                    }
+
                     // Tara, 2026-11-06: "Allow me to send a message to anyone
                     // whenever they are".
                     Button { messaging = true } label: {
@@ -266,32 +356,30 @@ struct PlayerAdminDetailView: View {
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("admin.player.message")
                     .sheet(isPresented: $messaging) {
-                        MessagePlayerSheet(playerId: player.id, name: "\(player.firstName) \(player.lastName)")
+                        MessagePlayerSheet(playerId: player.id, name: player.displayName)
                     }
 
                     VStack(spacing: 0) {
-                        Toggle("Member", isOn: $isMember)
+                        Toggle("Member", isOn: Binding(get: { model.isMember.shown }, set: { setMember($0) }))
                             .tint(Brand.navy)
                             .accessibilityIdentifier("admin.player.member")
-                            .onChange(of: isMember) { _, new in
-                                perform { try await AdminRepository.setMembership(player.id, isMember: new) }
-                            }
                             .frame(minHeight: Brand.Layout.comfortableTapTarget)
                         Divider().background(Brand.hairline)
-                        Toggle("Active", isOn: $isActive)
+                        Toggle("Active", isOn: Binding(get: { model.isActive.shown }, set: { setActive($0) }))
                             .tint(Brand.navy)
                             .accessibilityIdentifier("admin.player.active")
-                            .onChange(of: isActive) { _, new in
-                                perform { try await AdminRepository.setActive(player.id, isActive: new) }
-                            }
                             .frame(minHeight: Brand.Layout.comfortableTapTarget)
                     }
+                    .disabled(model.busy)
                     .brandFont(.body)
                     .padding(.horizontal, Brand.Spacing.cardPadding)
                     .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
                     .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md).stroke(Brand.hairline))
+                    saidLine(.switches)
 
-                    levelCard
+                    // Adults only: a child's level is the program (0065).
+                    if player.kind != "junior" { levelCard }
+                    saidLine(.levels)
 
                     VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
                         Text("Private note")
@@ -300,41 +388,53 @@ struct PlayerAdminDetailView: View {
                         Text("Only you can see this.")
                             .brandFont(.caption)
                             .foregroundStyle(Brand.textSecondary)
-                        TextEditor(text: $note)
-                            .brandFont(.body)
-                            .frame(minHeight: 120)
-                            .padding(Brand.Spacing.xs)
-                            .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.sm))
-                            .overlay(RoundedRectangle(cornerRadius: Brand.Radius.sm).stroke(Brand.border, lineWidth: Brand.Layout.borderWidth))
-                            .accessibilityIdentifier("admin.player.note")
-                            .accessibilityLabel("Private note")
+                        // Never an empty box for a note that did not load:
+                        // saving it empty deletes the note.
+                        if note.isLoaded {
+                            TextEditor(text: $note.text)
+                                .brandFont(.body)
+                                .frame(minHeight: 120)
+                                .padding(Brand.Spacing.xs)
+                                .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.sm))
+                                .overlay(RoundedRectangle(cornerRadius: Brand.Radius.sm).stroke(Brand.border, lineWidth: Brand.Layout.borderWidth))
+                                .accessibilityIdentifier("admin.player.note")
+                                .accessibilityLabel("Private note")
 
-                        Button {
-                            perform {
-                                try await AdminRepository.setPlayerNote(player.id, body: note)
-                                savedNote = note
+                            Button {
+                                model.perform(.note) {
+                                    let body = note.text
+                                    try await AdminRepository.setPlayerNote(player.id, body: body)
+                                    note.didSave(body)
+                                }
+                            } label: {
+                                Text("Save note")
+                                    .brandFont(.button)
+                                    .frame(maxWidth: .infinity)
+                                    .frame(minHeight: Brand.Layout.comfortableTapTarget)
+                                    .foregroundStyle(Brand.textOnNavy)
+                                    .background(
+                                        RoundedRectangle(cornerRadius: Brand.Radius.sm)
+                                            .fill(note.canSave && !model.busy ? Brand.navy : Brand.disabled)
+                                    )
                             }
-                        } label: {
-                            Text("Save note")
+                            .buttonStyle(.plain)
+                            .disabled(!note.canSave || model.busy)
+                            .accessibilityIdentifier("admin.player.saveNote")
+                        } else if noteFailed {
+                            Text("Couldn't load the note.")
+                                .brandFont(.subheadline)
+                                .foregroundStyle(Brand.Status.canceled.ink)
+                                .accessibilityIdentifier("admin.player.noteFailed")
+                            Button("Try again") { Task { await loadNote() } }
                                 .brandFont(.button)
-                                .frame(maxWidth: .infinity)
-                                .frame(minHeight: Brand.Layout.comfortableTapTarget)
-                                .foregroundStyle(Brand.textOnNavy)
-                                .background(
-                                    RoundedRectangle(cornerRadius: Brand.Radius.sm)
-                                        .fill(note != savedNote && !busy ? Brand.navy : Brand.disabled)
-                                )
+                                .foregroundStyle(Brand.navy)
+                                .frame(minHeight: Brand.Layout.minTapTarget)
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity)
                         }
-                        .buttonStyle(.plain)
-                        .disabled(note == savedNote || busy)
-                        .accessibilityIdentifier("admin.player.saveNote")
                     }
 
-                    if let message {
-                        Text(message)
-                            .brandFont(.caption)
-                            .foregroundStyle(Brand.textSecondary)
-                    }
+                    saidLine(.note)
                 }
                 .padding(Brand.Spacing.pageMargin)
             }
@@ -343,6 +443,19 @@ struct PlayerAdminDetailView: View {
         .crispTopEdge()
         .navyTitle("Player")
         .navigationBarTitleDisplayMode(.inline)
+        // A note she typed and did not save: Back asks before it goes.
+        .navigationBarBackButtonHidden(note.canSave)
+        .toolbar {
+            if note.canSave {
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Back") { confirmDiscard = true }
+                        .tint(Brand.textOnNavy)
+                        .accessibilityIdentifier("admin.player.back")
+                }
+                .onNavy()
+            }
+        }
+        .keepsUnsaved(note.canSave, asking: $confirmDiscard, question: "Discard this note?") { dismiss() }
         .task {
             if !contactLoaded {
                 // A failed read is said, never shown as "No phone number".
@@ -350,13 +463,20 @@ struct PlayerAdminDetailView: View {
                 catch { contactFailed = true }
                 contactLoaded = true
             }
+            loadFailed = false
+            async let pastRead = AdminRepository.playerHistory(player: player.id)
             await loadLevels()
-            history = (try? await AdminRepository.playerHistory(player: player.id)) ?? history
-            guard !loadedNote else { return }
-            note = (try? await AdminRepository.playerNote(player.id)) ?? ""
-            savedNote = note
-            loadedNote = true
+            // Their line is left out rather than wrong, and said.
+            do { history = try await pastRead } catch { loadFailed = true }
         }
+        // On its own, so a slow history read never holds up the note.
+        .task { await loadNote() }
+    }
+
+    private func loadNote() async {
+        guard !note.isLoaded else { return }
+        do { note.loaded(try await AdminRepository.playerNote(player.id)); noteFailed = false }
+        catch { noteFailed = true }
     }
 
     /// "Phone 704-555-0101" with Text and Call, or "No phone number". Shown
@@ -413,9 +533,10 @@ struct PlayerAdminDetailView: View {
     }
 
     private func loadLevels() async {
-        if let all = try? await AdminRepository.levelApprovals() {
-            levels = all.filter { $0.playerId == player.id }.sorted { $0.level < $1.level }
-        }
+        do {
+            levels = try await AdminRepository.levelApprovals()
+                .filter { $0.playerId == player.id }.sorted { $0.level < $1.level }
+        } catch { loadFailed = true }
     }
 
     /// Levels she could approve them for: above their rating, up to 5.0.
@@ -451,7 +572,7 @@ struct PlayerAdminDetailView: View {
                     Menu {
                         ForEach(approvableLevels, id: \.self) { lvl in
                             Button(LevelGate.label(level: lvl, gender: player.gender)) {
-                                perform { try await set(lvl, true) }
+                                model.perform(.levels) { try await set(lvl, true) }
                             }
                         }
                     } label: {
@@ -460,6 +581,9 @@ struct PlayerAdminDetailView: View {
                             .foregroundStyle(Brand.navy)
                             .frame(minHeight: Brand.Layout.minTapTarget)
                     }
+                    // As every other control here: a tap while one is on its
+                    // way would do nothing, without a word.
+                    .disabled(model.busy)
                     .accessibilityIdentifier("admin.player.levelApproveFor")
                 }
             }
@@ -477,28 +601,39 @@ struct PlayerAdminDetailView: View {
     }
 
     private func levelButton(_ title: String, id: String, _ work: @escaping () async throws -> Void) -> some View {
-        Button { perform(work) } label: {
+        Button { model.perform(.levels, work) } label: {
             Text(title)
                 .brandFont(.chip)
                 .foregroundStyle(Brand.navy)
                 .frame(minHeight: Brand.Layout.minTapTarget)
         }
         .buttonStyle(.plain)
-        .disabled(busy)
+        .disabled(model.busy)
         .accessibilityIdentifier(id)
     }
 
-    private func perform(_ work: @escaping () async throws -> Void) {
-        busy = true
-        Task {
-            do {
-                try await work()
-                message = "Saved."
-                onChange()
-            } catch {
-                message = "That didn't save. Check your connection and try again."
-            }
-            busy = false
+    private func setMember(_ on: Bool) {
+        model.setMember(on, save: { try await AdminRepository.setMembership(player.id, isMember: on) },
+                        truth: { await onServer()?.isMember })
+    }
+
+    private func setActive(_ on: Bool) {
+        model.setActive(on, save: { try await AdminRepository.setActive(player.id, isActive: on) },
+                        truth: { await onServer()?.isActive })
+    }
+
+    /// The player as the server has them now; nil when it cannot be read.
+    private func onServer() async -> PlayerProfile? {
+        try? await AdminRepository.players(ids: [player.id]).first
+    }
+
+    /// "Saved.", or why not, under the card the tap was on.
+    @ViewBuilder private func saidLine(_ card: PlayerPageModel.Card) -> some View {
+        if let said = model.said, said.card == card {
+            Text(said.text)
+                .brandFont(.subheadline)
+                .foregroundStyle(said.failed ? Brand.Status.canceled.ink : Brand.textSecondary)
+                .accessibilityIdentifier(said.failed ? "admin.player.failed" : "admin.player.saved")
         }
     }
 }

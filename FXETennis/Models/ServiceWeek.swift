@@ -50,13 +50,13 @@ enum ServiceWeek {
     }
 
     /// True while `date` falls on a New York day after today's and is more
-    /// than the 3-hour cancel cutoff away. Then Tara's Waitlist button puts
+    /// than the cancel cutoff away (app_settings.cancel_cutoff_hours, 3). Then Tara's Waitlist button puts
     /// the player straight in; otherwise it invites (decision 0047,
     /// `invite_from_pool`). The server decides; this only names the button.
-    static func isBeforeClinicDay(_ date: Date, now: Date = .now) -> Bool {
+    static func isBeforeClinicDay(_ date: Date, cutoffHours: Int = 3, now: Date = .now) -> Bool {
         let c = calendar
         return c.startOfDay(for: date) > c.startOfDay(for: now)
-            && date.timeIntervalSince(now) >= 3 * 3600
+            && date.timeIntervalSince(now) >= Double(cutoffHours) * 3600
     }
 
     /// Midnight (New York) on the Sunday that starts the week containing `date`.

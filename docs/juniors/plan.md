@@ -36,12 +36,20 @@ and members' site deploy when ready.
 
 ## The one big choice: a junior class is a clinic
 
+**Overtaken for school-year sessions (2026-12-23 note).** Only an Elite day is
+a clinic. A session has its own tables: `junior_sessions`,
+`junior_session_skips`, `junior_session_signups`, `junior_session_absences` and
+`junior_dropins`, since decision 0063 (`20261203000002`). There is no
+`junior_seasons`, `session_enrollments`, requested / offered / confirmed or
+session waitlist. Before building summer camp (phase 4), read 0063 and
+`docs/architecture.md`, not this section or the table below.
+
 Every school-year class date and every summer camp day is a row in `clinics`
 with `audience = 'juniors'`, tied to a new program and season. Reusing it gets
 us, for free:
 
 - the roster;
-- You're In!, the Player Pool and Tara's Move In;
+- You're In!, the Waitlist and Tara's Move In;
 - courts and the court sheet;
 - Came and No-show;
 - Message Players and the From Tara board;
@@ -69,7 +77,7 @@ on paper, but it rebuilds rosters, courts, messages, the pros' screens and the
 charging path a second time. It also gives the security model (hard rule 1)
 two places to leak instead of one.
 
-## Data model (new)
+## Data model (as planned in November; see the note above for what was built)
 
 | Table | What it holds |
 |---|---|
@@ -187,6 +195,11 @@ under their parent on Players on the laptop. Their words wait for John
    says so is John's to write and approve; nothing in it has been changed.
 
 ### Phase 2: school-year sessions (146 and 147 answered 2026-11-17)
+
+**Changed by decisions 0063, 0069 and 0070:** nothing is charged at sign-up
+(Tara taps Charge), a full session offers drop-ins and no Request a Session
+Spot, a late join pays the price Tara sets with no offer to accept, and a
+drop-in with room waits for her only in Elite and Junior Elite.
 
 Seasons and their clinic rows. **Each weekday of a session is its own
 purchase** (question 146). Each weekday has its own dates, price and cap

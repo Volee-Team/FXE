@@ -155,7 +155,7 @@ begin
   select count(*) into n from public.payments where junior_signup_id = sg;
   insert into _probe_result values ('m3b_still_one_row', '1', n::text);
   perform pg_temp.as_user(null);
-  insert into _probe_result values ('m3c_database_refuses_a_second_live_fee', 'payments_one_live_session_fee',
+  insert into _probe_result values ('m3c_database_refuses_a_second_live_fee', 'duplicate key value violates unique constraint "payments_one_live_session_fee"',
     pg_temp.try(format('insert into public.payments (junior_signup_id, account_id, kind, amount_cents) values (%L, %L, ''session_fee'', 100)', sg, MARIA)));
   perform pg_temp.as_user(TARA);
   insert into _probe_result values ('m5a_price_fixed_once_on_its_way', 'already_charged',
@@ -232,7 +232,8 @@ begin
     pg_temp.try(format('select public.admin_charge_junior_dropin(%L)', dc)));
   select count(*) into n from public.payments where junior_dropin_id in (dq, dc);
   insert into _probe_result values ('m6d_and_nothing_written', '0', n::text);
-  perform public.admin_decide_dropin(dq2, true);
+  -- dq2 was approved when asked: Orange Dot needs no approval and the date
+  -- had space (decision 0070).
   insert into _probe_result values ('m6e_before_class_ends', 'class_not_over',
     pg_temp.try(format('select public.admin_charge_junior_dropin(%L)', dq2)));
   select count(*) into n from public.payments where junior_dropin_id = dq2;
@@ -240,13 +241,13 @@ begin
 
   -- ------------------------------------------------------------ m7 the ledger's shape
   perform pg_temp.as_user(null);
-  insert into _probe_result values ('m7a_no_parent', 'payments_one_parent',
+  insert into _probe_result values ('m7a_no_parent', 'new row for relation "payments" violates check constraint "payments_one_parent"',
     pg_temp.try(format('insert into public.payments (account_id, kind, amount_cents) values (%L, ''clinic_fee'', 100)', MARIA)));
-  insert into _probe_result values ('m7b_two_parents', 'payments_one_parent',
+  insert into _probe_result values ('m7b_two_parents', 'new row for relation "payments" violates check constraint "payments_one_parent"',
     pg_temp.try(format('insert into public.payments (junior_signup_id, junior_dropin_id, account_id, kind, amount_cents, refunds_payment_id) values (%L, %L, %L, ''refund'', 100, %L)', sg, dn, MARIA, pay)));
-  insert into _probe_result values ('m7c_kind_matches_parent', 'payments_junior_kind',
+  insert into _probe_result values ('m7c_kind_matches_parent', 'new row for relation "payments" violates check constraint "payments_junior_kind"',
     pg_temp.try(format('insert into public.payments (junior_dropin_id, account_id, kind, amount_cents) values (%L, %L, ''session_fee'', 100)', dq2, MARIA)));
-  insert into _probe_result values ('m7d_clinic_kind_not_on_a_signup', 'payments_junior_kind',
+  insert into _probe_result values ('m7d_clinic_kind_not_on_a_signup', 'new row for relation "payments" violates check constraint "payments_junior_kind"',
     pg_temp.try(format('insert into public.payments (junior_signup_id, account_id, kind, amount_cents) values (%L, %L, ''clinic_fee'', 100)', sg, MARIA)));
 
   -- ------------------------------------------------------------ m8
@@ -284,7 +285,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

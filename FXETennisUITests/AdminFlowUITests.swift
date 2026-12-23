@@ -75,18 +75,10 @@ final class AdminFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["admin.paidToggle"].firstMatch.exists,
                        "Paid toggle rendered while the card is the only way to pay")
 
-        // No-show: the toggle Tara uses after a clinic (decision 0012). Its label
-        // is built from the database row after the RPC returns.
-        let noShow = app.buttons["admin.noShowToggle"].firstMatch
-        XCTAssertTrue(noShow.waitForExistence(timeout: 10), "No Came/No-show control on the roster row")
-        noShow.tap()
-        let marked = NSPredicate(format: "label CONTAINS[c] 'no-show'")
-        expectation(for: marked, evaluatedWith: noShow)
-        waitForExpectations(timeout: 15)
-        noShow.tap()
-        let came = NSPredicate(format: "label CONTAINS[c] 'came'")
-        expectation(for: came, evaluatedWith: noShow)
-        waitForExpectations(timeout: 15)
+        // Came / No-show only once the clinic has started; the round trip is
+        // ProFlowUITests.testOnlyAProHasTheTodayTab, on a started clinic.
+        XCTAssertFalse(app.buttons["admin.noShowToggle"].firstMatch.exists,
+                       "Came / No-show offered on a clinic that has not started")
     }
 
     // MARK: - B. the Player Pool, Tara's hand-pick, and the answer
@@ -712,7 +704,9 @@ final class AdminFlowUITests: XCTestCase {
         }
         clean()
         addTeardownBlock(clean)
-        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Red%20Dot").first, "No Red Dot program")
+        // Junior Elite needs Tara's approval, so a date asked for waits for
+        // her (decision 0070: a Red Dot date with space is approved at once).
+        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Junior%20Elite").first, "No Junior Elite program")
         let session = try stack.insert("junior_sessions", [
             "program_id": program, "title": "UI drop-in session", "first_date": classDate, "last_date": classDate,
             "start_time": "16:00", "end_time": "17:00", "capacity": 8,
@@ -729,7 +723,7 @@ final class AdminFlowUITests: XCTestCase {
         // The alert the request sends her (junior_request_dropins).
         let tara = try XCTUnwrap(try stack.ids("accounts?email=eq.\(admin)").first, "No admin account")
         _ = try stack.insert("notifications", ["account_id": tara, "type": "dropin_request", "entity_type": "player",
-                                               "entity_id": kid, "body": "Dana Okonkwo asked to drop Uidrop into Red Dot."])
+                                               "entity_id": kid, "body": "Dana Okonkwo asked to drop Uidrop into Junior Elite."])
 
         app.launch()
         signIn(as: admin)
@@ -756,7 +750,7 @@ final class AdminFlowUITests: XCTestCase {
         }
         XCTAssertTrue(approve.waitForExistence(timeout: 20), "Dana's drop-in request is not in Action Needed")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@",
-                      "Uidrop Okonkwo (5) asked to drop in to Red Dot on ")).firstMatch.exists,
+                      "Uidrop Okonkwo (5) asked to drop in to Junior Elite on ")).firstMatch.exists,
                       "The row does not name the child, the age and the program")
         XCTAssertTrue(app.staticTexts["Parent: Dana Okonkwo"].exists, "The row does not name the parent")
         keepScreenshot("1 Action Needed, a drop-in request")

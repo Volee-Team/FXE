@@ -105,9 +105,6 @@ struct MyRegistration: Codable, Identifiable, Sendable {
     let playerId: UUID
     let status: RegistrationStatus
     let paid: Bool
-    let registeredAt: Date?
-    let invitedAt: Date?
-    let respondedAt: Date?
     let canceledAt: Date?
     /// Canceled inside the cutoff with a note (decision 0010). Optional so
     /// a row from before the column existed still decodes.
@@ -136,9 +133,6 @@ struct MyRegistration: Codable, Identifiable, Sendable {
         case lateCancel = "late_cancel"
         case courtesyUsed = "courtesy_used"
         case playerNote = "player_note"
-        case registeredAt = "registered_at"
-        case invitedAt = "invited_at"
-        case respondedAt = "responded_at"
         case canceledAt = "canceled_at"
     }
 }
@@ -159,28 +153,10 @@ struct ClinicMessage: Codable, Identifiable, Sendable {
     }
 }
 
-// MARK: - News (from my_news)
-
-struct NewsPost: Codable, Identifiable, Sendable {
-    let id: UUID
-    let title: String
-    let body: String
-    let audience: String
-    let publishedAt: Date?
-    let isRead: Bool
-
-    enum CodingKeys: String, CodingKey {
-        case id, title, body, audience
-        case publishedAt = "published_at"
-        case isRead = "is_read"
-    }
-}
-
 // MARK: - Player (from players)
 
 struct PlayerProfile: Codable, Identifiable, Sendable {
     let id: UUID
-    let accountId: UUID
     let kind: String
     let firstName: String
     let lastName: String
@@ -201,7 +177,6 @@ struct PlayerProfile: Codable, Identifiable, Sendable {
 
     enum CodingKeys: String, CodingKey {
         case id, kind, gender
-        case accountId = "account_id"
         case levelNote = "level_note"
         case firstName = "first_name"
         case lastName = "last_name"
@@ -228,6 +203,8 @@ struct Account: Codable, Identifiable, Sendable {
     /// the app. Nil until a card has been added (decision 0009).
     let cardBrand: String?
     let cardLast4: String?
+    /// When that card was saved; it moves on every save, the same card's too.
+    var cardAddedAt: Date? = nil
     /// A charge on this card was declined and nothing has cleared it: no card
     /// saved since, no later charge through (decision 0024, Tara's question
     /// 78). The database writes both from Stripe's answer; the app only reads
@@ -243,6 +220,7 @@ struct Account: Codable, Identifiable, Sendable {
         case accountType = "account_type"
         case cardBrand = "card_brand"
         case cardLast4 = "card_last4"
+        case cardAddedAt = "card_added_at"
         case cardDeclinedAt = "card_declined_at"
         case cardDeclineCode = "card_decline_code"
     }

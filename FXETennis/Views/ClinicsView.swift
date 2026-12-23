@@ -6,9 +6,6 @@
 //  "Registration opens ..." instead of a Register button (Tara, 2026-08-02:
 //  players should see the month ahead even before they can register).
 //
-//  This is the reference screen for the data layer. Clinic Details and the
-//  register action are built on top; the card here is the shared surface.
-//
 
 import SwiftUI
 
@@ -23,6 +20,20 @@ final class ClinicsViewModel {
     /// list means "not asked yet", not "none" (review, 2026-09-27: Home said
     /// "No clinics currently open for registration" while the first load ran).
     var hasLoaded = false
+    private var loads = LatestLoad<Part>()
+    private enum Part { case list }
+    private let reads: Reads
+
+    /// The list's reads, so a test can answer them without a network.
+    struct Reads {
+        var clinics: @MainActor () async throws -> [ClinicPublic] = { try await ClinicRepository.upcoming() }
+        var registrations: @MainActor () async throws -> [MyRegistration] = { try await RegistrationRepository.mine() }
+        var beyond: @MainActor () async throws -> [ClinicPublic] = { try await ClinicRepository.beyondHorizon() }
+        var user: @MainActor () -> UUID? = { SnapshotStore.currentUserId }
+        var store = SnapshotStore.shared
+    }
+
+    init(reads: Reads = Reads()) { self.reads = reads }
 
     /// Both lists land together or not at all: a half-applied load showed new
     /// clinics beside old registrations. A failure keeps what was shown and
@@ -38,9 +49,12 @@ final class ClinicsViewModel {
             hasLoaded = true
         }
         loading = true; loadError = nil
+        let mine = loads.start()
+        let reads = reads
+        let asker = reads.user()
         do {
-            async let clinics = ClinicRepository.upcoming()
-            async let regs = RegistrationRepository.mine()
+            async let clinics = reads.clinics()
+            async let regs = reads.registrations()
             let (fetchedClinics, fetchedRegs) = try await (clinics, regs)
             let live = fetchedRegs.filter { $0.status != .canceled }
             // A clinic the player holds a spot in stays on their screens even
@@ -51,19 +65,23 @@ final class ClinicsViewModel {
             // By date, not by id: the id list grew with every finished clinic
             // (audit 2026-10-12). `beyond` still decides whether to ask at all.
             let wanted = Set(beyond)
-            let extra = beyond.isEmpty ? [] : try await ClinicRepository.beyondHorizon().filter { wanted.contains($0.id) }
+            let extra = beyond.isEmpty ? [] : try await reads.beyond().filter { wanted.contains($0.id) }
+            guard loads.take(mine, .list, ()) != nil else { return }
             self.clinics = Self.merged(fetchedClinics, extra)
             self.myRegistrationsByClinic = Dictionary(
                 live.map { ($0.clinicId, $0) }, uniquingKeysWith: { a, _ in a }
             )
             hasLoaded = true
-            if let userId = SnapshotStore.currentUserId {
+            if !loads.isBehind(.list) { loadError = nil }
+            // Kept for whoever asked: by now someone else may be signed in.
+            if let asker, asker == reads.user() {
                 let (shown, held) = (self.clinics, live)
-                SnapshotStore.shared.update(for: userId) { $0.clinics = shown; $0.registrations = held }
+                reads.store.update(for: asker) { $0.clinics = shown; $0.registrations = held }
             }
         } catch {
             let failure = RequestFailure(error)
             if failure != .cancelled {
+                guard loads.fail(mine, .list) else { return }
                 loadError = failure.line ?? "Couldn't load clinics."
                 hasLoaded = true
             }
@@ -75,11 +93,18 @@ final class ClinicsViewModel {
     private static func cachedForCurrentUser(now: Date = .now)
         -> (clinics: [ClinicPublic], registrations: [UUID: MyRegistration])? {
         guard let userId = SnapshotStore.currentUserId,
-              let snapshot = SnapshotStore.shared.load(for: userId),
-              !snapshot.clinics.isEmpty
+              let snapshot = SnapshotStore.shared.load(for: userId)
         else { return nil }
-        return (snapshot.clinicsStillAhead(at: now),
-                Dictionary(snapshot.registrations.map { ($0.clinicId, $0) }, uniquingKeysWith: { a, _ in a }))
+        return cached(snapshot, now: now)
+    }
+
+    /// Nil when every clinic in it has ended: an empty list shown as loaded
+    /// would say "No clinics" while the first load is still running.
+    nonisolated static func cached(_ snapshot: Snapshot, now: Date)
+        -> (clinics: [ClinicPublic], registrations: [UUID: MyRegistration])? {
+        let ahead = snapshot.clinicsStillAhead(at: now)
+        guard !ahead.isEmpty else { return nil }
+        return (ahead, Dictionary(snapshot.registrations.map { ($0.clinicId, $0) }, uniquingKeysWith: { a, _ in a }))
     }
 
     /// The held clinics the list did not bring back, in a stable order.
@@ -128,7 +153,7 @@ struct ClinicsView: View {
                     ScrollView { PlaceholderClinicCards().padding(Brand.Spacing.pageMargin) }
                         .scrollDisabled(true)
                 } else if let err = model.loadError, model.clinics.isEmpty {
-                    emptyState(err)
+                    emptyState(err, retry: true)
                 } else if model.clinics.isEmpty {
                     emptyState("No clinics scheduled yet.")
                 } else {
@@ -191,6 +216,7 @@ struct ClinicsView: View {
                     ZStack(alignment: .bottomTrailing) {
                         NavigationLink {
                             ClinicDetailView(clinic: clinic, isMember: isMember,
+                                             registration: model.myRegistrationsByClinic[clinic.id],
                                              onChanged: { await model.load() })
                         } label: {
                             ClinicCard(
@@ -216,17 +242,54 @@ struct ClinicsView: View {
         }
     }
 
-    private func emptyState(_ text: String) -> some View {
-        VStack(spacing: Brand.Spacing.sm) {
-            Image(systemName: "figure.tennis")
-                .font(.system(size: 40))
-                .foregroundStyle(Brand.disabled)
-            Text(text)
-                .brandFont(.body)
-                .foregroundStyle(Brand.textSecondary)
-                .multilineTextAlignment(.center)
+    private func emptyState(_ text: String, retry: Bool = false) -> some View {
+        CenteredScroll {
+            VStack(spacing: Brand.Spacing.sm) {
+                Image(systemName: "figure.tennis")
+                    .font(.system(size: 40))
+                    .foregroundStyle(Brand.disabled)
+                Text(text)
+                    .brandFont(.body)
+                    .foregroundStyle(Brand.textSecondary)
+                    .multilineTextAlignment(.center)
+                if retry { TryAgainButton(id: "clinics.retry") { await model.load() } }
+            }
+            .padding(Brand.Spacing.pageMargin)
         }
-        .padding(Brand.Spacing.pageMargin)
+    }
+}
+
+/// An empty or failed screen, centered, that still pulls to refresh:
+/// `.refreshable` needs something that scrolls.
+struct CenteredScroll<Content: View>: View {
+    @ViewBuilder var content: Content
+    var body: some View {
+        GeometryReader { geo in
+            ScrollView { content.frame(maxWidth: .infinity, minHeight: geo.size.height) }
+        }
+    }
+}
+
+extension DynamicTypeSize {
+    /// Side by side, or one under the other at the accessibility text sizes,
+    /// where a chip or a second button leaves the first a sliver.
+    func rowOrStack<Content: View>(spacing: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+        let layout = isAccessibilitySize ? AnyLayout(VStackLayout(alignment: .leading, spacing: spacing))
+                                         : AnyLayout(HStackLayout(alignment: .center, spacing: spacing))
+        return layout { content() }
+    }
+}
+
+/// "Try again" under a screen's failed load.
+struct TryAgainButton: View {
+    let id: String
+    let action: () async -> Void
+    var body: some View {
+        Button("Try again") { Task { await action() } }
+            .brandFont(.button)
+            .foregroundStyle(Brand.navy)
+            .frame(minHeight: Brand.Layout.minTapTarget)
+            .accessibilityIdentifier(id)
     }
 }
 

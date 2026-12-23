@@ -44,14 +44,6 @@ private struct RespondParams: Encodable {
 
 enum ClinicRepository {
 
-    /// Every published or canceled clinic, soonest first. The month-ahead
-    /// schedule filters this list by date in the view model; the server sends
-    /// the whole published set, which is small.
-    /// Published clinics from now to five weeks out. The view already drops
-    /// finished clinics (the 2026-08-28 floor); this is the other edge, so a
-    /// season Tara publishes in bulk does not become one endless scroll. Five
-    /// weeks is this week plus a month, which is as far ahead as registration
-    /// windows make anything actionable (decision 0001).
     /// One clinic, for a notification that names it. nil once it has ended:
     /// the view drops finished clinics, so there is nothing to open.
     static func clinic(id: UUID) async throws -> ClinicPublic? {
@@ -62,20 +54,6 @@ enum ClinicRepository {
             .execute()
             .value
         return rows.first
-    }
-
-    /// Particular clinics by id: the ones a player holds a spot in beyond
-    /// `upcoming()`'s five-week edge. `clinics_public` still decides what a
-    /// player may see; asking by id reveals nothing it would not list.
-    static func clinics(ids: [UUID]) async throws -> [ClinicPublic] {
-        guard !ids.isEmpty else { return [] }
-        return try await supabase
-            .from("clinics_public")
-            .select()
-            .in("id", values: ids)
-            .order("starts_at", ascending: true)
-            .execute()
-            .value
     }
 
     /// Every clinic starting past `upcoming()`'s five-week edge. The caller
@@ -96,6 +74,9 @@ enum ClinicRepository {
             .value
     }
 
+    /// Clinics from now to five weeks out, soonest first. clinics_public drops
+    /// the finished ones; the far edge keeps a season Tara publishes in bulk
+    /// from becoming one endless scroll.
     static func upcoming() async throws -> [ClinicPublic] {
         let horizon = Calendar.current.date(byAdding: .day, value: 35, to: .now) ?? .now
         return try await supabase
@@ -189,7 +170,7 @@ enum RegistrationRepository {
     }
 
     /// Register the given player for a clinic. The server decides You're In! vs
-    /// Player Pool vs rejection; we just relay the outcome.
+    /// Waitlist vs rejection; we just relay the outcome.
     @discardableResult
     static func register(clinicId: UUID, playerId: UUID, note: String? = nil) async throws -> MyRegistration {
         try await supabase
@@ -206,25 +187,16 @@ enum RegistrationRepository {
             .execute()
     }
 
-    /// `note` is the player's own concise message, required by the server
-    /// inside the cutoff (decision 0010); nil otherwise.
+    /// `note` is the player's own message with a late cancel, optional
+    /// (decision 0013); nil otherwise.
     static func cancelRegistration(registrationId: UUID, note: String? = nil) async throws {
         try await supabase
             .rpc("cancel_registration", params: CancelParams(p_registration: registrationId, p_note: note))
             .execute()
     }
 
-    /// Whether this player's one courtesy late cancellation per 90 days is
-    /// still available (decision 0012). Decides which sentence the cancel
-    /// sheet shows; the server applies it regardless of what the screen said.
-    static func myCourtesyAvailable(player: UUID) async throws -> Bool {
-        struct P: Encodable { let p_player: UUID }
-        let value: Bool = try await supabase.rpc("my_courtesy_available", params: P(p_player: player)).execute().value
-        return value
-    }
-
-    /// Hours before a clinic after which a cancellation needs a note.
-    /// `app_settings.cancel_cutoff_hours`, 4 by Tara's word.
+    /// Hours before a clinic after which a cancellation costs the full fee.
+    /// `app_settings.cancel_cutoff_hours`, 3 by Tara's word (decision 0013).
     static func cancelCutoffHours() async throws -> Int {
         let value: Int = try await supabase.rpc("cancel_cutoff_hours").execute().value
         return value
@@ -262,24 +234,6 @@ enum RegistrationRepository {
         try await supabase
             .rpc("respond_to_invitation", params: RespondParams(p_registration: registrationId, p_accept: accept))
             .execute()
-    }
-}
-
-// MARK: - News
-
-enum NewsRepository {
-    static func all() async throws -> [NewsPost] {
-        try await supabase
-            .from("my_news")
-            .select()
-            .order("published_at", ascending: false)
-            .execute()
-            .value
-    }
-
-    static func markRead(newsId: UUID) async throws {
-        struct P: Encodable { let p_news: UUID }
-        try await supabase.rpc("mark_news_read", params: P(p_news: newsId)).execute()
     }
 }
 
@@ -373,13 +327,16 @@ enum ProfileRepository {
     }
 
 
-    /// The players this account owns. For an adult that is one row (themselves).
+    /// The players this account owns. For a member that is one row (themselves):
+    /// RLS returns only the adult (decision 0057). An admin also gets their
+    /// children's rows, which is why "me" is picked by kind, never by order
+    /// (`SessionStore.me(in:)`, audit S1, 2026-12-21).
     ///
     /// The `.eq("account_id", ...)` is LOAD-BEARING and must not be removed as
     /// redundant. RLS on `players` is
-    /// `account_id = auth.uid() OR is_admin()`, so relying on the policy alone
+    /// `(account_id = auth.uid() AND kind = 'adult') OR is_admin()`, so relying on the policy alone
     /// returns every player in the club **to an administrator**. This method
-    /// feeds `SessionStore.activePlayer` via `players.first`, so without the
+    /// feeds `SessionStore.activePlayer` via `SessionStore.me(in:)`, so without the
     /// filter Tara signs in and becomes an arbitrary other member: found on the
     /// simulator 2026-08-15, where signing in as tara@fxe.test produced "Good
     /// Morning, Maria!". She would have seen someone else's My Clinics and been
@@ -451,6 +408,22 @@ enum ProfileRepository {
             .value
     }
 
+    /// What Edit details writes to `players`. Both optionals are always sent,
+    /// null included: synthesized Encodable omits a nil, which would keep the
+    /// old rating for someone now "not playing", and the old note after she
+    /// cleared it.
+    struct PlayerPatch: Encodable {
+        let first_name: String; let last_name: String; let adult_rating: Double?; let level_note: String?
+        func encode(to encoder: Encoder) throws {
+            var c = encoder.container(keyedBy: K.self)
+            try c.encode(first_name, forKey: .first_name)
+            try c.encode(last_name, forKey: .last_name)
+            try c.encode(adult_rating, forKey: .adult_rating)
+            try c.encode(level_note, forKey: .level_note)
+        }
+        enum K: String, CodingKey { case first_name, last_name, adult_rating, level_note }
+    }
+
     /// Edit the caller's own name, phone and rating. Two narrow UPDATEs on the
     /// exact columns `authenticated` holds column-level UPDATE for
     /// (20260802000003): first_name, last_name, phone on `accounts`;
@@ -458,24 +431,9 @@ enum ProfileRepository {
     /// to the caller. Membership is deliberately NOT here: it decides pricing
     /// and the head-start window, and after sign-up it is Tara's to correct
     /// (for-tara.md q5, hard rule 2).
-    static func updateMyProfile(firstName: String, lastName: String, phone: String?, adultRating: Double?, levelNote: String? = nil, player: UUID) async throws {
+    static func updateMyProfile(firstName: String, lastName: String, phone: String?, adultRating: Double?, levelNote: String?, player: UUID) async throws {
         guard let uid = supabase.auth.currentUser?.id else { return }
         struct AccountPatch: Encodable { let first_name: String; let last_name: String; let phone: String? }
-        struct PlayerPatch: Encodable {
-            let first_name: String; let last_name: String; let adult_rating: Double?; let level_note: String?
-            // adult_rating is always sent, null included: synthesized
-            // Encodable omits a nil, which would keep the old rating when a
-            // player switches to "I am not planning on playing myself".
-            // level_note keeps the old omit-when-nil behaviour.
-            func encode(to encoder: Encoder) throws {
-                var c = encoder.container(keyedBy: K.self)
-                try c.encode(first_name, forKey: .first_name)
-                try c.encode(last_name, forKey: .last_name)
-                try c.encode(adult_rating, forKey: .adult_rating)
-                try c.encodeIfPresent(level_note, forKey: .level_note)
-            }
-            enum K: String, CodingKey { case first_name, last_name, adult_rating, level_note }
-        }
         _ = try await supabase.from("accounts")
             .update(AccountPatch(first_name: firstName, last_name: lastName, phone: phone))
             .eq("id", value: uid)
@@ -560,13 +518,12 @@ enum NotificationRepository {
     }
 
     static func unreadCount() async throws -> Int {
-        let rows: [PlayerNotification] = try await supabase
+        try await supabase
             .from("notifications")
-            .select("id,type,entity_type,entity_id,body,created_at,read_at")
+            .select("id", head: true, count: .exact)
             .is("read_at", value: nil)
             .execute()
-            .value
-        return rows.count
+            .count ?? 0
     }
 
     private struct ReadStamp: Encodable { let read_at: Date }
@@ -581,10 +538,14 @@ enum NotificationRepository {
             .execute()
     }
 
-    static func markAllRead() async throws {
+    /// Everything up to `newest`, the first row on screen: one that landed
+    /// since has not been seen. Two milliseconds over, because the server
+    /// keeps microseconds and a Date sent back does not.
+    static func markAllRead(upTo newest: Date) async throws {
         _ = try await supabase.from("notifications")
             .update(ReadStamp(read_at: Date()), returning: .minimal)
             .is("read_at", value: nil)
+            .lte("created_at", value: newest.addingTimeInterval(0.002))
             .execute()
     }
 }

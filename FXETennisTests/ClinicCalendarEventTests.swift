@@ -4,7 +4,7 @@
 //
 //  "Add to Calendar" (2026-09-28). The rules:
 //    * offered to a player holding You're In! for a clinic that has not
-//      started, and to nobody else (not the Pool, not Response Needed, not a
+//      started, and to nobody else (not the Waitlist, not Response Needed, not a
 //      canceled clinic);
 //    * the entry is the clinic's name, its start and end, in America/New_York
 //      (the club's zone, so a player travelling still reads the court time);

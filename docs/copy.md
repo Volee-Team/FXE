@@ -96,7 +96,7 @@ for the description. FXE Queen city team ladies practice."*
 membership concept in the schema, and inventing one is a schema decision, not a
 copy decision. Her own words are *"I'll just need to manually figure that one
 out"*, so v1 behaviour is: the clinic exists, anyone can register, and Tara
-selects from the Player Pool as she does for everything else. That is already
+selects from the Waitlist as she does for everything else. That is already
 how hard rule 2 works, so it needs no new mechanism, only the description
 telling players who it is for.
 
@@ -184,7 +184,7 @@ punctuation and the missing periods:
 |---|---|---|
 | Sign-in, under the logo | Smart. Simple. Built for Tennis. | **Let's Play.** (Questions tab: "Let's play!", question 55) |
 | Profile screen heading | Almost there | **Almost there!** |
-| Under the membership question | Tara uses this to build her clinic lists. | **Members get 24-hour early access to all clinics** |
+| Under the membership question | Tara uses this to build her clinic lists. | **Members get 24-hour early access to all clinics** (28 hours since decision 0046: question 209) |
 | Note box placeholder | just coming back from a back injury so I'm a low 3.5 | **Just coming back from a back injury - probably a low 3.5** |
 | Under a disabled Continue | Add your name, phone and rating, and answer the membership question to continue. | **Add your name, phone number, and tennis rating. Please answer the membership question to continue** |
 | Sign out hint on the profile screen | Signs you out. Your account is kept, and you can finish this later. | **Signs you out, you can finish later if needed** |

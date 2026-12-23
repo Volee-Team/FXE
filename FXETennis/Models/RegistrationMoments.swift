@@ -9,7 +9,7 @@
 //  second (MVP audit item 8, 2026-09-27). Before this, a member waiting on
 //  the clinic page saw "Registration opens Thu 8:00 AM" and no button until
 //  she pulled, while members who pulled took the seats and the earlier
-//  Player Pool places.
+//  Waitlist places.
 //
 //  Display only, like `isOpenForRegistration`: register_for_clinic decides.
 //
