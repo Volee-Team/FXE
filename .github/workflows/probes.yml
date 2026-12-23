@@ -668,3 +668,6 @@ jobs:
       # No database: throwaway repositories, each breaking one rule.
       - name: The merge gates can fail
         run: bash tests/ci-gates-selftest.sh
+
+      - name: The scanners and the read-only hosted scripts do what they say
+        run: bash tests/scripts-selftest.sh
