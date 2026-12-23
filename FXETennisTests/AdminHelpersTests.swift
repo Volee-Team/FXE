@@ -79,6 +79,21 @@ final class AdminHelpersTests: XCTestCase {
         XCTAssertEqual(search.error, "Couldn't reach the server. Check your connection.")
     }
 
+    /// A search repeated after a save fails: the open player's row must not go
+    /// from under their page. Another name's failure shows no old rows.
+    func testAFailedRepeatKeepsTheRows() async {
+        let search = NameSearch<String>(pause: .zero)
+        search.search("ann") { _ in ["Ann"] }
+        await search.settle()
+        search.search("ann") { _ in throw URLError(.timedOut) }
+        await search.settle()
+        XCTAssertEqual(search.results, ["Ann"])
+        XCTAssertNotNil(search.error)
+        search.search("bob") { _ in throw URLError(.timedOut) }
+        await search.settle()
+        XCTAssertEqual(search.results, [])
+    }
+
     func testTheLastSearchWins() async {
         let search = NameSearch<String>(pause: .zero)
         search.search("ann") { _ in try? await Task.sleep(for: .milliseconds(150)); return ["Ann"] }

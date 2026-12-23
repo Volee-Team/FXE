@@ -24,6 +24,8 @@ final class NameSearch<Row: Sendable> {
     }
 
     private var task: Task<Void, Never>?
+    /// The name `results` answers.
+    private var answered = ""
     private let pause: Duration
 
     init(pause: Duration = .milliseconds(250)) { self.pause = pause }
@@ -45,10 +47,13 @@ final class NameSearch<Row: Sendable> {
                 let found = try await find(name)
                 guard !Task.isCancelled else { return }
                 results = found
+                answered = name
                 state = .answered
             } catch {
                 guard !Task.isCancelled else { return }
-                results = []
+                // The same name asked again (after a save on a player's page)
+                // keeps its rows; another name's rows would be wrong ones.
+                if name != answered { results = [] }
                 state = .failed(RequestFailure(error).line ?? "Couldn't search right now.")
             }
         }
