@@ -4,9 +4,12 @@
 -- and Accept do, in the same words and behind the same switches. Its message
 -- stops at 280 characters, like the note on a late cancel.
 --
--- Approving a request for a class already over put the player in it, or told
--- the parent "See you then". It is refused (clinic_ended); Decline still
--- works. An old request no longer keeps a parent from removing a child.
+-- Approving a late request for a clinic already over put the player in it
+-- with "You're in for ...". It is refused (clinic_ended); Decline still works,
+-- and Tara can still place the player herself. A drop-in is approved after its
+-- class as before, since that is how she charges a child who played before she
+-- answered; the parent is no longer told "See you then". An old request no
+-- longer keeps a parent from removing a child.
 
 create or replace function public.request_late_spot(p_clinic uuid, p_player uuid, p_message text DEFAULT NULL::text)
  RETURNS late_requests
@@ -218,12 +221,6 @@ begin
   perform 1 from public.junior_sessions j                               -- 0070
    where j.id = (select d.session_id from public.junior_dropins d where d.id = p_dropin)   -- 0070
      for update;                                                        -- 0070
-  if p_approve and exists (
-       select 1 from public.junior_dropins d
-        where d.id = p_dropin and d.status = 'requested'
-          and public.junior_class_ends_at(d.session_id, d.class_date) <= now()) then
-    raise exception 'clinic_ended' using errcode = 'P0001';
-  end if;
   update public.junior_dropins d
      set status = case when p_approve then 'approved' else 'declined' end,
          decided_at = now(), decided_by = auth.uid()
@@ -237,12 +234,15 @@ begin
   end if;
   v := r.status;                                                        -- 186
   -- 186: the parent hears the answer, about their child (a 'player' note,
-  -- as level_request). A deleted account is told nothing.
+  -- as level_request). A deleted account is told nothing, and nobody is told
+  -- "See you then" about a class that is over.
   if exists (select 1 from public.accounts a
               where a.id = r.account_id and a.deleted_at is null) then
     if p_approve then
-      perform public.notify_account(r.account_id, 'dropin_approved', 'player', r.player_id,
-                                    public.junior_dropin_approved_text(r.session_id, r.class_date));
+      if now() < public.junior_class_ends_at(r.session_id, r.class_date) then
+        perform public.notify_account(r.account_id, 'dropin_approved', 'player', r.player_id,
+                                      public.junior_dropin_approved_text(r.session_id, r.class_date));
+      end if;
     else                                                                -- 2026-12-10
       perform public.notify_account(r.account_id, 'dropin_declined', 'player', r.player_id,
         (select p.first_name from public.players p where p.id = r.player_id)
@@ -275,7 +275,7 @@ begin
                 and r.status in ('in', 'pool', 'response_needed'))
      or exists (select 1 from public.late_requests l
                   join public.clinics c on c.id = l.clinic_id
-                 where l.player_id = p_child and l.status = 'pending' and c.starts_at > now())
+                 where l.player_id = p_child and l.status = 'pending' and c.ends_at > now())
      -- 20261203000002: a session still running, or a drop-in still to come.
      or exists (select 1 from public.junior_session_signups s
                  where s.player_id = p_child and s.status = 'in'

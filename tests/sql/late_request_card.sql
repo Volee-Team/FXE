@@ -10,10 +10,12 @@
 --      is not a card. Nothing is written. A good card: the request is made.
 --      Payments off, or cards not required: nobody is asked.
 --   w  a message stops at 280 characters.
---   p  approving after the class is over: clinic_ended, nobody placed, nobody
---      told; Decline still works. The same for a juniors drop-in.
+--   p  approving a late request after the clinic is over: clinic_ended,
+--      nobody placed, nobody told; Decline still works. A drop-in is still
+--      approved after its class, so Tara can charge a child who played, and
+--      the parent is not told "See you then"; before the end they are.
 --   r  a request for a class gone by does not keep a parent from removing a
---      child; one for a class to come does.
+--      child; one Tara can still approve does, until the clinic ends.
 
 begin;
 create temporary table _probe_result (check_name text, expected text, actual text) on commit drop;
@@ -50,7 +52,7 @@ declare
   MARIA constant uuid := '22222222-2222-2222-2222-222222222222';
   MARIA_P constant uuid := 'a0000000-0000-0000-0000-000000000001';
   KEN_P constant uuid := 'a0000000-0000-0000-0000-000000000002';
-  c uuid; c_old uuid; c_jr_old uuid; c_jr uuid; q1 uuid; q2 uuid; kid uuid; kid2 uuid; orange uuid; s uuid; d uuid; d2 uuid;
+  c_on uuid; c uuid; c_old uuid; c_jr_old uuid; c_jr uuid; q1 uuid; q2 uuid; kid uuid; kid2 uuid; orange uuid; s uuid; d uuid; d2 uuid; d3 uuid;
   today date; ask text; h text;
 begin
   today := (now() at time zone 'America/New_York')::date;
@@ -106,11 +108,15 @@ begin
   insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents) values (s, kid, MARIA, today - 7, 'requested', true, 2000) returning id into d;
   insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents) values (s, kid, MARIA, today + 7, 'requested', true, 2000) returning id into d2;
   delete from public.notifications;
-  insert into _probe_result values ('p4_past_dropin', 'err:clinic_ended', pg_temp.as_user(TARA, format('select status from public.admin_decide_dropin(%L, true)', d)));
-  insert into _probe_result values ('p5_still_asked_and_nobody_told', 'requested|0',
-    pg_temp.q(format('select status || ''|'' || (select count(*) from public.notifications) from public.junior_dropins where id = %L', d)));
-  insert into _probe_result values ('p6_past_dropin_declined', 'ok:declined', pg_temp.as_user(TARA, format('select status from public.admin_decide_dropin(%L, false)', d)));
+  insert into _probe_result values ('p4_past_dropin_approved', 'ok:approved', pg_temp.as_user(TARA, format('select status from public.admin_decide_dropin(%L, true)', d)));
+  insert into _probe_result values ('p5_nobody_told_see_you_then', '0', pg_temp.q('select count(*) from public.notifications'));
+  insert into _probe_result values ('p6_and_it_can_be_charged', 'ok:2000', pg_temp.as_user(TARA, format('select public.admin_charge_junior_dropin(%L) ->> ''amount_cents''', d)));
+  insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents) values (s, kid, MARIA, today - 14, 'requested', true, 2000) returning id into d3;
+  insert into _probe_result values ('p6b_past_dropin_declined', 'ok:declined', pg_temp.as_user(TARA, format('select status from public.admin_decide_dropin(%L, false)', d3)));
+  delete from public.notifications;
   insert into _probe_result values ('p7_coming_dropin_approved', 'ok:approved', pg_temp.as_user(TARA, format('select status from public.admin_decide_dropin(%L, true)', d2)));
+
+  insert into _probe_result values ('p8_and_the_parent_is_told', 'dropin_approved', pg_temp.q(format('select string_agg(type, '','') from public.notifications where account_id = %L', MARIA)));
 
   -- ------------------------------------------------------------ r
   insert into public.players (account_id, kind, first_name, last_name, date_of_birth) values (MARIA, 'junior', 'Jon', 'Late', current_date - interval '9 years') returning id into kid2;
@@ -121,6 +127,11 @@ begin
   insert into public.late_requests (clinic_id, player_id) values (c_jr_old, kid2), (c_jr, kid2);
   insert into _probe_result values ('r1_a_request_to_come_keeps_the_child', 'err:child_has_upcoming', pg_temp.as_user(MARIA, format('select public.remove_my_child(%L)::text', kid2)));
   delete from public.late_requests where clinic_id = c_jr;
+  insert into public.clinics (name, audience, starts_at, ends_at, duration_minutes, member_opens_at, public_opens_at, closes_at, internal_capacity, status)
+  values ('Jr on now', 'juniors', now() - interval '10 minutes', now() + interval '50 minutes', 60, now() - interval '3 days', now() - interval '2 days', now() - interval '4 hours', 8, 'published') returning id into c_on;
+  insert into public.late_requests (clinic_id, player_id) values (c_on, kid2);
+  insert into _probe_result values ('r1b_nor_one_for_a_clinic_on_now', 'err:child_has_upcoming', pg_temp.as_user(MARIA, format('select public.remove_my_child(%L)::text', kid2)));
+  delete from public.late_requests where clinic_id = c_on;
   insert into _probe_result values ('r2_a_past_one_does_not', 'ok:', pg_temp.as_user(MARIA, format('select public.remove_my_child(%L)::text', kid2)));
   insert into _probe_result values ('r3_child_archived', 'false', pg_temp.q(format('select is_active::text from public.players where id = %L', kid2)));
 end $$;
@@ -128,7 +139,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result
