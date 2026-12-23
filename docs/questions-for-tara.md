@@ -655,7 +655,7 @@ the parts left open.
 *Default: anyone below may ask; you decide. Status: open, asked 2026-11-05.*
 
 **138. Players can no longer change their own rating once it is set (otherwise a 2.5 could type 3.0 and skip your approval). You change it from the Players tab on the laptop. OK?**
-*Default: yes. Status: open, asked 2026-11-05.*
+*Default: yes. Status: answered 2026-12-03, the other way: you asked for players to be able to change their own rating, and they can (20261204000001; decision 0048, amended). You can still change it too.*
 
 ## AE. Level approval on beginner clinics (added 2026-11-05)
 
@@ -760,21 +760,21 @@ From her answers to 145 to 155.
 *Default: yes. Each weekday has its own cap, and a child on both days counts once on each. Status: answered 2026-11-30 by John: yes, for example Red Dot takes 20 on Mondays and 20 on Wednesdays; you type each day's number (decision 0063).*
 
 **168. Siblings in summer: if one child is a regular camper and the other is in Elite on the same day, does anyone get $5 off?**
-*Default: no. The $5 applies only between two or more regular campers on the same day; Elite days are full price.*
+*Default: no. The $5 applies only between two or more regular campers on the same day; Elite days are full price. Status: open.*
 
 **169. Junior Elite and Elite: if you decline a child, may the parent ask again later?**
-*Default: no. The parent sees it was declined and cannot ask again; you can still approve the child yourself at any time (decision 0061).*
+*Default: no. The parent sees it was declined and cannot ask again; you can still approve the child yourself at any time (decision 0061). Status: open.*
 
 **170. Should you get a notification when a parent asks for Junior Elite or Elite approval, and the parent one when you answer?**
-*Default: no notification for now; requests show in your Action Needed list on the laptop. The wording would come to John to sign off (decision 0061).*
+*Default: no notification for now; requests show in your Action Needed list on the laptop. The wording would come to John to sign off (decision 0061). Status: open for the parent's half; you are notified since 2026-12-11 (issue #203; the words are question 196).*
 
 ## AL. Winter sign-ups and drop-ins (added 2026-11-30, decision 0063)
 
 What we chose while building winter sign-ups and drop-ins, so you can say
 "yes" or change it. John decided the big parts on 2026-11-30: you charge
 each sign-up yourself, a full day means drop-ins you approve, and Elite runs
-day by day like the adult clinics. Elite, the six group names and when a
-session is charged are questions 173 to 175 (from the 2026-11-30 call).
+day by day like the adult clinics. The group names and when a session is
+charged are questions 173 and 174 (from the 2026-11-30 call); Elite is 184.
 
 **176. Drop-ins: when can parents start asking for them? Members and non-members get the same access.**
 *Default: from the non-member opening time you set for that day's session, for everyone. Status: answered 2026-12-01: "Drop ins anytime (we need to make it clear that drop ins are only when there is space. Like adults, I don't want juniors or their parents to see how many we are taking / capping at." Any time once the session is published (decision 0063, Tara's answers; 20261203000004).*
@@ -845,7 +845,7 @@ session is charged are questions 173 to 175 (from the 2026-11-30 call).
 **196. You now get a notification on your phone when a parent asks you to approve a child for a program, or asks for a drop-in. What should they say?**
 *Default: "Maria Alvarez asked to approve Quinn for Junior Elite." and "Maria Alvarez asked to drop Quinn into Orange Dot on Mon Jan 11 and Mon Jan 18." (one notification per request, never the parent's note; 20261211000004). Status: open.*
 
-## AQ. Drop-ins without your approval (added 2026-12-13, decision 0070)
+## AR. Drop-ins without your approval (added 2026-12-13, decision 0070)
 
 **208. You said only Elite and Junior Elite need your approval, so a Red Dot, Orange Dot or Yellow drop-in date with room is now confirmed the moment the parent taps it. Three things we decided for now; OK? (1) A full day still comes to you to approve or decline, as today. (2) If whole-session sign-ups come in after drop-ins were confirmed, the class can go over your cap that day, as when you approve past it today. (3) You can't take back a drop-in confirmed this way; you still decide whether to charge it.**
 *Default: all three as described (20261213000001). Status: open.*
@@ -905,6 +905,36 @@ Clinics will hold their courts automatically so nobody can book over them.
 **207. Junior sessions: how many courts does each one use, and which ones?** (added 2026-12-11, sql-auditor)
 Junior sessions don't hold courts yet, so someone could book a court during one.
 *Default: none held until you answer; members can't book courts until then anyway.*
+
+## AS. From the 2026-12-23 audit (added 2026-12-23)
+
+**209. The line under the membership question at sign-up is yours: "Members get 24-hour early access to all clinics". Since everyone else moved to Friday noon it is 28 hours. What should it say?**
+*Default: "Members get early access to all clinics" (draft, not shown yet). Status: open.*
+
+**210. The card sentence is about clinics only, and juniors have their own. Can one line cover everything, now that you charge a junior session with your own tap?**
+Today: "Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged."
+*Default (draft, not shown yet): "Your card is charged after a clinic, drop-in or Elite day you attended, a late cancellation or no-show. Cancel a clinic at least 3 hours before and you will not be charged. A full junior session is charged after you sign up, which can be before the first class." Status: open.*
+
+**211. Someone deletes their account while they are in an upcoming clinic. Their spot opens and nothing tells you. Do you want a notification?**
+*Default: yes, the same one you get when a player cancels. Status: open.*
+
+**212. A parent cancels a drop-in that was already confirmed. It leaves your roster and nothing tells you. Do you want a notification?**
+*Default: yes, the same way an adult's cancel tells you. Status: open.*
+
+**213. "Ladies 105 has been canceled." and "A spot opened in Ladies 105." don't say which day. Someone can be in two with the same name. Add the day and time?**
+*Default: yes, as on your own cancel notice since December: "Ladies 105 (Tue Jan 12, 9:00 AM) has been canceled." Status: open.*
+
+**214. Elite days: after sign-ups close, 3 hours before, can a parent still ask you for a late spot, as an adult can?**
+*Default: no change; today the page only says "Registration has closed for this clinic." Status: open.*
+
+**215. The Active switch on a player: what should turning it off do? Today an adult you switch off can still sign up for clinics.**
+*Default: no change until you say. The other choice: they can't sign up or ask for a late spot, and you can still add them yourself. Status: open.*
+
+**216. A late request on a full clinic: the app refuses when you say yes, because you once said "assuming there is space". Everywhere else it asks "are you sure" and lets you. Should this ask too?**
+*Default: ask, like the rest. Status: open.*
+
+**217. A child who came as a walk-in and never signed up: how long should the app keep the name, the parent's phone and the note?**
+*Default: until the end of that season, then removed; the class count stays. Status: open.*
 
 ### How 52 to 57 are being sent
 
