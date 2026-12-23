@@ -7,14 +7,15 @@ built, and, just as important, what is deliberately not built yet.
 Regenerated 2026-09-01 from the live schema, the file tree, and the probe
 suite; refreshed by hand 2026-09-12 after the docs audit (payments, the
 ledger, the 4-hour cancel, push groundwork, and every count); refreshed again
-2026-10-12 (hosted state, decisions 0037 to 0040). The previous
+2026-10-12 (hosted state, decisions 0037 to 0040) and 2026-12-23 (juniors,
+the plan, the enums, where capacity is decided). The previous
 version (2026-08) predated sign-up, the admin tab, the live web admin, late
 requests, templates and the explicit-grants work. Where this
 document and the code disagree, the code wins and this file gets fixed; the
-changelog in `CLAUDE.md` is the day-by-day record.
+changelog in `docs/changelog/` is the day-by-day record.
 
 This file describes the system as it is. What is left to do lives in
-`docs/launch-checklist.md` (before launch) and `docs/backlog.md` (after); a
+`docs/launch-checklist.md` (work) and `docs/backlog.md` (bugs); a
 row ID like "checklist C3" points there instead of restating a status here.
 
 > This is **FXE Tennis**, a clinic-registration app for a single tennis pro
@@ -77,7 +78,7 @@ most important thing to understand here, and it is section 5.
 | Counting opens of the app link and QR scans | The `app-visit` edge function (no JWT, counts only), `app_link_visits`, the count beside Tara's QR link (decision 0031) |
 | Crash and hang reports from members' phones | MetricKit on the phone (`DiagnosticsReporter.swift`), `report_app_diagnostic` into `app_diagnostics`, read by an admin through `admin_app_diagnostics`; no third party (decision 0035) |
 | A required update, and which version each account runs | `app_settings.min_app_version` (1.0.0, blocks nobody), raised by a one-line migration only for a release players must have; the app compares its version after sign-in and on each return (`AppVersion.swift`) and shows `UpdateRequiredView.swift` instead of the app when below it; `report_app_version` into `app_versions`, counted for Tara by `admin_app_versions` (20261130000005) |
-| Juniors / parent accounts | Not in v1: November or the spring session (decision 0007) |
+| Juniors / parent accounts | A parent's children, the junior waiver, programs and approvals, sessions, drop-ins, walk-ins and Elite days, in the app, on the members' site and on Tara's laptop (decisions 0057 to 0070; summer camp is not built, `docs/juniors/plan.md`) |
 | App Store / TestFlight | On the App Store since 2026-10-28 (decision 0042, checklist C14); on Volee LLC's account since the App Transfer of 2026-11-11 (C12, C2); the current build is in the checklist's State today |
 
 ---
@@ -125,7 +126,7 @@ them apart and does not need to, because it never trusts the caller.
 
 ## 4. The client (iOS app)
 
-Tara's two AI-made mockups live in `media/` (`FXE 1@2x.png`, `FXE 2@2x.png`, with PDFs). They are a style guide, never a spec (CLAUDE.md, "On the wireframe mockups"); there are no wireframes of the screens as built, and the screenshot set per TestFlight upload (`docs/launch-checklist.md` §C) will be the record of what shipped.
+Tara's two AI-made mockups live in `media/` (`FXE 1@2x.png`, `FXE 2@2x.png`, with PDFs). They are a style guide, never a spec (CLAUDE.md, "On the wireframe mockups"); there are no wireframes of the screens as built, and no screenshot set is kept per release (roadmap, Practices and tools).
 
 SwiftUI, deployment target **iOS 17.0**. iPhone only for v1. Two dependencies
 (`project.yml`): **supabase-swift** (2.41.1, pinned), configured for the
@@ -431,8 +432,9 @@ a known gap (`docs/backlog.md`, 2026-09-12), not a guarantee.
 ### Hosted project
 
 - **Project ref** `amnaxvznkadkgzdxzegw` (`fxe-tennis`, `us-east-1`),
-  Postgres 17, free tier. Free-tier projects pause after a week idle; the
-  nightly backup job doubles as the keep-warm.
+  Postgres 17, on the Pro plan since 2026-11-13 (checklist D3), so it no
+  longer pauses after a quiet week. The nightly backup job still runs its
+  keep-warm query from the free-tier days.
 - **Local development** uses the Supabase CLI pinned to **2.115.0** (also in
   CI; a version drift hid a broken grant surface for days). `supabase db reset`
   applies every migration then `supabase/seed.sql`.
@@ -565,7 +567,7 @@ future code path can demote Tara or promote anyone to admin
 | `app_link_visits` | Opens of the app link per New York day and source, `qr` or `link`, a count only (decision 0031, 20260929000005). No client grant; written by the `app-visit` edge function through `record_app_link_visit` (service_role only), read by Tara through `admin_app_link_visits` |
 | `app_diagnostics` | Crash, hang, CPU, disk-write and launch reports from MetricKit (decision 0035, 20261014000001): `kind`, the app version, build, iOS version and model, and MetricKit's JSON (`payload`, at most 64 KB of its text form, by a check). `account_id` is who sent it, kept only for the rate limit: `purge_app_diagnostics()` (the nightly `retention` job in `backup.yml`, 20261014000002) nulls it on rows older than 24 hours and deletes rows older than 90 days, the trigger `app_diagnostics_forget_deleted_account` nulls it the moment `accounts.deleted_at` is set (so `delete_my_account` unlinks at once), and the foreign key is `on delete set null`. RLS on, no client privilege at all, column-level included; written only through `report_app_diagnostic` (the account is `auth.uid()`, 20 per account per rolling 24 hours), read only through `admin_app_diagnostics`, which returns no account |
 | `app_versions` | One row per account: the app version and build it last reported, and when (`seen_at`), 20261130000005. For Tara's count of who is still on an old version before `min_app_version` is raised. Each part checked by the table (1 to 4 dot-separated numbers, no leading zero, at most 20 characters). RLS on, no client privilege at all; written only through `report_app_version` (the account is `auth.uid()`), read only as counts through `admin_app_versions`. The trigger `app_versions_forget_deleted_account` removes the row the moment `accounts.deleted_at` is set; the foreign key cascades on a hard delete |
-| `app_settings` | Player-safe strings and switches, set only by migration (no client or admin RPC writes it), e.g. Tara's payment line, and the payment policy keys (`payments_enabled`, `cancel_cutoff_hours`, …). `stripe_live_since` appears only when `stripe_cutover_to_live()` has run. Never anything hidden. | `min_app_version` (20261130000005) is the required-update gate's minimum: 1.0.0, which blocks nobody, raised only for a release players must have. Never anything hidden.
+| `app_settings` | Player-safe strings and switches, set by migration except the keys two admin functions write (`admin_set_tara_text_phone`, `admin_set_court_settings`), e.g. Tara's payment line, and the payment policy keys (`payments_enabled`, `cancel_cutoff_hours`, …). `stripe_live_since` appears only when `stripe_cutover_to_live()` has run. Never anything hidden. | `min_app_version` (20261130000005) is the required-update gate's minimum: 1.0.0, which blocks nobody, raised only for a release players must have. Never anything hidden.
 | `calendar_feeds` | One calendar-feed token per account (decision 0029, 20260929000003): 32 random bytes as hex, the only credential for `GET /functions/v1/calendar-feed?t=<token>` (calendar apps send nothing else). No client privilege and RLS with no policy; made by `my_calendar_feed_token`, replaced by `reset_my_calendar_feed`, read by `calendar_feed_events`; removed by the trigger `calendar_feed_forget_deleted_account` when `accounts.deleted_at` is set, and cascaded by a hard delete. A token is a credential, not history |
 | `review_links` | One row per link to Tara's review page (`web/review.html?t=<token>`, 20260921000010). The token is the credential: 24 random bytes, URL-safe, minted by `admin_create_review_link`; `revoked_at` retires a link without deleting what it collected. No client role holds anything on it. |
 | `reset_links_issued` | One row per password-reset link Tara makes for a member (decision 0017): whose account, who made it, when. Written by the `admin-reset-link` edge function as `service_role` before the link exists; no client privilege. Audit only: a reset link signs whoever opens it in as the member |
@@ -576,11 +578,12 @@ future code path can demote Tara or promote anyone to admin
 | `court_blocks` | Tara's holds on one court or every court (null), with a reason; removed, never deleted (`removed_at`). No client grant. |
 
 Enums: `account_type`, `account_role` (`member` / `admin` / `pro`), `player_kind`, `clinic_audience`
-(`juniors` kept, not offered), `clinic_status`, `registration_status`
+(`juniors` is offered on Tara's laptop since 2026-12-09, for Elite days), `clinic_status`, `registration_status`
 (`in` / `pool` / `response_needed` / `canceled`), `message_audience`
 (`everyone` / `in` / `pool` / `response_needed` / `unpaid` / `player`),
 `news_audience`, `news_status`, `registration_source`, since decision 0009
-`payment_kind` (`clinic_fee` / `late_cancel` / `no_show` / `refund`) and
+`payment_kind` (`clinic_fee` / `late_cancel` / `no_show` / `refund`, and
+since decision 0063 `session_fee` / `dropin_fee`) and
 `payment_status` (`pending` / `processing` / `succeeded` / `failed` /
 `canceled`), and `player_gender` (`female` / `male`, decision 0044).
 
@@ -708,9 +711,13 @@ defaulted by trigger. Registration **closes 3 hours before start**
 (`closes_at`, also a trigger default); after that a player can only ask, via
 `request_late_spot`, and Tara answers.
 
-**The capacity decision.** `register_for_clinic` is the only place capacity is
-decided, inside one transaction with the clinic row locked, because two members
-tapping Register in the same second must not both land a spot. A partial unique
+**The capacity decision.** Capacity is decided for a player inside one
+transaction with the clinic row locked, because two members tapping Register
+in the same second must not both land a spot. Four functions do it, all
+counting You're In! plus live guests (`clinic_taken`, decision 0052):
+`register_for_clinic`, `request_late_spot`, `resolve_late_request` and
+`respond_to_invitation` (an Accept at the cap, decision 0054). Tara's
+`place_player` has no capacity check. A partial unique
 index allows at most one live registration per player per clinic, so a retry is
 idempotent. `tests/sql/capacity_race.sh` races it for real, and since
 2026-09-28 also checks that every racer got the one notification matching the
@@ -868,8 +875,9 @@ the family's bookings (`my_junior_bookings`). Nothing on these pages is a cap,
 a count or another child, because no read returns one (hard rule 1); a full
 session is the server's `session_full`, said in words. A refusal for the card
 opens the card step, whose Close returns to the child. Elite days
-(`junior_clinics_for_child`) have no screen here yet: Tara has no screen to
-make them either (launch checklist J8).
+(`junior_clinics_for_child`) show on the child's page too, with Register,
+since 2026-12-09; Tara makes one with New clinic, Audience Juniors, then the
+program (launch checklist J8).
 
 Built: clinics from templates (with save-as-template), edit, publish, cancel,
 rosters with courts and paid, walk-up, message audiences, one-tap unpaid
@@ -880,8 +888,8 @@ on each Players row of a live member or pro account, calling `admin_set_pro`
 and re-reading the list after every change; the account id and role come
 from `players` and `accounts` under their `is_admin()` policies. A pro who
 signs in here is turned away like any member (the page signs out every role
-but `admin`). Added 2026-09-10: three tabs (This week ·
-Players · Money, the last one remembered per browser), canceled clinics hidden
+but `admin`). Added 2026-09-10: tabs (then This week,
+Players and Money; Sign-ups, Juniors and Courts came later; the last one is remembered per browser), canceled clinics hidden
 behind a Show canceled toggle, and templates archived and restored through
 `admin_set_template_archived` (Archive / Show archived / Restore) instead of
 deleted. Added 2026-09-12: "Edited <date>" under every note, the card-payments
@@ -1288,12 +1296,12 @@ requirement.
 
 ## 10. Where decisions live
 
-`docs/decisions/` (0001 to 0055, indexed with their status in
+`docs/decisions/` (0001 to 0070, indexed with their status in
 `docs/decisions/README.md`; among them 0008 push, 0009 Stripe card on file,
 0013 Tara's 2026-09-21 review, 0025 the pro role, 0027 her laptop tools, 0037
 per-person Charge, 0039 the note for Tara, 0040 Waive and her 2026-10-12
 answers), `docs/roadmap.md` (plan of record),
-`docs/launch-checklist.md` (what is left before launch, and on whom), `docs/backlog.md`,
+`docs/launch-checklist.md` (what is left, and on whom), `docs/backlog.md`,
 `docs/copy.md` (Tara's words), `docs/web-admin.md`, `docs/notifications.md`,
 and `CLAUDE.md` (the working rules; the diary is `docs/changelog/`).
 
