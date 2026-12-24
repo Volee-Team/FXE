@@ -1263,3 +1263,8 @@ and `CLAUDE.md` (the working rules; the diary is `docs/changelog/`).
   anything left is a checklist row.
 - **Drag-and-drop courts and a category filter.** (The members' site has
   `fxeclinics.com`; the admin stays on `fxe-tennis-admin.vercel.app`.)
+
+**Sign-up times watch** (`sign-up-times-watch.yml`, 2026-12-23): every quarter
+hour on GitHub's machines, `scripts/check-week-opens-together.sh` asks hosted
+whether each week's published adult clinics open for sign-up together, and keeps
+one `sign-up-times` issue open for each week that does not.

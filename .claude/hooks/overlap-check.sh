@@ -9,11 +9,12 @@
 # person first. Earned 2026-11-27 and 2026-12-05: questions numbered twice,
 # shared docs conflicting on every merge.
 input=$(cat)
+HOOKS=$(cd "$(dirname "$0")" && pwd)
 cd "${CLAUDE_PROJECT_DIR:-.}" 2>/dev/null || exit 0
 CACHE=.claude/.cache/open-pr-files.tsv
 [ -s "$CACHE" ] || exit 0
 ME=$(cat .claude/.cache/me 2>/dev/null)
-file=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("file_path",""))' 2>/dev/null)
+file=$(printf '%s' "$input" | python3 "$HOOKS/hook_text.py" input file_path 2>/dev/null)
 [ -n "$file" ] || exit 0
 rel=${file#"$PWD"/}
 grep -qxF "$rel" .claude/.cache/overlap-warned 2>/dev/null && exit 0

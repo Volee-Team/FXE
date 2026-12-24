@@ -24,11 +24,14 @@ if ! command -v python3 >/dev/null 2>&1; then
   esac
   exit 0
 fi
-cmd=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("tool_input",{}).get("command",""))' 2>/dev/null)
+hooks=$(cd "$(dirname "$0")" && pwd)
+# A gate that cannot read the command must close: exit 0 here would switch off
+# every rule below because of one bad edit to hook_text.py (review, 2026-12-23).
+cmd=$(printf '%s' "$input" | python3 "$hooks/hook_text.py" input command 2>/dev/null) || {
+  echo "gate: .claude/hooks/hook_text.py cannot read this command, so nothing can be checked. Repair that file with the Edit tool (python3 -m py_compile names the line)." >&2; exit 2; }
 [ -n "$cmd" ] || exit 0
 # $bare is what the command runs, without comments, quoted text and heredoc
 # bodies (shell_text.py says why). It decides WHETHER a rule applies.
-hooks=$(cd "$(dirname "$0")" && pwd)
 bare=$(printf '%s' "$input" | python3 "$hooks/shell_text.py" bare 2>/dev/null)
 [ -n "$bare" ] || bare=$cmd
 
@@ -86,7 +89,7 @@ if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git( -C [^ ]+)? p
   ours=$(git -C "$hooks" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)
   if [ -n "$root" ] && [ -f "$hooks/../../scripts/lessons.py" ] \
      && [ "$(git -C "$root" rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" = "$ours" ]; then
-    sid=$(printf '%s' "$input" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("session_id",""))' 2>/dev/null)
+    sid=$(printf '%s' "$input" | python3 "$hooks/hook_text.py" field session_id 2>/dev/null)
     python3 "$hooks/../../scripts/lessons.py" gate "$sid" || exit 2
   fi
   # Hooks run on every prompt and reply, and a shell-quoting slip (an
@@ -94,6 +97,14 @@ if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git( -C [^ ]+)? p
   # happened 2026-10-04 and again 2026-12-06. Refuse a push while any hook
   # fails `bash -n`.
   if [ -n "$root" ]; then
+    for h in "$root"/.claude/hooks/*.py; do
+      [ -f "$h" ] || continue
+      if ! err=$(python3 -c "import ast,sys; ast.parse(open(sys.argv[1]).read())" "$h" 2>&1); then
+        echo "gate: ${h#$root/} is not valid Python, so every hook that uses it fails. Fix it before pushing:" >&2
+        printf '%s\n' "$err" | tail -3 >&2
+        exit 2
+      fi
+    done
     for h in "$root"/.claude/hooks/*.sh; do
       [ -f "$h" ] || continue   # a repo with no hooks (the playbook, 2026-12-20) was refused
       if ! err=$(bash -n "$h" 2>&1); then
@@ -151,15 +162,9 @@ fi
 # 3. A reset where supabase/.temp/postgres-version is missing. The directory
 # is the last `cd` before the reset in the command, else the hook's cwd.
 # A reset of a remote database (--db-url, --linked) is not this case.
-if printf '%s' "$cmd" | grep -qE '(^|&&|\|\||;|\||\()[[:space:]]*supabase db reset' \
-   && ! printf '%s' "$cmd" | grep -qE 'supabase db reset[^;&|]*--(db-url|linked)'; then
-  dir=$(printf '%s' "$input" | python3 -c '
-import json, re, sys
-d = json.load(sys.stdin)
-cmd = d.get("tool_input", {}).get("command", "")
-head = cmd[:cmd.find("supabase db reset")]
-cds = re.findall(r"(?:^|&&|;|\|\||\()\s*cd\s+(\"[^\"]+\"|\x27[^\x27]+\x27|[^\s;&|)]+)", head)
-print(cds[-1].strip("\"\x27") if cds else d.get("cwd", ""))' 2>/dev/null)
+if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\||\()[[:space:]]*supabase db reset' \
+   && ! printf '%s' "$bare" | grep -qE 'supabase db reset[^;&|]*--(db-url|linked)'; then
+  dir=$(printf '%s' "$input" | python3 "$hooks/hook_text.py" reset-dir 2>/dev/null)
   if [ -n "$dir" ] && [ -d "$dir/supabase" ] && [ ! -f "$dir/supabase/.temp/postgres-version" ]; then
     echo "gate: $dir has no supabase/.temp/postgres-version, so a reset would rebuild the local database on a Postgres that crashes in the probes. Copy it first: mkdir -p $dir/supabase/.temp && cp <main checkout>/supabase/.temp/* $dir/supabase/.temp/" >&2
     exit 2

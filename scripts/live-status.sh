@@ -15,13 +15,17 @@
 set -u
 cd "$(dirname "$0")/.." || exit 1
 REF=amnaxvznkadkgzdxzegw
+curl() { command curl -m 20 "$@"; }   # a hung request must not hang the list
 TOK=$(security find-generic-password -s "Supabase CLI" -w 2>/dev/null | sed 's/^go-keyring-base64://' | (base64 -d 2>/dev/null || cat))
 q() {
   curl -s -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
     -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
     -d "$(python3 -c 'import json,sys; print(json.dumps({"query": sys.argv[1]}))' "$1")"
 }
+behind=$(git fetch -q origin main 2>/dev/null; git rev-list --count HEAD..origin/main 2>/dev/null)
 echo "══ Live status, $(date '+%Y-%m-%d %H:%M %Z') ══"
+[ "${behind:-0}" -gt 0 ] && echo "   THIS FOLDER IS $behind COMMITS BEHIND main: docs/live-facts.md and the migration list below are old"
+echo "   Any line reading (could not read) or missing its numbers is UNKNOWN. Say unknown, never the last value you remember."
 
 echo "-- Hosted switches"
 q "select key, case when key in ('payments_enabled','card_required') then value else (value <> '')::text end as v from public.app_settings where key in ('payments_enabled','payments_enabled_at','stripe_live_since','card_required') order by key" |
@@ -55,14 +59,18 @@ for s in json.load(sys.stdin):
     if s.get('name','').startswith('STRIPE'): print('  ', s['name'], s.get('updated_at','?')[:16])" 2>/dev/null
 
 echo "-- Migrations (local vs hosted)"
-supabase migration list --linked < /dev/null 2>/dev/null | python3 -c '
-import json,sys
-t=sys.stdin.read()
+# Asked of the ledger itself. `supabase migration list --linked` hung for over
+# two minutes on "Initialising login role" (2026-12-23) and then read as
+# "could not read", so the list it feeds went out without this line.
+q "select version from supabase_migrations.schema_migrations" | python3 -c '
+import json,os,re,sys
 try:
-    m=json.loads(t[t.index("{"):t.rindex("}")+1])["migrations"]
-    un=[x["local"] or x["remote"] for x in m if x["local"]!=x["remote"]]
-    ok=sum(1 for x in m if x["local"]==x["remote"])
-    print("   %d of %d paired%s" % (ok, len(m), ("; not paired: %s" % un) if un else ""))
+    there={r["version"] for r in json.load(sys.stdin)}
+    here={m.group(1) for f in os.listdir("supabase/migrations") if (m:=re.match(r"(\d{14})_",f))}
+    if not there: raise ValueError
+    print("   %d of %d paired" % (len(here & there), len(here | there)))
+    if here-there: print("   in this folder, not on hosted:", " ".join(sorted(here-there)))
+    if there-here: print("   on hosted, not in this folder (old folder, or pushed before merge):", " ".join(sorted(there-here)))
 except Exception: print("   (could not read)")'
 
 echo "-- GitHub"
