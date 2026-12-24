@@ -79,6 +79,9 @@ ok another_repo_is_not_ours 0 "$(listed $'## Still open\n- other/repo#5')"
 for l in 'Answer question #5 about the waitlist' "You're #5 on the Waitlist" 'John uploads build #5' 'decision #7 needs a test' 'hard rule #7' 'other/repo#5'; do
   ok "not_a_pull_request: $l" 0 "$(listed $'## Still open\n- '"$l")"
 done
+ok a_line_that_starts_with_the_number 2 "$(listed $'## Still open\n- #5 waits for John')"
+ok a_numbered_step_too 2 "$(listed $'## Still open\n1. #5 waits for John')"
+ok a_number_in_brackets_too 2 "$(listed $'## Still open\n- the PR (#5) waits')"
 ok a_list_of_prs_is_read_whole 2 "$(listed $'## Still open\n- PRs #6 and #7 wait for you')"
 ok text_after_the_next_heading_is_fine 0 "$(listed $'## Still open\n- nothing\n## Notes\nPR #5 did it')"
 ok sent_back_only_once 0 "$(listed $'## Still open\n- merge #5' yes)"

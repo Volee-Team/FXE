@@ -54,6 +54,6 @@ jobs:
             case "$state|$title" in "OPEN|Sign-up times differ in the week of "????-??-??) ;; *) continue ;; esac
             week=${title##* }
             grep -q "^$week|" mixed.txt && continue
-            gh issue edit "$number" --title "$title (settled)"   # so the same week can be reported again
             gh issue close "$number" --comment "The week's clinics open together again, or the week is over."
+            gh issue edit "$number" --title "$title (settled)"   # so the same week can be reported again
           done < known.txt
