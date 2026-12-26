@@ -919,7 +919,7 @@ Today: "Your card will only be charged after a clinic you attended, a late cance
 *Default: yes, the same one you get when a player cancels. Status: answered 2026-12-26, "everything in parentheses is correct": yes (decision 0072).*
 
 **212. A parent cancels a drop-in that was already confirmed. It leaves your roster and nothing tells you. Do you want a notification?**
-*Default: yes, the same way an adult's cancel tells you. Status: answered 2026-11-07, in her juniors spec: "Approved drop-in cancels: Free any time before class starts. Update roster and notify Tara." Not built yet: the backlog has the row.*
+*Default: yes, the same way an adult's cancel tells you. Status: answered 2026-11-07, in her juniors spec: "Approved drop-in cancels: Free any time before class starts. Update roster and notify Tara." Built with decision 0072.*
 
 **213. "Ladies 105 has been canceled." and "A spot opened in Ladies 105." don't say which day. Someone can be in two with the same name. Add the day and time?**
 *Default: yes, as on your own cancel notice since December: "Ladies 105 (Tue Jan 12, 9:00 AM) has been canceled." Status: answered 2026-12-26, "everything in parentheses is correct": yes (decision 0072).*

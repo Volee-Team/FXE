@@ -197,8 +197,14 @@ jobs:
   # failure in one purge is reported as that purge. Pinned by
   # tests/sql/app_diagnostics.sql (a minute either side of 24 hours, a day
   # either side of 90 days).
+  #
+  # Decision 0072 (Tara, 2026-12-26): a walk-in child never linked to a player
+  # keeps no names, phone or note once the season is over; the row stays, so
+  # the class still counts them. purge_walkin_details() returns how many it
+  # cleared. Pinned by tests/sql/tara_answers_1226.sql (the last evening clears
+  # nothing, the day after does, and what must stay does).
   retention:
-    name: Retention purges (card consents, crash reports, clinic photos)
+    name: Retention purges (card consents, crash reports, walk-in details, clinic photos)
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -234,6 +240,24 @@ jobs:
           fi
           r=$(psql "$DB_URL" -AtF ' ' -c "select unlinked, deleted from public.purge_app_diagnostics();")
           echo "Crash reports unlinked (older than 24 hours) and deleted (older than 90 days): $r"
+      - name: Clear unlinked walk-ins' details after the season
+        # On its own: a failed purge above is no reason to keep these longer.
+        if: always()
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          if [ -z "$DB_URL" ]; then
+            echo "SUPABASE_DB_URL not set; skipping the purge."
+            exit 0
+          fi
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          exists=$(psql "$DB_URL" -Atc "select count(*) from pg_proc where proname = 'purge_walkin_details'")
+          if [ "$exists" = "0" ]; then
+            echo "purge_walkin_details() is not on this database yet (migration 20261228000004 not pushed); nothing to do."
+            exit 0
+          fi
+          n=$(psql "$DB_URL" -Atc "select public.purge_walkin_details();")
+          echo "Walk-in details cleared (never linked to a player, season over): $n"
       # Clinic photos go 90 days after their clinic ends (20261202000001; John,
       # 2026-12-01). Through the Storage API, never a SQL delete, so the file
       # goes with its row: the clinic-photo-purge function does it. Its

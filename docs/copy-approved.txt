@@ -51,6 +51,7 @@ Are you currently a Foxcroft East Racquet & Swim Club member?
 Are you currently a Foxcroft East Racquet &amp; Swim Club member?
 Are you sure you want to ${what}? Your clinic is full (${n}/${c.internal_capacity}).
 Are you sure you want to \(what)? Your clinic is full (\(inCount)/\(capacity)).
+Are you sure you want to add ${b.dataset.who}? Your clinic is full (${err.hint}).
 Ask Tara for approval first.
 At least 6 characters.
 At least 8 characters.
@@ -215,6 +216,7 @@ Drop In
 Drop-in only
 Drop-in requests
 Drop-ins are only when there is space.
+Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else.
 Edit
 Edit Child
 Edit details
@@ -325,7 +327,7 @@ Member price
 Member session price
 Members attended
 Members can book courts.
-Members get 24-hour early access to all clinics
+Members get early access to all clinics
 Members on this list can book from the TestFlight app before court booking is on for everyone. Added and removed right away.
 Members open
 Members open ${opensAt(list[0].member_opens_at)}. Everyone else opens ${opensAt(list[0].public_opens_at)}.

@@ -1,4 +1,5 @@
 import XCTest
+import Supabase
 @testable import FXETennis
 
 /// Tara's list, her clinic page and the pro's week when a read or a tap fails:
@@ -509,6 +510,38 @@ final class AdminModelTests: XCTestCase {
         XCTAssertEqual(model.clinic.memberPriceCents, 1800)
         await model.perform(c.id, saved: { $0.memberPriceCents = 2500 }) {}
         XCTAssertEqual(model.clinic.memberPriceCents, 2500)
+    }
+
+    /// Decision 0072: the server says full, nobody moves and nothing reads as
+    /// a failure; the question stands until she answers, and her yes is the
+    /// only call that carries one.
+    func testALateRequestOnAFullClinicAsksThenGoesThrough() async {
+        let c = clinic(), request = UUID()
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
+        var sent: [Bool] = []
+        let server: (UUID, Bool) async throws -> Void = { id, yes in
+            XCTAssertEqual(id, request)
+            sent.append(yes)
+            if !yes { throw PostgrestError(detail: nil, hint: "12/12", code: "P0001", message: "clinic_full") }
+        }
+        await model.approveLate(request, name: "Jane Doe", server)
+        XCTAssertEqual(sent, [false])
+        XCTAssertEqual(model.lateFull?.id, request)
+        XCTAssertEqual(model.lateFull?.name, "Jane Doe")
+        XCTAssertEqual(model.lateFull?.question, "Are you sure you want to add Jane Doe? Your clinic is full (12/12).")
+        XCTAssertTrue(model.failures.lines.isEmpty)
+        await model.approveLate(request, name: "Jane Doe", evenIfFull: true, server)
+        XCTAssertEqual(sent, [false, true])
+        XCTAssertNil(model.lateFull)
+        XCTAssertTrue(model.failures.lines.isEmpty)
+    }
+
+    func testAnyOtherRefusalOfALateRequestIsSaidWithNoQuestion() async {
+        let c = clinic()
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
+        await model.approveLate(UUID(), name: "Jane Doe") { _, _ in throw refusal("request_not_pending") }
+        XCTAssertNil(model.lateFull)
+        XCTAssertEqual(model.failures.lines.map(\.text), ["Jane Doe: That just changed. Here's the latest."])
     }
 
     /// Capacity raised on the laptop reaches the full question (audit A20).

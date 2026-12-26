@@ -415,7 +415,7 @@ enum AdminRepository {
     /// everyone in You're In!, the Player Pool and Response Needed; it raises
     /// already_canceled on a second call, so the UI never double-notifies.
     /// Archive, never delete (hard rule 4): the row and its registrations stay.
-    /// `message`: Tara's own words, sent after "<clinic> has been canceled."
+    /// `message`: Tara's own words, sent after "<clinic> (Tue Jan 12, 9:00 AM) has been canceled."
     /// and kept on the clinic's board. Blank means none (the server trims).
     static func cancelClinic(_ clinic: UUID, message: String? = nil) async throws {
         _ = try await supabase
@@ -772,12 +772,13 @@ extension AdminRepository {
         return try await q.order("created_at", ascending: true).execute().value
     }
 
-    /// Tara answers a late request. Approving places the player via
-    /// place_player after the server re-checks capacity.
-    static func resolveLateRequest(id: UUID, approve: Bool) async throws {
-        struct P: Encodable { let p_request: UUID; let p_approve: Bool }
+    /// Tara answers a late request. Approving places the player; a full
+    /// clinic is refused (clinic_full, "8/8" as the hint) until she says yes
+    /// (decision 0072). The yes is sent only when she gave one.
+    static func resolveLateRequest(id: UUID, approve: Bool, evenIfFull: Bool = false) async throws {
+        struct P: Encodable { let p_request: UUID; let p_approve: Bool; let p_even_if_full: Bool? }
         _ = try await supabase
-            .rpc("resolve_late_request", params: P(p_request: id, p_approve: approve))
+            .rpc("resolve_late_request", params: P(p_request: id, p_approve: approve, p_even_if_full: evenIfFull ? true : nil))
             .execute()
     }
 

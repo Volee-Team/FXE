@@ -55,6 +55,9 @@ struct JuniorSession: Decodable, Identifiable, Hashable, Sendable {
     let mySignupStatus: String?
     /// The session's program, so its card can open Request Approval (issue 203).
     let programId: UUID?
+    /// Drop-ins open a week at a time here and none of the coming dates is
+    /// open to this family yet (decision 0072). False from an older server.
+    let dropinsOpenLater: Bool
 
     var id: UUID { sessionId }
     var isSignedUp: Bool { mySignupStatus == "in" }
@@ -78,10 +81,12 @@ struct JuniorSession: Decodable, Identifiable, Hashable, Sendable {
         case mySignupId = "my_signup_id"
         case mySignupStatus = "my_signup_status"
         case programId = "program_id"
+        case dropinsOpenLater = "dropins_open_later"
     }
 
     init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
+        dropinsOpenLater = try c.decodeIfPresent(Bool.self, forKey: .dropinsOpenLater) ?? false
         sessionId = try c.decode(UUID.self, forKey: .sessionId)
         programId = try c.decodeIfPresent(UUID.self, forKey: .programId)
         programName = try c.decodeIfPresent(String.self, forKey: .programName) ?? ""
@@ -511,6 +516,8 @@ enum JuniorSessionCopy {
     // Tara's, 2026-12-01 (question 176), and the model's line under it.
     static let dropinSpaceLine = "Drop-ins are only when there is space."
     static let dropinConfirmLine = "Tara will confirm each date."
+    // Tara's, 2026-12-26 (decision 0072): before a week's drop-ins open.
+    static let dropinsOpenLaterLine = "Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else."
 
     // Decision 0070 (Tara, 2026-12-13: "The only players that need approval
     // is junior elite and elite. Not red dot."): in a program that does not

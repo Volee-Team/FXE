@@ -184,7 +184,7 @@ punctuation and the missing periods:
 |---|---|---|
 | Sign-in, under the logo | Smart. Simple. Built for Tennis. | **Let's Play.** (Questions tab: "Let's play!", question 55) |
 | Profile screen heading | Almost there | **Almost there!** |
-| Under the membership question | Tara uses this to build her clinic lists. | **Members get 24-hour early access to all clinics** (28 hours since decision 0046: question 209) |
+| Under the membership question | Tara uses this to build her clinic lists. | **Members get early access to all clinics** (2026-12-26, decision 0072; "24-hour" until then, and it is 28 hours since decision 0046) |
 | Note box placeholder | just coming back from a back injury so I'm a low 3.5 | **Just coming back from a back injury - probably a low 3.5** |
 | Under a disabled Continue | Add your name, phone and rating, and answer the membership question to continue. | **Add your name, phone number, and tennis rating. Please answer the membership question to continue** |
 | Sign out hint on the profile screen | Signs you out. Your account is kept, and you can finish this later. | **Signs you out, you can finish later if needed** |

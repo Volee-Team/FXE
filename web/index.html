@@ -1399,7 +1399,7 @@ async function loadActionNeeded(clinics, byPlayer, owed, read, missed, stale = (
       <span class="grow"><span class="name">${esc(p ? p.first_name + " " + p.last_name : "Unknown player")}</span>
         <span class="muted"> asked to join </span><span class="name">${esc(c ? c.name : "a clinic")}</span>${c ? `<span class="muted"> on ${fmtDate(c.starts_at)}</span>` : ""}
         ${r.message ? `<br><span class="muted">“${esc(r.message)}”</span>` : ""}</span>
-      ${c && c.status === "canceled" ? "" : `<button class="small primary" data-approve="${r.id}">Put them in</button>`}
+      ${c && c.status === "canceled" ? "" : `<button class="small primary" data-approve="${r.id}" data-who="${esc(p ? p.first_name + " " + p.last_name : "this player")}">Put them in</button>`}
       <button class="small" data-decline="${r.id}">No room</button>
     </div>`;
   }).join("");
@@ -2578,7 +2578,17 @@ document.addEventListener("click", async (e) => {
     if (!pick || !pick.value) { pick?.focus(); return; }
     return setLevel(b.dataset.levelgrant, pick.value, true);
   }
-  if (b.dataset.approve)  return run(() => call("resolve_late_request", { p_request: b.dataset.approve, p_approve: true }));
+  // Item 5's question again (decision 0072): the server says the clinic is full
+  // and how full, and her yes goes with the second call. Cancel does nothing.
+  if (b.dataset.approve)  return run(async () => {
+    const answer = { p_request: b.dataset.approve, p_approve: true };
+    try { await call("resolve_late_request", answer); }
+    catch (err) {
+      if (err.message !== "clinic_full" || !err.hint) throw err;
+      if (confirm(`Are you sure you want to add ${b.dataset.who}? Your clinic is full (${err.hint}).`))
+        await call("resolve_late_request", { ...answer, p_even_if_full: true });
+    }
+  });
   if (b.dataset.decline)  return run(() => call("resolve_late_request", { p_request: b.dataset.decline, p_approve: false }));
   if (b.dataset.seen)     return run(async () => {
     const { error } = await sb.from("notifications").update({ read_at: new Date().toISOString() }).eq("id", b.dataset.seen);

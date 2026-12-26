@@ -281,15 +281,25 @@ struct ChildSessionsSection: View {
     private func dropins(_ s: JuniorSession, now: Date) -> some View {
         let offered = JuniorSessionPlan.dropinDatesOffered(s, child: child.id, bookings: model.bookings, now: now)
         let rows = JuniorSessionPlan.dropinRows(s, child: child.id, bookings: model.bookings, now: now)
-        if !s.isSignedUp && (!offered.isEmpty || !rows.isEmpty) {
+        let shown = !offered.isEmpty || !rows.isEmpty
+        if !s.isSignedUp && (shown || s.dropinsOpenLater) {
             let chosen = (picked[s.id] ?? []).intersection(offered)
             VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
-                Text(JuniorSessionCopy.dropinSpaceLine)
-                    .brandFont(.body)
-                    .foregroundStyle(Brand.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("session.dropinSpace")
-                if JuniorSessionPlan.showsDropinConfirmLine(s, rows: rows) {
+                if s.dropinsOpenLater {
+                    Text(JuniorSessionCopy.dropinsOpenLaterLine)
+                        .brandFont(.body)
+                        .foregroundStyle(Brand.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("session.dropinsOpenLater")
+                }
+                if shown {
+                    Text(JuniorSessionCopy.dropinSpaceLine)
+                        .brandFont(.body)
+                        .foregroundStyle(Brand.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("session.dropinSpace")
+                }
+                if shown && JuniorSessionPlan.showsDropinConfirmLine(s, rows: rows) {
                     Text(JuniorSessionCopy.dropinConfirmLine)
                         .brandFont(.caption)
                         .foregroundStyle(Brand.textSecondary)

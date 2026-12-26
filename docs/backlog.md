@@ -16,7 +16,6 @@ Priority: 🔴 blocks a person · 🟡 should fix · 🟢 whenever
 
 | | Item | Found | Note |
 |---|---|---|---|
-| 🟡 | **Tara is not told when a parent cancels an approved drop-in** | 2026-12-26 | Her juniors spec asks for it (`docs/juniors/spec-2026-11-07.md`, "Update roster and notify Tara"; question 212). An adult's cancel does tell her |
 | 🟡 | **From 2026-12-29 the push gate refuses every push until the restore drill is done** | 2026-12-23 | `.claude/hooks/gate.sh:112` runs the date checks strict, while CI only warns since 2026-12-21. The checklist's re-derivation and the docs audit were done 2026-12-23, so only row D4 is left: due 2026-12-28, red from 12-29 (`TODAY=2026-12-29 bash scripts/check-launch-checklist.sh`), and it waits for Alex's key. Fix: the drill, a re-date with its reason, or `DOC_DATES=warn` in the gate |
 | 🟡 | **Junior fees have no last-moment cancel check and no Stripe test** | 2026-12-23 | `supabase/functions/stripe-charge/index.ts:79` stops a charge for a clinic canceled after it was queued by looking up `registrations`; a junior fee (`session_fee`, `dropin_fee`) has no `registration_id`, so the look-up finds nothing and the charge goes. It matters only if a session is canceled in the instant after its fee is claimed. `tests/stripe/run.sh` has no junior case at all. None charged on hosted yet; first classes 2026-12-28 |
 | 🟡 | **A crash report reaches the database and nobody is told** | 2026-12-23 | The first one came 2026-12-18 (a crash, version 1.1.1, iOS 27.2.1) and sat unread for five days: its cause is still unread. Read it (`app_diagnostics`), then have the daily hosted watch open an issue when a new row appears (checklist D6) |
@@ -80,7 +79,7 @@ Priority: 🔴 blocks a person · 🟡 should fix · 🟢 whenever
 | 🟢 | **A push tapped with the app in the background was not observed on the simulator** | 2026-09-27 | Injected touches do not reach Notification Center there. The foreground banner tap (same handler) opened the clinic. Checked on a real phone as part of checklist H8 |
 | 🟢 | **Store the charge terms text on each card-consent row** (MVP audit, after launch) | 2026-09-27 | Each consent row already stores app_version, so the exact terms a member saw can be recovered from git for that version if a dispute ever needs them. |
 | 🟢 | **Change email in the app, and a 'correct email' action for Tara** (MVP audit, after launch) | 2026-09-27 | Decision 0011 accepted the mistyped-email risk, and the operator can fix a rare case in the dashboard. The resetSent fault outlived the reset item (a mistyped address could not be corrected and sent again); fixed 2026-12-23, in the first app version after 1.1.2 |
-| 🟢 | **Walk-up button on the phone, and approving a late request on a full clinic** (MVP audit, after launch) | 2026-09-27 | The web admin's Add player ignores capacity and works in a phone browser. The clinic_full refusal encodes Tara's own condition ('assuming there is space'); whether it should ask "are you sure" like her other buttons is question 216. |
+| 🟢 | **Walk-up button on the phone** (MVP audit, after launch) | 2026-09-27 | The web admin's Add player ignores capacity and works in a phone browser |
 | 🟢 | **Offer to message players after a clinic's time is changed** (MVP audit, after launch) | 2026-09-27 | Clinic messaging to Everyone already exists on web and phone, and notifications.md (f) names that as the path. The risk is only Tara forgetting. |
 | 🟢 | **'Invited 6h ago' on Response Needed rows** (MVP audit, after launch) | 2026-09-27 | Tara can text the player as she does today. It is a small chrome change worth doing once real invitations flow. |
 | 🟢 | **One sentence under 'Waitlist' explaining what it means** (MVP audit, after launch) | 2026-09-27 | It is her own locked term, she reviewed every player string twice without asking for one, and nothing is ever charged for a Pool entry. |
@@ -117,6 +116,8 @@ Priority: 🔴 blocks a person · 🟡 should fix · 🟢 whenever
 
 | | Item | Fixed | Fix |
 |---|---|---|---|
+| ✅ | **Tara was not told when a parent cancels an approved drop-in** (found 2026-12-26) | 2026-12-26 | `junior_cancel_dropin` tells her, as an adult's cancel does, and so does an account deletion (`20261228000002`, decision 0072) |
+| ✅ | **A late request on a full clinic could not be approved** (MVP audit, 2026-09-27) | 2026-12-26 | It asks "are you sure", then lets her, laptop and phone (`20261228000001`, decision 0072) |
 | ✅ | **`NotificationCopy.swift` called itself the source of every push and was not** (found 2026-12-23) | 2026-12-23 | Only the reminder's words and the date helpers are left; the server's words are in `docs/notifications.md` |
 | ✅ | **Group messages skipped checks that a message to one player has** (found 2026-12-23) | 2026-12-23 | `send_clinic_message` refuses an empty or too long message (`20261223000011`) |
 | ✅ | **One click removed a saved message for good** (found 2026-12-23) | 2026-12-23 | Remove asks twice, and a template with a name already there offers to replace it. No screen lists removed messages still |

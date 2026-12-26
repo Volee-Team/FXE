@@ -145,6 +145,18 @@ final class JuniorSessionsTests: XCTestCase {
         XCTAssertNil(JuniorSessionWords.daysOffLine(s))
     }
 
+    /// Decision 0072: the server says no drop-in date is open yet. A row
+    /// from a server without the column says nothing.
+    func testDropinsOpenLaterDecodes() throws {
+        XCTAssertFalse(try session(sessionJSON()).dropinsOpenLater)
+        func row(_ v: String) -> String { sessionJSON(classDates: []).replacingOccurrences(of: "\"weekday\":1", with: "\"weekday\":1,\"dropins_open_later\":\(v)") }
+        XCTAssertTrue(try session(row("true")).dropinsOpenLater)
+        XCTAssertFalse(try session(row("false")).dropinsOpenLater)
+        XCTAssertFalse(try session(row("null")).dropinsOpenLater)
+        XCTAssertEqual(JuniorSessionCopy.dropinsOpenLaterLine,
+                       "Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else.")
+    }
+
     func testFractionalSecondsInAnOpeningDecode() throws {
         let s = try session(sessionJSON(opensAt: "\"2026-12-15T13:00:00.000+00:00\""))
         XCTAssertEqual(s.signupOpensAt, utc("2026-12-15T13:00:00Z"))

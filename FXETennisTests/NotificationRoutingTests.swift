@@ -36,7 +36,7 @@ final class NotificationRoutingTests: XCTestCase {
 
     func testTheInvitationPayloadNamesItsRegistration() {
         let tap = PushTap(userInfo: userInfo("""
-        {"aps": {"alert": {"body": "A spot opened in Evening Coed. Accept or decline."}, "sound": "default", "badge": 2},
+        {"aps": {"alert": {"body": "A spot opened in Evening Coed (Mon Oct 5, 6:00 PM). Accept or decline."}, "sound": "default", "badge": 2},
          "notification_id": "f0000000-0000-0000-0000-000000000001",
          "type": "invitation_received",
          "entity_type": "registration",
