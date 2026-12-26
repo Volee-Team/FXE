@@ -10,8 +10,9 @@ Alex: *"great do all those"*, about the next steps the 2026-12-23 audits left.
 - **Permissions on hosted that no migration wrote** (`20261227000001`): PR #147
   found them on 2026-11-14 and went stale before it merged. Still there on
   2026-12-26. Low harm (`news_reads` is empty, row security held).
-  `scripts/check-hosted-grants.sh` now compares production with a fresh build,
-  because a probe only ever sees a fresh one; `live-status.sh` prints it.
+  `tests/grants-baseline.txt` is every client privilege the migrations make,
+  held true by a probe, and `scripts/check-hosted-grants.sh` compares production
+  with it, because a probe only ever sees a fresh database; `live-status.sh` prints it.
 - **Reviews stop at four rounds**, and a pull request says what "done" means
   before the code (`REVIEW.md`, `.github/pull_request_template.md`).
 - **`audit`**, a workflow both Claudes can run (`.claude/workflows/audit.js`):

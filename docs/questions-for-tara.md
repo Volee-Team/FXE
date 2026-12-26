@@ -848,7 +848,7 @@ charged are questions 173 and 174 (from the 2026-11-30 call); Elite is 184.
 ## AR. Drop-ins without your approval (added 2026-12-13, decision 0070)
 
 **208. You said only Elite and Junior Elite need your approval, so a Red Dot, Orange Dot or Yellow drop-in date with room is now confirmed the moment the parent taps it. Three things we decided for now; OK? (1) A full day still comes to you to approve or decline, as today. (2) If whole-session sign-ups come in after drop-ins were confirmed, the class can go over your cap that day, as when you approve past it today. (3) You can't take back a drop-in confirmed this way; you still decide whether to charge it.**
-*Default: all three as described (20261213000001). (1) is hers, 2026-12-13: "Red does not need my approval at all. Just when it goes over cap". Status: open for (2) and (3).*
+*Default: all three as described (20261213000001). (1) is hers, by text 2026-12-13: "Red does not need my approval at all. Just when it goes over cap". Status: open for (2) and (3).*
 
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 

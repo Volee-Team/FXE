@@ -64,7 +64,7 @@ most important thing to understand here, and it is section 5.
 | Postgres schema, RLS, narrow views, RPCs | 141 migrations on `main` (`ls supabase/migrations`), the newest `20261227000001_revoke_hosted_grant_drift.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 97 SQL probes and 37 shell probes (races, the API rush and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
+| Probe suite: 97 SQL probes and 38 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -1001,7 +1001,7 @@ revealing the same summary text the page's Copy my answers produces.
 ## 9. Testing and CI
 
 **SQL probes** in `tests/sql/`, 97 SQL probes, each printing PASS/FAIL rows,
-plus 37 shell probes that race transactions, call the API or run Supabase's linter. `tests/run-probes.sh` prints its
+plus 38 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
 FAIL or ERROR row in output bigger than a pipe buffer.
@@ -1124,6 +1124,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `junior_session_message_race.sh` | Message the group (20261211000003) and an account deletion, each held open three seconds while the other starts, in both orders, with a throwaway pro on a throwaway session: no notification on the deleted account. Red in order 1 with the `deleted_at` re-check taken out of the locking query (the sql-auditor, 2026-12-11). |
 | `capacity_race.sh` | Two racing registrations; invite-vs-accept; since 2026-09-28 every racer's notification matches the status they ended with (#1 in, #5 pooled; red on the old `register_for_clinic`, which wrote none) |
 | `rush_via_api.sh` | The Thursday 8:00 rush the way phones make it: 200 signed-in members call `register_for_clinic` through PostgREST at once against a clinic of 8; every answer 200, exactly 8 in, 192 pooled, one row and one notification each, and the slowest answer printed (2026-10-01: 0.52 s; red with the row lock removed, 10 in) |
+| `grants_baseline.sh` | Every privilege a client role holds equals `tests/grants-baseline.txt`, so a new grant is a line in the pull request; `scripts/check-hosted-grants.sh` compares production with the same file |
 | `supabase_lints.sh` | Supabase's own database linter (splinter, vendored in `tests/vendor/splinter.sql`): every security finding is in `tests/supabase-lints-accepted.txt` with its reason, and every line there is still found. First it plants a function a signed-out visitor could run and has to catch it. `--hosted` runs it on production, read-only |
 | `court_booking_race.sh` | Decision 0058 through PostgREST: 50 members book one court and time at once (exactly 1 booking, 49 `court_taken`, no 5xx), then one member books five courts at the same time (exactly 1, the rest `day_limit` or `court_taken`). Red with the advisory lock removed (5 bookings for one member in a day), and with the lock and the exclusion constraint removed (2 on one slot) |
 | `place_player_race.sh` | 20260928000001's two locks in `place_player`, raced with held transactions: a double tap on Put in clinic sends one #1 (red without the clinic `FOR UPDATE`: two), and Tara's placement while the player's Accept is in flight sends none on top of #3 (red without the registration `FOR UPDATE`: #3 and #1) |

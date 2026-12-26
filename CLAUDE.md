@@ -55,7 +55,7 @@ docker exec -i supabase_db_FXE-Tennis psql -U postgres -d postgres -f - < tests/
 | Remote | `github.com/Volee-Team/FXE`, branch `main`, public |
 | CI | `.github/workflows/probes.yml`, on every push and PR |
 
-`.env.local` sits at the repo root and is gitignored. A claim in a doc is not a
+`.env.local`, on a machine that needs one, sits at the repo root and is gitignored. A claim in a doc is not a
 control: if a doc says something is protected, check the mechanism exists.
 
 **Hosted is written by `supabase db push` and by nothing else**, from `main`,

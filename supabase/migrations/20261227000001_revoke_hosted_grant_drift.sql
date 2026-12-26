@@ -11,7 +11,7 @@
 -- had, for client roles, and a fresh build has none of it:
 --   news_reads: authenticated SELECT, INSERT, UPDATE, DELETE, MAINTAIN
 --   accounts, players: authenticated MAINTAIN (on top of the SELECT we wrote)
---   EXECUTE for authenticated on four trigger functions (Postgres refuses a
+--   EXECUTE for authenticated on five trigger functions (Postgres refuses a
 --     direct call to a trigger function) and on card_required() and
 --     courtesy_cancel_days() (they read one setting each)
 --   default privileges for objects postgres creates in public: EXECUTE on

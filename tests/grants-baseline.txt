@@ -1,0 +1,249 @@
+col accounts.first_name authenticated UPDATE
+col accounts.last_name authenticated UPDATE
+col accounts.phone authenticated UPDATE
+col level_approvals.approved_at authenticated SELECT
+col level_approvals.level authenticated SELECT
+col level_approvals.player_id authenticated SELECT
+col level_approvals.requested_at authenticated SELECT
+col level_approvals.status authenticated SELECT
+col notifications.account_id authenticated SELECT
+col notifications.body authenticated SELECT
+col notifications.created_at authenticated SELECT
+col notifications.entity_id authenticated SELECT
+col notifications.entity_type authenticated SELECT
+col notifications.id authenticated SELECT
+col notifications.read_at authenticated SELECT
+col notifications.read_at authenticated UPDATE
+col notifications.type authenticated SELECT
+col payments.account_id authenticated SELECT
+col payments.amount_cents authenticated SELECT
+col payments.created_at authenticated SELECT
+col payments.currency authenticated SELECT
+col payments.failure_code authenticated SELECT
+col payments.failure_reason authenticated SELECT
+col payments.id authenticated SELECT
+col payments.kind authenticated SELECT
+col payments.livemode authenticated SELECT
+col payments.refunds_payment_id authenticated SELECT
+col payments.registration_id authenticated SELECT
+col payments.requested_by authenticated SELECT
+col payments.status authenticated SELECT
+col payments.stripe_payment_intent_id authenticated SELECT
+col payments.stripe_refund_id authenticated SELECT
+col payments.updated_at authenticated SELECT
+col players.adult_rating authenticated UPDATE
+col players.date_of_birth authenticated UPDATE
+col players.first_name authenticated UPDATE
+col players.last_name authenticated UPDATE
+col players.level_note authenticated UPDATE
+fn accept_child_waiver(p_child uuid, p_version text, p_legal_name text, p_app_version text) authenticated EXECUTE
+fn accept_waiver(p_version text, p_legal_name text, p_app_version text) authenticated EXECUTE
+fn add_my_child(p_first_name text, p_last_name text, p_date_of_birth date) authenticated EXECUTE
+fn admin_add_guest(p_clinic uuid, p_first text, p_last text) authenticated EXECUTE
+fn admin_add_session_skip(p_session uuid, p_date date, p_note text) authenticated EXECUTE
+fn admin_add_to_session(p_session uuid, p_child uuid) authenticated EXECUTE
+fn admin_app_diagnostics(p_limit integer) authenticated EXECUTE
+fn admin_app_link_visits() authenticated EXECUTE
+fn admin_app_versions() authenticated EXECUTE
+fn admin_archive_message_template(p_id uuid) authenticated EXECUTE
+fn admin_block_courts(p_court integer, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_reason text) authenticated EXECUTE
+fn admin_board_report(p_from date, p_to date) authenticated EXECUTE
+fn admin_board_report_clinics(p_from date, p_to date) authenticated EXECUTE
+fn admin_board_share_percent() authenticated EXECUTE
+fn admin_book_court(p_account uuid, p_court integer, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_admin_note text) authenticated EXECUTE
+fn admin_cancel_court_booking(p_booking uuid) authenticated EXECUTE
+fn admin_cancel_dropin(p_dropin uuid) authenticated EXECUTE
+fn admin_cancel_junior_session(p_session uuid) authenticated EXECUTE
+fn admin_cancel_signup(p_signup uuid) authenticated EXECUTE
+fn admin_charge_clinic(p_clinic uuid) authenticated EXECUTE
+fn admin_charge_junior_dropin(p_dropin uuid) authenticated EXECUTE
+fn admin_charge_junior_signup(p_signup uuid) authenticated EXECUTE
+fn admin_charge_player(p_registration uuid) authenticated EXECUTE
+fn admin_charge_registration(p_registration uuid, p_kind payment_kind, p_amount_cents integer) authenticated EXECUTE
+fn admin_clinic_guests(p_clinics uuid[]) authenticated EXECUTE
+fn admin_copy_week(p_week_start date) authenticated EXECUTE
+fn admin_court_day(p_day date) authenticated EXECUTE
+fn admin_court_testers() authenticated EXECUTE
+fn admin_create_review_link(p_label text) authenticated EXECUTE
+fn admin_decide_dropin(p_dropin uuid, p_approve boolean) authenticated EXECUTE
+fn admin_decide_program_approval(p_child uuid, p_program uuid, p_approve boolean) authenticated EXECUTE
+fn admin_delete_template(p_id uuid) authenticated EXECUTE
+fn admin_everyone_count(p_audience text) authenticated EXECUTE
+fn admin_fees_due(p_clinic uuid) authenticated EXECUTE
+fn admin_invite_player(p_clinic uuid, p_player uuid) authenticated EXECUTE
+fn admin_junior_age_check(p_session uuid, p_child uuid) authenticated EXECUTE
+fn admin_junior_clinic_programs() authenticated EXECUTE
+fn admin_junior_dropins(p_session uuid) authenticated EXECUTE
+fn admin_junior_fees_to_follow_up() authenticated EXECUTE
+fn admin_junior_programs() authenticated EXECUTE
+fn admin_junior_session_days(p_session uuid) authenticated EXECUTE
+fn admin_junior_session_message_count(p_session uuid) authenticated EXECUTE
+fn admin_junior_session_roster(p_session uuid) authenticated EXECUTE
+fn admin_junior_sessions() authenticated EXECUTE
+fn admin_junior_walkins() authenticated EXECUTE
+fn admin_level_approvals() authenticated EXECUTE
+fn admin_link_walkin(p_walkin uuid, p_child uuid) authenticated EXECUTE
+fn admin_mark_late_cancel(p_registration uuid, p_note text) authenticated EXECUTE
+fn admin_message_everyone(p_audience text, p_body text) authenticated EXECUTE
+fn admin_message_junior_session(p_session uuid, p_body text) authenticated EXECUTE
+fn admin_message_player(p_player uuid, p_body text, p_clinic uuid) authenticated EXECUTE
+fn admin_message_templates() authenticated EXECUTE
+fn admin_money_clinics() authenticated EXECUTE
+fn admin_money_declined() authenticated EXECUTE
+fn admin_money_disputes() authenticated EXECUTE
+fn admin_money_summary() authenticated EXECUTE
+fn admin_player_history(p_player uuid) authenticated EXECUTE
+fn admin_player_note(p_player uuid) authenticated EXECUTE
+fn admin_player_note_edited(p_player uuid) authenticated EXECUTE
+fn admin_preapprove_program(p_child uuid, p_program uuid) authenticated EXECUTE
+fn admin_program_approvals() authenticated EXECUTE
+fn admin_publish_junior_session(p_session uuid) authenticated EXECUTE
+fn admin_refund_payment(p_payment uuid) authenticated EXECUTE
+fn admin_remove_court_block(p_block uuid) authenticated EXECUTE
+fn admin_remove_guest(p_guest uuid) authenticated EXECUTE
+fn admin_remove_session_skip(p_session uuid, p_date date) authenticated EXECUTE
+fn admin_remove_walkin(p_walkin uuid) authenticated EXECUTE
+fn admin_resolve_decline(p_payment uuid) authenticated EXECUTE
+fn admin_resolve_held_payment(p_payment uuid, p_outcome text) authenticated EXECUTE
+fn admin_review_responses() authenticated EXECUTE
+fn admin_save_junior_program(p_id uuid, p_name text, p_description text, p_age_guidance text, p_needs_approval boolean, p_sort_order integer, p_active boolean) authenticated EXECUTE
+fn admin_save_junior_session(p_id uuid, p_program uuid, p_title text, p_first_date date, p_last_date date, p_start_time time without time zone, p_end_time time without time zone, p_capacity integer, p_member_price_cents integer, p_nonmember_price_cents integer, p_dropin_member_price_cents integer, p_dropin_nonmember_price_cents integer, p_member_opens_at timestamp with time zone, p_public_opens_at timestamp with time zone, p_signup_open boolean, p_dropins_by_week boolean) authenticated EXECUTE
+fn admin_save_message_template(p_body text) authenticated EXECUTE
+fn admin_set_board_share_percent(p_percent numeric) authenticated EXECUTE
+fn admin_set_clinic_prices(p_clinic uuid, p_member_cents integer, p_nonmember_cents integer) authenticated EXECUTE
+fn admin_set_clinic_private(p_clinic uuid, p_private boolean) authenticated EXECUTE
+fn admin_set_clinic_program(p_clinic uuid, p_program uuid) authenticated EXECUTE
+fn admin_set_court_hours(p_weekday integer, p_opens time without time zone, p_closes time without time zone) authenticated EXECUTE
+fn admin_set_court_settings(p_settings jsonb) authenticated EXECUTE
+fn admin_set_court_tester(p_account uuid, p_on boolean) authenticated EXECUTE
+fn admin_set_dropin_no_show(p_dropin uuid, p_no_show boolean) authenticated EXECUTE
+fn admin_set_dropin_price(p_dropin uuid, p_price_cents integer) authenticated EXECUTE
+fn admin_set_fee_waived(p_registration uuid, p_waived boolean) authenticated EXECUTE
+fn admin_set_guest_court(p_guest uuid, p_court smallint) authenticated EXECUTE
+fn admin_set_level_approval(p_player uuid, p_level numeric, p_approved boolean) authenticated EXECUTE
+fn admin_set_membership(p_player uuid, p_is_member boolean) authenticated EXECUTE
+fn admin_set_no_show(p_registration uuid, p_no_show boolean) authenticated EXECUTE
+fn admin_set_player_gender(p_player uuid, p_gender player_gender) authenticated EXECUTE
+fn admin_set_player_note(p_player uuid, p_body text) authenticated EXECUTE
+fn admin_set_player_rating(p_player uuid, p_rating numeric) authenticated EXECUTE
+fn admin_set_pro(p_account uuid, p_pro boolean) authenticated EXECUTE
+fn admin_set_rain_half(p_clinic uuid, p_on boolean) authenticated EXECUTE
+fn admin_set_registration_price(p_registration uuid, p_cents integer) authenticated EXECUTE
+fn admin_set_round_court(p_clinic uuid, p_round integer, p_court integer, p_people uuid[]) authenticated EXECUTE
+fn admin_set_signup_price(p_signup uuid, p_price_cents integer) authenticated EXECUTE
+fn admin_set_tara_text_phone(p_phone text) authenticated EXECUTE
+fn admin_set_template_archived(p_id uuid, p_archived boolean) authenticated EXECUTE
+fn admin_upsert_clinic(p_id uuid, p_name text, p_audience text, p_starts_at timestamp with time zone, p_duration_minutes integer, p_internal_capacity integer, p_category text, p_description text, p_member_opens_at timestamp with time zone, p_public_opens_at timestamp with time zone, p_closes_at timestamp with time zone) authenticated EXECUTE
+fn admin_upsert_template(p_id uuid, p_name text, p_audience text, p_duration_minutes integer, p_internal_capacity integer, p_category text, p_description text) authenticated EXECUTE
+fn assign_court(p_registration uuid, p_court smallint) authenticated EXECUTE
+fn audience_open_to(p_audience clinic_audience, p_gender player_gender) authenticated EXECUTE
+fn book_court(p_court integer, p_starts_at timestamp with time zone, p_minutes integer, p_playing_with text) authenticated EXECUTE
+fn can_read_clinic_photo(p_name text) authenticated EXECUTE
+fn cancel_clinic(p_clinic uuid, p_message text) authenticated EXECUTE
+fn cancel_court_booking(p_booking uuid) authenticated EXECUTE
+fn cancel_cutoff_hours() authenticated EXECUTE
+fn cancel_invitation(p_registration uuid) authenticated EXECUTE
+fn cancel_registration(p_registration uuid, p_note text) authenticated EXECUTE
+fn card_consent_text() authenticated EXECUTE
+fn child_waiver_status(p_child uuid) authenticated EXECUTE
+fn clinic_level_from_name(p_name text) authenticated EXECUTE
+fn clinic_round_people(p_clinic uuid) authenticated EXECUTE
+fn clinic_rounds(p_clinic uuid) authenticated EXECUTE
+fn court_day(p_day date) authenticated EXECUTE
+fn courts_available_for_me() authenticated EXECUTE
+fn create_clinic_from_template(p_template uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone) authenticated EXECUTE
+fn create_my_account(p_first_name text, p_last_name text, p_phone text, p_is_member boolean, p_adult_rating numeric, p_level_note text) authenticated EXECUTE
+fn current_junior_waiver() authenticated EXECUTE
+fn current_waiver() authenticated EXECUTE
+fn default_closes_at(p_starts_at timestamp with time zone) authenticated EXECUTE
+fn default_price_cents(p_duration_minutes integer, p_is_member boolean) authenticated EXECUTE
+fn delete_my_account() authenticated EXECUTE
+fn invite_from_pool(p_registration uuid) authenticated EXECUTE
+fn is_admin() authenticated EXECUTE
+fn is_pro() authenticated EXECUTE
+fn junior_cancel_dropin(p_dropin uuid) authenticated EXECUTE
+fn junior_cant_attend(p_signup uuid, p_date date) authenticated EXECUTE
+fn junior_clinics_for_child(p_child uuid) authenticated EXECUTE
+fn junior_programs_for_child(p_child uuid) authenticated EXECUTE
+fn junior_request_dropins(p_session uuid, p_child uuid, p_dates date[]) authenticated EXECUTE
+fn junior_sessions_for_child(p_child uuid) authenticated EXECUTE
+fn junior_sign_up(p_session uuid, p_child uuid) authenticated EXECUTE
+fn junior_waiver_version() authenticated EXECUTE
+fn leave_pool(p_registration uuid) authenticated EXECUTE
+fn level_approval_label(p_level numeric, p_gender player_gender) authenticated EXECUTE
+fn level_check_enabled() authenticated EXECUTE
+fn list_junior_programs() authenticated EXECUTE
+fn mark_news_read(p_news uuid) authenticated EXECUTE
+fn member_opens_at(p_starts_at timestamp with time zone) authenticated EXECUTE
+fn my_calendar_feed_token() authenticated EXECUTE
+fn my_card_consent() authenticated EXECUTE
+fn my_children() authenticated EXECUTE
+fn my_court_bookings() authenticated EXECUTE
+fn my_courtesy_available(p_player uuid) authenticated EXECUTE
+fn my_junior_bookings() authenticated EXECUTE
+fn my_program_approvals() authenticated EXECUTE
+fn my_waiver_accepted() authenticated EXECUTE
+fn new_york_date(p_at timestamp with time zone) authenticated EXECUTE
+fn owns_player(p_player uuid) authenticated EXECUTE
+fn payment_instructions() authenticated EXECUTE
+fn payments_enabled() authenticated EXECUTE
+fn place_player(p_clinic uuid, p_player uuid, p_status registration_status) authenticated EXECUTE
+fn player_age(p_dob date) authenticated EXECUTE
+fn pro_add_walkin(p_session uuid, p_date date, p_child uuid, p_child_first text, p_child_last text, p_parent_name text, p_parent_phone text, p_note text) authenticated EXECUTE
+fn pro_assign_court(p_registration uuid, p_court smallint) authenticated EXECUTE
+fn pro_clinic_messages(p_clinic uuid) authenticated EXECUTE
+fn pro_junior_week() authenticated EXECUTE
+fn pro_mark_late_cancel(p_registration uuid, p_note text) authenticated EXECUTE
+fn pro_set_junior_no_show(p_signup uuid, p_dropin uuid, p_date date, p_no_show boolean) authenticated EXECUTE
+fn pro_set_no_show(p_registration uuid, p_no_show boolean) authenticated EXECUTE
+fn pro_today() authenticated EXECUTE
+fn pro_walkin_children(p_query text) authenticated EXECUTE
+fn pro_week() authenticated EXECUTE
+fn public_opens_at(p_starts_at timestamp with time zone) authenticated EXECUTE
+fn publish_clinic(p_clinic uuid) authenticated EXECUTE
+fn publish_news(p_news uuid) authenticated EXECUTE
+fn record_card_consent(p_app_version text) authenticated EXECUTE
+fn register_device(p_token text, p_platform text) authenticated EXECUTE
+fn register_for_clinic(p_clinic uuid, p_player uuid, p_note text) authenticated EXECUTE
+fn remove_my_child(p_child uuid) authenticated EXECUTE
+fn report_app_diagnostic(p_kind text, p_app_version text, p_build text, p_os_version text, p_device text, p_payload jsonb) authenticated EXECUTE
+fn report_app_version(p_version text, p_build text) authenticated EXECUTE
+fn request_late_spot(p_clinic uuid, p_player uuid, p_message text) authenticated EXECUTE
+fn request_level_approval(p_player uuid, p_level numeric) authenticated EXECUTE
+fn request_program_approval(p_child uuid, p_program uuid, p_note text) authenticated EXECUTE
+fn require_admin() authenticated EXECUTE
+fn require_pro() authenticated EXECUTE
+fn reset_my_calendar_feed() authenticated EXECUTE
+fn resolve_late_request(p_request uuid, p_approve boolean) authenticated EXECUTE
+fn respond_to_invitation(p_registration uuid, p_accept boolean) authenticated EXECUTE
+fn revenue_summary(p_from timestamp with time zone, p_to timestamp with time zone) authenticated EXECUTE
+fn search_players(p_query text, p_include_inactive boolean) authenticated EXECUTE
+fn send_clinic_message(p_clinic uuid, p_audience message_audience, p_body text, p_photo_paths text[]) authenticated EXECUTE
+fn service_week_start(p_starts_at timestamp with time zone) authenticated EXECUTE
+fn set_my_gender(p_player uuid, p_gender player_gender) authenticated EXECUTE
+fn set_my_registration_note(p_registration uuid, p_note text) authenticated EXECUTE
+fn set_paid(p_registration uuid, p_paid boolean) authenticated EXECUTE
+fn set_player_active(p_player uuid, p_active boolean) authenticated EXECUTE
+fn tara_text_phone() authenticated EXECUTE
+fn unregister_device(p_token text) authenticated EXECUTE
+fn update_my_child(p_child uuid, p_first_name text, p_last_name text, p_date_of_birth date) authenticated EXECUTE
+fn waiver_version() authenticated EXECUTE
+fn zelle_allowed() authenticated EXECUTE
+rel r accounts authenticated SELECT
+rel r app_settings authenticated SELECT
+rel r late_requests authenticated SELECT
+rel r players authenticated SELECT
+rel v clinics_admin authenticated SELECT
+rel v clinics_public authenticated SELECT
+rel v my_clinic_messages authenticated SELECT
+rel v my_news authenticated SELECT
+rel v my_past_clinics authenticated SELECT
+rel v my_registrations authenticated SELECT
+rel v payments_ledger authenticated SELECT
+rel v registrations_admin authenticated SELECT
+rel v revenue_by_clinic authenticated SELECT
+rel v revenue_by_segment authenticated SELECT
+rel v templates_admin authenticated SELECT
+schema public PUBLIC USAGE
+schema public anon USAGE
+schema public authenticated USAGE

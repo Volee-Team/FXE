@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# Does hosted grant client roles anything a database built from the migrations
-# does not? Read-only on both sides.
+# Does hosted grant client roles anything the migrations do not? Read-only.
 #
 #   bash scripts/check-hosted-grants.sh
 #
-# Runs scripts/grants-snapshot.sql on hosted (scripts/hosted-read.sh, a read-only
-# transaction) and on the local database, and prints the lines that differ.
-# Exit 1 when hosted holds a grant the local build does not. Run it right after
-# `supabase db reset`, so the local side is exactly what the migrations make.
+# Runs scripts/grants-snapshot.sql on hosted (scripts/hosted-read.sh, a
+# read-only transaction) and diffs it with tests/grants-baseline.txt, the same
+# query on a database built fresh from the migrations. tests/sql/grants_baseline.sh
+# keeps that file true, in CI, on a fresh database. It used to diff with the
+# local database, which had carried the very drift this looks for: two wrongs
+# agreed and it said fine (review, 2026-12-26).
 #
 # Why (2026-11-14): tests/sql/grants_are_explicit.sql only ever sees fresh
 # databases, so it certifies the migrations, not production. Hosted had
@@ -17,36 +18,31 @@
 # check. Called by scripts/live-status.sh.
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
-DB=${FXE_DB_CONTAINER:-supabase_db_FXE-Tennis}
 tmp=$(mktemp -d)
 trap 'rm -r "$tmp"' EXIT
 
-sql=$(grep -v '^--' scripts/grants-snapshot.sql)
-if ! bash scripts/hosted-read.sh "$sql" > "$tmp/hosted.raw"; then
+if ! bash scripts/hosted-read.sh "$(grep -v '^--' scripts/grants-snapshot.sql)" > "$tmp/hosted.raw"; then
   echo "   could not read hosted (is the Supabase CLI signed in?)"; exit 2
 fi
 python3 -c '
 import json, sys
 for l in open(sys.argv[1]):
-    l = l.strip()
     if l.startswith("{"):
         d = json.loads(l)
         if "line" in d: print(d["line"])
-' "$tmp/hosted.raw" | sort > "$tmp/hosted.txt"
-if ! docker exec -i "$DB" psql -U postgres -d postgres -Atq < scripts/grants-snapshot.sql 2>/dev/null | sort > "$tmp/local.txt" \
-   || [ ! -s "$tmp/local.txt" ]; then
-  echo "   could not read the local database ($DB): start it and run supabase db reset first"; exit 2
-fi
+' "$tmp/hosted.raw" | LC_ALL=C sort > "$tmp/hosted.txt"
+# An empty answer would differ in nothing and read as clean.
+[ -s "$tmp/hosted.txt" ] || { echo "   hosted answered with no grants at all: not read"; exit 2; }
 
-extra=$(comm -13 "$tmp/local.txt" "$tmp/hosted.txt")
-missing=$(comm -23 "$tmp/local.txt" "$tmp/hosted.txt")
-echo "   hosted $(wc -l < "$tmp/hosted.txt" | tr -d ' ') grant lines, local build $(wc -l < "$tmp/local.txt" | tr -d ' ')"
+extra=$(LC_ALL=C comm -13 tests/grants-baseline.txt "$tmp/hosted.txt")
+missing=$(LC_ALL=C comm -23 tests/grants-baseline.txt "$tmp/hosted.txt")
+echo "   hosted $(wc -l < "$tmp/hosted.txt" | tr -d ' ') grant lines, the migrations $(wc -l < tests/grants-baseline.txt | tr -d ' ')"
 if [ -n "$missing" ]; then
-  echo "   on the local build, not on hosted (an unpushed migration, or hosted lost a grant):"
+  echo "   in the migrations, not on hosted (one not pushed yet, or hosted lost a grant):"
   echo "$missing" | sed 's/^/     - /'
 fi
 if [ -n "$extra" ]; then
-  echo "   ON HOSTED ONLY, written by no migration:"
+  echo "   ON HOSTED ONLY (no migration wrote it, or one not pushed yet takes it away):"
   echo "$extra" | sed 's/^/     + /'
   exit 1
 fi

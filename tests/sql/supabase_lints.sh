@@ -28,7 +28,12 @@ T=$(mktemp -d); trap 'rm -r "$T"' EXIT
 judge() { python3 tests/supabase_lints.py "$@"; }
 
 if [ "${1:-}" = "--hosted" ]; then
-  bash scripts/hosted-read.sh "$(cat tests/vendor/splinter.sql)" > "$T/hosted.jsonl" || { echo "FAIL could not read hosted"; exit 1; }
+  # hosted-read.sh takes one statement. The preamble only looks up the public
+  # storage buckets for one rule, so that rule is asked here instead.
+  sed '1,/^end \$\$;/d' tests/vendor/splinter.sql > "$T/select.sql"
+  bash scripts/hosted-read.sh "$(cat "$T/select.sql")" > "$T/hosted.jsonl" || { echo "FAIL could not read hosted"; exit 1; }
+  open=$(bash scripts/hosted-read.sh "select count(*) n from storage.buckets where public") || { echo "FAIL could not read hosted's buckets"; exit 1; }
+  [ "$open" = '{"n": 0}' ] || { echo "FAIL public storage buckets: $open"; exit 1; }
   judge "$T/hosted.jsonl"; exit $?
 fi
 

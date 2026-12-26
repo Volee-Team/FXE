@@ -75,7 +75,7 @@ How this file works, so it can be trusted:
   approved, 9 declined), 111 active children; no junior fee charged yet and no
   Elite day entered (`scripts/hosted-read.sh`). The double-105 rule and the
   level check are both off (J3).
-- **Tests:** 97 SQL probes plus 37 shell probes, 591 unit tests, 46
+- **Tests:** 97 SQL probes plus 38 shell probes, 591 unit tests, 46
   XCUITests, 244 browser tests, 141 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-23 with #221 and #223 in the tree; `main` alone, without
   those two, was green on its last run: 2715 checks in its SQL probes, run
@@ -197,7 +197,7 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-12-23 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 97 probes plus 37 shell probes (the races, the 200-request rush and Supabase's own linter); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 97 probes plus 38 shell probes (the races, the 200-request rush, the grants list and Supabase's own linter); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 138 checks plus the Deno error-rule tests (main CI, 2026-12-23) | no junior fee case (backlog). Real Stripe is live since 2026-10-14 (A10): 1033 charges succeeded, 3 failed, 3 refunds by 2026-12-23 |
 | Push pipeline against a mock APNs | every PR | 57 checks (main CI, 2026-12-23) | real APNs delivering since 2026-11-05 (C3) |
 | Web admin browser tests (Playwright, real sign-in) | every PR | 244 | a cold-start flake after a local reset (backlog) |
