@@ -208,6 +208,10 @@ FXETennis/
 │   ├── ServerRefusal.swift     a refused action on Tara's or a pro's screens, by its exact code, in words
 │   ├── AdminRepository.swift    every admin RPC + the roster/late-request/notice models, the money
 │   │                            models (MoneyClinic, MoneyDecline, MoneyDispute) and Stripe's decline codes in words
+│   ├── AdminJuniors.swift       Tara's junior sessions on her phone: the rows of admin_junior_sessions,
+│   │                            admin_junior_session_days and admin_junior_session_roster, which sessions, classes
+│   │                            and drop-ins show and in what order, and the laptop's words; a count the server
+│   │                            did not send is said, never drawn as 0 (pure, AdminJuniorsTests.swift)
 │   ├── ClinicExtrasRepository.swift Tara's clinic page beyond the roster (1.0.3): guests (0052),
 │   │                            the clinic's price and rain half (0053), one player's price and the
 │   │                            105 rounds (0054, clinic_rounds also read by a pro; a pro sets them in
@@ -361,7 +365,11 @@ FXETennis/
     │                            card, each opening its clinic, the card with Resolved beside it;
     │                            an open dispute, opening Stripe;
     │                            "N unpaid" only while zelle_allowed),
-    │                            Today, Upcoming, Past; toolbar → Players
+    │                            Juniors, then Today, Upcoming, Past; toolbar → Players
+    ├── AdminJuniorsView.swift   Manage > Juniors: sessions by program (a draft marked, canceled and finished
+    │                            ones left out), then one session: each class ahead against the cap, the
+    │                            children with the parent's phone, and drop-ins with Approve and Decline;
+    │                            prices, charges, refunds and setup stay on her laptop
     ├── AdminClinicDetailView.swift roster: courts, Came/No-show, Late cancel (inside the cutoff), invite,
     │                            cancel invite, Remove on a Pool row, late requests, Message Players (with her
     │                            saved messages); the player's note under the name (decision 0039); once the
@@ -1134,8 +1142,8 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `beginner_backfill.sh` | 20261106000001's rewrite of existing clinics (decision 0049), run for real: two planted clinics carrying the old value, the migration file applied over them in one rolled-back transaction; the beginner row loses its minimum, the 3.0+ row keeps it, and neither row's published date or price moves |
 | `device_token_dedupe.sh` | 20261221000001's cleanup of tokens already stored on more than one account, run for real: the constraint dropped, five rows planted, the migration file applied over them in one rolled-back transaction; the newest row per token survives, a tie goes to the higher account id, a single token is untouched, three rows remain. Red with the cleanup's `>` flipped to `<` (the newest and tie rows keep the wrong account) |
 
-**Swift**: 571 unit tests (`FXETennisTests`: price formatting, per-viewer
-pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Waitlist's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day); since 2026-12-02 juniors sessions for parents (`JuniorSessionsTests`: both RPCs' rows with nulls and absent fields, the one action a session shows at hand-pinned moments, drop-in and Can't Attend dates, the family's bookings, the site's words on a phone outside New York, every refusal's line, Tara's juniors card sentence); since 2026-12-23 Tara's bounded reads, eight days back and past 1,000 rows, against a stubbed server (`AdminReadsTests`)) and 46
+**Swift**: 589 unit tests (`FXETennisTests`: price formatting, per-viewer
+pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Waitlist's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day); since 2026-12-02 juniors sessions for parents (`JuniorSessionsTests`: both RPCs' rows with nulls and absent fields, the one action a session shows at hand-pinned moments, drop-in and Can't Attend dates, the family's bookings, the site's words on a phone outside New York, every refusal's line, Tara's juniors card sentence); since 2026-12-23 Tara's bounded reads, eight days back and past 1,000 rows, against a stubbed server (`AdminReadsTests`); since 2026-12-26 her juniors on the phone (`AdminJuniorsTests`)) and 46
 XCUITests: 9 player flows
 (`PlayerFlowUITests`: sign in / browse / register, undo, sign-up end to end,
 the bell, profile edit, My Clinics, prices, hidden information, a declined card

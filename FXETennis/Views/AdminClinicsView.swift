@@ -337,6 +337,18 @@ struct AdminClinicsView: View {
                     // unpaid."
                     actionNeeded
 
+                    // Above the clinics, where a long week cannot push it
+                    // off the screen (Tara, 2026-12-26: "I don't see juniors
+                    // on my phone"). The bar has no room for a third word at
+                    // large text sizes.
+                    NavigationLink {
+                        AdminJuniorsView()
+                    } label: {
+                        NavRowLabel(title: "Juniors", icon: "figure.and.child.holdinghands", navy: false)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("admin.juniors")
+
                     if model.loaded {
                         section("Today", today, empty: "No clinics today.")
                         section("Upcoming", upcoming, empty: "Nothing scheduled yet.")

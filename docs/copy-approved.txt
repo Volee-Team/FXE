@@ -146,6 +146,8 @@ Couldn't find your account. Sign out and sign in again.
 Couldn't load card payments.
 Couldn't load charges.
 Couldn't load clinics.
+Couldn't load drop-ins.
+Couldn't load every count.
 Couldn't load everything.
 Couldn't load guests.
 Couldn't load juniors.
@@ -154,6 +156,7 @@ Couldn't load payouts.
 Couldn't load programs.
 Couldn't load saved answers, still on this phone
 Couldn't load templates.
+Couldn't load the classes.
 Couldn't load the note.
 Couldn't load the numbers.
 Couldn't load the phone number.
@@ -162,6 +165,8 @@ Couldn't load the roster.
 Couldn't load the rounds.
 Couldn't load the waiver.
 Couldn't load this clinic.
+Couldn't load this session.
+Couldn't load who is signed up.
 Couldn't load your account. Try again.
 Couldn't load your calendar link.
 Couldn't load your children.
@@ -278,6 +283,7 @@ Invite \(entry.displayName)
 Invite a Player
 Invite a player
 Invite player
+Juniors
 Juniors program
 Just a reminder that \(clinic.name) (\(when)) hasn't been paid yet. \(paymentLine) Thanks!
 Just coming back from a back injury - probably a low 3.5
@@ -353,6 +359,7 @@ No card payments yet.
 No child by that name.
 No children added yet
 No children added yet.
+No classes ahead.
 No classes in this session.
 No clinics currently open for registration
 No clinics scheduled yet.

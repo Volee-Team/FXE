@@ -1114,7 +1114,17 @@ struct AdminDropinRequest: Decodable, Identifiable, Hashable, Sendable {
     let age: Int?
     let parentFirstName: String?
     let parentLastName: String?
-    let status: String
+    /// var: her answer shows on the row before the reload (AdminJuniorSessionModel).
+    var status: String
+    // For the session's page (AdminJuniorsView); Action Needed does not draw them.
+    var parentPhone: String? = nil
+    var wasMember: Bool? = nil
+    var noShow: Bool? = nil
+    var feeState: String? = nil
+    var failureCode: String? = nil
+    var paymentId: UUID? = nil
+    /// What the pro wrote when they added the child courtside.
+    var walkinNote: String? = nil
 
     var id: UUID { dropinId }
     var isRequest: Bool { status == "requested" }
@@ -1154,6 +1164,13 @@ struct AdminDropinRequest: Decodable, Identifiable, Hashable, Sendable {
         case childLastName = "child_last_name"
         case parentFirstName = "parent_first_name"
         case parentLastName = "parent_last_name"
+        case parentPhone = "parent_phone"
+        case wasMember = "was_member"
+        case noShow = "no_show"
+        case feeState = "fee_state"
+        case failureCode = "failure_code"
+        case paymentId = "payment_id"
+        case walkinNote = "walkin_note"
     }
 }
 
