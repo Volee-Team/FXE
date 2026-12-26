@@ -275,6 +275,16 @@ final class JuniorSessionsTests: XCTestCase {
                        ["2027-01-11", "2027-01-25"])
     }
 
+    /// A session that opens week by week (decision 0071) sends no dates
+    /// before the first week opens: nothing to pick, Register still there.
+    func testNoOpenDatesYetOffersNothingAndKeepsRegister() throws {
+        let s = try session(sessionJSON(classDates: []))
+        let now = utc("2026-12-20T12:00:00Z")
+        XCTAssertEqual(JuniorSessionPlan.dropinDatesOffered(s, child: child, bookings: [], now: now), [])
+        XCTAssertEqual(JuniorSessionPlan.action(s, now: now), .register)
+        XCTAssertEqual(JuniorSessionWords.datesLine(s), "Mondays, Jan 11 to Mar 8")
+    }
+
     /// A child signed up for the whole session does not also drop in.
     func testASignedUpChildIsOfferedNoDropins() throws {
         let s = try session(sessionJSON(signupStatus: "in"))
@@ -428,6 +438,7 @@ final class JuniorSessionsTests: XCTestCase {
             ("session_not_found", "That just changed. Here's the latest."),
             ("not_a_class_date", "That just changed. Here's the latest."),
             ("dropin_not_open", "That just changed. Here's the latest."),
+            ("dropin_not_open_yet", "That just changed. Here's the latest."),
             ("not_signed_up", "That just changed. Here's the latest."),
             ("dates_required", "That didn't save. Check your connection and try again."),
         ]
