@@ -100,6 +100,24 @@ final class AdminJuniorsTests: XCTestCase {
         XCTAssertEqual(model.loadLine, "Couldn't load juniors.")
     }
 
+    /// Opening a session stops the list's load: Back must not say it failed.
+    func testALoadStoppedByLeavingIsNotAFailure() async {
+        let gate = Gate(), calls = Calls(), s = session("s")
+        let list = AdminJuniorsModel(reads: .init(sessions: { _ = await calls.next(); await gate.pass(); throw CancellationError() }))
+        let pageCalls = Calls()
+        var r = reads(s)
+        r.dropins = { _ in _ = await pageCalls.next(); await gate.pass(); throw CancellationError() }
+        let page = AdminJuniorSessionModel(session: s, reads: r)
+        let loads = [Task { await list.load() }, Task { await page.load() }]
+        await calls.first()
+        await pageCalls.first()
+        loads.forEach { $0.cancel() }
+        await gate.open()
+        for load in loads { await load.value }
+        XCTAssertNil(list.loadLine)
+        XCTAssertNil(page.loadLine(.dropins))
+    }
+
     func testTheListKeepsTheNewerOfTwoLoads() async {
         let gate = Gate(), calls = Calls(), old = session("old"), new = session("new")
         let model = AdminJuniorsModel(reads: .init(sessions: {
@@ -215,12 +233,12 @@ final class AdminJuniorsTests: XCTestCase {
         }
         let model = AdminJuniorSessionModel(session: s, reads: r)
         await model.load()
-        XCTAssertTrue(model.canAnswer(model.dropins[0], now: now))
+        XCTAssertTrue(model.canAnswer(model.dropins[0]))
         let late = Task { await model.load() }
         while await calls.n < 2 { await Task.yield() }
         await model.answer(row, approve: true)
         XCTAssertEqual(model.dropins[0].status, "approved")
-        XCTAssertFalse(model.canAnswer(model.dropins[0], now: now))
+        XCTAssertFalse(model.canAnswer(model.dropins[0]))
         await gate.open()
         await late.value
         XCTAssertEqual(model.dropins[0].status, "approved")
@@ -238,15 +256,15 @@ final class AdminJuniorsTests: XCTestCase {
         XCTAssertEqual(model.dropins[0].status, "requested")
     }
 
-    /// Open until the class starts (4:00 PM), and never on a canceled session.
+    /// A class that has started too, as on the laptop; never on a canceled session.
     func testApproveIsOfferedWhileItCanBeAnswered() {
-        let row = dropin("Ava"), starts = Date(timeIntervalSince1970: 1_800_306_000)
+        let row = dropin("Ava")
         let model = AdminJuniorSessionModel(session: session("s"), reads: reads(session("s")))
-        XCTAssertTrue(model.canAnswer(row, now: starts.addingTimeInterval(-1)))
-        XCTAssertFalse(model.canAnswer(row, now: starts))
-        XCTAssertFalse(model.canAnswer(dropin("Ben", status: "approved"), now: now))
+        XCTAssertTrue(model.canAnswer(row))
+        XCTAssertTrue(model.canAnswer(dropin("Past", on: "2020-01-06")))
+        XCTAssertFalse(model.canAnswer(dropin("Ben", status: "approved")))
         let off = AdminJuniorSessionModel(session: session("s", status: "canceled"), reads: reads(session("s")))
-        XCTAssertFalse(off.canAnswer(row, now: now))
+        XCTAssertFalse(off.canAnswer(row))
     }
 
     // MARK: - the words
@@ -276,12 +294,13 @@ final class AdminJuniorsTests: XCTestCase {
         let sessions: [AdminJuniorSession] = try rows(#"""
         [{"id":"\#(id)","program_id":"\#(id)","program_name":"Red Dot","title":"","weekday":1,
           "first_date":"2027-01-11","last_date":"2027-03-08","start_time":"16:00:00","end_time":"17:00:00","capacity":8,
-          "status":"draft","class_dates":["2027-01-11"],"days_off":[],"signed_up":6,"dropins_requested":0}]
+          "status":"draft","class_dates":["2027-01-11"],"days_off":["2027-01-18"],"signed_up":6,"dropins_requested":0}]
         """#)
         XCTAssertEqual(sessions[0].name, "Red Dot")
         XCTAssertEqual(AdminJuniors.whenLine(sessions[0]), "Mondays, 4:00 PM to 5:00 PM")
         XCTAssertEqual(AdminJuniors.datesLine(sessions[0]), "Jan 11 to Mar 8")
         XCTAssertFalse(AdminJuniors.counts(sessions[0]).missing)
+        XCTAssertEqual(AdminJuniors.datesList("Days off", sessions[0].daysOff), "Days off: Jan 18")
 
         let days: [AdminJuniorDay] = try rows(#"""
         [{"class_date":"2027-01-11","starts_at":"2027-01-11T21:00:00+00:00","capacity":8,"signed_up":6,"cant_attend":1,

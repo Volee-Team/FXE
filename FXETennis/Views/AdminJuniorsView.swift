@@ -42,6 +42,8 @@ final class AdminJuniorsModel {
     func load() async {
         let mine = loads.start()
         let answer = try? await reads.sessions()
+        // Leaving the page stops its load: that is not a failure to report.
+        if answer == nil, Task.isCancelled { return }
         if let rows = loads.take(mine, .sessions, answer) { sessions = rows }
     }
 }
@@ -107,29 +109,36 @@ final class AdminJuniorSessionModel {
         async let days: Void = readDays(mine)
         async let roster: Void = readRoster(mine)
         let answer = try? await reads.dropins(id)
-        if let rows = loads.take(mine, .dropins, answer) { dropins = rows }
+        if let rows = take(mine, .dropins, answer) { dropins = rows }
         _ = await (session, days, roster)
+    }
+
+    /// Leaving the page stops its load: that is not a failure to report.
+    private func take<Answer>(_ load: Int, _ part: Part, _ answer: Answer?) -> Answer? {
+        if answer == nil, Task.isCancelled { return nil }
+        return loads.take(load, part, answer)
     }
 
     private func readSession(_ load: Int) async {
         // Gone counts as not read: the page keeps the row she opened.
         let answer = (try? await reads.session(session.id)) ?? nil
-        if let row = loads.take(load, .session, answer) { session = row }
+        if let row = take(load, .session, answer) { session = row }
     }
 
     private func readDays(_ load: Int) async {
         let answer = try? await reads.days(session.id)
-        if let rows = loads.take(load, .days, answer) { days = rows }
+        if let rows = take(load, .days, answer) { days = rows }
     }
 
     private func readRoster(_ load: Int) async {
         let answer = try? await reads.roster(session.id)
-        if let rows = loads.take(load, .roster, answer) { roster = rows }
+        if let rows = take(load, .roster, answer) { roster = rows }
     }
 
-    /// Approve and Decline stand on a request until its class starts.
-    func canAnswer(_ row: AdminDropinRequest, now: Date = .now) -> Bool {
-        !session.isCanceled && row.isOpen(now: now)
+    /// Approve and Decline stand on every request, a class that has started
+    /// too, as on the laptop: the counts still name it.
+    func canAnswer(_ row: AdminDropinRequest) -> Bool {
+        !session.isCanceled && row.isRequest
     }
 
     /// One answer on one row, then the page again (AdminClinicsModel.answer).
@@ -286,7 +295,7 @@ struct AdminJuniorSessionView: View {
                 phone(row.parentPhone, child: (row.childFirstName, row.childLastName),
                       parent: (row.parentFirstName, row.parentLastName))
                 if model.canAnswer(row) {
-                    HStack(spacing: Brand.Spacing.lg) {
+                    buttons(Brand.Spacing.lg) {
                         answerButton("Approve", row, approve: true, id: "admin.junior.approve")
                         answerButton("Decline", row, approve: false, id: "admin.junior.decline")
                     }
@@ -328,13 +337,14 @@ struct AdminJuniorSessionView: View {
         }
     }
 
+    /// `member` is the price they signed up at, kept when they join later.
     private func person(_ first: String, _ last: String, age: Int?, member: Bool?) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("\(first) \(last)")
                 .brandFont(.bodyEmphasis)
                 .foregroundStyle(Brand.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-            fact([ProJuniors.ageLine(age), member.map { $0 ? "Member" : "Non-member" }]
+            fact([ProJuniors.ageLine(age), member.map { $0 ? "Member price" : "Non-member price" }]
                 .compactMap { $0 }.joined(separator: ", "))
         }
     }
@@ -361,10 +371,7 @@ struct AdminJuniorSessionView: View {
                 .fixedSize(horizontal: false, vertical: true)
                 .textSelection(.enabled)
                 .accessibilityIdentifier("admin.junior.phone")
-            let layout = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Brand.Spacing.xs))
-                : AnyLayout(HStackLayout(spacing: Brand.Spacing.sm))
-            layout {
+            buttons(Brand.Spacing.sm) {
                 if let text = PlayerPhone.textURL(number) {
                     Link(destination: text) {
                         Label("Text", systemImage: "message")
@@ -374,6 +381,7 @@ struct AdminJuniorSessionView: View {
                             .frame(minHeight: Brand.Layout.minTapTarget)
                             .background(Capsule().fill(Brand.navy))
                     }
+                    .accessibilityLabel("Text \(PersonName.full(parent.0, parent.1) ?? child.0)")
                     .accessibilityIdentifier("admin.junior.text")
                 }
                 if let call = PlayerPhone.callURL(number) {
@@ -386,10 +394,19 @@ struct AdminJuniorSessionView: View {
                             .background(Capsule().fill(Brand.surfaceRaised))
                             .overlay(Capsule().stroke(Brand.navy, lineWidth: Brand.Layout.borderWidth))
                     }
+                    .accessibilityLabel("Call \(PersonName.full(parent.0, parent.1) ?? child.0)")
                     .accessibilityIdentifier("admin.junior.call")
                 }
             }
         }
+    }
+
+    /// Side by side, or one above the other at the largest text sizes.
+    private func buttons<Content: View>(_ spacing: CGFloat, @ViewBuilder _ content: () -> Content) -> some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Brand.Spacing.xs))
+            : AnyLayout(HStackLayout(spacing: spacing))
+        return layout(content)
     }
 
     /// One tap, as in Action Needed, whose own row goes with the reload.
@@ -408,6 +425,7 @@ struct AdminJuniorSessionView: View {
         }
         .buttonStyle(.plain)
         .disabled(model.answering.contains(row.id))
+        .accessibilityLabel("\(label) \(row.childFirstName) \(row.childLastName)")
         .accessibilityIdentifier(id)
     }
 }
@@ -437,6 +455,7 @@ private struct SessionFacts: View {
             Group {
                 Text(AdminJuniors.whenLine(session))
                 Text(AdminJuniors.datesLine(session))
+                if let off = AdminJuniors.datesList("Days off", session.daysOff) { Text(off) }
             }
             .brandFont(.subheadline)
             .foregroundStyle(Brand.textSecondary)

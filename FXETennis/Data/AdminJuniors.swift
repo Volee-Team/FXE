@@ -32,6 +32,7 @@ struct AdminJuniorSession: Decodable, Identifiable, Hashable, Sendable {
     let status: String
     /// Every class, days off left out.
     var classDates: [String]? = nil
+    var daysOff: [String]? = nil
     var capacity: Int? = nil
     var signedUp: Int? = nil
     var dropinsRequested: Int? = nil
@@ -56,6 +57,7 @@ struct AdminJuniorSession: Decodable, Identifiable, Hashable, Sendable {
         case startTime = "start_time"
         case endTime = "end_time"
         case classDates = "class_dates"
+        case daysOff = "days_off"
         case signedUp = "signed_up"
         case dropinsRequested = "dropins_requested"
     }

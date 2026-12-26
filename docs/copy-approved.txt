@@ -69,6 +69,7 @@ Booking canceled.
 Bookings
 Bookings a day, per person
 Call
+Call \(PersonName.full(parent.0, parent.1) ?? child.0)
 Came
 Can book while courts are off (TestFlight)
 Can't Attend
@@ -618,6 +619,7 @@ Tell Tara about \(childFirstName)'s tennis background
 Tell Tara about \(childFirstName)'s tennis background.
 Text
 Text Tara for Faster Approval
+Text \(PersonName.full(parent.0, parent.1) ?? child.0)
 Text this to them. It works once, within an hour.
 That account is an administrator.
 That account is not an administrator.

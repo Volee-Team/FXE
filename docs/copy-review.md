@@ -1636,3 +1636,4 @@ Tara only. Most words are her laptop's Juniors tab's own ("6 signed up, 2 drop-i
 | ☐ | Couldn't load every count. | under a session's or a class's counts, when a number is missing |
 | ☐ | No classes ahead. | a session's page, when every class is over |
 | ☐ | Fee: {Paid} / Fee: Declined ({Card expired}) | under a child; the word after "Fee:" is the laptop's |
+| ☐ | Member price / Non-member price, Days off: {Jan 18} | a session's page, under a child and under the dates; the laptop's words |
