@@ -292,7 +292,8 @@ where p.prokind = 'f'
 --    reservations' shared rules, decision 0058;
 --    junior_request_alert_allowed, 20261211000004, the cap on a
 --    parent's request notices to Tara; payments_price_changed
---    and payments_paid_by_another, 20261223000001, court_require_booker, 20261223000012, and
+--    and payments_paid_by_another, 20261223000001, court_require_booker, 20261223000012,
+--    junior_dropin_opens_at, 20261226000001, when a drop-in date opens, and
 --    forget_account_words, 20261223000006, which deletion runs.)
 create temporary table _internal_functions on commit drop as
 select unnest(array[
@@ -309,7 +310,7 @@ select unnest(array[
   'follow_junior_membership', 'junior_class_starts_at', 'junior_class_ends_at',
   'junior_is_class_date', 'junior_session_dates', 'junior_has_live_fee',
   'junior_fee_state', 'junior_own_child', 'junior_require_waiver',
-  'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_approved_text',
+  'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_opens_at', 'junior_dropin_approved_text',
   'everyone_recipients', 'pro_board_messages', 'expired_clinic_photos',
   'junior_age_range', 'junior_age_fits', 'junior_program_approved',
   'junior_program_rank', 'junior_program_day', 'pro_junior_class_locked',

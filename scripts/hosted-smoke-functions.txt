@@ -70,7 +70,7 @@ admin_resolve_decline	{"p_payment":"00000000-0000-0000-0000-000000000000"}
 admin_resolve_held_payment	{"p_outcome":"x","p_payment":"00000000-0000-0000-0000-000000000000"}
 admin_review_responses	{}
 admin_save_junior_program	{"p_active":false,"p_age_guidance":"x","p_description":"x","p_id":"00000000-0000-0000-0000-000000000000","p_name":"x","p_needs_approval":false,"p_sort_order":1}
-admin_save_junior_session	{"p_capacity":1,"p_dropin_member_price_cents":1,"p_dropin_nonmember_price_cents":1,"p_end_time":"x","p_first_date":"2026-01-01","p_id":"00000000-0000-0000-0000-000000000000","p_last_date":"2026-01-01","p_member_opens_at":"2026-01-01T00:00:00Z","p_member_price_cents":1,"p_nonmember_price_cents":1,"p_program":"00000000-0000-0000-0000-000000000000","p_public_opens_at":"2026-01-01T00:00:00Z","p_signup_open":false,"p_start_time":"x","p_title":"x"}
+admin_save_junior_session	{"p_capacity":1,"p_dropin_member_price_cents":1,"p_dropin_nonmember_price_cents":1,"p_dropins_by_week":false,"p_end_time":"x","p_first_date":"2026-01-01","p_id":"00000000-0000-0000-0000-000000000000","p_last_date":"2026-01-01","p_member_opens_at":"2026-01-01T00:00:00Z","p_member_price_cents":1,"p_nonmember_price_cents":1,"p_program":"00000000-0000-0000-0000-000000000000","p_public_opens_at":"2026-01-01T00:00:00Z","p_signup_open":false,"p_start_time":"x","p_title":"x"}
 admin_save_message_template	{"p_body":"x"}
 admin_set_board_share_percent	{"p_percent":1}
 admin_set_clinic_prices	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_member_cents":1,"p_nonmember_cents":1}
@@ -155,6 +155,7 @@ junior_class_ends_at	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000
 junior_class_starts_at	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
 junior_clinics_for_child	{"p_child":"00000000-0000-0000-0000-000000000000"}
 junior_dropin_approved_text	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
+junior_dropin_opens_at	{"p_date":"2026-01-01","p_member":false,"p_session":"00000000-0000-0000-0000-000000000000"}
 junior_fee_state	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_signup":"00000000-0000-0000-0000-000000000000"}
 junior_has_live_fee	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_signup":"00000000-0000-0000-0000-000000000000"}
 junior_is_class_date	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
