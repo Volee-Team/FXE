@@ -2,7 +2,7 @@
 
 How a build of this repo gets onto a phone. Written 2026-09-21 for John. Since 2026-11-11 the app is on Volee LLC's
 developer account (team FBJXDTHTN4, C12) and ships to the App Store; the
-latest upload is 1.1.2 build 25 (tag `v1.1.2-25`), on the App Store since 2026-12-17 (`docs/live-facts.md`). It carried walk-ins, member status and Elite days for pros, the junior notices, Not now on the waiver, drop-in approvals on Tara's phone and Text Tara for Faster Approval. Builds 23 and 24 were archived and uploaded from the command line (`xcodebuild archive`, then `xcodebuild -exportArchive` with an ExportOptions.plist of method `app-store-connect`, destination `upload`, team FBJXDTHTN4), not in the Organizer. TestFlight for testers is
+next upload is 1.1.3 build 26 (tag `v1.1.3-26`, tagged once PR #225 merges; ready 2026-12-26: every clinic's counts on Tara's phone, the crash fix and the blind audits' app fixes; not uploaded yet). The latest upload is 1.1.2 build 25 (tag `v1.1.2-25`), on the App Store since 2026-12-17 (`docs/live-facts.md`). It carried walk-ins, member status and Elite days for pros, the junior notices, Not now on the waiver, drop-in approvals on Tara's phone and Text Tara for Faster Approval. Builds 23 and 24 were archived and uploaded from the command line (`xcodebuild archive`, then `xcodebuild -exportArchive` with an ExportOptions.plist of method `app-store-connect`, destination `upload`, team FBJXDTHTN4), not in the Organizer. TestFlight for testers is
 C8 (LATER). Everything a build needs is on `main`; nothing lives only on
 Alex's machine. Archive the tag, not `main`, so John gets exactly the build
 that was tested whatever lands on `main` afterwards.

@@ -426,3 +426,16 @@ down.
 | Auto-expiring invitations | Same reason. She cancels one by hand if she wants it back |
 | Showing players anything about capacity or other players | The hard rule the whole schema is built around |
 | Roster-only players with no account | Considered 2026-08-02, rejected: *"everyone should make an account"*. Guests (decision 0052) are the narrow exception: a name on one clinic, not a player. |
+
+## Tara, 2026-12-26 (relayed by John)
+
+- **Elite is a hybrid.** *"Elite juniors needs to be changed (sorry) elite will
+  be a hybrid of adult and junior. So.. they can sign up for the session or
+  members get first dibs Thursday 8am - Friday noon for the following week to
+  drop in to elite. At noon Friday, nonmembers can drop in for the following
+  week."* This replaces "Elite by the day only" (decision 0063 §5). The rest is
+  questions 218 to 220.
+- **Juniors on her phone.** *"I don't see juniors on my phone, only pc. If
+  possible def need to see juniors on my phone"*.
+- **The phone's counts stopped at Tuesday.** Fixed in 1.1.3
+  (`docs/changelog/2026-12-26-phone-counts-and-221-live.md`).

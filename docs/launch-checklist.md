@@ -49,11 +49,11 @@ How this file works, so it can be trusted:
 
 ## State today (re-derived 2026-12-23)
 
-- **Code:** `main` is `ba7afc0` (2026-12-23, PR #224). Merged since
-  2026-12-06: #181, #182, #185, #187 to #201, #204 to #210, #222 and #224.
-  Open: #221 (drop-ins without Tara's approval, courts switched off, John an
-  admin, audit batch 1), #223 (a clinic added to a week takes its sign-up
-  times), #215 and #148 (drafts, both inside #221), #213 and #214 (Dependabot),
+- **Code:** `main` is `abc2bf2` (2026-12-26, PR #221: drop-ins without
+  Tara's approval, courts switched off, John an admin, audit batch 1). Merged
+  since 2026-12-06: #181, #182, #185, #187 to #201, #204 to #210 and #221 to
+  #224 and #226. Open: #225 (the blind audits' fixes, app 1.1.3), #215 and
+  #148 (drafts, both already in main through #221), #213 and #214 (Dependabot),
   #147 (the grants only hosted had) and #149 (draft, dead code); #147, #148,
   #149 and #215 conflict with `main` (`gh pr list`, 2026-12-23).
 - **At Apple:** FXE Tennis is on **Volee LLC's** account (team `FBJXDTHTN4`)
@@ -62,12 +62,11 @@ How this file works, so it can be trusted:
   (C14); 10 ratings (Apple's public lookup, 2026-12-23). 229 of the 333
   accounts that have reported a version are on 1.1.2. The listing's
   description still says "Player Pool" (backlog).
-- **Hosted:** every migration on `main` applied and paired (122), newest
-  `20261211000004` (`supabase migration list --linked`, 2026-12-23). Four more
-  wait in #221 and are not on hosted: `20261211000005` (courts, decision
-  0058), `20261211000006` (John an admin), `20261213000001` (drop-ins,
-  decision 0070) and `20261221000001` (push tokens). Hosted therefore has one
-  admin account, Tara's. **Payments live** since 2026-10-14: 1033 charges
+- **Hosted:** every migration on `main` applied and paired, newest
+  `20261221000001` (`supabase migration list --linked`, 2026-12-26). #221's
+  four went out that day: courts (`courts_live` is false), John an admin,
+  drop-ins (decision 0070) and one account per push token (452 device rows
+  became 449, no token on two accounts). **Payments live** since 2026-10-14: 1033 charges
   succeeded, 3 refunds, 3 failed, none stuck at Processing; 494 member
   accounts, 358 with a saved card. Push: 3139 of 3405 delivered in 14 days
   (266 failed, all no device), 448 devices (`scripts/live-status.sh`). 14

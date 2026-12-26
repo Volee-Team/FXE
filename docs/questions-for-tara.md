@@ -936,6 +936,17 @@ Today: "Your card will only be charged after a clinic you attended, a late cance
 **217. A child who came as a walk-in and never signed up: how long should the app keep the name, the parent's phone and the note?**
 *Default: until the end of that season, then removed; the class count stays. Status: open.*
 
+Three from her Elite change of 2026-12-26 (her words are in `docs/roadmap.md`).
+
+**218. Elite: is it still kids only, or can adults sign up too? "A hybrid of adult and junior" reads both ways.**
+*Default: kids only. "Hybrid" is how sign-up works: a whole session like the juniors, or one week at a time like the adults. Status: open.*
+
+**219. Elite drop-ins: do you still say yes to each child's date, or are they in if there is room?**
+*Default: you say yes to each, as you asked on 2026-12-13 for Elite and Junior Elite. Status: open.*
+
+**220. Junior Elite drop-ins: stay as they are (any date, any time), or open week by week like Elite?**
+*Default: stay as they are. Only Elite changes. Status: open.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her
