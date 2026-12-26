@@ -27,7 +27,7 @@
 # with an "Archived" banner), docs/decisions/NNNN-*.md (a decision record is
 # a dated snapshot; its README is live), and docs/prompt-log/ (a transcript);
 # plus README.md, web/README.md, supabase/functions/README.md, the agent
-# briefs in .claude/agents/, and CLAUDE.md above "## Changelog" (a diary is
+# briefs in .claude/agents/, .claude/rules/, and CLAUDE.md above "## Changelog" (a diary is
 # allowed to be old). A file whose first five lines say
 # `check-doc-paths: skip` describes another repository and is skipped.
 #
@@ -75,7 +75,7 @@ for root, dirs, names in os.walk("docs"):
             continue
         files.append(p)
 files += [p for p in ["README.md", "web/README.md", "supabase/functions/README.md"] if os.path.exists(p)]
-files += sorted(glob.glob(".claude/agents/*.md"))
+files += sorted(glob.glob(".claude/agents/*.md") + glob.glob(".claude/rules/*.md"))
 files.append("CLAUDE.md")
 
 rules = []

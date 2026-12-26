@@ -135,6 +135,15 @@ def capture():
         if snippet:
             add({"event": "open", "id": time.time_ns() // 1_000_000 % 10_000_000,
                  "at": int(time.time()), "session": session, "text": snippet})
+        # A stopped turn is a correction whose words come next (log-interrupt.sh).
+        stopped = os.path.join(REPO, ".claude", ".cache", f"interrupted-{re.sub(r'[^A-Za-z0-9-]', '', session)}")
+        if os.path.exists(stopped):
+            os.remove(stopped)
+            print("They stopped your last turn before it finished. Read this message as the reason: change course, and if it is a rule for next time, save it with scripts/lessons.py.")
+        # Alex, 2026-12-23: "im nervous the last message didnt address
+        # EVERYTHING i asked". It had missed four things.
+        if len(prompt := re.sub(r"<system-reminder>.*?</system-reminder>", "", d["prompt"], flags=re.S)) > 1500:
+            print(f"Long message ({len(prompt)} characters). Before working, list every ask in it, the ones typed between or inside pasted blocks too. Before the final reply, check the list: answer each one, or say plainly that it is not done.")
     mine = open_items(session)
     if mine:
         print("Unsaved correction or standing rule from this chat (scripts/lessons.py):")

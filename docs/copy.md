@@ -320,12 +320,12 @@ sentences; "Still owed" became "Not charged yet".
    #7 (clinic canceled): `docs/notifications.md` contradictions (a) and (d),
    and `docs/copy-review.md` §E.
 3. The Venmo / Zelle payment line: question 16 and decision 11 in
-   `CLAUDE.md`: her exact string, lower-case "zelle" and no terminal period,
+   `.claude/rules/tara-decisions.md`: her exact string, lower-case "zelle" and no terminal period,
    lives in `app_settings.payment_instructions` and is pinned character for
    character by `tests/sql/schema_decisions.sql`. Read it through
    `payment_instructions()`, never hardcode it.
 4. Clinic categories: question 11 (question 8 in the August list; decision 8
-   in `CLAUDE.md`): no list and no filter, category stays free text. Her real
+   in `.claude/rules/tara-decisions.md`): no list and no filter, category stays free text. Her real
    schedule suggests the axis is format and level ("105", "3.0+"), not
    "Drill / Cardio / Match Play"; re-asking would be a new numbered question,
    not this line.

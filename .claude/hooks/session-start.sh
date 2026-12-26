@@ -8,6 +8,7 @@
 # stdout is injected into the session context.
 
 set -uo pipefail
+HOOKS=$(cd "$(dirname "$0")" && pwd)
 cd "${CLAUDE_PROJECT_DIR:-.}" || exit 0
 
 # Claude Code passes {"source": "startup" | "resume" | "clear" | "compact"} on
@@ -21,9 +22,7 @@ limit() {
     $SIG{ALRM} = sub { kill -9, $p; exit 124 }; alarm $t; waitpid $p, 0; exit($? >> 8)' "$@"
 }
 HOOK_INPUT=$(cat)
-field() { printf '%s' "$HOOK_INPUT" | python3 -c 'import json,sys
-try: print(json.load(sys.stdin).get(sys.argv[1],""), end="")
-except Exception: pass' "$1" 2>/dev/null; }
+field() { printf '%s' "$HOOK_INPUT" | python3 "$HOOKS/hook_text.py" field "$1" 2>/dev/null; }
 SOURCE=$(field source)
 TRANSCRIPT=$(field transcript_path)
 # The folder this chat works in. The hook itself runs in the main checkout, so
@@ -65,6 +64,7 @@ fi
 NET=$(mktemp -d)
 if command -v gh >/dev/null 2>&1; then
   limit 8 gh issue list --label tara-answers --state open --json title -q '.[].title' > "$NET/tara" 2>/dev/null &
+  limit 8 gh issue list --label sign-up-times --state open --json title -q '.[].title' > "$NET/times" 2>/dev/null &
   limit 8 gh api user --jq .login > "$NET/me" 2>/dev/null &
   limit 8 gh pr list --state open --limit 30 \
     --json number,title,author,headRefName,files \
@@ -75,8 +75,8 @@ if command -v gh >/dev/null 2>&1; then
   limit 8 gh pr list --author @me --state open --json number,title,createdAt,mergeable,isDraft \
     -q '.[] | "  - #\(.number) \(.title): \(((now - (.createdAt|fromdate)) / 86400)|floor) days\(if .mergeable == "CONFLICTING" then ", CONFLICTS with main" else "" end)\(if .isDraft then ", draft" else "" end)"' > "$NET/mine" 2>/dev/null &
   # Claimed issues: #211 was built twice on 2026-12-13, half an hour apart.
-  limit 8 gh issue list --state open --limit 50 --json number,title,assignees \
-    -q '.[] | select(.assignees|length>0) | "  - #\(.number) \(.title): \([.assignees[].login]|join(", "))"' > "$NET/claimed" 2>/dev/null &
+  limit 8 gh issue list --state open --limit 50 --json number,title,assignees,labels \
+    -q '.[] | select((.assignees|length>0) and ([.labels[].name]|index("sign-up-times")|not)) | "  - #\(.number) \(.title): \([.assignees[].login]|join(", "))"' > "$NET/claimed" 2>/dev/null &
 fi
 limit 8 git fetch -q origin 2>/dev/null &
 wait
@@ -151,6 +151,12 @@ if command -v gh >/dev/null 2>&1; then
     echo "$TARA" | sed 's/^/  - /'
     echo "Her answers are on the web admin: the small Testing link at the foot of the page."
   fi
+fi
+
+if [ -s "$NET/times" ]; then
+  echo ""
+  echo "MEMBERS MAY BE LOCKED OUT (sign-up-times-watch.yml). Check Tara's laptop admin now:"
+  sed 's/^/  - /' "$NET/times"
 fi
 
 # Who else is working, and on which files (2026-12-05). Two people each with

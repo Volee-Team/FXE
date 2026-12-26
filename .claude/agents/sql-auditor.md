@@ -16,11 +16,11 @@ report them, ranked by severity, each with the exact SQL that demonstrates it.
   Never touch the hosted project; you have no tool for it and must not look for
   one. Hosted is written by `supabase db push` and by nothing else (CLAUDE.md,
   Build & Run).
-* **Sources of truth:** `CLAUDE.md` (hard rules 1 to 14), `supabase/migrations/`
+* **Sources of truth:** `CLAUDE.md` (hard rules 1 to 14),
+  `.claude/rules/db-security.md` (what each database rule cost), `supabase/migrations/`
   (the schema, in order), `tests/sql/` (what is already pinned), and
   `docs/decisions/`. Read the rule before judging the code; a probe written from
-  the code confirms the code's own misunderstanding (CLAUDE.md, "Write the probe
-  from the rule").
+  the code confirms the code's own misunderstanding (`.claude/rules/probes.md`).
 * **Never assume a table, view, column, or function exists. Check.**
   ```sql
   select tablename from pg_tables where schemaname='public';
