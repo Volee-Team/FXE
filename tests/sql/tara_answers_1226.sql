@@ -1,6 +1,6 @@
 -- tara_answers_1226.sql
 --
--- Decision 0072, points 6 to 9, from Tara's answers of 2026-12-26. Point 11's
+-- Decision 0072, points 6 to 8, from Tara's answers of 2026-12-26. Point 11's
 -- server half is w14 in junior_dropins_by_week.sql.
 --
 --   f  Point 6: a late request on a full clinic is refused once, with the count
@@ -16,13 +16,10 @@
 --      still waiting for her is not a cancel, and her own cancel is no news.
 --   t  Point 8: "Ladies 105 (Tue Jan 12, 9:00 AM) has been canceled.", New York
 --      time: Saturday 9 PM there is Sunday in UTC.
---   p  Point 9: an unlinked walk-in's names, phone and note go when the season
---      ends, and what must stay does. The winter season is Tara's own: Mondays
---      to Feb 22, Saturdays to Feb 27, 2027.
 --
 -- Clinics are in January 2030, read off a calendar: the 14th is a Monday, the
--- 15th a Tuesday, the 19th a Saturday. invite_from_pool and the purge read the
--- clock, so inside this transaction they find public.now() below, as in
+-- 15th a Tuesday, the 19th a Saturday. invite_from_pool reads the clock,
+-- so inside this transaction it finds public.now() below, as in
 -- junior_dropins_by_week.sql.
 
 begin;
@@ -31,11 +28,6 @@ create function public.now() returns timestamptz language sql stable as $f$
   select coalesce(nullif(pg_catalog.current_setting('probe.now', true), '')::timestamptz, pg_catalog.now());
 $f$;
 alter function public.invite_from_pool(uuid) set search_path = public, pg_catalog, pg_temp;
-do $$ begin
-  if to_regprocedure('public.purge_walkin_details()') is not null then
-    alter function public.purge_walkin_details() set search_path = public, pg_catalog, pg_temp;
-  end if;
-end $$;
 
 -- Runs one statement as a signed-in person: 'ok:<value>' or 'err:<message>',
 -- with the hint after a bar when the server sent one.
@@ -237,70 +229,12 @@ begin
   insert into _probe_result values ('d2_deleted_again_says_nothing', 'nothing', pg_temp.told(TARA));
   insert into _probe_result values ('d3_nobody_upcoming_says_nothing', 'ok:' || KEN, pg_temp.as_user(KEN, 'select public.delete_my_account()'));
   insert into _probe_result values ('d4_nothing', 'nothing', pg_temp.told(TARA));
-
-  -- ================================================================ p
-  -- As Tara has them: one session per weekday, last classes days apart.
-  s  := pg_temp.session(prog, 'Winter Mondays',   '2027-01-04', '2027-02-22', 'published');
-  s2 := pg_temp.session(prog, 'Winter Saturdays', '2027-01-09', '2027-02-27', 'published');
-  s3 := pg_temp.session(prog, 'Spring Mondays',   '2027-03-01', '2027-04-26', 'published');
-  -- Neither a canceled session nor a draft is a season still running.
-  perform pg_temp.session(prog, 'Canceled Tuesdays', '2027-01-05', '2027-06-29', 'canceled');
-  perform pg_temp.session(prog, 'Draft Tuesdays',    '2027-01-05', '2027-06-29', 'draft');
-  insert into public.junior_walkins (session_id, class_date, child_first_name, child_last_name, parent_name, parent_phone, note)
-  values (s, '2027-02-01', 'Wanda', 'Probe', 'Pat Probe', '555-0100', 'left early') returning id into w_a;
-  insert into public.junior_walkins (session_id, class_date, child_first_name, child_last_name, parent_name, parent_phone)
-  values (s, '2027-02-01', 'Wes', 'Probe', 'Pat Probe', '555-0100') returning id into w_b;
-  insert into public.junior_walkins (session_id, class_date, child_first_name, child_last_name, parent_name, parent_phone, removed_at)
-  values (s, '2027-02-01', 'Wrong', 'Entry', 'Pat Probe', '555-0100', now()) returning id into w_gone;
-  insert into public.junior_walkins (session_id, class_date, player_id, child_first_name, child_last_name, parent_name, parent_phone, note, linked_at)
-  values (s, '2027-02-01', kid, 'Ray', 'Probe', 'Rob Probe', '555-0103', 'fine', now()) returning id into w_link;
-  -- A walk-in's charge hangs on its drop-in. One that has a drop-in stays
-  -- whole even if its child was never set.
-  insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents, decided_at)
-  values (s, kid, ROB, '2027-02-08', 'approved', false, 2500, now()) returning id into d4;
-  insert into public.payments (account_id, junior_dropin_id, kind, amount_cents, status, requested_by)
-  values (ROB, d4, 'dropin_fee', 2500, 'pending', TARA);
-  insert into public.junior_walkins (session_id, class_date, dropin_id, child_first_name, child_last_name, parent_name, parent_phone, note)
-  values (s, '2027-02-08', d4, 'Fee', 'Probe', 'Rob Probe', '555-0103', 'owes') returning id into w_fee;
-  insert into public.junior_walkins (session_id, class_date, child_first_name, child_last_name, parent_name, parent_phone, note)
-  values (s3, '2027-03-01', 'Nell', 'Probe', 'Nan Probe', '555-0104', 'new') returning id into w_next;
-  insert into public.junior_walkins (session_id, class_date, child_first_name, child_last_name, parent_name, parent_phone, note)
-  values (s2, '2027-02-27', 'Sat', 'Probe', 'Sue Probe', '555-0105', 'last day') returning id into w_sat;
-  detail := 'select coalesce(child_first_name || '' '' || child_last_name, ''none'') || ''|'' || parent_name || ''|'' || parent_phone || ''|'' || note from public.junior_walkins where id = %L';
-
-  -- Mondays ended on the 22nd; the season's Saturdays have not.
-  perform set_config('probe.now', '2027-02-23 02:00 America/New_York', true);
-  insert into _probe_result values ('p01_her_own_weekday_is_over_the_season_is_not', '0', pg_temp.q('select public.purge_walkin_details()'));
-  perform set_config('probe.now', '2027-02-27 23:59 America/New_York', true);
-  insert into _probe_result values ('p02_the_last_evening', '0', pg_temp.q('select public.purge_walkin_details()'));
-  insert into _probe_result values ('p03_all_still_there', 'Wanda Probe|Pat Probe|555-0100|left early', pg_temp.q(format(detail, w_a)));
-  perform set_config('probe.now', '2027-02-28 00:01 America/New_York', true);
-  insert into _probe_result values ('p04_the_day_after', '4', pg_temp.q('select public.purge_walkin_details()'));
-  insert into _probe_result values ('p05_cleared', 'none|||', pg_temp.q(format(detail, w_a)));
-  insert into _probe_result values ('p06_two_in_one_class', 'none|||', pg_temp.q(format(detail, w_b)));
-  insert into _probe_result values ('p07_one_she_had_removed', 'none|||', pg_temp.q(format(detail, w_gone)));
-  insert into _probe_result values ('p08_the_last_class_too', 'none|||', pg_temp.q(format(detail, w_sat)));
-  insert into _probe_result values ('p09_a_linked_child_is_left_alone', 'Ray Probe|Rob Probe|555-0103|fine', pg_temp.q(format(detail, w_link)));
-  insert into _probe_result values ('p10_one_with_a_charge_is_left_alone', 'Fee Probe|Rob Probe|555-0103|owes', pg_temp.q(format(detail, w_fee)));
-  insert into _probe_result values ('p11_the_next_season_is_left_alone', 'Nell Probe|Nan Probe|555-0104|new', pg_temp.q(format(detail, w_next)));
-  insert into _probe_result values ('p12_the_class_count_stays', '3 came, 1 removed',
-    pg_temp.q(format('select count(*) filter (where removed_at is null) || '' came, '' || count(*) filter (where removed_at is not null) || '' removed'' from public.junior_walkins where session_id = %L and class_date = ''2027-02-01''', s)));
-  insert into _probe_result values ('p13_run_again_nothing_left', '0', pg_temp.q('select public.purge_walkin_details()'));
-  insert into _probe_result values ('p14_her_list_drops_the_cleared', 'ok:Fee,Nell',
-    pg_temp.as_user(TARA, format('select string_agg(coalesce(w.child_first_name, ''no name''), '','' order by w.child_first_name) from public.admin_junior_walkins() w where w.session_id in (%L, %L, %L)', s, s2, s3)));
-  perform set_config('probe.now', '2027-04-27 00:01 America/New_York', true);
-  insert into _probe_result values ('p15_spring_goes_in_its_turn', '1|none|||', pg_temp.q('select public.purge_walkin_details()') || '|' || pg_temp.q(format(detail, w_next)));
-  perform set_config('probe.now', '', true);
-  -- A walk-in still needs a parent; only a cleared one is without.
-  insert into _probe_result values ('p16_a_new_one_still_needs_a_parent', 'refused',
-    case when pg_temp.q(format('insert into public.junior_walkins (session_id, class_date, child_first_name, child_last_name) values (%L, ''2027-02-08'', ''No'', ''Parent'') returning id', s))
-              = 'err:new row for relation "junior_walkins" violates check constraint "junior_walkin_new_child_has_a_parent"' then 'refused' else 'written' end);
 end $$;
 
 insert into _probe_result
-select 'x_new_functions_closed_to_clients', '3 false', count(distinct p.oid) || ' ' || coalesce(bool_or(has_function_privilege(r, p.oid, 'EXECUTE'))::text, '')
+select 'x_new_functions_closed_to_clients', '2 false', count(distinct p.oid) || ' ' || coalesce(bool_or(has_function_privilege(r, p.oid, 'EXECUTE'))::text, '')
   from pg_proc p cross join (values ('anon'), ('authenticated')) x(r)
- where p.pronamespace = 'public'::regnamespace and p.proname in ('purge_walkin_details', 'player_canceled_text', 'clinic_with_time');
+ where p.pronamespace = 'public'::regnamespace and p.proname in ('player_canceled_text', 'clinic_with_time');
 
 select check_name, expected, actual,
        case when actual = expected then 'PASS' else 'FAIL' end as result

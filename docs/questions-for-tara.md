@@ -963,6 +963,9 @@ One more, found on the phone while building her answer to 221.
 **224. The Elite drop-in line says "Thursday", and a parent can see it weeks before the class. On December 26, for a class on January 11, "Thursday" reads as December 31, but drop-ins open January 7. Should it say which week?**
 *Default: "Drop-ins open the Thursday before each class week at 8 AM for members and that Friday at noon for everyone else." (draft, not shown). Until you say, your words from 221 stay. Status: open.*
 
+**225. A walk-in child's name, parent's phone and note go "at the end of that season" (question 217). Your winter camps are one-day sessions, so "the end" would be that same night, before you could call the parent. Would 30 days after the last class work for everything, camps and seasons?**
+*Default: yes, 30 days after the last class of the session they came to. Until you say, nothing is erased. Status: open.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her

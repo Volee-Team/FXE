@@ -337,8 +337,7 @@ where p.prokind = 'f'
 --    junior_dropin_opens_at, 20261226000001, when a drop-in date opens, and
 --    forget_account_words, 20261223000006, which deletion runs;
 --    player_canceled_text and clinic_with_time, 20261228000002 and 3, are
---    sentences several functions share; purge_walkin_details,
---    20261228000004, is the nightly retention job's.)
+--    sentences several functions share.)
 create temporary table _internal_functions on commit drop as
 select unnest(array[
   'admin_account_ids', 'notify_account', 'courtesy_available', 'courtesy_cancel_days',
@@ -362,7 +361,7 @@ select unnest(array[
   'court_setting', 'court_taken_ranges', 'court_require_member', 'court_write_lock',
   'court_day_opens', 'court_require_booker', 'payments_price_changed',
   'payments_paid_by_another', 'forget_account_words', 'player_canceled_text',
-  'clinic_with_time', 'purge_walkin_details'
+  'clinic_with_time'
 ]) as proname;
 
 insert into _probe_result
