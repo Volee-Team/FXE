@@ -275,6 +275,35 @@ test("a child's cancel that crosses the cutoff while the question is open asks a
   await expect.poll(() => s.sent("rpc/cancel_registration").length).toBe(1);
 });
 
+// Decision 0071: a session that opens week by week sends only the open dates.
+test("a session with no open drop-in dates still shows, and a date closed meanwhile says so", async ({ page }) => {
+  const S1 = "55555555-5555-4555-8555-555555555551";
+  // Class days four and eleven days out, on New York's calendar.
+  const day = (n) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() + n * 24 * H));
+  let open = [];
+  await signedIn(page);
+  const s = await serve(page, { "rpc/my_children": [kid],
+    "rpc/junior_sessions_for_child": () => [{ session_id: S1, program_id: "p1", program_name: "Elite", title: "", weekday: 1,
+      first_date: day(4), last_date: day(11), start_time: "16:00:00", end_time: "17:00:00", class_dates: open, days_off: [],
+      price_cents: 30000, dropin_price_cents: 4000, signup_open: true, signup_opens_at: at(-48 * H), needs_approval: true,
+      approval_status: "approved", my_signup_id: null, my_signup_status: null }],
+    "rpc/junior_request_dropins": () => { open = []; return { status: 400, body: { code: "P0001", message: "dropin_not_open_yet" } }; } });
+  await page.goto(`/play/#/child/${KID}`);
+  const card = page.locator(`[data-session="${S1}"]`);
+  await expect(card).toContainText("Elite");
+  await expect(card.getByRole("button", { name: "Register for Session" })).toBeEnabled();
+  await expect(card.locator("[data-dropins]")).toHaveCount(0);
+
+  open = [day(4)];
+  await page.reload();
+  await expect(card.locator("[data-dropin-date]")).toHaveCount(1);
+  await card.locator("[data-dropin-date]").click();
+  await card.locator("[data-request-dropins]").click();
+  await expect(card.locator(".notice")).toHaveText("That just changed. Here's the latest.");
+  await expect(card.locator("[data-dropins]")).toHaveCount(0);
+  expect(s.sent("rpc/junior_request_dropins")[0].body).toEqual({ p_session: S1, p_child: KID, p_dates: [day(4)] });
+});
+
 test.describe("a notification about a child opens the child's page", () => {
   const note = (over) => ({ id: "n1", type: "x", body: "About Quinn", created_at: at(-H), read_at: null, ...over });
   for (const [what, row] of [["naming the child", { entity_type: "player", entity_id: KID }],

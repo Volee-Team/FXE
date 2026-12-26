@@ -108,7 +108,7 @@ export function wireJuniorSessions(sb, d) {
       <span class="grow"><span class="name">${esc(s.title || s.program_name)}</span> <span class="chip ${cls}">${label}</span><br>
         <span class="muted">${WEEKDAYS[s.weekday]}, ${timeWords(s.start_time)} to ${timeWords(s.end_time)}, ${dateWords(s.first_date, false)} to ${dateWords(s.last_date, false)}</span><br>
         <span class="muted">Max ${esc(s.capacity)}. Session ${money(s.member_price_cents)} member / ${money(s.nonmember_price_cents)} non-member. Drop-in ${money(s.dropin_member_price_cents)} member / ${money(s.dropin_nonmember_price_cents)} non-member.</span><br>
-        <span class="muted">${s.signup_open ? "Sign-up open" : "Drop-in only"}. ${s.signed_up} signed up, ${s.dropins_requested} drop-ins waiting.${offs ? ` Days off: ${esc(offs)}.` : ""}</span></span>
+        <span class="muted">${s.signup_open ? "Sign-up open" : "Drop-in only"}. ${s.dropins_by_week ? "Drop-ins open week by week. " : ""}${s.signed_up} signed up, ${s.dropins_requested} drop-ins waiting.${offs ? ` Days off: ${esc(offs)}.` : ""}</span></span>
       <button class="small" data-jsopen="${esc(s.id)}">Open</button>
       ${s.status !== "canceled" ? `<button class="small" data-jsedit="${esc(s.id)}">Edit</button>` : ""}
       ${s.status === "draft" ? `<button class="small primary" data-jspublish="${esc(s.id)}">Publish</button>` : ""}
@@ -255,6 +255,7 @@ export function wireJuniorSessions(sb, d) {
     $("se-mopens").value = s ? nyInputValue(s.member_opens_at) : "";
     $("se-popens").value = s ? nyInputValue(s.public_opens_at) : "";
     $("se-signup").checked = s ? s.signup_open : true;
+    $("se-byweek").checked = s ? !!s.dropins_by_week : false;
     note($("session-msg"), "");
     show($("session")); $("se-title").focus();
   }
@@ -282,7 +283,7 @@ export function wireJuniorSessions(sb, d) {
       p_capacity: cap, p_member_price_cents: cents[0], p_nonmember_price_cents: cents[1],
       p_dropin_member_price_cents: cents[2], p_dropin_nonmember_price_cents: cents[3],
       p_member_opens_at: mopens.toISOString(), p_public_opens_at: popens.toISOString(),
-      p_signup_open: $("se-signup").checked } };
+      p_signup_open: $("se-signup").checked, p_dropins_by_week: $("se-byweek").checked } };
   }
 
   let opening = 0;   // the last Edit or New clicked is the one that opens
