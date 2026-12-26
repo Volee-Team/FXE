@@ -958,6 +958,11 @@ Two more, found while checking her messages of 2026-12-26.
 **223. A Red Dot, Orange Dot or Yellow drop-in gets in by itself when there is room (question 208). Do you want a notification each time?**
 *Default: no. Status: answered 2026-12-26, "everything in parentheses is correct": no (decision 0072).*
 
+One more, found on the phone while building her answer to 221.
+
+**224. The Elite drop-in line says "Thursday", and a parent can see it weeks before the class. On December 26, for a class on January 11, "Thursday" reads as December 31, but drop-ins open January 7. Should it say which week?**
+*Default: "Drop-ins open the Thursday before each class week at 8 AM for members and that Friday at noon for everyone else." (draft, not shown). Until you say, your words from 221 stay. Status: open.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her
