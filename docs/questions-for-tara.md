@@ -848,7 +848,7 @@ charged are questions 173 and 174 (from the 2026-11-30 call); Elite is 184.
 ## AR. Drop-ins without your approval (added 2026-12-13, decision 0070)
 
 **208. You said only Elite and Junior Elite need your approval, so a Red Dot, Orange Dot or Yellow drop-in date with room is now confirmed the moment the parent taps it. Three things we decided for now; OK? (1) A full day still comes to you to approve or decline, as today. (2) If whole-session sign-ups come in after drop-ins were confirmed, the class can go over your cap that day, as when you approve past it today. (3) You can't take back a drop-in confirmed this way; you still decide whether to charge it.**
-*Default: all three as described (20261213000001). Status: open.*
+*Default: all three as described (20261213000001). (1) is hers, 2026-12-13: "Red does not need my approval at all. Just when it goes over cap". Status: open for (2) and (3).*
 
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
@@ -919,7 +919,7 @@ Today: "Your card will only be charged after a clinic you attended, a late cance
 *Default: yes, the same one you get when a player cancels. Status: open.*
 
 **212. A parent cancels a drop-in that was already confirmed. It leaves your roster and nothing tells you. Do you want a notification?**
-*Default: yes, the same way an adult's cancel tells you. Status: open.*
+*Status: answered 2026-11-07, in her juniors spec: "Approved drop-in cancels: Free any time before class starts. Update roster and notify Tara." Not built yet: the backlog has the row.*
 
 **213. "Ladies 105 has been canceled." and "A spot opened in Ladies 105." don't say which day. Someone can be in two with the same name. Add the day and time?**
 *Default: yes, as on your own cancel notice since December: "Ladies 105 (Tue Jan 12, 9:00 AM) has been canceled." Status: open.*
@@ -949,6 +949,14 @@ Three from her Elite change of 2026-12-26 (her words are in `docs/roadmap.md`).
 
 **221. Before a week's Elite drop-ins open, what should parents read there?**
 *Default: "Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else." Until you say, no dates show and nothing says why. Status: open.*
+
+Two more, found while checking her messages of 2026-12-26.
+
+**222. When you copy a week and you had changed a clinic's price by hand (the $15 babysitting), should the copy keep your price? Today only Elite days keep theirs; every other copy goes back to the usual price.**
+*Default: keep your price. Status: open.*
+
+**223. A Red Dot, Orange Dot or Yellow drop-in gets in by itself when there is room (question 208). Do you want a notification each time?**
+*Default: no. Status: open.*
 
 ### How 52 to 57 are being sent
 

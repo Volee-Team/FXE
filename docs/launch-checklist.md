@@ -75,8 +75,8 @@ How this file works, so it can be trusted:
   approved, 9 declined), 111 active children; no junior fee charged yet and no
   Elite day entered (`scripts/hosted-read.sh`). The double-105 rule and the
   level check are both off (J3).
-- **Tests:** 97 SQL probes plus 36 shell probes, 591 unit tests, 46
-  XCUITests, 244 browser tests, 140 migrations (`scripts/check-doc-claims.sh`,
+- **Tests:** 97 SQL probes plus 37 shell probes, 591 unit tests, 46
+  XCUITests, 244 browser tests, 141 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-23 with #221 and #223 in the tree; `main` alone, without
   those two, was green on its last run: 2715 checks in its SQL probes, run
   51227192269). The UI suite runs on GitHub against `fxe-ci` on every PR that touches
@@ -84,7 +84,7 @@ How this file works, so it can be trusted:
 - **Waiting on others:** Tara: the open questions in
   `docs/questions-for-tara.md` (adult ones from 101 to 172; juniors 168 to
   170, 173, 177 to 179, 184, 187, 195, 196, 208; courts 197 to 207; 209 to 217
-  from the 2026-12-23 audit), and the first Elite day (J10). Alex: his backup
+  from the 2026-12-23 audit, 218 to 223 from 2026-12-26), and the first Elite day (J10). Alex: his backup
   key for the restore drill (D4). Alex and Tara: the terms behind courts and
   the pool (J6).
 
@@ -197,7 +197,7 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-12-23 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 97 probes plus 36 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 97 probes plus 37 shell probes (the races, the 200-request rush and Supabase's own linter); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 138 checks plus the Deno error-rule tests (main CI, 2026-12-23) | no junior fee case (backlog). Real Stripe is live since 2026-10-14 (A10): 1033 charges succeeded, 3 failed, 3 refunds by 2026-12-23 |
 | Push pipeline against a mock APNs | every PR | 57 checks (main CI, 2026-12-23) | real APNs delivering since 2026-11-05 (C3) |
 | Web admin browser tests (Playwright, real sign-in) | every PR | 244 | a cold-start flake after a local reset (backlog) |
