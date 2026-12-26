@@ -160,7 +160,7 @@ test("a reload that failed after a tap is said, not wiped", async ({ page }) => 
 test("drop-ins week by week: off on a new session, shown on the row and in Edit, saved either way", async ({ page }) => {
   let on = false;
   const server = await juniors(page, { admin_junior_sessions: () => [{ ...TEN, dropins_by_week: on }, ELEVEN],
-    admin_save_junior_session: ({ p_dropins_by_week }) => { on = p_dropins_by_week; return TEN; } });
+    admin_save_junior_session: ({ p_dropins_by_week }) => { on = p_dropins_by_week ?? on; return TEN; } });
   const box = page.getByLabel("Drop-ins open week by week (members Thursday 8 AM, everyone else Friday noon)", { exact: true });
   const edit = async () => { await listed(page, TEN).getByRole("button", { name: "Edit" }).click(); await expect(page.locator("#session")).toBeVisible(); };
   await expect(listed(page, TEN)).toContainText("Sign-up open. 1 signed up");
@@ -173,10 +173,16 @@ test("drop-ins week by week: off on a new session, shown on the row and in Edit,
   await expect(listed(page, ELEVEN)).not.toContainText("week by week");
   expect(server.last("admin_save_junior_session")).toMatchObject({ p_id: TEN.id, p_signup_open: true, p_dropins_by_week: true });
 
-  // A new session starts with it off, whatever was open before.
+  // Left alone, it is not sent: the server keeps it.
   await edit();
   await expect(box).toBeChecked();
-  await page.locator("#se-cancel").click();
+  await page.locator("#se-save").click();
+  await expect.poll(() => server.count("admin_save_junior_session")).toBe(2);
+  expect(server.last("admin_save_junior_session")).not.toHaveProperty("p_dropins_by_week");
+  await expect(page.locator("#session")).toBeHidden();
+  await expect(listed(page, TEN)).toContainText("Drop-ins open week by week.");
+
+  // A new session starts with it off, whatever was open before.
   await page.locator("#js-new").click();
   await expect(box).not.toBeChecked();
   await page.locator("#se-cancel").click();

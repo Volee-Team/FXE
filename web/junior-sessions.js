@@ -79,6 +79,7 @@ export function wireJuniorSessions(sb, d) {
   let sessions = [], programs = [];
   let openId = null;
   let editing = null;
+  let wasByWeek = false;  // the drop-ins switch as the dialog opened
   let pricing = null;     // { kind: "signup" | "dropin", id }
   let seq = 0;
 
@@ -255,7 +256,7 @@ export function wireJuniorSessions(sb, d) {
     $("se-mopens").value = s ? nyInputValue(s.member_opens_at) : "";
     $("se-popens").value = s ? nyInputValue(s.public_opens_at) : "";
     $("se-signup").checked = s ? s.signup_open : true;
-    $("se-byweek").checked = s ? !!s.dropins_by_week : false;
+    $("se-byweek").checked = wasByWeek = !!s?.dropins_by_week;
     note($("session-msg"), "");
     show($("session")); $("se-title").focus();
   }
@@ -283,7 +284,10 @@ export function wireJuniorSessions(sb, d) {
       p_capacity: cap, p_member_price_cents: cents[0], p_nonmember_price_cents: cents[1],
       p_dropin_member_price_cents: cents[2], p_dropin_nonmember_price_cents: cents[3],
       p_member_opens_at: mopens.toISOString(), p_public_opens_at: popens.toISOString(),
-      p_signup_open: $("se-signup").checked, p_dropins_by_week: $("se-byweek").checked } };
+      p_signup_open: $("se-signup").checked,
+      // Sent only when she changed it: the server keeps it otherwise, and a
+      // page out before its migration can still save everything else.
+      ...($("se-byweek").checked !== wasByWeek ? { p_dropins_by_week: !wasByWeek } : {}) } };
   }
 
   let opening = 0;   // the last Edit or New clicked is the one that opens
