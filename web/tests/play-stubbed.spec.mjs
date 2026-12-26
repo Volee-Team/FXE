@@ -407,3 +407,13 @@ test.describe("the reset page", () => {
     await expect(page.locator("#f")).toBeVisible();
   });
 });
+
+// It stopped at 40 when a player already had 52 (2026-12-26).
+test("Past lists every clinic played, not the newest 40", async ({ page }) => {
+  const rows = Array.from({ length: 52 }, (_, n) => ({ registration_id: `r${n}`, clinic_id: `c${n}`, name: `Played ${n}.`, starts_at: at(-(n + 1) * 24 * H),
+    ends_at: at(-(n + 1) * 24 * H + H), status: "in", clinic_canceled: false, no_show: false, late_cancel: false, price_cents_charged: 1800, paid: true }));
+  await serve(page, { my_past_clinics: ({ query }) => rows.slice(0, Number(new URLSearchParams(query).get("limit") || 1000)) });
+  await signedIn(page);
+  await page.goto("/play/#/my-clinics");
+  await expect(page.getByText(/^Played \d+\.$/)).toHaveCount(52);
+});

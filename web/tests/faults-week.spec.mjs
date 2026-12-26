@@ -71,6 +71,23 @@ test.describe("money", () => {
     await expect(page.getByRole("button", { name: "Show more" })).toHaveCount(0);
   });
 
+  // 14 upcoming clinics filled the 12 lines, and nothing said there were more
+  // (2026-12-26, found beside the same mistake on Tara's phone).
+  test("a clinic still owing past the first 12 is reached, not dropped", async ({ page }) => {
+    const rows = Array.from({ length: 70 }, (_, n) => ({ clinic_id: id(700 + n), clinic_name: `Owing ${n}.`, starts_at: iso(Date.now() + (14 - n) * DAY),
+      canceled: false, charged_cents: 0, declined_count: 0, not_charged_count: 1, not_charged_cents: 1800, chargeable_count: 1 }));
+    await fakeServer(page, { tables: { clinics_admin: [NEXT] }, rpc: { admin_money_clinics: rows } });
+    await open(page);
+    await page.getByRole("tab", { name: "Money" }).click();
+    const lines = page.locator("#money .name", { hasText: /^Owing/ }), more = page.getByRole("button", { name: "Show more" });
+    await expect(lines).toHaveCount(12);
+    await more.click();
+    await expect(lines).toHaveCount(62);
+    await more.click();
+    await expect(lines).toHaveCount(70);
+    await expect(more).toHaveCount(0);
+  });
+
   test("the numbers say when part of them did not load", async ({ page }) => {
     // The week reads the declined list first, then the Money tab does.
     let reads = 0;

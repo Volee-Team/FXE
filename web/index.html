@@ -1419,6 +1419,9 @@ const readPlayers = (q, inactive) => readAll(() => sb.rpc("search_players", { p_
 // The money comes from the ledger (admin_money_*, 20260927100003), not from
 // revenue_summary's: that reads the Zelle-era Paid flag over every booking.
 let moneySeq = 0;
+// The newest 12 clinics, and 50 more at each Show more. The upcoming ones come
+// first, so a busy fortnight hid every past one still owing (2026-12-26).
+let clinicsShown = 12;
 async function loadMoney() {
   const gen = ++moneySeq;
   const [{ data: sum, error: e1 }, { data: ms, error: e2 }, { data: perClinic, error: e3 }, { data: declined, error: e4 }] = await Promise.all([
@@ -1446,10 +1449,11 @@ async function loadMoney() {
         <span class="muted">${esc(d.clinic_name)} on ${fmtDate(d.clinic_starts_at)}${d.failure_code ? ": " + esc(declineLabel(d.failure_code)) : ""}</span></span>
       <span class="name">${money(d.amount_cents)}</span>
     </div>`).join("")}
-    ${(perClinic || []).slice(0, 12).map(r => `<div class="row">
+    ${(perClinic || []).slice(0, clinicsShown).map(r => `<div class="row">
       <span class="grow"><span class="name">${esc(r.clinic_name)}</span>${r.canceled ? ` <span class="chip canc">Canceled</span>` : ""}<br><span class="muted">${fmtDate(r.starts_at)}</span></span>
       <span class="muted">Charged ${money(r.charged_cents)}${r.not_charged_count ? `, not charged yet ${money(r.not_charged_cents)}` : ""}${r.declined_count ? `, declined ${r.declined_count}` : ""}</span>
     </div>`).join("")}
+    ${(perClinic || []).length > clinicsShown ? `<div class="row"><span class="grow"></span><button class="small" id="clinics-more">Show more</button></div>` : ""}
     <div id="ledger"></div>`;
   loadLedger(gen);
 }
@@ -1570,6 +1574,8 @@ async function loadLedger(gen = moneySeq) {
   }).join("") + (more ? `<div class="row"><span class="grow"></span><button class="small" id="ledger-more">Show more</button></div>` : "");
 }
 $("money").addEventListener("click", async (e) => {
+  const m = e.target.closest("#clinics-more");
+  if (m) { m.disabled = true; clinicsShown += 50; return loadMoney(); }
   const b = e.target.closest("#ledger-more"); if (!b) return;
   b.disabled = true;
   ledgerShown += 50;

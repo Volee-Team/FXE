@@ -2,7 +2,7 @@
 //  AdminReadsTests.swift
 //  FXETennisTests
 //
-//  What Tara's two bounded reads ask the server for, against a server that
+//  What Tara's two bounded reads and a player's Past ask the server for, against a server that
 //  answers from this file: nothing goes over the network.
 //
 
@@ -66,5 +66,18 @@ final class AdminReadsTests: XCTestCase {
         let rows = try await AdminRepository.rosterRows(clinics: [clinic], from: server)
         XCTAssertEqual(rows.count, total)
         XCTAssertEqual(starts, [0, 1_000, 2_000])
+    }
+
+    /// Past stopped at 40 when a player already had 52 (2026-12-26).
+    func testPastBringsEveryClinicPlayed() async throws {
+        StubServer.answer = { url in
+            let asked = Int(self.value("limit", in: url) ?? "") ?? 1_000
+            let rows = (0..<min(asked, 52)).map { _ in
+                #"{"registration_id":"\#(UUID())","clinic_id":"\#(UUID())","name":"Ladies","starts_at":"2026-12-01T14:00:00Z","ends_at":"2026-12-01T15:00:00Z","duration_minutes":60,"category":null,"status":"in","no_show":false,"late_cancel":false,"price_cents_charged":1800,"paid":true}"#
+            }
+            return (Data("[\(rows.joined(separator: ","))]".utf8), [:])
+        }
+        let past = try await RegistrationRepository.past(from: server)
+        XCTAssertEqual(past.count, 52)
     }
 }

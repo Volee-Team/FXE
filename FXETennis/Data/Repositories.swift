@@ -150,13 +150,13 @@ struct PastClinic: Codable, Identifiable, Sendable {
 
 enum RegistrationRepository {
 
-    /// Finished clinics I was part of, newest first.
-    static func past() async throws -> [PastClinic] {
-        try await supabase
+    /// Finished clinics I was part of, newest first: all of them (it stopped
+    /// at 40 until 2026-12-26, when a player already had 52).
+    static func past(from server: SupabaseClient = supabase) async throws -> [PastClinic] {
+        try await server
             .from("my_past_clinics")
             .select()
             .order("starts_at", ascending: false)
-            .limit(40)
             .execute()
             .value
     }

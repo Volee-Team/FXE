@@ -35,3 +35,12 @@ with 1.1.3 build 26.
 
 **Why nothing caught it.** The limit showed nowhere: a card without a number
 looks like a clinic without sign-ups.
+
+**The same mistake, once more.** John: *"this seems like an obvious development
+oversight"*. Every fixed cap on a list in the app and the sites was then read.
+Two more dropped rows in silence. The laptop's Money tab listed 12 clinics,
+upcoming first, so 14 upcoming ones hid every past one still owing: it has Show
+more now. A player's Past stopped at 40 in the app and on the members' site,
+and one player already had 52: both list all of them now. Each is pinned and
+was seen red. Left as they are: the newest 50 notifications, 30 unread notices
+for Tara (none unread now) and 200 clinics beyond five weeks (none now).

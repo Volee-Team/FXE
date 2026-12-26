@@ -934,7 +934,7 @@ async function renderMyClinics() {
   let past = [];
   try {
     await loadClinics();
-    const r = await sb.from("my_past_clinics").select("*").order("starts_at", { ascending: false }).limit(40);
+    const r = await sb.from("my_past_clinics").select("*").order("starts_at", { ascending: false });
     if (r.error) throw r.error;
     past = r.data || [];
   } catch (e) {
