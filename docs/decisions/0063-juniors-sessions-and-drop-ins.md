@@ -173,6 +173,10 @@ report (Foxcroft's share) includes juniors is question 185.
 
 ### 5. Elite by the day is a clinic
 
+**Replaced by 0071 (2026-12-26, forward note):** Elite is now a session a child
+signs up for or drops in to, with drop-in dates that open week by week. What
+follows still works for any juniors clinic.
+
 An Elite day is a `clinics` row with audience `juniors`, tied to its program
 by `clinics.junior_program_id` (`admin_set_clinic_program`; only a juniors
 clinic carries one). Everything adult comes with it unchanged:

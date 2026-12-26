@@ -48,7 +48,8 @@ laptop remembers the fold, Tara: "if I don't want to see the 20 kids I
 approved, I have the option to just minimize"); and since 2026-12-02 the tab's **Sessions** (`junior-sessions.js`,
 decision 0063): her school-year sessions grouped by program, made and edited
 in a dialog (times and openings on Charlotte's clock whatever the laptop's
-zone), published, canceled on a second click, with days off; an open session
+zone; a tick makes its drop-ins open week by week, members Thursday 8 AM and
+everyone else Friday noon, decision 0071), published, canceled on a second click, with days off; an open session
 shows each class against her cap (signed up, can't attend, drop-ins, asking),
 the children signed up (Add from a search, Set price, Charge with her tap
 while payments are on, Remove on a second click) and the drop-ins (Approve,
