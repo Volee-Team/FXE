@@ -63,7 +63,13 @@ date (219), Junior Elite stays any time (220).
 ## Known limit
 
 A page or app left open across Thursday 8 AM or Friday noon shows the new dates
-the next time it reads (coming back to it is enough), not on the second.
+the next time it reads, not on the second. Coming back to it is enough on the
+members' site and from app 1.1.3; in 1.1.2 a parent pulls down or opens the
+child's page again.
+
+With whole-session sign-up off and no date open yet, the card says "Drop-in
+only" with a price and no reason. The line that would say when dates open is
+Tara's to word (question 221).
 
 ## How we would know we were wrong
 

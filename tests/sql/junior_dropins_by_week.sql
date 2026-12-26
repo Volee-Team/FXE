@@ -71,7 +71,7 @@ declare
   MARIA constant uuid := '22222222-2222-2222-2222-222222222222';   -- a member
   ROB   constant uuid := '44444444-4444-4444-4444-444444444444';   -- not a member
   elite uuid; dot uuid;
-  s_mon uuid; s_sat uuid; s_sun uuid; s_dst uuid; s_off uuid; s_dot uuid; s_new uuid;
+  s_mon uuid; s_sat uuid; s_sun uuid; s_dst uuid; s_off uuid; s_dot uuid; s_nov uuid; s_new uuid;
   ava uuid; bo uuid; cy uuid; fay uuid; gil uuid;
   dob constant date := (now() - interval '9 years')::date;
   v text; n int;
@@ -97,6 +97,7 @@ begin
                  (elite, 'Week Sat', date '2027-01-16', date '2027-01-23', time '21:00', time '22:00', true),
                  (elite, 'Week Sun', date '2027-01-17', date '2027-01-24', time '10:00', time '11:00', true),
                  (elite, 'Week DST', date '2027-03-15', date '2027-03-22', time '16:00', time '17:00', true),
+                 (elite, 'Week Nov', date '2027-11-08', date '2027-11-15', time '16:00', time '17:00', true),
                  (elite, 'Week Off', date '2027-01-11', date '2027-02-01', time '16:00', time '17:00', false),
                  (dot,   'Week Dot', date '2027-01-11', date '2027-02-01', time '16:00', time '17:00', true)
          ) p(g, title, f, l, st, et, w);
@@ -104,6 +105,7 @@ begin
   select id into s_sat from public.junior_sessions where title = 'Week Sat';
   select id into s_sun from public.junior_sessions where title = 'Week Sun';
   select id into s_dst from public.junior_sessions where title = 'Week DST';
+  select id into s_nov from public.junior_sessions where title = 'Week Nov';
   select id into s_off from public.junior_sessions where title = 'Week Off';
   select id into s_dot from public.junior_sessions where title = 'Week Dot';
 
@@ -176,6 +178,23 @@ begin
   perform pg_temp.at('2027-03-12 12:00:00');
   insert into _probe_result values ('w5d_dst_nonmember_noon_in', 'requested', pg_temp.ask(s_dst, fay, '{2027-03-15}'));
 
+  -- Clocks go back on Sunday Nov 7: opens Thursday Nov 4 and Friday Nov 5.
+  perform pg_temp.as_user(MARIA);
+  perform pg_temp.at('2027-11-04 07:59:59');
+  insert into _probe_result values ('w5e_november_member_0759_refused', 'dropin_not_open_yet', pg_temp.ask(s_nov, ava, '{2027-11-08}'));
+  perform pg_temp.at('2027-11-04 08:00:00');
+  insert into _probe_result values ('w5f_november_member_0800_in', 'requested', pg_temp.ask(s_nov, ava, '{2027-11-08}'));
+  perform pg_temp.as_user(ROB);
+  perform pg_temp.at('2027-11-05 11:59:59');
+  insert into _probe_result values ('w5g_november_nonmember_1159_refused', 'dropin_not_open_yet', pg_temp.ask(s_nov, fay, '{2027-11-08}'));
+  perform pg_temp.at('2027-11-05 12:00:00');
+  insert into _probe_result values ('w5h_november_nonmember_noon_in', 'requested', pg_temp.ask(s_nov, fay, '{2027-11-08}'));
+
+  -- ---------------------------------------------------------------- w12
+  -- The morning of the class itself, still open.
+  perform pg_temp.at('2027-01-11 09:00:00');
+  insert into _probe_result values ('w12_open_on_the_day_itself', 'requested', pg_temp.ask(s_mon, gil, '{2027-01-11}'));
+
   -- ---------------------------------------------------------------- w7
   perform pg_temp.as_user(null);
   insert into public.junior_session_signups (session_id, player_id, account_id, status, source, was_member, price_cents)
@@ -194,6 +213,18 @@ begin
   insert into _probe_result values ('w8a_switch_off_every_date_offered',
     '2027-01-11 to 2027-02-01: 2027-01-11,2027-01-18,2027-01-25,2027-02-01', pg_temp.offered(s_off, gil));
   insert into _probe_result values ('w8b_switch_off_any_date_any_time', 'requested', pg_temp.ask(s_off, gil, '{2027-02-01}'));
+
+  -- ---------------------------------------------------------------- w13
+  -- Turned on after a date was asked for: that date stays, and can be canceled.
+  perform pg_temp.as_user(null);
+  update public.junior_sessions set dropins_by_week = true where id = s_off;
+  perform pg_temp.as_user(ROB);
+  insert into _probe_result values ('w13a_turned_on_later_no_dates_yet', '2027-01-11 to 2027-02-01: ', pg_temp.offered(s_off, gil));
+  select string_agg(d.class_date || ' ' || d.status, ',') into v from public.junior_dropins d where d.session_id = s_off;
+  insert into _probe_result values ('w13b_the_asked_date_stays', '2027-02-01 requested', v);
+  perform public.junior_cancel_dropin(d.id) from public.junior_dropins d where d.session_id = s_off;
+  select string_agg(d.class_date || ' ' || d.status, ',') into v from public.junior_dropins d where d.session_id = s_off;
+  insert into _probe_result values ('w13c_and_can_be_canceled', '2027-02-01 canceled', v);
 
   -- ---------------------------------------------------------------- w11
   perform pg_temp.as_user(TARA);

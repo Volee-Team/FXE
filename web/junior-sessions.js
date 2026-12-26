@@ -79,7 +79,7 @@ export function wireJuniorSessions(sb, d) {
   let sessions = [], programs = [];
   let openId = null;
   let editing = null;
-  let wasByWeek = false;  // the drop-ins switch as the dialog opened
+  let wasByWeek = false;  // the drop-ins switch as the server has it; null after a failed save, so unknown
   let pricing = null;     // { kind: "signup" | "dropin", id }
   let seq = 0;
 
@@ -287,7 +287,7 @@ export function wireJuniorSessions(sb, d) {
       p_signup_open: $("se-signup").checked,
       // Sent only when she changed it: the server keeps it otherwise, and a
       // page out before its migration can still save everything else.
-      ...($("se-byweek").checked !== wasByWeek ? { p_dropins_by_week: !wasByWeek } : {}) } };
+      ...($("se-byweek").checked !== wasByWeek ? { p_dropins_by_week: $("se-byweek").checked } : {}) } };
   }
 
   let opening = 0;   // the last Edit or New clicked is the one that opens
@@ -305,7 +305,10 @@ export function wireJuniorSessions(sb, d) {
       if (still()) $("session").close();
       if (creating && data?.id) openId = data.id;
       await load();
-    } catch (err) { note(still() ? $("session-msg") : $("js-msg"), sessionLine(err)); }
+    } catch (err) {
+      if (still()) wasByWeek = null;   // it may have saved before the answer was lost
+      note(still() ? $("session-msg") : $("js-msg"), sessionLine(err));
+    }
     finally { $("se-save").disabled = false; }
   });
 

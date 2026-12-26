@@ -193,3 +193,19 @@ test("drop-ins week by week: off on a new session, shown on the row and in Edit,
   await expect(listed(page, TEN)).toContainText("Sign-up open. 1 signed up");
   expect(server.last("admin_save_junior_session").p_dropins_by_week).toBe(false);
 });
+
+// The save went through and its answer was lost: a second save must say what the box says now.
+test("drop-ins week by week: unticked again after a lost answer, the next save turns it off", async ({ page }) => {
+  let on = false, lost = true;
+  const server = await juniors(page, { admin_junior_sessions: () => [{ ...TEN, dropins_by_week: on }, ELEVEN],
+    admin_save_junior_session: ({ p_dropins_by_week }) => { on = p_dropins_by_week ?? on; if (lost) { lost = false; throw new Error("lost"); } return TEN; } });
+  await listed(page, TEN).getByRole("button", { name: "Edit" }).click();
+  await page.locator("#se-byweek").check();
+  await page.locator("#se-save").click();
+  await expect(page.locator("#session-msg")).not.toBeEmpty();
+  await page.locator("#se-byweek").uncheck();
+  await page.locator("#se-save").click();
+  await expect(page.locator("#session")).toBeHidden();
+  expect(server.last("admin_save_junior_session").p_dropins_by_week).toBe(false);
+  await expect(listed(page, TEN)).not.toContainText("week by week");
+});

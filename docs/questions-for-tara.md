@@ -947,6 +947,9 @@ Three from her Elite change of 2026-12-26 (her words are in `docs/roadmap.md`).
 **220. Junior Elite drop-ins: stay as they are (any date, any time), or open week by week like Elite?**
 *Default: stay as they are. Only Elite changes. Status: open.*
 
+**221. Before a week's Elite drop-ins open, what should parents read there?**
+*Default: "Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else." Until you say, no dates show and nothing says why. Status: open.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her
