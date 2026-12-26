@@ -20,5 +20,7 @@ Alex: *"great do all those"*, about the next steps the 2026-12-23 audits left.
 - **The Read tool can no longer open `.env.local`** (`.claude/settings.json`).
 - **Eleven team notes corrected.** The worst still said the project was on the
   free tier and that Tara blocks a non-member's second 105.
-- **Questions 222 and 223** for Tara: the price on a copied week, and a note when
-  a drop-in gets in by itself. Question 212 was already answered in her spec.
+- **Tara answered twelve questions in one go** (decision 0072): every default
+  but one, and that one she waved off. What it asks us to build is checklist J13.
+- **A picture sent with no words no longer reads as a broken prompt log**
+  (`.claude/hooks/hook_text.py`): her answers arrived that way.

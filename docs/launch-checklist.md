@@ -83,8 +83,8 @@ How this file works, so it can be trusted:
   the app (section F).
 - **Waiting on others:** Tara: the open questions in
   `docs/questions-for-tara.md` (adult ones from 101 to 172; juniors 168 to
-  170, 173, 177 to 179, 184, 187, 195, 196, 208; courts 197 to 207; 209 to 217
-  from the 2026-12-23 audit, 218 to 223 from 2026-12-26), and the first Elite day (J10). Alex: his backup
+  170, 173, 177 to 179, 184, 187, 195, 196, 208; courts 197 to 207; 210 from the
+  2026-12-23 audit), and the first Elite day (J10). Alex: his backup
   key for the restore drill (D4). Alex and Tara: the terms behind courts and
   the pool (J6).
 
@@ -288,6 +288,7 @@ each checked by an independent reviewer or the sql-auditor, then merged on
 | J10 | Pros on Elite days: a child on a juniors clinic shown in `pro_week` and `pro_today`, with the court, rounds and Came / No-show a pro has for adults (decision 0068 left them hidden: five guards, pinned by `pro_role` r10) | [me] | **OPEN**: merged 2026-12-11 (#199, in tag `v1.1.2-25`, on the App Store since 2026-12-17) and on hosted (`20261211000001`, read 2026-12-23): it moves all five guards at once; `pro_role` r10 now pins that a pro sees, seats, courts and marks the child (8 rows red before the migration). Left: seeing it with a real child. No Elite day is on hosted yet (0 juniors clinics, 2026-12-23), and Elite starts the week of 2027-01-04, so members' sign-up would open Thursday 2026-12-31 |
 | J11 | Tara sees the pros' session no-shows: her session roster (`admin_junior_session_roster`, laptop and phone) lists Can't Attend but not a pro's Came / No-show on a session child (decision 0068 §5) | [me] | **OPEN**: the laptop half merged 2026-12-11 (#199, in tag `v1.1.2-25`): `20261211000002` (on hosted, read 2026-12-23) adds `no_shows` to her roster and the laptop shows "No-show: Jan 11." (`pros_juniors_week` w7, the web test red without the line). Left: her phone has no session roster yet |
 | J12 | Courts for members on screens: the app's Book a Court and My Courts for TestFlight testers (`courts_available_for_me`, `court_day`, `book_court`, `cancel_court_booking`, `my_court_bookings`; decision 0058, `docs/courts/plan.md` step 3), then the members' site once `courts_live` is on | [me] | **OPEN**: server and Tara's laptop in PR #221 (`20261211000005`, not on hosted, 2026-12-23); no app or members' site screen calls the five functions yet (`scripts/rpc-without-caller.txt`); the app screens come in the TestFlight build after 1.1.2 (John, 2026-12-11) |
+| J13 | Tara's answers of 2026-12-26 (decision 0072, points 6 to 11): late request on a full clinic, two notices for her, day and time in two notices, walk-in details after the season, two lines of copy | [me] | **OPEN**: approved by her 2026-12-26 16:32; none of it is in the code yet (`grep -n '24-hour early' docs/copy-approved.txt` still finds the old line) |
 
 **What the 2026-12-23 pass could not read.** These rows keep their word on the
 evidence already in them, because it sits in a dashboard, on a phone or with a
