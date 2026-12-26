@@ -29,6 +29,10 @@
 --       before this shipped) leaves it alone; her list shows it.
 --   w11 Her approval is unchanged (decision 0070): Elite dates wait for her,
 --       a program that needs none is approved at once.
+--   w14 Decision 0072 point 11: "Before a week's Elite drop-ins open" a parent
+--       reads when they do. True only with the switch on, a class still to
+--       come and none of them open to this family: not once a date opens, not
+--       when nothing is left to open, not for a signed-up child.
 --
 -- The clock: the two functions read now(). Here, and only inside this
 -- transaction, they look in public before pg_catalog and find public.now()
@@ -64,6 +68,17 @@ create function pg_temp.offered(p_session uuid, p_child uuid) returns text langu
   select coalesce((select x.first_date || ' to ' || x.last_date || ': ' || array_to_string(x.class_dates, ',')
                      from public.junior_sessions_for_child(p_child) x where x.session_id = p_session), 'not listed');
 $f$;
+-- Is this family told when drop-ins open? Run as text, so that before the
+-- column existed these rows failed by themselves.
+create function pg_temp.told_when(p_session uuid, p_child uuid) returns text language plpgsql as $f$
+declare v text;
+begin
+  execute 'select x.dropins_open_later::text from public.junior_sessions_for_child($1) x where x.session_id = $2'
+     into v using p_child, p_session;
+  return coalesce(v, 'not listed');
+exception when others then
+  return sqlerrm;
+end $f$;
 
 do $$
 declare
@@ -206,6 +221,26 @@ begin
   insert into _probe_result values ('w7a_signed_up_child_every_date',
     '2027-01-11 to 2027-02-01: 2027-01-11,2027-01-18,2027-01-25,2027-02-01', pg_temp.offered(s_mon, bo));
   insert into _probe_result values ('w7b_canceled_sign_up_no_dates', '2027-01-11 to 2027-02-01: ', pg_temp.offered(s_mon, cy));
+
+  -- ---------------------------------------------------------------- w14
+  insert into _probe_result values ('w14a_member_thu_0759_told', 'true', pg_temp.told_when(s_mon, cy));
+  insert into _probe_result values ('w14b_signed_up_child_not', 'false', pg_temp.told_when(s_mon, bo));
+  insert into _probe_result values ('w14c_switch_off_not', 'false', pg_temp.told_when(s_off, cy));
+  perform pg_temp.at('2027-01-07 08:00:00');
+  insert into _probe_result values ('w14d_member_thu_0800_not', 'false', pg_temp.told_when(s_mon, cy));
+  -- This week's class has started, next week's opens on Thursday.
+  perform pg_temp.at('2027-01-11 15:59:59');
+  insert into _probe_result values ('w14e_until_the_class_starts_not', 'false', pg_temp.told_when(s_mon, cy));
+  perform pg_temp.at('2027-01-11 16:00:00');
+  insert into _probe_result values ('w14f_then_told_again', 'true', pg_temp.told_when(s_mon, cy));
+  -- The last class, Monday Feb 1, has started: nothing is left to open.
+  perform pg_temp.at('2027-02-01 16:30:00');
+  insert into _probe_result values ('w14g_nothing_left_to_open_not', 'false', pg_temp.told_when(s_mon, cy));
+  perform pg_temp.as_user(ROB);
+  perform pg_temp.at('2027-01-08 11:59:59');
+  insert into _probe_result values ('w14h_nonmember_fri_1159_told', 'true', pg_temp.told_when(s_mon, gil));
+  perform pg_temp.at('2027-01-08 12:00:00');
+  insert into _probe_result values ('w14i_nonmember_fri_noon_not', 'false', pg_temp.told_when(s_mon, gil));
 
   -- ---------------------------------------------------------------- w8
   perform pg_temp.as_user(ROB);

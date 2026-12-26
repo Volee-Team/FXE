@@ -214,7 +214,7 @@ fn request_program_approval(p_child uuid, p_program uuid, p_note text) authentic
 fn require_admin() authenticated EXECUTE
 fn require_pro() authenticated EXECUTE
 fn reset_my_calendar_feed() authenticated EXECUTE
-fn resolve_late_request(p_request uuid, p_approve boolean) authenticated EXECUTE
+fn resolve_late_request(p_request uuid, p_approve boolean, p_even_if_full boolean) authenticated EXECUTE
 fn respond_to_invitation(p_registration uuid, p_accept boolean) authenticated EXECUTE
 fn revenue_summary(p_from timestamp with time zone, p_to timestamp with time zone) authenticated EXECUTE
 fn search_players(p_query text, p_include_inactive boolean) authenticated EXECUTE
