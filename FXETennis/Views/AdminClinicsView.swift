@@ -83,7 +83,7 @@ final class AdminClinicsModel {
             error = nil
             await loadCounts()
         } catch {
-            self.error = "Couldn't load clinics. Pull to refresh."
+            self.error = "Couldn't load clinics."
         }
     }
 

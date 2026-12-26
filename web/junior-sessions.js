@@ -19,6 +19,19 @@
 // (decision 0038, nyFromInput / nyInputValue in week.js).
 import { nyInstant, nyFromInput, nyInputValue } from "./week.js";
 
+// The second click of a two-click button counts only as a click of its own,
+// as on This week (index.html's twoClick, the same rule; this module has its
+// own copy). A double-click is two clicks about 100 ms apart, so until
+// 2026-12-21 it armed Cancel session and canceled it in one gesture (audit
+// C1). "arm" on the first click, and the caller arms the button; "go" on a
+// click of its own; "wait", which does nothing, on the second half of a
+// double-click (event.detail > 1) or any click within 600 ms of arming.
+function twoClick(el, e) {
+  if (el.dataset.armed !== "1") { el.dataset.armedAt = String(Date.now()); return "arm"; }
+  if ((e && e.detail > 1) || Date.now() - Number(el.dataset.armedAt || 0) < 600) return "wait";
+  return "go";
+}
+
 // A session's refusals in words, then the page's own friendly().
 function sessionLine(e, friendly) {
   const m = (e?.message || String(e || "")).toLowerCase();
@@ -339,11 +352,14 @@ export function wireJuniorSessions(sb, d) {
     }
     // Remove and Cancel session take a second click, as Remove and Cancel
     // clinic do on This week.
-    if ((ds.jsremove || ds.jscancel || ds.walkinremove) && ds.armed !== "1") {
-      const label = b.textContent;
-      ds.armed = "1"; b.textContent = ds.jscancel ? "Really cancel?" : "Really remove?"; b.classList.add("danger");
-      setTimeout(() => { if (b.isConnected) { ds.armed = ""; b.textContent = label; b.classList.remove("danger"); } }, 5000);
-      return;
+    if (ds.jsremove || ds.jscancel || ds.walkinremove) {
+      const step = twoClick(b, e);
+      if (step === "arm") {
+        const label = b.textContent;
+        ds.armed = "1"; b.textContent = ds.jscancel ? "Really cancel?" : "Really remove?"; b.classList.add("danger");
+        setTimeout(() => { if (b.isConnected) { ds.armed = ""; b.textContent = label; b.classList.remove("danger"); } }, 5000);
+      }
+      if (step !== "go") return;
     }
     // Decision 0065: a child outside the program's ages is hidden from the
     // parent, and only Tara adds one, after saying so here. Her Add asks the

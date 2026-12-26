@@ -4,7 +4,8 @@
 -- A device token is the address a push goes to; if another account could
 -- read or overwrite yours, they could read your invitations. So the checks
 -- that matter are: nobody but the owner can see a token, the account is never
--- a parameter, and re-registering is idempotent.
+-- a parameter, and re-registering is idempotent. Which account a token
+-- belongs to when two register it is device_token_exclusive.sql.
 --
 -- Expected: every row reads PASS.
 
@@ -60,10 +61,15 @@ begin
   -- --------------------------------------------------------- ATTACK: Rob
   perform set_config('request.jwt.claims', json_build_object('sub', ROB)::text, true);
   perform set_config('role', 'authenticated', true);
-  -- Rob registering Maria's token string gets HIS OWN row, not hers.
-  perform public.register_device('tok-maria-1');
-  -- Rob unregistering that string removes only his.
+  -- Rob unregistering Maria's token string removes nothing of hers.
+  -- (Rob REGISTERING it would move it to him: a token is one phone and
+  -- belongs to whoever registered it last, 20261221000001. That rule is
+  -- pinned in device_token_exclusive.sql; this row tests unregister alone.)
+  -- Rob's own phone first, so rob_left_no_rows proves his own unregister
+  -- worked rather than counting an account that never had a row.
+  perform public.register_device('tok-rob-1');
   perform public.unregister_device('tok-maria-1');
+  perform public.unregister_device('tok-rob-1');
   perform set_config('role', 'postgres', true);
   select count(*) into n from public.devices where account_id = MARIA and apns_token = 'tok-maria-1';
   insert into _probe_result values ('unregister_cannot_touch_another_account', '1', n::text);

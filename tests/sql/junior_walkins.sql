@@ -95,6 +95,9 @@ begin
   select id into twin1 from public.add_my_child('Sam', 'Twin', dob);
   perform pg_temp.as_user(null);
   update public.junior_dropins set class_date = today where player_id in (cal, dee) and session_id = s_now;
+  -- Orange Dot approves a date with space when asked (decision 0070); k4 is
+  -- about a date still waiting for Tara, so Cal's is put back to asking.
+  update public.junior_dropins set status = 'requested', decided_at = null where player_id = cal and session_id = s_now;
   -- Tara approves Dee's and declines Old's (data: a started class takes no
   -- request, and Old is outside Orange Dot's ages for a parent).
   update public.junior_dropins set status = 'approved', decided_at = now(), decided_by = TARA where player_id = dee;

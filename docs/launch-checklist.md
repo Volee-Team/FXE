@@ -34,7 +34,10 @@ How this file works, so it can be trusted:
    C13, D1, D4, D6, D14, G2, G7, G8, H8, I2, I3, I9 and section E.
 5. **Machines keep it honest.** In CI: `scripts/check-launch-checklist.sh`
    (an owner and a status word on every row, a date on every DONE, no row
-   past its due date, `docs/for-alex.md` points only at real rows);
+   past its due date, `docs/for-alex.md` points only at real rows; the two
+   date rules only warn on a pull request since 2026-12-21 and fail in the
+   daily `.github/workflows/doc-dates.yml`, which keeps one "Doc dates
+   overdue" issue current);
    `scripts/check-doc-status.sh` (no old build, merged branch or forbidden
    instruction in a live doc); `scripts/check-doc-registry.sh` (every doc is
    registered in `CLAUDE.md` or archived with its banner);
@@ -62,7 +65,9 @@ How this file works, so it can be trusted:
   `20261210000002` (the adult waiver on a late request and Accept, decision
   0069), after `20261209000001` (Elite days, J8) and `20261210000001` (pros
   see the juniors, decision 0068) (`supabase migration list --linked`,
-  2026-12-10); each later one goes live as it merges. Juniors phase 2 is
+  2026-12-10); each later one goes live as it merges, `20261211000005`
+  (court reservations, decision 0058) and `20261211000006` (John an admin)
+  when draft PR #148 does. Juniors phase 2 is
   on hosted. **Payments live** since 2026-10-14: 719 charges succeeded, 3
   refunds, 1 failed, none stuck at Processing; 432 member accounts, 318 with
   a saved card. Push: 1615 of 1717 delivered in 14 days (102 failed, no
@@ -71,13 +76,13 @@ How this file works, so it can be trusted:
   active children, the junior waiver `junior-2026-12` published
   (`scripts/hosted-read.sh`, 2026-12-06). The double-105 rule and the level
   check are both off (`app_settings`, J3).
-- **Tests:** 86 SQL probes plus 31 shell probes, 443 unit tests, 45
-  XCUITests, 139 browser tests, 122 migrations (`scripts/check-doc-claims.sh`,
+- **Tests:** 89 SQL probes plus 34 shell probes, 459 unit tests, 46
+  XCUITests, 155 browser tests, 126 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-06). The UI suite runs on GitHub against `fxe-ci` on every
   PR that touches the app (section F).
 - **Waiting on others:** Tara: the open questions in
   `docs/questions-for-tara.md` (adult ones from 101 to 172; juniors 166, 168
-  to 170, 173, 174, 177 to 179, 181, 184, 187). John: tell Tara by about
+  to 170, 173, 174, 177 to 179, 181, 184, 187; courts 197 to 207). John: tell Tara by about
   2026-12-10 whether juniors sign-ups open 2026-12-15 (fallback 2027-02-01,
   `docs/juniors/plan.md`). Alex and Tara: the terms behind courts and the
   pool (J6).
@@ -190,13 +195,13 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-12-06 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 86 probes plus 31 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 89 probes plus 34 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 137 checks plus the Deno error-rule tests (main CI, 2026-12-05) | real Stripe is live since 2026-10-14 (A10): 719 charges succeeded, 1 failed, 3 refunds by 2026-12-06 |
 | Push pipeline against a mock APNs | every PR | 57 checks as of 2026-09-28 | real APNs delivering since 2026-11-05 (C3) |
-| Web admin browser tests (Playwright, real sign-in) | every PR | 139 | a cold-start flake after a local reset (backlog) |
-| Swift unit tests (pure logic) | every PR | 443 | fine |
+| Web admin browser tests (Playwright, real sign-in) | every PR | 155 | a cold-start flake after a local reset (backlog) |
+| Swift unit tests (pure logic) | every PR | 459 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 271 targets (hosted watch, 2026-12-06), including a browser preflight to each function the web admin calls | only the signed-out side |
-| XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 45 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 and 26 (`scripts/check-ui-test-record.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
+| XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 46 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 and 26 (`scripts/check-ui-test-record.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
 | Copy gate, secret scan (now Stripe keys too), migration immutability, icon gate, doc checks | every PR | – | none |
 | Nightly backup and consent purge | nightly | – | restored by hand monthly (D4, last 2026-11-03, next due 2026-12-28) |
 | Calendar feed, clinic photos, reset link harnesses | every PR | each prints its own pass line ("all checks passed", "PASS: clinic photos") | none known |
@@ -280,15 +285,16 @@ each checked by an independent reviewer or the sql-auditor, then merged on
 | J9 | Server functions with no screen yet: the pros' clinic board (`pro_clinic_messages`, 2026-12-01), Tara's count of app versions (`admin_app_versions`, 2026-11-30), and resetting a leaked calendar link (`reset_my_calendar_feed`, decision 0029) | [John] | **DECIDE** (John): build each screen, or mark it internal in `scripts/rpc-without-caller.txt` (`scripts/check-rpc-callers.sh`, 2026-12-09) |
 | J10 | Pros on Elite days: a child on a juniors clinic shown in `pro_week` and `pro_today`, with the court, rounds and Came / No-show a pro has for adults (decision 0068 left them hidden: five guards, pinned by `pro_role` r10) | [me] | **OPEN**: built 2026-12-11 on branch elite-pros, not yet merged: `20261211000001` moves all five guards at once; `pro_role` r10 now pins that a pro sees, seats, courts and marks the child (8 rows red before the migration). Goes to hosted the day it merges; Elite starts the week of 2027-01-04 |
 | J11 | Tara sees the pros' session no-shows: her session roster (`admin_junior_session_roster`, laptop and phone) lists Can't Attend but not a pro's Came / No-show on a session child (decision 0068 §5) | [me] | **OPEN**: built 2026-12-11 on branch elite-pros, not yet merged: `20261211000002` adds `no_shows` to her roster and the laptop shows "No-show: Jan 11." (`pros_juniors_week` w7, the web test red without the line). Her phone has no session roster yet |
+| J12 | Courts for members on screens: the app's Book a Court and My Courts for TestFlight testers (`courts_available_for_me`, `court_day`, `book_court`, `cancel_court_booking`, `my_court_bookings`; decision 0058, `docs/courts/plan.md` step 3), then the members' site once `courts_live` is on | [me] | **OPEN**: server and Tara's laptop in PR #148 (`20261211000005`); the app screens are the next TestFlight build after 1.1.2 (John, 2026-12-11) |
 
 ## F. The CI Supabase project (Alex asked 2026-09-12; corrected 2026-09-13; decided 2026-09-18)
 
 **DONE 2026-11-21 (John): the `fxe-ci` project exists** in the Volee organization, on the Pro plan option 1 describes (about $10/month on top). Its three secrets and the variable are set, its auth settings match `supabase/config.toml` (pushed from a scratch copy linked to it, never from a checkout linked to production), and it holds seed data only. `ios-ui-tests` now runs the whole suite on iOS 26 and iOS 18 (iOS 27 and 26 since 2026-12-12) on every pull request that touches the app, its tests, the migrations or the seed (`scripts/ci-ui-tests.sh`), and a pass is that PR's UI test record (`scripts/check-ui-test-record.sh`). A Mac run recorded in `docs/ui-test-runs.log` still counts. The decision below is kept as history.
 
-**Decided 2026-09-18: option 3.** Alex: *"nahh unless we really need it no more money for now."* No CI project, no Pro plan. The 45 XCUITests run on a laptop before every TestFlight build and the run is pasted into the changelog entry for that build; the `ios-ui-tests` job stays green with its notice until the three settings exist, so switching later is a dashboard visit and two secrets, nothing in the repo. Revisit when the first paying member exists (D3 wants point-in-time recovery then anyway). The rest of this section is kept as the record of why.
+**Decided 2026-09-18: option 3.** Alex: *"nahh unless we really need it no more money for now."* No CI project, no Pro plan. The 46 XCUITests run on a laptop before every TestFlight build and the run is pasted into the changelog entry for that build; the `ios-ui-tests` job stays green with its notice until the three settings exist, so switching later is a dashboard visit and two secrets, nothing in the repo. Revisit when the first paying member exists (D3 wants point-in-time recovery then anyway). The rest of this section is kept as the record of why.
 
 
-Alex gave the go-ahead on 2026-09-13 ("exact steps for me or can you do it all?"); the create was attempted the same day and refused, see below. Would it help a lot? Yes: it is the only way to run the 45 XCUITests on every PR, which is the layer that walks the app like a member does. The macOS runner has no Docker, so it cannot host the local stack; a small hosted project it can reset to the seed is the practical answer. Everything on our side is built and waiting (2026-09-13): the Debug app accepts `FXE_SUPABASE_URL` / `FXE_SUPABASE_ANON_KEY`, the UI tests forward them, and the `ios-ui-tests` job resets the project with `supabase db reset --db-url` and runs the suite with one retry. The job stays green with a notice until the secrets exist.
+Alex gave the go-ahead on 2026-09-13 ("exact steps for me or can you do it all?"); the create was attempted the same day and refused, see below. Would it help a lot? Yes: it is the only way to run the 46 XCUITests on every PR, which is the layer that walks the app like a member does. The macOS runner has no Docker, so it cannot host the local stack; a small hosted project it can reset to the seed is the practical answer. Everything on our side is built and waiting (2026-09-13): the Debug app accepts `FXE_SUPABASE_URL` / `FXE_SUPABASE_ANON_KEY`, the UI tests forward them, and the `ios-ui-tests` job resets the project with `supabase db reset --db-url` and runs the suite with one retry. The job stays green with a notice until the secrets exist.
 
 **Does it use the Volee slot? Yes, and Alex was right.** The 2026-09-12 version of this section said the free plan is two projects per organization. It is two active free projects per *user* across every org they own: `supabase projects create fxe-ci` on 2026-09-13 was refused with "Alex-Epstein (2 project limit)", because Volee and `fxe-tennis` already fill it. Three ways out, cheapest first:
 

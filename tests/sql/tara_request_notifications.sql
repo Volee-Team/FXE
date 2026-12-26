@@ -85,8 +85,11 @@ begin
 
   insert into public.junior_programs (name, age_guidance, needs_approval, sort_order)
   values ('Req Probe Elite', '', true, 93) returning id into elite;
+  -- Needs approval, so every drop-in date waits for Tara and tells her
+  -- (decision 0070: a program that does not ask approves a date with space
+  -- at once and tells nobody; junior_dropins_follow_approval.sql).
   insert into public.junior_programs (name, age_guidance, needs_approval, sort_order)
-  values ('Req Probe Dot', '', false, 94) returning id into dot;
+  values ('Req Probe Dot', '', true, 94) returning id into dot;
   insert into public.players (account_id, kind, first_name, last_name, date_of_birth) values
     (MARIA, 'junior', 'Quinn', 'Probe', dob) returning id into quinn;
   insert into public.players (account_id, kind, first_name, last_name, date_of_birth) values

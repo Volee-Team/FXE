@@ -210,4 +210,91 @@ final class SessionResilienceTests: XCTestCase {
         let refused = PostgrestError(code: "P0001", message: "audience_mismatch")
         XCTAssertEqual(ClinicDetailModel.outcome(for: refused).notice, "That just changed. Here's the latest.")
     }
+
+    // MARK: "me" is the account's adult (audit S1, 2026-12-21)
+
+    /// The rule, from the members' site (web/play/play.js) and decision 0057:
+    /// "me" is the account's adult player; with no adult row, the first row;
+    /// with no rows, nobody. Never whichever row Postgres returned first.
+    /// Rows are decoded from the JSON shape `players` returns.
+    private let parentId = UUID()
+    private let childId = UUID()
+
+    private func playerRow(_ id: UUID, kind: String, first: String, dob: String?, rating: String) -> String {
+        """
+        {"id": "\(id.uuidString)", "account_id": "\(maria.id.uuidString)", "kind": "\(kind)",
+         "first_name": "\(first)", "last_name": "Lopez", "date_of_birth": \(dob.map { "\"\($0)\"" } ?? "null"),
+         "adult_rating": \(rating), "is_member": \(kind == "adult"), "is_active": true,
+         "level_note": null, "gender": null}
+        """
+    }
+
+    private func players(_ rows: [String]) throws -> [PlayerProfile] {
+        try JSONDecoder().decode([PlayerProfile].self, from: Data("[\(rows.joined(separator: ","))]".utf8))
+    }
+
+    private var parentRow: String { playerRow(parentId, kind: "adult", first: "Maria", dob: nil, rating: "3.5") }
+    private var childRow: String { playerRow(childId, kind: "junior", first: "Sam", dob: "2016-05-01", rating: "null") }
+
+    func testTheChildComingFirstIsNotMe() throws {
+        let session = SessionStore()
+        session.apply(.success((maria, try players([childRow, parentRow]))))
+        XCTAssertEqual(session.activePlayer?.id, parentId)
+        XCTAssertEqual(session.activePlayer?.firstName, "Maria")
+        XCTAssertEqual(session.activePlayer?.isMember, true, "member prices and the Thursday window stay hers")
+        XCTAssertEqual(session.players.count, 2, "the rows themselves are kept as the server sent them")
+    }
+
+    func testTheParentComingFirstIsStillMe() throws {
+        let session = SessionStore()
+        session.apply(.success((maria, try players([parentRow, childRow]))))
+        XCTAssertEqual(session.activePlayer?.id, parentId)
+    }
+
+    func testWithNoAdultRowTheFirstRowIsMe() throws {
+        let session = SessionStore()
+        session.apply(.success((maria, try players([childRow]))))
+        XCTAssertEqual(session.activePlayer?.id, childId)
+    }
+
+    func testWithNoRowsNobodyIsMe() {
+        let session = SessionStore()
+        session.apply(.success((maria, [])))
+        XCTAssertNil(session.activePlayer)
+    }
+
+    /// The same rule when the app opens on a snapshot saved on the phone,
+    /// which may hold a child row saved by an older build.
+    private func openSnapshot(_ rows: [String]) throws -> SessionStore {
+        let store = SnapshotStore(directory: FileManager.default.temporaryDirectory
+            .appendingPathComponent("ActivePlayer-\(UUID().uuidString)", isDirectory: true))
+        defer { store.removeAll() }
+        let account = maria
+        let saved = try players(rows)
+        store.update(for: account.id) {
+            $0.account = account
+            $0.players = saved
+        }
+        let snapshot = try XCTUnwrap(store.load(for: account.id))
+        let session = SessionStore()
+        session.show(snapshot)
+        XCTAssertEqual(session.phase, .signedIn)
+        return session
+    }
+
+    func testASnapshotWithTheChildFirstOpensAsTheParent() throws {
+        XCTAssertEqual(try openSnapshot([childRow, parentRow]).activePlayer?.id, parentId)
+    }
+
+    func testASnapshotWithTheParentFirstOpensAsTheParent() throws {
+        XCTAssertEqual(try openSnapshot([parentRow, childRow]).activePlayer?.id, parentId)
+    }
+
+    func testASnapshotWithOnlyAChildOpensAsThatChild() throws {
+        XCTAssertEqual(try openSnapshot([childRow]).activePlayer?.id, childId)
+    }
+
+    func testASnapshotWithNoRowsOpensAsNobody() throws {
+        XCTAssertNil(try openSnapshot([]).activePlayer)
+    }
 }

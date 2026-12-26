@@ -131,6 +131,14 @@ print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$devic
   grep -E "Executed [0-9]+ tests?, with" "$log" | sort -u | sed 's/^[[:space:]]*/  /'
   local skipped; skipped=$(grep -cE "Test Case .* skipped \(" "$log")
   grep -E "Test Case .* (failed|skipped) \(" "$log" | sed 's/^/  /'
+  # The assertion lines (file:line: error: -[Class test] : message), so a
+  # failure can be read from the job log after the 7-day xcresult is gone
+  # (2026-12-21, audit finding E6).
+  grep -E ': error: -\[' "$log" | sed 's/^/  /'
+  # A test that failed and then passed on the retry leaves the job green;
+  # name each one as a warning and in the step summary (audit finding C2).
+  # Reporting only: the retry policy and this job's verdict are unchanged.
+  python3 scripts/ui-test-retries.py "$log" "iOS $os on $device" || true
   if [ "$rc" -ne 0 ]; then echo "::error::iOS $os on $device: RED (xcodebuild exit $rc). Full log in the xcresult artifact."; tail -40 "$log"; return 1; fi
   if [ "$skipped" -ne 0 ]; then echo "::error::iOS $os on $device: a skipped test is not a passing test."; return 1; fi
   echo "GREEN: $fp on $device, iOS $os"

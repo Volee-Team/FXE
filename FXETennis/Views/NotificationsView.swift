@@ -186,7 +186,7 @@ struct NotificationsView: View {
             items = try await NotificationRepository.all()
             error = nil
         } catch {
-            self.error = "Couldn't load notifications. Pull to try again."
+            self.error = "Couldn't load notifications."
         }
         loading = false
     }

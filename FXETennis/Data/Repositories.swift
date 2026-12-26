@@ -373,13 +373,16 @@ enum ProfileRepository {
     }
 
 
-    /// The players this account owns. For an adult that is one row (themselves).
+    /// The players this account owns. For a member that is one row (themselves):
+    /// RLS returns only the adult (decision 0057). An admin also gets their
+    /// children's rows, which is why "me" is picked by kind, never by order
+    /// (`SessionStore.me(in:)`, audit S1, 2026-12-21).
     ///
     /// The `.eq("account_id", ...)` is LOAD-BEARING and must not be removed as
     /// redundant. RLS on `players` is
-    /// `account_id = auth.uid() OR is_admin()`, so relying on the policy alone
+    /// `(account_id = auth.uid() AND kind = 'adult') OR is_admin()`, so relying on the policy alone
     /// returns every player in the club **to an administrator**. This method
-    /// feeds `SessionStore.activePlayer` via `players.first`, so without the
+    /// feeds `SessionStore.activePlayer` via `SessionStore.me(in:)`, so without the
     /// filter Tara signs in and becomes an arbitrary other member: found on the
     /// simulator 2026-08-15, where signing in as tara@fxe.test produced "Good
     /// Morning, Maria!". She would have seen someone else's My Clinics and been

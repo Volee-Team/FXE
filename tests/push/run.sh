@@ -172,6 +172,25 @@ check "clinic row -> sent 1" "1" "$(echo "${out#* }" | field "['sent']")"
 check "a clinic row's thread-id is the clinic" "$INV_CLINIC" "$(mocklast "['body']['aps'].get('thread-id')")"
 check "only an invitation carries a category" "None" "$(mocklast "['body']['aps'].get('category')")"
 
+# ---- (g3) A shared phone: the token follows the account that registered it
+# last (20261221000001). Rob registers it, never signs out there, then Priya
+# signs in on that phone and registers the same token (Priya, not Ken: Ken's
+# device count is fixed by (j) below). A notification for
+# Rob must not reach the phone: Rob has no other device, so expected is
+# no_device and no request to the mock. Both registrations go through
+# register_device as each account, the path the app uses.
+as_reg() { sql "begin; select set_config('request.jwt.claims', json_build_object('sub', '$1')::text, true);
+                set local role authenticated; select public.register_device('$2'); commit;" >/dev/null; }
+as_reg "$ROB" good-shared-1
+as_reg "$PRIYA" good-shared-1
+check "shared token now Priya's alone" "$PRIYA" "$(sql "select string_agg(account_id::text, ',') from public.devices where apns_token = 'good-shared-1'")"
+M4=$(mockcount)
+N=$(newrow "$ROB" "probe row g3")
+out=$(push "$SECRET" "$N")
+check "Rob's notification -> sent 0" "0" "$(echo "${out#* }" | field "['sent']")"
+check "Rob's row says no_device" "no_device|" "$(sql "select coalesce(delivery_error,'')||'|'||coalesce(delivered_at::text,'') from public.notifications where id='$N'")"
+check "mock saw nothing for the shared phone" "$M4" "$(mockcount)"
+
 # ---- (h) A player cannot read the audit columns through PostgREST
 MARIA_JWT=$(curl -s "$API/auth/v1/token?grant_type=password" -H "apikey: $ANON" -H "Content-Type: application/json" \
   -d '{"email":"maria@fxe.test","password":"password"}' | field "['access_token']")

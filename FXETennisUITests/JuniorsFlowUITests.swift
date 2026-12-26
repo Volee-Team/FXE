@@ -198,7 +198,9 @@ final class JuniorsFlowUITests: XCTestCase {
         try stack.patch("accounts?id=eq.\(parentAccount)", ["account_type": "both"])
         let kid = try stack.insert("players", ["account_id": parentAccount, "kind": "junior", "first_name": "Tex",
                                                "last_name": "Tester", "date_of_birth": "\(cal.component(.year, from: Date()) - 5)-03-03"])
-        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Red%20Dot").first, "No Red Dot program")
+        // Junior Elite needs Tara's approval, so the date is still asking
+        // (decision 0070: a Red Dot date with space is approved at once).
+        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Junior%20Elite").first, "No Junior Elite program")
         let session = try stack.insert("junior_sessions", [
             "program_id": program, "title": "UI text Tara", "first_date": classDate, "last_date": classDate,
             "start_time": "16:00", "end_time": "17:00", "capacity": 8,

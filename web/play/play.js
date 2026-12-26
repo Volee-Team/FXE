@@ -942,7 +942,7 @@ async function renderNotifications(error = "") {
   const { data, error: e } = await sb.from("notifications")
     .select("id,type,entity_type,entity_id,body,created_at,read_at").order("created_at", { ascending: false }).limit(50);
   if (gen !== renderGen) return;
-  if (e) { view.innerHTML = `<p class="error">${esc(failureLine(e) || "Couldn't load notifications. Pull to try again.")}</p>`; return; }
+  if (e) { view.innerHTML = `<p class="error">${esc(failureLine(e) || "Couldn't load notifications.")}</p>`; return; }
   const items = data || [];
   if (!items.length) { view.innerHTML = `<p class="muted center">No notifications yet</p>`; return; }
   const unread = items.some((n) => !n.read_at);
@@ -1391,8 +1391,9 @@ async function renderChildWaiver(id, error = "") {
 // Writes: junior_sign_up, junior_request_dropins, junior_cancel_dropin and
 // junior_cant_attend. The server decides every one; this page only shows.
 // "Register for Session", "Request Drop-In" and "Can't Attend" are Tara's
-// labels (spec of 2026-11-07); the space line is her 2026-12-01 text. Every
-// other word is chrome awaiting John (docs/copy-review.md).
+// labels (spec of 2026-11-07); the space line is her 2026-12-01 text. "Drop
+// In" (decision 0070) is John's of 2026-12-13. Every other word is chrome
+// awaiting John (docs/copy-review.md).
 
 const WEEKDAYS = ["Sundays", "Mondays", "Tuesdays", "Wednesdays", "Thursdays", "Fridays", "Saturdays"];
 // A class date (date) and a class time (time, no zone) are New York's wall
@@ -1520,6 +1521,10 @@ function sessionCard(s, k, bookings, notice) {
 
   // Request Drop-In: any session, full or not, until a class starts. A child
   // signed up for the whole session does not also drop in (decision 0063 §3).
+  // A program that needs no approval says Drop In: a date with space is
+  // approved when asked (decision 0070). "Tara will confirm each date." shows
+  // where she still confirms: a program that needs approval, or a date of
+  // this child's here that waits for her (a full day).
   let dropins = "";
   if (!signedUp) {
     const taken = new Set(drops.filter((x) => x.status !== "canceled").map((x) => x.class_date));
@@ -1531,10 +1536,11 @@ function sessionCard(s, k, bookings, notice) {
       </div>`).join("");
     if (pickable.length || rows) dropins = `<div class="stack" style="gap:8px;margin-top:16px" data-dropins="${sid}">
         <p style="margin:0">Drop-ins are only when there is space.</p>
-        <p class="caption" style="margin:0">Tara will confirm each date.</p>
+        ${s.needs_approval || drops.some((x) => x.status === "requested")
+          ? `<p class="caption" style="margin:0" data-dropin-confirm>Tara will confirm each date.</p>` : ""}
         ${pickable.length ? `<div class="pills">${pickable.map((d) =>
           `<button type="button" class="pill" data-dropin-date="${esc(d)}" aria-pressed="false">${esc(classDay(d))}</button>`).join("")}</div>
-          <button class="btn secondary" data-request-dropins="${sid}" disabled>Request Drop-In</button>` : ""}
+          <button class="btn secondary" data-request-dropins="${sid}" disabled>${s.needs_approval ? "Request Drop-In" : "Drop In"}</button>` : ""}
         ${rows ? `<div>${rows}</div>` : ""}
         ${textTara(s, k, drops)}
       </div>`;

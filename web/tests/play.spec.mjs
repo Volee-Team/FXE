@@ -522,7 +522,12 @@ test.describe("the rest of a member's day", () => {
     await page.getByLabel("Full legal name").fill("Sam Spec");
     await page.getByRole("button", { name: "Agree and sign" }).click();
     await expect(page.locator("h2.display")).toContainText(", Sam!");
-    // A non-member sees what is open to the public, nothing member-only.
+    // A non-member sees what is open to the public, nothing member-only. The
+    // greeting is drawn before the list, so the check waits for the list
+    // first: before 2026-12-21 it passed while Home still showed its
+    // placeholders, and could not fail (audit D2).
+    await expect(page.locator("#home-body .placeholder")).toHaveCount(0, { timeout: 15_000 });
+    await expect(page.locator("#home-body")).toContainText("Open for Registration");
     await expect(page.getByText("Saturday Members Only")).toHaveCount(0);
   });
 

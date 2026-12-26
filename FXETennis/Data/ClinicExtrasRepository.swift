@@ -98,6 +98,24 @@ struct RoundPersonRow: Decodable, Sendable, Equatable {
 /// The rounds' shape and the arithmetic on it, kept out of the views so it
 /// can be tested: up to 3 rounds, courts 1 to 5, two sides of up to 3.
 enum Rounds {
+    /// The sheet edits only on top of what was read: the saved rounds, and
+    /// the list to pick from. A save replaces a whole court, so rounds that
+    /// failed to load would be saved over (audit 2026-12-21, S5).
+    static func canEdit(editable: Bool, roundsLoaded: Bool, peopleLoaded: Bool) -> Bool {
+        editable && roundsLoaded && peopleLoaded
+    }
+
+    /// Who a spot can be given to: the list, plus anyone already placed who is
+    /// missing from it. When the roster or the guests failed to load, their
+    /// spots would otherwise look open and be given away.
+    static func pickable(from people: [RoundPerson], placed spots: [RoundSpot]) -> [RoundPerson] {
+        var out = people
+        for s in spots where !s.gone && !out.contains(where: { $0.id == s.personId }) {
+            out.append(RoundPerson(id: s.personId, name: s.displayName, isGuest: s.isGuest))
+        }
+        return out
+    }
+
     static let rounds = 1...3
     static let courts = 1...5
     static let perSide = 3

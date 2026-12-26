@@ -232,7 +232,8 @@ begin
     pg_temp.try(format('select public.admin_charge_junior_dropin(%L)', dc)));
   select count(*) into n from public.payments where junior_dropin_id in (dq, dc);
   insert into _probe_result values ('m6d_and_nothing_written', '0', n::text);
-  perform public.admin_decide_dropin(dq2, true);
+  -- dq2 was approved when asked: Orange Dot needs no approval and the date
+  -- had space (decision 0070).
   insert into _probe_result values ('m6e_before_class_ends', 'class_not_over',
     pg_temp.try(format('select public.admin_charge_junior_dropin(%L)', dq2)));
   select count(*) into n from public.payments where junior_dropin_id = dq2;
