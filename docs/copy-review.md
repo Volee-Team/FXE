@@ -1625,3 +1625,14 @@ Tara asked to open Christmas week early. Laptop only; the two field labels are t
 | ☐ | Words | Where |
 |---|---|---|
 | ☐ | Couldn't load the note. / Try again | Tara's phone, a player's page, where the note box would be. The box used to come up empty, and Save then deleted the note |
+
+## Juniors on Tara's phone (2026-12-26)
+
+Tara only. Most words are her laptop's Juniors tab's own ("6 signed up, 2 drop-ins waiting. Max 8.", Asking, Approved, Nobody is signed up yet., No drop-ins yet.). New:
+
+| ☐ | Words | Where |
+|---|---|---|
+| ☐ | Couldn't load this session. / Couldn't load the classes. / Couldn't load who is signed up. / Couldn't load drop-ins. | a session's page, in the part that did not load |
+| ☐ | Couldn't load every count. | under a session's or a class's counts, when a number is missing |
+| ☐ | No classes ahead. | a session's page, when every class is over |
+| ☐ | Fee: {Paid} / Fee: Declined ({Card expired}) | under a child; the word after "Fee:" is the laptop's |
