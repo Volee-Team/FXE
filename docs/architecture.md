@@ -64,7 +64,7 @@ most important thing to understand here, and it is section 5.
 | Postgres schema, RLS, narrow views, RPCs | 146 migrations (`ls supabase/migrations`), the newest `20261228000005_say_when_dropins_open.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 99 SQL probes and 39 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
+| Probe suite: 99 SQL probes and 40 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -1013,7 +1013,7 @@ revealing the same summary text the page's Copy my answers produces.
 ## 9. Testing and CI
 
 **SQL probes** in `tests/sql/`, 99 SQL probes, each printing PASS/FAIL rows,
-plus 39 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
+plus 40 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
 FAIL or ERROR row in output bigger than a pipe buffer.
@@ -1104,6 +1104,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `junior_dropin_space_race` | 20261213000001 (decision 0070): two parents ask at once for the last place on one date of a cap-1 session in a program that needs no approval, the second only once the first is seen holding its transaction; the first is told approved and the second requested, the second waited, the rows agree, and Tara is told once. Then Tara's Approve of a waiting date and another parent asking for that last place at once: the parent is told requested. Red with the request's lock back to `FOR SHARE` (both parents approved, Tara told nothing) and with no session lock in `admin_decide_dropin` (the parent approved too) |
 | `request_notify_race` | 20261211000004 (issue #203): two identical first taps at once, for a program approval and for a drop-in on the same new date; each admin is told once; then a parent at 9 notices asks for 5 new children at once and exactly 10 notices go out. Red with a check-before-insert in place of the insert's own answer (each admin told twice), and with the cap's advisory lock removed (14) |
 | `signup_answer_race` | 20261226000002 (decision 0073): her yes then the parent's cancel, the cancel then her yes, two yeses, and a no then a yes, the second starting while the first holds its transaction; one ending and one notice each; Register tapped twice at once makes one row; and her yes against the session canceled and against the account deleted, both ways round, always ends canceled. Red with either update unconditional, with the session lock taken out of `junior_sign_up`, and with either clean-up skipping a status |
+| `dropin_answer_race` | 20261228000002 (decision 0072): Tara's yes then the parent's cancel tells her once; the cancel then her yes tells her nothing and refuses her yes; the cancel twice tells her once. Seen failing with the row lock taken out |
 | `junior_capacity_race` | 20261203000002 (decision 0063): 12 parents (24 once by hand) sign their child up for a cap-3 session at once; exactly 3 in, the rest `session_full` with no row. Red with the session lock removed (4 in) |
 | `junior_delete_race` | 20261203000003, L1 (decision 0063): a parent's account deletion and Tara's membership switch on the same family at once both finish, the sign-up given back and the child no longer a member. A deadlock with the deletion trigger's lock removed |
 | `accept_full_race` | Two players accepting the last spot of a clinic at once: one ends In, the other stays invited, the clinic holds its capacity. Red with the old FOR SHARE (3 in a clinic of 2) |
