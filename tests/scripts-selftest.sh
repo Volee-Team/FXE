@@ -76,5 +76,30 @@ ok dropped_and_made_again_passes 1 "$(rpc | grep -c '^OK: ')"
 : > "$T/rpc/scripts/rpc-without-caller.txt"
 ok a_function_nobody_calls_fails 1 "$(rpc | grep -c '^FAIL: waiting is callable')"
 
+# ── production-issues.sh: every problem is told once, and again if it returns ──
+mkdir -p "$T/prod/bin"
+cat > "$T/prod/bin/gh" <<'SH'
+#!/bin/bash
+case "$1 $2" in
+  "issue list") cat "$GH_KNOWN" ;;
+  "label create") ;;
+  "issue create") while [ "$1" != --title ]; do shift; done; echo "create:$2" ;;
+  "issue edit") echo "rename:$3:$5" ;;
+  "issue close") echo "close:$3" ;;
+  *) echo "unexpected: $*"; exit 1 ;;
+esac
+SH
+chmod +x "$T/prod/bin/gh"
+prod() { printf '%s' "$1" > "$T/prod/known"; printf '%s' "$2" > "$T/prod/problems"
+  GH_KNOWN="$T/prod/known" PATH="$T/prod/bin:$PATH" bash "$ROOT/scripts/production-issues.sh" "$T/prod/problems" 2>&1 | paste -sd' ' -; }
+stuck=$'stuck-charges|Card charges that never finished|1 charge(s)\n'
+ok a_quiet_day_says_nothing "" "$(prod '' '')"
+ok a_new_problem_opens_an_issue "create:Card charges that never finished" "$(prod '' "$stuck")"
+ok an_open_problem_is_told_once "" "$(prod $'7|OPEN|Card charges that never finished\n' "$stuck")"
+ok a_closed_one_stays_quiet_while_it_lasts "" "$(prod $'7|CLOSED|Card charges that never finished\n' "$stuck")"
+ok a_problem_that_is_gone_is_closed "rename:7:Card charges that never finished (settled) close:7" "$(prod $'7|OPEN|Card charges that never finished\n' '')"
+ok one_a_person_closed_can_be_told_again "rename:7:Card charges that never finished (settled)" "$(prod $'7|CLOSED|Card charges that never finished\n' '')"
+ok a_problem_that_returns_is_told_again "create:Card charges that never finished" "$(prod $'7|CLOSED|Card charges that never finished (settled)\n' "$stuck")"
+
 if [ "$FAIL" = 0 ]; then echo "scripts: all pass"; else echo "scripts: FAILURES"; fi
 exit $FAIL

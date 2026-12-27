@@ -1,0 +1,38 @@
+name: Production watch
+
+# Every hour: did the app crash on someone's phone, is a card charge stuck, are
+# notifications failing to go out? One issue per problem, assigned to Alex
+# (GitHub emails him), closed by this job once the problem is gone.
+# scripts/check-production-health.sh says what counts and why.
+# Read-only, with the secret the nightly backup already uses.
+on:
+  schedule:
+    - cron: "41 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: production-watch
+
+jobs:
+  watch:
+    name: Nothing has gone wrong unseen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+      - name: Ask the database
+        env:
+          DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          command -v psql >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql-client; }
+          bash scripts/check-production-health.sh > problems.txt
+          echo "$(wc -l < problems.txt | tr -d ' ') problem(s)"
+      - name: One issue per problem, closed when it is gone
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: bash scripts/production-issues.sh problems.txt
