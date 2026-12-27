@@ -15,7 +15,7 @@ session. A recalled status is not a status (hard rule 12).
 | Stripe payout bank | PNC, account ending 7473, default for the payments balance, ACH routing | Stripe dashboard, Settings, Linked accounts (browser, read-only) | 2026-10-16 |
 | Stripe payout destination | Transfer all revenue to the payout bank account | Stripe dashboard, Settlement and transfer rules (browser, read-only) | 2026-10-16 |
 | Stripe payout schedule | Automatic, daily | Same page | 2026-10-16 |
-| Stripe live webhook | "FXE app", 9 events, API version 2026-08-26.dahlia, signature accepted (a real `setup_intent.succeeded` wrote a card at 19:37 on 10-14) | Live database row written only by a signed event | 2026-10-14 |
+| Stripe live webhook | "FXE app", 10 events (`refund.failed` added 2026-12-27, read back in the dashboard), API version 2026-08-26.dahlia, signature accepted (a real `setup_intent.succeeded` wrote a card at 19:37 on 10-14) | Live database row written only by a signed event | 2026-10-14 |
 | First real money | Alex charged $23 and refunded it in live mode, 2026-10-14 20:11 and 20:12 | `scripts/live-status.sh` (money on hosted) | 2026-10-16 |
 | Stripe customer receipts setting | Off: successful-payment and refund emails both off, as Tara asked (question 86, "No receipts") | Alex, 2026-10-21: "both off alr" | 2026-10-21 |
 | Apple: FXE Tennis, LLC developer account | Never approved, and no longer needed: the app moved to Volee LLC's account instead (checklist C1, C12) | Checklist C1, C12 | 2026-11-14 |
