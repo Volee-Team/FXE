@@ -213,6 +213,46 @@ ok push_after_a_relative_cd 2 "$(gate 'cd .. && git push' a "$T/r/web")"
 ok push_of_a_repo_under_home 0 "$(HOME=$T gate 'cd ~/other && git push' a)"
 ok no_python_refuses_a_push 2 "$(mkdir -p "$T/nopy"; ln -s "$(command -v bash)" "$T/nopy/bash"; ln -s "$(command -v cat)" "$T/nopy/cat"; echo '{"tool_input":{"command":"git push"}}' | PATH="$T/nopy" bash .claude/hooks/gate.sh >/dev/null 2>&1; echo $?)"
 
+# ── what the other person is on ──
+# 2026-12-27, John: "push to some doc before you start working saying what ur
+# working on". The overlap warning had never fired in a worktree, where nearly
+# all work happens, read a list as old as the chat, and nothing said when a
+# branch had no PR (one was unseen from 11-16 to 12-21).
+mkdir -p "$T/gh2"; printf '%s\n' '#!/bin/bash' 'echo "$1 $2" >> "$GH_CALLS"' 'case "$1 $2" in "pr list") cat "$GH_PRS";; "issue list") cat "$GH_ISSUES";; "api user") echo me;; esac' > "$T/gh2/gh"; chmod +x "$T/gh2/gh"
+export GH_CALLS="$T/calls" GH_PRS="$T/prs" GH_ISSUES="$T/issues"; : > "$GH_CALLS"
+printf 'john\t9\tbig-one\tJohns PR\tdocs/x.md\nme\t8\tseen\tMine\tdocs/y.md\n' > "$GH_PRS"; : > "$GH_ISSUES"
+git worktree add -q -b unseen .claude/worktrees/w >/dev/null 2>&1
+git worktree add -q -b seen .claude/worktrees/s >/dev/null 2>&1
+mkdir -p docs "$T/other/docs" .claude/worktrees/w/docs .claude/worktrees/s/docs
+edit() { echo "{\"tool_input\":{\"file_path\":\"$1\"}}" | PATH="$T/gh2:$PATH" bash .claude/hooks/overlap-check.sh 2>"$T/said" >/dev/null; echo $?; }
+fresh() { rm -rf .claude/.cache; : > "$GH_CALLS"; }
+fresh
+ok overlap_warns_in_a_worktree "2 1" "$(edit "$T/r/.claude/worktrees/s/docs/x.md") $(grep -c 'Johns PR' "$T/said")"
+ok overlap_warns_once_per_file 0 "$(edit "$T/r/.claude/worktrees/s/docs/x.md")"
+ok overlap_leaves_my_own_pr_alone 0 "$(edit "$T/r/.claude/worktrees/s/docs/y.md")"
+ok the_list_is_read_once_in_half_an_hour 1 "$(grep -c 'pr list' "$GH_CALLS")"
+printf 'john\t10\tlater\tOpened later\tdocs/z.md\n' >> "$GH_PRS"; touch -t 202601010000 .claude/.cache/open-pr-files.tsv
+ok a_pr_opened_later_is_seen "2 1" "$(edit "$T/r/.claude/worktrees/s/docs/z.md") $(grep -c 'Opened later' "$T/said")"
+fresh
+ok unseen_branch_is_named "2 1" "$(edit "$T/r/.claude/worktrees/w/docs/new.md") $(grep -c 'branch unseen is' "$T/said")"
+ok unseen_branch_is_named_once 0 "$(edit "$T/r/.claude/worktrees/w/docs/new2.md")"
+fresh; printf 'me\t12\tWorking on: new\tBranch: unseen\n' > "$GH_ISSUES"
+ok an_issue_naming_the_branch_is_enough 0 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
+fresh; printf 'me\t12\tWorking on: new\tBranch: unseen-2\n' > "$GH_ISSUES"
+ok a_longer_branch_name_is_another_branch 2 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
+fresh; printf 'john\t13\tWorking on: courts\tBranch: courts-9\n' > "$GH_ISSUES"
+ok the_other_persons_claim_is_shown "2 1" "$(edit "$T/r/.claude/worktrees/w/docs/new.md") $(grep -c 'john.*Working on: courts' "$T/said")"
+fresh; echo a > .claude/worktrees/s/docs/x.md; git -C .claude/worktrees/s add -A; git -C .claude/worktrees/s commit -qm "a shell edit"
+did() { python3 -c 'import json,sys; print(json.dumps({"tool_input":{"command":sys.argv[1]},"cwd":sys.argv[2]}))' "$1" "$2" | PATH="$T/gh2:$PATH" bash .claude/hooks/overlap-check.sh 2>"$T/said" >/dev/null; echo $?; }
+ok a_commit_shows_an_overlap "2 1" "$(did 'git add -A && git commit -qm x' "$T/r/.claude/worktrees/s") $(grep -c 'docs/x.md.*Johns PR' "$T/said")"
+ok a_commit_shows_an_unseen_branch "2 1" "$(did "cd $T/r/.claude/worktrees/w && git commit -qm x" "$T/r") $(grep -c '^unseen: ' "$T/said")"
+fresh; ok other_commands_read_nothing "0 0" "$(did 'echo "git commit"' "$T/r/.claude/worktrees/w") $(wc -l < "$GH_CALLS" | tr -d ' ')"
+fresh; ok main_is_not_a_piece_of_work 0 "$(edit "$T/r/docs/new.md")"
+fresh; ok another_repo_is_left_alone "0 0" "$(edit "$T/other/docs/x.md") $(wc -l < "$GH_CALLS" | tr -d ' ')"
+fresh; printf '#!/bin/bash\nexit 1\n' > "$T/gh2/gh"
+ok github_down_says_nothing 0 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
+git worktree remove --force .claude/worktrees/w; git worktree remove --force .claude/worktrees/s; fresh
+
 # ── session start ──
 printf '#!/bin/bash\nsleep 60\n' > "$T/hang"; chmod +x "$T/hang"; mkdir "$T/slow"; ln -s "$T/hang" "$T/slow/gh"
 git worktree add -q -b feat "$T/feat" >/dev/null 2>&1
