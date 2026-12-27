@@ -232,12 +232,20 @@ while IFS='|' read -r want name c; do ok "$name" "$want" "$(at "${c//;;/|}")"; d
 0|reading_checks_is_not_merging|gh pr checks 230
 0|stash_push_is_not_a_push|git stash push -m x
 0|a_branch_named_push_is_not_a_push|git checkout push-later
+0|stash_push_after_an_option_is_not_a_push|git --no-pager stash push -u -m x
+0|a_file_named_push_is_not_a_push|git --no-pager diff --stat push.sh
+0|a_number_after_the_options_is_read|gh pr merge --merge 7
+2|and_its_checks_count|gh pr merge --squash 230
+2|merge_through_the_api|gh api -X PUT repos/o/r/pulls/230/merge
+2|a_reset_of_hosted|supabase db reset --linked
+2|psql_by_host_name|PGHOST=db.x.supabase.co psql -c 'select 1'
+0|functions_as_main_holds_them|supabase functions deploy one
 CASES
 for c in 'git --no-pager push' 'git -c a=b push' 'if true; then git push; fi' '{ git push; }' 'time git push' 'GIT_TRACE=1 git push'; do
   ok "push: $c" 2 "$(gate "$c" a)"; done
 ok db_push_of_a_merged_migration 0 "$(at 'supabase db push')"
 echo 'select 2;' > "$T/h/supabase/migrations/20260101000001_a.sql"
-for c in 'supabase db push' 'npx supabase db push' 'supabase --debug db push' 'SUPABASE_DB_PASSWORD=x supabase db push --yes' \
+for c in 'supabase db push' 'npx supabase db push' 'supabase --debug db push' 'npx supabase@latest db push' 'supabase migration repair --status applied 1' 'SUPABASE_DB_PASSWORD=x supabase db push --yes' \
          'supabase migration up --linked' 'if true; then supabase db push; fi' 'supabase db push # FXE_PUSH_BEFORE_MERGE=1 was used last time'; do
   ok "edited since the merge: $c" 2 "$(at "$c")"; done
 ok the_emergency_word_still_works 0 "$(at 'FXE_PUSH_BEFORE_MERGE=1 supabase db push')"
@@ -254,8 +262,15 @@ ok an_early_draft_can_go 0 "$(at 'FXE_UI_UNTESTED=1 git push')"
 printf '%s\tPASS\tiPhone 17\n' "$(bash "$T/h/scripts/app-fingerprint.sh")" > "$T/h/docs/ui-test-runs.log"
 git -C "$T/h" add -A; git -C "$T/h" commit -qm tested
 ok a_tested_app_change_goes 0 "$(at 'git push')"
+git -C "$T/h" branch -q tested; git -C "$T/h" checkout -q -b mate origin/main; echo 'select 3;' > "$T/h/supabase/migrations/20260102000001_b.sql"
+git -C "$T/h" add -A; git -C "$T/h" commit -qm mate; git -C "$T/h" update-ref refs/remotes/origin/main HEAD; git -C "$T/h" checkout -q tested
+git -C "$T/h" merge -q --no-edit origin/main
+ok merging_main_after_the_run_needs_no_second_one 0 "$(at 'git push')"
 echo 2 > "$T/h/FXETennis/a.swift"; git -C "$T/h" commit -qam more
 ok a_change_after_the_run_is_refused 2 "$(at 'git push')"
+ok deleting_a_branch_needs_no_run 0 "$(at 'git push origin --delete old')"
+mkdir -p "$T/h/supabase/functions/one"; echo 1 > "$T/h/supabase/functions/one/index.ts"; git -C "$T/h" add -A; git -C "$T/h" commit -qm fn
+ok an_unmerged_function_is_not_deployed 2 "$(at 'supabase functions deploy one')"
 git -C "$T/h" checkout -q -b notes origin/main; mkdir -p "$T/h/docs"; echo x > "$T/h/docs/x.md"; git -C "$T/h" add -A; git -C "$T/h" commit -qm notes
 ok a_change_of_words_only_goes 0 "$(at 'git push')"
 

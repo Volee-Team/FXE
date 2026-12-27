@@ -49,3 +49,4 @@ message_template_not_found only a page left open meets it; it gets the general l
 photo_in_use only a page left open meets it; it gets the general line (backlog 2026-12-27)
 photo_not_found only a page left open meets it; it gets the general line (backlog 2026-12-27)
 registration_still_open only a page left open meets it; it gets the general line (backlog 2026-12-27)
+signup_declined app 1.1.2 shows Ask Tara there and no Register, so only a page left open meets it; 1.1.4 has the words

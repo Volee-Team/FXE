@@ -84,7 +84,9 @@ case "$1 $2" in
   "issue list") cat "$GH_KNOWN" ;;
   "label create") ;;
   "issue create") while [ "$1" != --title ]; do shift; done; echo "create:$2" ;;
-  "issue edit") echo "rename:$3:$5" ;;
+  "issue edit") [ "$4" = --body ] && echo "now:$3" || echo "rename:$3:$5" ;;
+  "issue comment") echo "comment:$3" ;;
+  "issue reopen") echo "reopen:$3" ;;
   "issue close") echo "close:$3" ;;
   *) echo "unexpected: $*"; exit 1 ;;
 esac
@@ -95,11 +97,13 @@ prod() { printf '%s' "$1" > "$T/prod/known"; printf '%s' "$2" > "$T/prod/problem
 stuck=$'stuck-charges|Card charges that never finished|1 charge(s)\n'
 ok a_quiet_day_says_nothing "" "$(prod '' '')"
 ok a_new_problem_opens_an_issue "create:Card charges that never finished" "$(prod '' "$stuck")"
-ok an_open_problem_is_told_once "" "$(prod $'7|OPEN|Card charges that never finished\n' "$stuck")"
-ok a_closed_one_stays_quiet_while_it_lasts "" "$(prod $'7|CLOSED|Card charges that never finished\n' "$stuck")"
-ok a_problem_that_is_gone_is_closed "rename:7:Card charges that never finished (settled) close:7" "$(prod $'7|OPEN|Card charges that never finished\n' '')"
-ok one_a_person_closed_can_be_told_again "rename:7:Card charges that never finished (settled)" "$(prod $'7|CLOSED|Card charges that never finished\n' '')"
-ok a_problem_that_returns_is_told_again "create:Card charges that never finished" "$(prod $'7|CLOSED|Card charges that never finished (settled)\n' "$stuck")"
+ok an_open_problem_is_told_once "" "$(prod $'7|OPEN|1|Card charges that never finished\n' "$stuck")"
+ok a_closed_one_stays_quiet_while_it_lasts "" "$(prod $'7|CLOSED|1|Card charges that never finished\n' "$stuck")"
+ok a_second_stuck_charge_is_told now:7\ comment:7 "$(prod $'7|OPEN|0|Card charges that never finished\n' "$stuck")"
+ok and_opens_a_closed_one_again now:7\ comment:7\ reopen:7 "$(prod $'7|CLOSED|0|Card charges that never finished\n' "$stuck")"
+ok a_problem_that_is_gone_is_closed "rename:7:Card charges that never finished (settled) close:7" "$(prod $'7|OPEN|1|Card charges that never finished\n' '')"
+ok one_a_person_closed_can_be_told_again "rename:7:Card charges that never finished (settled)" "$(prod $'7|CLOSED|1|Card charges that never finished\n' '')"
+ok a_problem_that_returns_is_told_again "create:Card charges that never finished" "$(prod $'7|CLOSED|1|Card charges that never finished (settled)\n' "$stuck")"
 
 # ── check-refusal-codes.sh: a new refusal the released app cannot explain ──
 R="$T/ref"; git init -q -b main "$R"; mkdir -p "$R"/{scripts,web,FXETennis,supabase/migrations}
@@ -118,7 +122,7 @@ ok words_only_in_the_next_app_fail 1 "$(ref | grep -c '^FAIL: not_today is new s
 echo 'not_today the switch is off' > "$R/scripts/refusals-without-words.txt"
 ok a_reason_passes 1 "$(ref | grep -c '^OK')"
 fn sign_up is_full > "$R/supabase/migrations/2.sql"
-ok a_reason_no_longer_needed_fails 1 "$(ref | grep -c '^FAIL: .*lists not_today')"
+ok a_reason_no_longer_needed_is_said 1 "$(ref | grep -c '^note: .*lists not_today')"
 
 # ── check-quiet-errors.sh ──
 Q="$T/quiet"; git init -q -b main "$Q"; mkdir -p "$Q"/{scripts,web,FXETennis}; cp "$ROOT/scripts/check-quiet-errors.sh" "$Q/scripts/"

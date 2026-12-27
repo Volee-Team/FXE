@@ -62,7 +62,9 @@ for c in sorted(silent | early):
     if c in silent: print(f"FAIL: the server can refuse with {c}, and neither the app nor the site has words for it")
     else: print(f"FAIL: {c} is new since {tag}, and that app has no words for it. Ship the app first, or keep the rule switched off until it is out")
     print(f"      or list it in {LIST} with the reason nobody will meet it")
-for c in sorted(set(why) - silent - early): print(f"FAIL: {LIST} lists {c}, which no longer needs it; remove the line"); bad = 1
+# A note and no failure: a release or a merge elsewhere makes a line stale, and
+# that must not turn every open pull request red.
+for c in sorted(set(why) - silent - early): print(f"note: {LIST} lists {c}, which no longer needs it; remove the line")
 for c in sorted(c for c in why if not why[c]): print(f"FAIL: {LIST} gives no reason for {c}"); bad = 1
 if not bad: print(f"OK: {len(now)} refusals; {len(why)} listed with a reason; compared with {tag}")
 sys.exit(bad)
