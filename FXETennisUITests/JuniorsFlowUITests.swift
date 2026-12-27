@@ -4,9 +4,9 @@
 //
 //  Juniors phase 1 (decision 0061), driven as a parent drives it: Profile →
 //  My Children → Add a Child → the child's page → sign the waiver for them →
-//  Request Approval for Elite; and, with no waiver text published (hosted's
-//  state until Tara sends hers), the page says so, and the child can be
-//  removed.
+//  no program asks for approval first (decision 0073); and, with no waiver
+//  text published (hosted's state until Tara sends hers), the page says so,
+//  and the child can be removed.
 //
 //  The account is Priya (priya@fxe.test), whom no other UI test uses, so her
 //  children cannot disturb another test. Each test removes what it made, as
@@ -47,7 +47,7 @@ final class JuniorsFlowUITests: XCTestCase {
 
     // MARK: - the parent's path
 
-    func testParentAddsAChildSignsTheWaiverAndAsksForElite() throws {
+    func testParentAddsAChildSignsTheWaiverAndTaraAnswersAnOldRequest() throws {
         let stack = try fixture(publishWaiver: true)
         app.launch()
         signIn()
@@ -91,31 +91,18 @@ final class JuniorsFlowUITests: XCTestCase {
         XCTAssertEqual(try stack.count("junior_waiver_acceptances?version=eq.\(fixtureVersion)&account_id=eq.\(parentAccount)"), 1,
                        "the database agrees: one signature, by Priya, on the fixture text")
 
-        // Request Approval for Elite (spec 01: Tara approval required).
-        let request = app.buttons.matching(identifier: "program.requestApproval")
-            .matching(NSPredicate(format: "label == %@", "Request Approval for Elite")).firstMatch
-        XCTAssertTrue(request.waitForExistence(timeout: 15), "Elite offered no Request Approval")
-        scrollTo(request)
-        request.tap()
-        // Decision 0066: a note for Tara, and Send waits for one.
-        let note = app.textViews["approval.note"]
-        XCTAssertTrue(note.waitForExistence(timeout: 10), "Request Approval opened no note box")
-        XCTAssertFalse(app.buttons["approval.send"].isEnabled, "Send was on with no note")
-        note.tap()
-        note.typeText("Plays USTA L6.")
-        app.buttons["approval.send"].tap()
-        let requested = app.staticTexts.matching(identifier: "program.approvalStatus")
-            .matching(NSPredicate(format: "label == %@", "Approval requested")).firstMatch
-        XCTAssertTrue(requested.waitForExistence(timeout: 15), "No 'Approval requested' after the tap")
-        XCTAssertFalse(app.buttons.matching(identifier: "program.requestApproval")
-            .matching(NSPredicate(format: "label == %@", "Request Approval for Elite")).firstMatch.exists,
-                       "Request Approval stayed after asking")
-        XCTAssertEqual(try RawRest(base: stack.base, key: stack.key)
-                        .count("program_approvals?requested_by=eq.\(parentAccount)&status=eq.requested", column: "player_id"), 1,
-                       "the database agrees: one open request, for Elite")
-        // Programs that need no approval offer nothing to ask.
-        XCTAssertEqual(app.buttons.matching(identifier: "program.requestApproval").count, 1,
-                       "Only Junior Elite should still offer Request Approval")
+        // Decision 0073 (Tara, 2026-12-27): nobody asks before signing up, so
+        // no program offers Request Approval.
+        XCTAssertTrue(app.staticTexts["Elite"].waitForExistence(timeout: 15), "Elite is not under Programs")
+        XCTAssertFalse(app.buttons.matching(identifier: "program.requestApproval").firstMatch.exists,
+                       "A program still asks for approval before signing up")
+
+        // A request sent before 0073 is still hers to answer.
+        let raw = RawRest(base: stack.base, key: stack.key)
+        let elite = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Elite").first)
+        let sam = try XCTUnwrap(try stack.ids("players?account_id=eq.\(parentAccount)&first_name=eq.Sam&is_active=eq.true").first)
+        try raw.post("program_approvals", ["player_id": sam, "program_id": elite, "status": "requested", "source": "parent",
+                                           "requested_by": parentAccount, "request_note": "Plays USTA L6."])
 
         // Decision 0065: Tara answers it on her phone, in Action Needed
         // (Tara, 2026-12-06: "I don't see the request on my phone").

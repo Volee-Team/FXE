@@ -13,7 +13,8 @@
 --   s5  Only the parent's own active child; signed out is nobody.
 --   s6  The cap: full is full (session_full), no waitlist row, no offer.
 --       The same child twice is one sign-up.
---   s7  A program that needs approval (Junior Elite) needs it first.
+--   s7  A program that needs approval (Junior Elite) waits for Tara, unless
+--       she approved the child before (decision 0073).
 --   s8  signup_open false is drop-in only.
 --   s9  Days off: Tara's skip dates leave the class dates; taking one back
 --       archives it.
@@ -210,13 +211,19 @@ begin
   insert into _probe_result values ('s6e_full_writes_nothing', '2/2', v);
 
   -- ------------------------------------------------------------ s7 approval
-  insert into _probe_result values ('s7a_junior_elite_needs_approval', 'program_approval_required',
-    pg_temp.try(format('select public.junior_sign_up(%L, %L)', s_jre, ava)));
-  select count(*) into n from public.junior_session_signups where session_id = s_jre;
-  insert into _probe_result values ('s7b_and_no_row', '0', n::text);
+  -- Until 2026-12-27 this was refused (program_approval_required). Tara that
+  -- day: "remove the rule that they need approval to sign up". It waits for
+  -- her instead (decision 0073; the rest is signup_then_tara_decides.sql).
+  insert into _probe_result values ('s7a_junior_elite_waits_for_tara', 'requested/30000',
+    pg_temp.val(format('select x.status || ''/'' || x.price_cents from public.junior_sign_up(%L, %L) x', s_jre, eli)));
+  select count(*) into n from public.junior_session_signups where session_id = s_jre and status = 'in';
+  insert into _probe_result values ('s7b_and_is_not_in', '0', n::text);
   perform pg_temp.try(format('select public.request_program_approval(%L, %L)', ava, jre));
-  insert into _probe_result values ('s7c_a_request_is_not_approval', 'program_approval_required',
-    pg_temp.try(format('select public.junior_sign_up(%L, %L)', s_jre, ava)));
+  insert into _probe_result values ('s7c_a_request_is_not_approval', 'requested/30000',
+    pg_temp.val(format('select x.status || ''/'' || x.price_cents from public.junior_sign_up(%L, %L) x', s_jre, ava)));
+  -- Taken back, so an approved child's own sign-up is a new one (s7d).
+  perform pg_temp.try(format('select public.junior_cancel_signup(%L)',
+    (select id from public.junior_session_signups where session_id = s_jre and player_id = ava)));
   perform pg_temp.as_user(TARA);
   perform pg_temp.try(format('select public.admin_decide_program_approval(%L, %L, true)', ava, jre));
   perform pg_temp.as_user(MARIA);

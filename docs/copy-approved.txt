@@ -52,6 +52,7 @@ Are you currently a Foxcroft East Racquet &amp; Swim Club member?
 Are you sure you want to ${what}? Your clinic is full (${n}/${c.internal_capacity}).
 Are you sure you want to \(what)? Your clinic is full (\(inCount)/\(capacity)).
 Are you sure you want to add ${b.dataset.who}? Your clinic is full (${err.hint}).
+Are you sure you want to approve ${r.child_first_name} ${r.child_last_name}? This session is full (${r.signed_up}/${r.capacity}).
 Ask Tara for approval first.
 At least 6 characters.
 At least 8 characters.
@@ -76,6 +77,7 @@ Can book while courts are off (TestFlight)
 Can't Attend
 Cancel
 Cancel ${btn.dataset.name}'s booking (${btn.dataset.when})? The app tells them it was canceled.
+Cancel ${k.first_name}'s sign-up for ${s.program_name}?
 Cancel Invite
 Cancel Registration
 Cancel \(clinic.name)?
@@ -388,6 +390,7 @@ No rounds yet.
 No saved messages yet.
 No sessions yet
 No sessions yet.
+No sign-ups waiting.
 No templates yet.
 No testers yet.
 No upcoming clinics.
@@ -502,6 +505,7 @@ Re: \(clinicName)
 Re: your message
 Really cancel?
 Really cancel? Everyone is told.
+Really decline?
 Really refund?
 Really remove?
 Really?
@@ -598,6 +602,7 @@ Sign the waiver first.
 Sign up from your child's page in My Children.
 Sign-up times
 Sign-up times differ by clinic.
+Sign-ups to approve
 Signs you out, you can finish later if needed
 Someone already handled that one.
 Something went wrong.
@@ -616,6 +621,7 @@ Tara declined this request.
 Tara didn't approve this request. Contact Tara.
 Tara has your message.
 Tara will confirm each date.
+Tara will confirm your spot in the clinic momentarily.
 Tara, only what's new
 Tell Tara about \(childFirstName)'s tennis background
 Tell Tara about \(childFirstName)'s tennis background.
@@ -666,6 +672,7 @@ That program isn't offered now.
 That session is already published.
 That session is canceled.
 That session is full now.
+That session is over.
 That session isn't published anymore.
 That's outside this program's ages.
 The Services are intended to be used by U.S. residents. Personal information you provide to us will be maintained and processed on servers located in the United States.

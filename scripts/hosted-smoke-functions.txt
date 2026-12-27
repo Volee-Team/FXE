@@ -30,6 +30,7 @@ admin_court_testers	{}
 admin_create_review_link	{"p_label":"x"}
 admin_decide_dropin	{"p_approve":false,"p_dropin":"00000000-0000-0000-0000-000000000000"}
 admin_decide_program_approval	{"p_approve":false,"p_child":"00000000-0000-0000-0000-000000000000","p_program":"00000000-0000-0000-0000-000000000000"}
+admin_decide_signup	{"p_approve":false,"p_signup":"00000000-0000-0000-0000-000000000000"}
 admin_delete_template	{"p_id":"00000000-0000-0000-0000-000000000000"}
 admin_everyone_count	{"p_audience":"x"}
 admin_fees_due	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
@@ -43,6 +44,7 @@ admin_junior_session_days	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_session_message_count	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_session_roster	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_sessions	{}
+admin_junior_signup_requests	{"p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_walkins	{}
 admin_level_approvals	{}
 admin_link_walkin	{"p_child":"00000000-0000-0000-0000-000000000000","p_walkin":"00000000-0000-0000-0000-000000000000"}
@@ -151,6 +153,7 @@ is_pro	{}
 junior_age_fits	{"p_dob":"2026-01-01","p_guidance":"x","p_today":"2026-01-01"}
 junior_age_range	{"p_guidance":"x"}
 junior_cancel_dropin	{"p_dropin":"00000000-0000-0000-0000-000000000000"}
+junior_cancel_signup	{"p_signup":"00000000-0000-0000-0000-000000000000"}
 junior_cant_attend	{"p_date":"2026-01-01","p_signup":"00000000-0000-0000-0000-000000000000"}
 junior_class_ends_at	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
 junior_class_starts_at	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
@@ -160,6 +163,7 @@ junior_dropin_opens_at	{"p_date":"2026-01-01","p_member":false,"p_session":"0000
 junior_fee_state	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_signup":"00000000-0000-0000-0000-000000000000"}
 junior_has_live_fee	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_signup":"00000000-0000-0000-0000-000000000000"}
 junior_is_class_date	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
+junior_no_stands	{"p_signup":"00000000-0000-0000-0000-000000000000"}
 junior_own_child	{"p_child":"00000000-0000-0000-0000-000000000000"}
 junior_program_approved	{"p_child":"00000000-0000-0000-0000-000000000000","p_program":"00000000-0000-0000-0000-000000000000"}
 junior_program_day	{"p_name":"x"}

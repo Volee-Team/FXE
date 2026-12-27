@@ -121,8 +121,9 @@ begin
   update public.junior_session_signups s
      set status = 'canceled', canceled_at = now(), canceled_by = new.id
     from public.junior_sessions j
-   where j.id = s.session_id and s.account_id = new.id and s.status = 'in'
-     and now() < public.junior_class_ends_at(j.id, j.last_date);
+   where j.id = s.session_id and s.account_id = new.id
+     and (s.status = 'requested'                                        -- 0073
+          or (s.status = 'in' and now() < public.junior_class_ends_at(j.id, j.last_date)));
   -- 0072: an approved one tells the admins, as junior_cancel_dropin does. This
   -- runs before the names are cleared, so the child's is never read here.
   for v_date in

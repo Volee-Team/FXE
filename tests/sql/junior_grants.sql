@@ -50,11 +50,13 @@ insert into _fn values
   ('payments_refund_inherits_parent', false), ('payments_sync_junior_paid', false),
   ('junior_membership_from_family', false), ('sync_family_membership', false),
   ('guard_junior_program_approval', false), ('accounts_deleted_cancel_junior', false),
+  -- Sign up first, Tara answers after (decision 0073, 20261226000002).
+  ('admin_decide_signup', true), ('admin_junior_signup_requests', true), ('junior_cancel_signup', true), ('junior_no_stands', false),
   -- The pros' juniors week (decision 0068, 20261210000001).
   ('pro_junior_week', true), ('pro_set_junior_no_show', true), ('pro_junior_class_locked', false);
 
 insert into _probe_result
-select 'g0_every_listed_function_exists', '51',
+select 'g0_every_listed_function_exists', '55',
        count(*)::text from _fn f
  where exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = f.name);
 

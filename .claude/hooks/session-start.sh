@@ -172,7 +172,7 @@ if command -v gh >/dev/null 2>&1; then
   mkdir -p .claude/.cache
   ME=$(cat "$NET/me" 2>/dev/null)
   [ -f "$NET/prs-ok" ] && cp "$NET/prs" .claude/.cache/open-pr-files.tsv
-  rm -f .claude/.cache/overlap-warned
+  rm -f .claude/.cache/overlap-warned .claude/.cache/unseen-warned .claude/.cache/claims.tsv
   [ -n "$ME" ] && printf '%s' "$ME" > .claude/.cache/me
   [ -n "$ME" ] || printf '\nGITHUB NOT READ (gh failed or timed out): open PRs and claimed issues are unknown, not empty.\n'
   MINE=$(cat "$NET/mine" 2>/dev/null)

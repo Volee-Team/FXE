@@ -1443,7 +1443,8 @@ async function renderChildWaiver(id, error = "") {
 // Register for Session, Request Drop-In, Can't Attend and the family's
 // bookings. Reads: junior_sessions_for_child (this child's price and
 // opening, never a cap or a count: hard rule 1) and my_junior_bookings.
-// Writes: junior_sign_up, junior_request_dropins, junior_cancel_dropin and
+// Writes: junior_sign_up, junior_cancel_signup (only while it waits for Tara,
+// decision 0073), junior_request_dropins, junior_cancel_dropin and
 // junior_cant_attend. The server decides every one; this page only shows.
 // "Register for Session", "Request Drop-In" and "Can't Attend" are Tara's
 // labels (spec of 2026-11-07); the space line is her 2026-12-01 text. "Drop
@@ -1521,7 +1522,8 @@ function sessionOutcome(e) {
   if (m.includes("class_started")) return { notice: "That class has already started." };
   if (m.includes("dropin_declined")) return { notice: "Tara declined one of those dates." };
   if (m.includes("already_signed_up")) return { notice: "" };
-  if (m.includes("session_not_found") || m.includes("not_a_class_date") || m.includes("dropin_not_open") || m.includes("not_signed_up"))
+  if (m.includes("session_not_found") || m.includes("not_a_class_date") || m.includes("dropin_not_open") || m.includes("not_signed_up")
+      || m.includes("signup_not_open") || m.includes("signup_declined"))
     return { notice: "That just changed. Here's the latest." };
   return { notice: juniorLine(e, "That didn't save. Check your connection and try again.") };
 }
@@ -1567,7 +1569,14 @@ function sessionCard(s, k, bookings, notice) {
       ${ahead.length ? `<label class="field">Date<select data-cant-date="${sid}">${ahead.map((d) =>
         `<option value="${esc(d)}">${esc(classDay(d))}</option>`).join("")}</select></label>
         <button class="btn quiet" data-cant-attend="${sid}">Can't Attend</button>` : ""}`;
-  } else if (!s.signup_open) action = `<p class="muted" style="margin:0">Drop-in only</p>`;
+  } else if (s.my_signup_status === "requested") {
+    // Signed up, and Tara has not answered (decision 0073). Her line, and the
+    // parent may still take it back.
+    action = `<p style="margin:0" data-signup-waiting="${sid}">Tara will confirm your spot in the clinic momentarily.</p>
+      <button class="link danger" data-cancel-signup="${esc(s.my_signup_id)}">Cancel</button>`;
+  } else if (s.my_signup_status === "declined")
+    action = `<p style="margin:0" data-signup-declined="${sid}">${esc(k.first_name)}'s spot in ${esc(s.program_name)} wasn't approved.</p>`;
+  else if (!s.signup_open) action = `<p class="muted" style="margin:0">Drop-in only</p>`;
   else if (s.signup_opens_at && now() < t(s.signup_opens_at))
     action = `<p class="muted" style="margin:0">Registration opens ${esc(opensAt(s.signup_opens_at))}</p>`;
   else if (lastStarted) action = `<p class="muted" style="margin:0">Registration has closed for this session.</p>`;
@@ -1637,6 +1646,12 @@ function wireSessionCards(id, k, sessions, bookings, gen) {
     const s = byId(b.dataset.register);
     if (!(await confirmDialog(`Register ${k.first_name} for ${s.program_name}?`, "Register for Session", "Cancel"))) return;
     run(s.session_id, () => sb.rpc("junior_sign_up", { p_session: s.session_id, p_child: id }));
+  };
+
+  for (const b of view.querySelectorAll("[data-cancel-signup]")) b.onclick = async () => {
+    const s = byId(b.closest("[data-session]").dataset.session);
+    if (!(await confirmDialog(`Cancel ${k.first_name}'s sign-up for ${s.program_name}?`, "Yes, cancel", "Keep it"))) return;
+    run(s.session_id, () => sb.rpc("junior_cancel_signup", { p_signup: b.dataset.cancelSignup }));
   };
 
   for (const box of view.querySelectorAll("[data-dropins]")) {
@@ -1752,7 +1767,7 @@ function wireJuniorClinics(id, k, days, gen) {
 // The family's bookings, on My Children: each child's sessions and each
 // drop-in still to come. Nothing about anyone else's.
 function familyBookings(rows) {
-  const items = rows.filter((b) => (b.kind === "session" && b.status === "in") ||
+  const items = rows.filter((b) => (b.kind === "session" && ["requested", "in"].includes(b.status)) ||
     (b.kind === "dropin" && ["requested", "approved"].includes(b.status) && !classStarted(b.class_date, b.start_time)));
   if (!items.length) return "";
   return `<p class="section">Bookings</p><div class="card">${items.map((b) => {
@@ -1762,8 +1777,9 @@ function familyBookings(rows) {
     const attr = b.kind === "session" ? `data-booking-session="${esc(b.session_id)}"` : `data-booking-dropin="${esc(b.id)}"`;
     return `<a class="list-row" href="#/child/${esc(b.child_id)}" ${attr}>
         <div class="grow"><div class="emph">${esc(b.child_first_name)}, ${esc(b.program_name)}</div>
-          <div class="caption">${esc(when)}</div></div>
-        ${b.kind === "session" ? chip("in") : dropinChip(b.status)}
+          <div class="caption">${esc(when)}</div>
+          ${b.kind === "session" && b.status === "requested" ? `<div class="caption">Tara will confirm your spot in the clinic momentarily.</div>` : ""}</div>
+        ${b.kind !== "session" ? dropinChip(b.status) : b.status === "in" ? chip("in") : ""}
       </a>`;
   }).join("")}</div>`;
 }

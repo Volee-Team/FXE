@@ -440,3 +440,11 @@ down.
   (`AdminJuniorsView.swift` in `docs/architecture.md`).
 - **The phone's counts stopped at Tuesday.** Fixed in 1.1.3
   (`docs/changelog/2026-12-26-phone-counts-and-221-live.md`).
+
+## Tara, 2026-12-27 (by text to Alex)
+
+- **Junior Elite and Elite: sign up first, she answers after.** *"let them sign
+  up and then allow me to say yes, they can come in or no, they cannot. Don't
+  call it a waitlist, maybe just call it Tara will confirm your spot in the
+  clinic momentarily."* Decision 0073, question 226; the app's half is
+  checklist J14.

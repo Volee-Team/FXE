@@ -965,6 +965,10 @@ One more, found on the phone while building her answer to 221.
 
 **225. A walk-in child's name, parent's phone and note go "at the end of that season" (question 217). Your winter camps are one-day sessions, so "the end" would be that same night, before you could call the parent. Would 30 days after the last class work for everything, camps and seasons?**
 *Default: yes, 30 days after the last class of the session they came to. Until you say, nothing is erased. Status: open.*
+Her change of 2026-12-27 (sign up first, you answer after).
+
+**226. Three things about it: do kids you already approved go straight in, do the Monday and Wednesday mini camps change too, and after a no does the parent read "[name]'s spot in [clinic] wasn't approved."?**
+*Default: yes to all three (Alex texted her these on 2026-12-27). Built that way, decision 0073. Status: answered 2026-12-27 for the first two, "Yes to all": kids already approved go straight in, and both mini camps change too (decision 0073). The words after a no were not in that text; they stay as Alex approved them.*
 
 ### How 52 to 57 are being sent
 
