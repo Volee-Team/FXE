@@ -52,11 +52,11 @@
         ]
       },
       {
-        "matcher": "mcp__.*__apply_migration",
+        "matcher": "mcp__.*__(apply_migration|execute_sql)",
         "hooks": [
           {
             "type": "command",
-            "command": "echo 'gate: apply_migration is off here. Hosted is written by supabase db push only (CLAUDE.md, Build and Run); locally, write the migration file and run supabase db reset.' >&2; exit 2",
+            "command": "echo 'gate: apply_migration and execute_sql are off here. Hosted is written by supabase db push only (CLAUDE.md, Build and Run) and read with scripts/hosted-read.sh; locally, write the migration file and run supabase db reset.' >&2; exit 2",
             "onFailure": "block"
           }
         ]

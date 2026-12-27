@@ -103,26 +103,13 @@ async function sendBatch(results: Record<string, string>): Promise<boolean> {
       .eq("id", row.id).eq("status", "pending").select("id");
     if (!claimed || claimed.length === 0) continue;
 
-    // A charge for a clinic canceled after it was queued is never sent.
-    // cancel_clinic cancels the pending rows itself (20261013000001); this
-    // covers a row claimed in the instant between (audit 2026-10-12).
-    if (row.kind !== "refund" && row.registration_id) {
-      const { data: reg } = await admin.from("registrations")
-        .select("clinic_id, clinics(status)").eq("id", row.registration_id).maybeSingle();
-      const clinicStatus = (reg as { clinics?: { status?: string } } | null)?.clinics?.status;
-      if (clinicStatus === "canceled") {
-        await admin.from("payments").update({ status: "canceled", failure_reason: "clinic_canceled" })
-          .eq("id", row.id).eq("status", "processing");
-        results[row.id] = "canceled";
-        continue;
-      }
-    }
-
     try {
-      // The same for a child's sign-up or drop-in canceled since, by itself or
-      // with its session. One tried before may have been taken, so it is not
-      // sent again: Tara looks it up and says whether it went through.
-      const gone = row.kind === "refund" ? null : await juniorBookingCanceled(row);
+      // A fee whose clinic, or whose child's sign-up or drop-in, was canceled
+      // after it was queued is never sent. cancel_clinic cancels the pending
+      // rows itself (20261013000001); this covers a row claimed in the instant
+      // between. One tried before may have been taken, so it is not sent again
+      // either: Tara looks it up and says whether it went through.
+      const gone = row.kind === "refund" ? null : await clinicCanceled(row) ?? await juniorBookingCanceled(row);
       if (gone) {
         await admin.from("payments").update(row.first_attempted_at
           ? { failure_reason: "retry_window_passed" }
@@ -228,6 +215,16 @@ async function sendBatch(results: Record<string, string>): Promise<boolean> {
     }
   }
   return rows.length === BATCH && rows.every((r) => results[r.id] && results[r.id] !== "pending");
+}
+
+// "clinic_canceled" when that is so, else null. A read that fails throws, so
+// the fee waits: until 2026-12-27 the error was ignored and the card charged.
+async function clinicCanceled(row: { registration_id: string | null }): Promise<string | null> {
+  if (!row.registration_id) return null;
+  const { data, error } = await admin.from("registrations")
+    .select("clinic_id, clinics(status)").eq("id", row.registration_id).maybeSingle();
+  if (error) throw new Error(`clinic_not_read: ${error.message}`);
+  return (data as { clinics?: { status?: string } } | null)?.clinics?.status === "canceled" ? "clinic_canceled" : null;
 }
 
 // Why a junior fee is no longer owed, in the ledger's words, or null while it

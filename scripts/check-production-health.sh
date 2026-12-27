@@ -3,8 +3,8 @@
 # that no screen shows anyone. Reads the database in $DB_URL, writes nothing.
 #
 # 2026-12-18: the first crash report from a member's phone reached
-# app_diagnostics. Nobody was told, and it sat unread for nine days. It was
-# the crash reporter itself, crashing on a deep report.
+# app_diagnostics and nobody was told. An audit found it five days later, and it
+# was read four days after that: the crash reporter itself, on a deep report.
 #
 # Prints key|title|detail, one line per problem, and nothing when all is well:
 #   app-<version>-<kind>  the app reported a crash or a freeze (last 7 days)

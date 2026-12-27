@@ -35,15 +35,25 @@ cmd=$(printf '%s' "$input" | python3 "$hooks/hook_text.py" input command 2>/dev/
 bare=$(printf '%s' "$input" | python3 "$hooks/shell_text.py" bare 2>/dev/null)
 [ -n "$bare" ] || bare=$cmd
 
-# Only where a command starts (the line's start, or after &&, ||, ; or |),
-# never inside text: the first version refused a commit whose message
-# merely mentioned the command.
-if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*gh pr merge'; then
-  pr=$(printf '%s' "$cmd" | grep -oE 'gh pr merge[[:space:]]+[0-9]+' | grep -oE '[0-9]+$' | head -1)
-  if [ -z "$pr" ]; then
-    echo "gate: name the PR number in gh pr merge so its checks can be read first." >&2; exit 2
+# Anywhere in $bare, which holds no quoted text. Until 2026-12-27 only at the
+# start of a line or after &&, ||, ; or |, and a review got every one of these
+# through: "then gh pr merge", "GH_PAGER= gh pr merge", "gh -R x pr merge",
+# "git --no-pager push", "npx supabase db push", "supabase --debug db push".
+# OPT is a program's own option before its command, with or without a value.
+OPT='([[:space:]]+-[^[:space:]]+([[:space:]]+[^-[:space:]][^[:space:]]*)?)*[[:space:]]+'
+runs() { printf '%s' "$bare" | grep -qE "(^|[^A-Za-z0-9_.-])$1([^A-Za-z0-9_-]|\$)"; }
+MERGE="gh${OPT}pr[[:space:]]+merge"
+PUSH="git${OPT}push"
+DBPUSH="supabase${OPT}(db${OPT}push|migration${OPT}up[^;&|]*--(linked|db-url))"
+
+if runs "$MERGE"; then
+  prs=$(printf '%s' "$bare" | grep -oE 'pr[[:space:]]+merge([[:space:]]+[0-9]+)?')
+  if printf '%s\n' "$prs" | grep -qvE '[0-9]$'; then
+    echo "gate: name the PR number right after gh pr merge so its checks can be read first." >&2; exit 2
   fi
-  states=$(gh pr checks "$pr" --json bucket -q '.[].bucket' 2>/dev/null)
+  repo=$(printf '%s' "$bare" | grep -oE '(-R|--repo)[= ]+[^ ;&|]+' | head -1 | sed -E 's/^(-R|--repo)[= ]+//')
+  for pr in $(printf '%s\n' "$prs" | grep -oE '[0-9]+$'); do
+  states=$(gh pr checks "$pr" ${repo:+-R "$repo"} --json bucket -q '.[].bucket' 2>/dev/null)
   if [ -z "$states" ]; then
     echo "gate: could not read the checks of PR #$pr; not merging blind." >&2; exit 2
   fi
@@ -51,6 +61,7 @@ if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*gh pr merge'; the
   if [ "$bad" -gt 0 ]; then
     echo "gate: PR #$pr has $bad check(s) not green (pending or failing). Merge only when every check passes." >&2; exit 2
   fi
+  done
 fi
 
 #   3. `git push` while the doc checks CI runs would fail. 2026-10-12: the
@@ -79,7 +90,7 @@ cmd_root() {
   (cd "$dir" && git rev-parse --show-toplevel 2>/dev/null)
 }
 
-if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git( -C [^ ]+)? push'; then
+if runs "$PUSH"; then
   root=$(cmd_root 'git push')
   # A correction this session was given and never saved (2026-12-22, Alex:
   # "I dont wanna keep having to prod you"). Refused here and not when the
@@ -119,6 +130,21 @@ if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*git( -C [^ ]+)? p
     (cd "$root" && git diff --name-only HEAD --) | head -5 >&2
     exit 2
   fi
+  # The app or the database changed and the iPhone tests never ran on it.
+  # 2026-12-27: #228 changed a rule in the database, its iPhone test still
+  # expected the old one, and GitHub took 68 minutes to say so; here the suite
+  # takes about 35. FXE_UI_UNTESTED=1 in the command is for an early draft.
+  if [ -n "$root" ] && [ -f "$root/scripts/app-changed.sh" ] && [ -f "$root/scripts/app-fingerprint.sh" ]; then
+    case "$bare" in *FXE_UI_UNTESTED=1*) ;; *)
+      if [ "$(cd "$root" && GITHUB_EVENT_NAME=pull_request bash scripts/app-changed.sh ui-tests.yml 2>/dev/null)" = true ]; then
+        fp=$(cd "$root" && bash scripts/app-fingerprint.sh 2>/dev/null)
+        if [ -n "$fp" ] && ! grep -q "^$fp	PASS" "$root/docs/ui-test-runs.log" 2>/dev/null; then
+          echo "gate: this branch changes the app or the database, and the iPhone tests have not passed on it here ($fp). Run: bash scripts/run-ui-tests.sh (about 35 minutes; GitHub needs over an hour to say the same), then commit docs/ui-test-runs.log and push. For an early draft put FXE_UI_UNTESTED=1 before git push." >&2
+          exit 2
+        fi
+      fi
+    esac
+  fi
   if [ -n "$root" ] && [ -f "$root/scripts/check-doc-status.sh" ]; then
     for s in check-doc-claims check-doc-status check-doc-paths check-doc-registry check-launch-checklist; do
       if ! out=$(cd "$root" && bash "scripts/$s.sh" 2>&1); then
@@ -137,20 +163,27 @@ fi
 #      check, from an unmerged branch). A real emergency (Tara needs it live
 #      now) can still go: put FXE_PUSH_BEFORE_MERGE=1 in the command, and
 #      merge the PR the same day.
-if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*([A-Z_]+=[^ ]+ )*supabase db push'; then
-  case "$cmd" in *FXE_PUSH_BEFORE_MERGE=1*) ;; *)
+#      In the command itself: until 2026-12-27 a comment naming it was enough.
+#      By content: a merged migration edited here since is not main's either.
+if runs "$DBPUSH"; then
+  case "$bare" in *FXE_PUSH_BEFORE_MERGE=1*) ;; *)
     root=$(cmd_root 'supabase db push')
     if [ -n "$root" ]; then
       (cd "$root" && git fetch -q origin main 2>/dev/null)
-      unmerged=$(cd "$root" && for f in supabase/migrations/*.sql; do git cat-file -e "origin/main:$f" 2>/dev/null || echo "$f"; done)
+      unmerged=$(cd "$root" && for f in supabase/migrations/*.sql; do [ "$(git rev-parse -q --verify "origin/main:$f" 2>/dev/null)" = "$(git hash-object "$f")" ] || echo "$f"; done)
       if [ -n "$unmerged" ]; then
-        echo "gate: these migrations are not on origin/main yet, so pushing them makes hosted ahead of main:" >&2
+        echo "gate: these migrations are not on origin/main as they are here, so pushing them makes hosted ahead of main:" >&2
         printf '%s\n' "$unmerged" | head -5 >&2
         echo "Merge the PR first, then push from main. For a real emergency put FXE_PUSH_BEFORE_MERGE=1 in the command and merge the same day." >&2
         exit 2
       fi
     fi
   esac
+fi
+
+# psql straight at the hosted database could write it with no review.
+if runs psql && printf '%s' "$cmd" | grep -qE 'psql[^;|]*(supabase\.(co|com)|amnaxvznkadkgzdxzegw|\$\{?(SUPABASE_)?DB_URL)'; then
+  echo "gate: hosted is read with scripts/hosted-read.sh and written with supabase db push, never with psql." >&2; exit 2
 fi
 
 if printf '%s' "$bare" | grep -qE '(^|&&|\|\||;|\|)[[:space:]]*(supabase db reset|docker exec[^|;]*supabase_db_FXE-Tennis[^|;]*psql)'; then

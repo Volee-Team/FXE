@@ -206,6 +206,26 @@ Deno.test({ name: "a booking that cannot be read: the junior fee waits, unsent",
   eq([row(1).status, taken.size], ["succeeded", 1]);
 } });
 
+const clinic = (status: string) => { b.db.registrations = [{ id: "reg1", clinic_id: "c1", clinics: { status } }]; };
+
+Deno.test({ name: "a clinic canceled since: its fee is never sent", ...quiet, fn: async () => {
+  reset([fee(1)]); clinic("canceled"); stripe("succeeded");
+  await tap();
+  eq([row(1).status, row(1).failure_reason, taken.size], ["canceled", "clinic_canceled", 0]);
+  // One tried before may have been taken: held for Tara, never written off.
+  reset([fee(1, { first_attempted_at: ago(60) })]); clinic("canceled"); stripe("succeeded");
+  await tap();
+  eq([row(1).status, row(1).failure_reason, taken.size], ["processing", "retry_window_passed", 0]);
+} });
+
+Deno.test({ name: "a clinic that cannot be read: its fee waits, unsent", ...quiet, fn: async () => {
+  reset([fee(1)]); clinic("published"); stripe("succeeded"); b.broken = "registrations";
+  await tap(); b.broken = undefined;
+  eq([row(1).status, taken.size], ["pending", 0]);
+  await tap();
+  eq([row(1).status, taken.size], ["succeeded", 1]);
+} });
+
 Deno.test({ name: "only an admin, as the database sees it", ...quiet, fn: async () => {
   reset([fee(1)], {}, { deleted_at: ago(5) }); stripe("succeeded"); b.isAdmin = false;
   const out = await tap();

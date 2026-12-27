@@ -211,6 +211,54 @@ ok push_after_a_relative_cd 2 "$(gate 'cd .. && git push' a "$T/r/web")"
 ok push_of_a_repo_under_home 0 "$(HOME=$T gate 'cd ~/other && git push' a)"
 ok no_python_refuses_a_push 2 "$(mkdir -p "$T/nopy"; ln -s "$(command -v bash)" "$T/nopy/bash"; ln -s "$(command -v cat)" "$T/nopy/cat"; echo '{"tool_input":{"command":"git push"}}' | PATH="$T/nopy" bash .claude/hooks/gate.sh >/dev/null 2>&1; echo $?)"
 
+# ── the same commands in the forms a review got through (2026-12-27) ──
+git init -q --bare -b main "$T/up.git"; git init -q -b main "$T/h"; cd "$T/h" || exit 1
+git config user.email t@example.com; git config user.name t; git remote add origin "$T/up.git"
+mkdir -p supabase/migrations docs scripts; echo 'select 1;' > supabase/migrations/20260101000001_a.sql
+git add -A; git commit -qm one; git push -q origin main; cd "$T/r" || exit 1
+mkdir -p "$T/gh3"; printf '%s\n' '#!/bin/bash' '[ "$1 $2" = "pr checks" ] && { [ "$3" = 7 ] && echo pass || echo fail; }' > "$T/gh3/gh"; chmod +x "$T/gh3/gh"
+at() { PATH="$T/gh3:$PATH" gate "$1" b "$T/h"; }
+while IFS='|' read -r want name c; do ok "$name" "$want" "$(at "${c//;;/|}")"; done <<'CASES'
+2|merge_plain|gh pr merge 230 --merge
+2|merge_in_an_if|if true; then gh pr merge 230; fi
+2|merge_in_a_loop_with_no_number|for p in 1 2; do gh pr merge $p; done
+2|merge_in_braces|{ gh pr merge 230; }
+2|merge_after_an_assignment|GH_PAGER= gh pr merge 230
+2|merge_after_time|time gh pr merge 230
+2|merge_with_the_repo_first|gh -R Volee-Team/FXE pr merge 230
+2|a_second_merge_is_read_too|gh pr merge 7 && gh pr merge 230
+0|a_green_merge_goes|gh pr merge 7 --merge
+0|merge_in_a_message_is_text|git commit -m "then gh pr merge 230"
+0|reading_checks_is_not_merging|gh pr checks 230
+0|stash_push_is_not_a_push|git stash push -m x
+0|a_branch_named_push_is_not_a_push|git checkout push-later
+CASES
+for c in 'git --no-pager push' 'git -c a=b push' 'if true; then git push; fi' '{ git push; }' 'time git push' 'GIT_TRACE=1 git push'; do
+  ok "push: $c" 2 "$(gate "$c" a)"; done
+ok db_push_of_a_merged_migration 0 "$(at 'supabase db push')"
+echo 'select 2;' > "$T/h/supabase/migrations/20260101000001_a.sql"
+for c in 'supabase db push' 'npx supabase db push' 'supabase --debug db push' 'SUPABASE_DB_PASSWORD=x supabase db push --yes' \
+         'supabase migration up --linked' 'if true; then supabase db push; fi' 'supabase db push # FXE_PUSH_BEFORE_MERGE=1 was used last time'; do
+  ok "edited since the merge: $c" 2 "$(at "$c")"; done
+ok the_emergency_word_still_works 0 "$(at 'FXE_PUSH_BEFORE_MERGE=1 supabase db push')"
+ok local_migrations_are_not_a_push 0 "$(at 'supabase migration up')"
+ok psql_at_hosted 2 "$(at 'psql "$SUPABASE_DB_URL" -f x.sql')"
+ok psql_at_the_local_one 0 "$(at 'psql postgresql://postgres@localhost:54322/postgres -c "select 1"')"
+
+# An app change needs the iPhone tests here before the push.
+git -C "$T/h" checkout -q -- .; cp "$ROOT/scripts/app-changed.sh" "$ROOT/scripts/app-fingerprint.sh" "$T/h/scripts/"
+printf 'a: 1\n' > "$T/h/project.yml"; mkdir -p "$T/h/FXETennis"; echo 1 > "$T/h/FXETennis/a.swift"; echo > "$T/h/supabase/seed.sql"
+git -C "$T/h" add -A; git -C "$T/h" commit -qm app
+ok an_untested_app_change_is_refused 2 "$(at 'git push')"
+ok an_early_draft_can_go 0 "$(at 'FXE_UI_UNTESTED=1 git push')"
+printf '%s\tPASS\tiPhone 17\n' "$(bash "$T/h/scripts/app-fingerprint.sh")" > "$T/h/docs/ui-test-runs.log"
+git -C "$T/h" add -A; git -C "$T/h" commit -qm tested
+ok a_tested_app_change_goes 0 "$(at 'git push')"
+echo 2 > "$T/h/FXETennis/a.swift"; git -C "$T/h" commit -qam more
+ok a_change_after_the_run_is_refused 2 "$(at 'git push')"
+git -C "$T/h" checkout -q -b notes origin/main; mkdir -p "$T/h/docs"; echo x > "$T/h/docs/x.md"; git -C "$T/h" add -A; git -C "$T/h" commit -qm notes
+ok a_change_of_words_only_goes 0 "$(at 'git push')"
+
 # ── what the other person is on ──
 # 2026-12-27, John: "push to some doc before you start working saying what ur
 # working on". The overlap warning had never fired in a worktree, where nearly

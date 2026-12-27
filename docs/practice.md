@@ -98,6 +98,25 @@ long session is compacted, never cleared). If it matters and it is not in the re
 * A wait loop polls a process or a status, never a log line for a word (2026-09-10: one of mine spun seven hours waiting for a word that never appeared).
 * Extra features, not just MVP: the launch build should be fully functional and impress on first open (2026-09-27, *"WE WANT EXTRA FEATURES NOT JUST MVP"*).
 
+## What the tests cannot see, and what covers it
+
+From the review of 2026-12-27 (four independent reviewers). In a sample of 27
+bugs since October, people found 14, audits 5, GitHub 4 before a merge, luck 3
+and a code review 1. The tests prove the code against our own model of the
+world; most misses were where the model and the world had come apart.
+
+| What no test sees | What covers it now |
+|---|---|
+| Production going wrong with nobody looking | `production-watch.yml`, `hosted-watch.yml`, `sign-up-times-watch.yml` |
+| The app people hold meeting a newer server | `scripts/check-refusal-codes.sh`, which asks the App Store for the version |
+| A failed read drawn as empty, a list cut short | `scripts/check-quiet-errors.sh` |
+| Merged code that was never deployed | `scripts/check-functions-deployed.sh`, in `scripts/live-status.sh` |
+| Stripe unable to report to us | the webhook line in `scripts/hosted-smoke.sh` |
+| A rule changed while a test still pins the old one | `gate.sh`: no push of an app or database change before the iPhone tests pass here |
+
+The questions to ask before calling a change done are in team memory:
+`questions-before-calling-it-done`. What is still uncovered is in the backlog.
+
 ## Where hard rule 12 came from
 
 Earned 2026-08-13, from the record itself. `ed88c1f` says the XCUITest suite

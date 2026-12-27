@@ -101,5 +101,52 @@ ok a_problem_that_is_gone_is_closed "rename:7:Card charges that never finished (
 ok one_a_person_closed_can_be_told_again "rename:7:Card charges that never finished (settled)" "$(prod $'7|CLOSED|Card charges that never finished\n' '')"
 ok a_problem_that_returns_is_told_again "create:Card charges that never finished" "$(prod $'7|CLOSED|Card charges that never finished (settled)\n' "$stuck")"
 
+# ── check-refusal-codes.sh: a new refusal the released app cannot explain ──
+R="$T/ref"; git init -q -b main "$R"; mkdir -p "$R"/{scripts,web,FXETennis,supabase/migrations}
+git -C "$R" config user.email t@example.com; git -C "$R" config user.name t
+cp "$ROOT/scripts/check-refusal-codes.sh" "$R/scripts/"; : > "$R/scripts/refusals-without-words.txt"
+fn() { printf "create or replace function public.%s(p uuid) returns void language plpgsql as \$\$ begin raise exception '%s'; end \$\$;\n" "$1" "$2"; }
+fn sign_up is_full > "$R/supabase/migrations/1.sql"
+echo 'rpc("sign_up"); words = ["is_full": "Full."]' > "$R/FXETennis/a.swift"
+git -C "$R" add -A; git -C "$R" commit -qm one; git -C "$R" tag v1.0.0-1
+ref() { TAG=v1.0.0-1 bash "$R/scripts/check-refusal-codes.sh" 2>&1; }
+ok a_known_refusal_passes 1 "$(ref | grep -c '^OK: 1 refusals')"
+fn sign_up not_today > "$R/supabase/migrations/2.sql"
+ok a_refusal_with_no_words_fails 1 "$(ref | grep -c '^FAIL: the server can refuse with not_today')"
+echo 'words = ["is_full": "Full.", "not_today": "Not today."]; rpc("sign_up")' > "$R/FXETennis/a.swift"
+ok words_only_in_the_next_app_fail 1 "$(ref | grep -c '^FAIL: not_today is new since v1.0.0-1')"
+echo 'not_today the switch is off' > "$R/scripts/refusals-without-words.txt"
+ok a_reason_passes 1 "$(ref | grep -c '^OK')"
+fn sign_up is_full > "$R/supabase/migrations/2.sql"
+ok a_reason_no_longer_needed_fails 1 "$(ref | grep -c '^FAIL: .*lists not_today')"
+
+# ── check-quiet-errors.sh ──
+Q="$T/quiet"; git init -q -b main "$Q"; mkdir -p "$Q"/{scripts,web,FXETennis}; cp "$ROOT/scripts/check-quiet-errors.sh" "$Q/scripts/"
+quiet() { bash "$Q/scripts/check-quiet-errors.sh" 2>&1; }
+echo 'let a = try? f()' > "$Q/FXETennis/a.swift"; quiet --update >/dev/null; bash "$Q/scripts/check-quiet-errors.sh" --update >/dev/null
+ok known_quiet_lines_pass 1 "$(quiet | grep -c '^OK: 1 known')"
+echo 'let b = try? g()  // quiet: only a cache' >> "$Q/FXETennis/a.swift"
+ok a_reason_on_the_line_passes 1 "$(quiet | grep -c '^OK: 1 known')"
+echo 'x().catch(() => {});' > "$Q/web/a.js"
+ok a_new_swallowed_error_fails 1 "$(quiet | grep -c '^FAIL: web/a.js has 1')"
+echo 'try { y() } catch (e) {}' > "$Q/web/a.js"
+ok an_empty_catch_fails 1 "$(quiet | grep -c '^FAIL: web/a.js has 1')"
+rm "$Q/web/a.js"; echo 'q.limit(12)' > "$Q/FXETennis/b.swift"
+ok a_fixed_cut_fails 1 "$(quiet | grep -c '^FAIL: FXETennis/b.swift has 1')"
+
+# ── check-functions-deployed.sh: a merged function nobody deployed ──
+D="$T/dep"; git init -q -b main "$D"; mkdir -p "$D/scripts" "$D"/supabase/functions/{one,_shared}
+git -C "$D" config user.email t@example.com; git -C "$D" config user.name t
+cp "$ROOT/scripts/check-functions-deployed.sh" "$D/scripts/"
+echo 'import { x } from "../_shared/x.ts";' > "$D/supabase/functions/one/index.ts"; echo 1 > "$D/supabase/functions/_shared/x.ts"
+git -C "$D" add -A; GIT_COMMITTER_DATE='2026-01-02T00:00:00Z' git -C "$D" commit -qm one
+dep() { echo "$1" > "$T/fns.json"; FXE_MAIN_REF=main FUNCTIONS_JSON="$T/fns.json" bash "$D/scripts/check-functions-deployed.sh" 2>&1; }
+ok a_fresh_deploy_passes 1 "$(dep '[{"slug":"one","updated_at":1767484800000}]' | grep -c 'all 1 edge functions')"
+ok an_old_deploy_is_named 1 "$(dep '[{"slug":"one","updated_at":1735689600000}]' | grep -c 'OLD ON HOSTED: one')"
+ok a_missing_one_is_named 1 "$(dep '[{"slug":"two","updated_at":1767484800000}]' | grep -c 'NOT DEPLOYED: one')"
+ok no_answer_is_not_a_pass 1 "$(dep '' | grep -c 'could not read')"
+echo 2 > "$D/supabase/functions/_shared/x.ts"; GIT_COMMITTER_DATE='2026-02-02T00:00:00Z' git -C "$D" commit -qam two
+ok a_newer_shared_file_is_said 1 "$(dep '[{"slug":"one","updated_at":1767484800000}]' | grep -c 'maybe old: one (x.ts')"
+
 if [ "$FAIL" = 0 ]; then echo "scripts: all pass"; else echo "scripts: FAILURES"; fi
 exit $FAIL

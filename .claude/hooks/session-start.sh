@@ -80,6 +80,13 @@ if command -v gh >/dev/null 2>&1; then
 fi
 limit 8 git fetch -q origin 2>/dev/null &
 wait
+# The hooks run from this folder, so a fix merged to main is not live until it
+# is here: on 2026-12-27 the main checkout was 155 commits behind and none of
+# that day's hook fixes ran. Only main, only with no changed file, and only
+# forward; anything else is left for a person and said below.
+if [ "$BRANCH" = main ] && git -C "$HERE" diff --quiet HEAD -- 2>/dev/null && [ "$(git -C "$HERE" rev-parse HEAD)" != "$(git -C "$HERE" rev-parse origin/main 2>/dev/null)" ]; then
+  git -C "$HERE" merge -q --ff-only origin/main >/dev/null 2>&1 && echo "This folder was behind; it is now at main's newest commit."
+fi
 BEHIND=$(git -C "$HERE" rev-list --count HEAD..origin/main 2>/dev/null || echo 0)
 if [ "$BEHIND" -gt 0 ]; then
   echo ""

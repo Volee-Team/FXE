@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# check-refusal-codes.sh: every reason the server can refuse for has words
+# somewhere, and the newest released app knows it too.
+#
+# 2026-11-06: a new server rule refused people before the app in their hands
+# had words for it. Version 1.0.1 told members "someone beat you to the punch",
+# and Tara had it switched off within the hour.
+#
+# Reads the newest definition of each function in supabase/migrations for
+# raise exception 'some_code'. A code must be in the app's or the site's code.
+# One newer than the app in the App Store must also be in that app, when that app
+# calls a function that raises it, or the phones already out there cannot explain
+# it. The version is asked of the App Store: 1.1.3 was tagged and never
+# uploaded, so the newest tag is not what people hold. Exceptions
+# go in scripts/refusals-without-words.txt, "code reason", and a line that no
+# longer applies fails, so the list only shrinks.
+#   TAG=v1.2.3   compares with that release
+set -uo pipefail
+cd "$(dirname "$0")/.." || exit 2
+tag="${TAG:-}"
+if [ -z "$tag" ]; then
+  # CI checks out no tags
+  [ -n "$(git tag -l 'v*')" ] || git fetch -q --depth=1 origin 'refs/tags/v*:refs/tags/v*' 2>/dev/null
+  live=$(curl -fsS -m 15 --retry 2 'https://itunes.apple.com/lookup?bundleId=com.fxetennis.app&country=us' 2>/dev/null |
+    python3 -c 'import json,sys; print(json.load(sys.stdin)["results"][0]["version"])' 2>/dev/null)
+  [ -z "$live" ] || tag=$(git tag -l "v$live-*" --sort=-creatordate | head -1)
+  if [ -z "$tag" ]; then
+    tag=$(git tag -l 'v*' --sort=-creatordate | head -1)
+    echo "note: could not match the App Store's version (${live:-no answer}) to a tag; comparing with the newest one"
+  fi
+fi
+[ -n "$tag" ] || { echo "FAIL: no v* tag found, so the released app cannot be read"; exit 1; }
+TAG="$tag" python3 - <<'PY'
+import glob, os, re, subprocess, sys
+tag, LIST = os.environ["TAG"], "scripts/refusals-without-words.txt"
+git = lambda *a: subprocess.run(["git", *a], capture_output=True, text=True, check=True).stdout
+def codes(texts):
+    live = {}
+    for s in texts:
+        s = re.sub(r"--.*", "", s)
+        for m in re.finditer(r"create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?\"?(\w+)\"?\s*\(.*?\bas\s+(\$\w*\$)(.*?)\2", s, re.S | re.I):
+            live[m[1].lower()] = m[3]
+    raised = {}
+    for fn, body in live.items():
+        for c in re.findall(r"raise\s+exception\s+'([a-z][a-z0-9]*(?:_[a-z0-9]+)+)'", body, re.I): raised.setdefault(c, set()).add(fn)
+    return raised
+read = lambda pats: "".join(open(f).read() for p in pats for f in sorted(glob.glob(p, recursive=True)) if "/tests/" not in f and "/vendor/" not in f)
+now = codes(open(f).read() for f in sorted(glob.glob("supabase/migrations/*.sql")))
+if not now: sys.exit("FAIL: found no refusals; the pattern no longer matches the migrations")
+old_files = [f for f in git("ls-tree", "-r", "--name-only", tag, "supabase/migrations").split() if f.endswith(".sql")]
+then = codes(git("show", f"{tag}:{f}") for f in sorted(old_files))
+app, site = read(["FXETennis/**/*.swift"]), read(["web/**/*.js", "web/**/*.html"])
+word = lambda c, text: re.search(rf"(?<![a-z0-9_]){c}(?![a-z0-9_])", text)
+released = subprocess.run(["git", "grep", "-hE", "[a-z]_[a-z]", tag, "--", "FXETennis"], capture_output=True, text=True).stdout
+silent = {c for c in now if not word(c, app) and not word(c, site)}
+early = {c for c in now if c not in then and not word(c, released) and any(word(fn, released) for fn in now[c])}
+why = dict(re.match(r"(\S+)\s*(.*)", l).groups() for l in open(LIST) if l.strip() and not l.startswith("#"))
+bad = 0
+for c in sorted(silent | early):
+    if why.get(c): continue
+    bad = 1
+    if c in silent: print(f"FAIL: the server can refuse with {c}, and neither the app nor the site has words for it")
+    else: print(f"FAIL: {c} is new since {tag}, and that app has no words for it. Ship the app first, or keep the rule switched off until it is out")
+    print(f"      or list it in {LIST} with the reason nobody will meet it")
+for c in sorted(set(why) - silent - early): print(f"FAIL: {LIST} lists {c}, which no longer needs it; remove the line"); bad = 1
+for c in sorted(c for c in why if not why[c]): print(f"FAIL: {LIST} gives no reason for {c}"); bad = 1
+if not bad: print(f"OK: {len(now)} refusals; {len(why)} listed with a reason; compared with {tag}")
+sys.exit(bad)
+PY
