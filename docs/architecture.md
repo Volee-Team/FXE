@@ -64,7 +64,7 @@ most important thing to understand here, and it is section 5.
 | Postgres schema, RLS, narrow views, RPCs | 142 migrations on `main` (`ls supabase/migrations`), the newest `20261227000001_revoke_hosted_grant_drift.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 98 SQL probes and 38 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
+| Probe suite: 98 SQL probes and 39 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -1009,7 +1009,7 @@ revealing the same summary text the page's Copy my answers produces.
 ## 9. Testing and CI
 
 **SQL probes** in `tests/sql/`, 98 SQL probes, each printing PASS/FAIL rows,
-plus 38 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
+plus 39 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
 FAIL or ERROR row in output bigger than a pipe buffer.

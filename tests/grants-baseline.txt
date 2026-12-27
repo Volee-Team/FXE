@@ -67,6 +67,7 @@ fn admin_court_testers() authenticated EXECUTE
 fn admin_create_review_link(p_label text) authenticated EXECUTE
 fn admin_decide_dropin(p_dropin uuid, p_approve boolean) authenticated EXECUTE
 fn admin_decide_program_approval(p_child uuid, p_program uuid, p_approve boolean) authenticated EXECUTE
+fn admin_decide_signup(p_signup uuid, p_approve boolean) authenticated EXECUTE
 fn admin_delete_template(p_id uuid) authenticated EXECUTE
 fn admin_everyone_count(p_audience text) authenticated EXECUTE
 fn admin_fees_due(p_clinic uuid) authenticated EXECUTE
@@ -80,6 +81,7 @@ fn admin_junior_session_days(p_session uuid) authenticated EXECUTE
 fn admin_junior_session_message_count(p_session uuid) authenticated EXECUTE
 fn admin_junior_session_roster(p_session uuid) authenticated EXECUTE
 fn admin_junior_sessions() authenticated EXECUTE
+fn admin_junior_signup_requests(p_session uuid) authenticated EXECUTE
 fn admin_junior_walkins() authenticated EXECUTE
 fn admin_level_approvals() authenticated EXECUTE
 fn admin_link_walkin(p_walkin uuid, p_child uuid) authenticated EXECUTE
@@ -162,6 +164,7 @@ fn invite_from_pool(p_registration uuid) authenticated EXECUTE
 fn is_admin() authenticated EXECUTE
 fn is_pro() authenticated EXECUTE
 fn junior_cancel_dropin(p_dropin uuid) authenticated EXECUTE
+fn junior_cancel_signup(p_signup uuid) authenticated EXECUTE
 fn junior_cant_attend(p_signup uuid, p_date date) authenticated EXECUTE
 fn junior_clinics_for_child(p_child uuid) authenticated EXECUTE
 fn junior_programs_for_child(p_child uuid) authenticated EXECUTE
