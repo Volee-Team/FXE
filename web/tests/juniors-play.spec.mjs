@@ -342,6 +342,81 @@ test.describe("a parent's sessions on the members' site", () => {
   });
 });
 
+// Decision 0073 (Tara, 2026-12-27): "let them sign up and then allow me to
+// say yes, they can come in or no, they cannot ... Tara will confirm your
+// spot in the clinic momentarily."
+test.describe("a program that needs Tara's approval: sign up first, she answers after", () => {
+  const WAITING = "Tara will confirm your spot in the clinic momentarily.";
+  const signups = (db, kid) => db.get(`junior_session_signups?player_id=eq.${kid.id}&select=id,status,price_cents&order=signed_up_at`);
+  async function register(page, kid, s) {
+    await card(page, s).getByRole("button", { name: "Register for Session" }).click();
+    await expect(page.getByRole("dialog")).toContainText(`Register ${kid.first_name} for Junior Elite?`);
+    await page.getByRole("dialog").getByRole("button", { name: "Register for Session" }).click();
+  }
+
+  test("Register shows her line on the card and in the bookings, never You're In! or Waitlist, and the parent can take it back", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specask");
+    await giveCard(db, DANA);
+    const s = await askingSession(db);
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    await register(page, kid, s);
+    const c = card(page, s);
+    await expect(c).toContainText(WAITING, { timeout: 15_000 });
+    await expect(c).not.toContainText("You're In!");
+    await expect(c.getByRole("button", { name: "Register for Session" })).toHaveCount(0);
+    await expect(page.locator("body")).not.toContainText(/waitlist/i);
+    await expect(page.locator("body")).not.toContainText(String(CAP));
+    expect(await signups(db, kid)).toMatchObject([{ status: "requested", price_cents: 20000 }]);
+
+    await page.goto("/play/#/children");
+    const booking = page.locator(`[data-booking-session="${s.id}"]`);
+    await expect(booking).toContainText("Specask, Junior Elite");
+    await expect(booking).toContainText(WAITING);
+    await expect(booking).not.toContainText("You're In!");
+
+    await openChild(page, kid);
+    await c.locator("[data-cancel-signup]").click();
+    await expect(page.getByRole("dialog")).toContainText("Cancel Specask's sign-up for Junior Elite?");
+    await page.getByRole("dialog").getByRole("button", { name: "Yes, cancel" }).click();
+    await expect(c.getByRole("button", { name: "Register for Session" })).toBeVisible({ timeout: 15_000 });
+    expect(await signups(db, kid)).toMatchObject([{ status: "canceled" }]);
+  });
+
+  test("her yes shows You're In!; her no says so and offers no Register", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specans");
+    await giveCard(db, DANA);
+    const yes = await askingSession(db), no = await askingSession(db, { title: "Spec Second", start_time: "17:00", end_time: "18:00" });
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    for (const s of [yes, no]) { await register(page, kid, s); await expect(card(page, s)).toContainText(WAITING, { timeout: 15_000 }); }
+    const id = async (s) => (await db.get(`junior_session_signups?session_id=eq.${s.id}&select=id`))[0].id;
+    await asTara(request, "admin_decide_signup", { p_signup: await id(yes), p_approve: true });
+    await asTara(request, "admin_decide_signup", { p_signup: await id(no), p_approve: false });
+    await page.reload();
+    await expect(card(page, yes)).toContainText("You're In!");
+    await expect(card(page, no)).toContainText("Specans's spot in Junior Elite wasn't approved.");
+    await expect(card(page, no)).not.toContainText(WAITING);
+    await expect(card(page, no).getByRole("button", { name: "Register for Session" })).toHaveCount(0);
+  });
+
+  test("a child she approved before is in at once", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specpre");
+    await giveCard(db, DANA);
+    const s = await askingSession(db);
+    await db.insert("program_approvals", { player_id: kid.id, program_id: s.program_id, status: "approved",
+      source: "tara", decided_at: new Date().toISOString() });
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    await register(page, kid, s);
+    await expect(card(page, s)).toContainText("You're In!", { timeout: 15_000 });
+    expect(await signups(db, kid)).toMatchObject([{ status: "in" }]);
+  });
+});
+
 test.describe("drop-ins", () => {
   // Decision 0070 (Tara, 2026-12-13): "The only players that need approval
   // is junior elite and elite. Not red dot." Red Dot needs no approval: the
