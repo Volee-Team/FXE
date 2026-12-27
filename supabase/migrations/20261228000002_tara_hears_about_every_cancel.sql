@@ -104,6 +104,7 @@ $function$
 revoke all on function public.delete_my_account() from public, anon;
 grant execute on function public.delete_my_account() to authenticated;
 
+-- From 20261226000002 (decision 0073: a waiting sign-up closes too).
 CREATE OR REPLACE FUNCTION public.accounts_deleted_cancel_junior()
  RETURNS trigger
  LANGUAGE plpgsql
