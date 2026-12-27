@@ -145,11 +145,17 @@ if runs "$PUSH"; then
   # A run counts for the commits before it, so merging main afterwards does not
   # ask for another one: GitHub runs the suite on the merged code.
   if [ -n "$root" ] && [ -f "$root/scripts/app-changed.sh" ] && [ -f "$root/scripts/app-fingerprint.sh" ]; then
-    case "$bare" in *FXE_UI_UNTESTED=1*|*"push "*--delete*|*"push "*" -d "*|*"push "*--tags*|*"push "*" v"[0-9]*) ;; *)
+    skip=no
+    case "$bare" in *FXE_UI_UNTESTED=1*) skip=yes;; esac
+    # Deleting a branch or pushing a version tag carries no new code. Every
+    # push in the command has to be one of those.
+    pushes=$(printf '%s' "$bare" | grep -oE "$PUSH([[:space:]][^;&|]*)?")
+    printf '%s\n' "$pushes" | grep -qvE '[[:space:]](--delete|-d|--tags|v[0-9]+(\.[0-9]+)+-[0-9]+)([[:space:]]|$)' || skip=yes
+    case "$skip" in yes) ;; *)
       if [ "$(cd "$root" && GITHUB_EVENT_NAME=pull_request bash scripts/app-changed.sh ui-tests.yml 2>/dev/null)" = true ]; then
         fp=$(cd "$root" && bash scripts/app-fingerprint.sh 2>/dev/null)
         last=$(git -C "$root" log -1 --no-merges --format=%H origin/main..HEAD -- FXETennis FXETennisTests FXETennisUITests supabase/migrations supabase/seed.sql project.yml 2>/dev/null)
-        ran=$(git -C "$root" log --no-merges -p --format= "${last:-HEAD}..HEAD" -- docs/ui-test-runs.log 2>/dev/null | grep -cE '^\+[0-9a-f]+	PASS')
+        ran=$(git -C "$root" log --first-parent --no-merges -p --format= "${last:-HEAD}..HEAD" -- docs/ui-test-runs.log 2>/dev/null | grep -cE '^\+[0-9a-f]+	PASS')
         if [ -n "$fp" ] && [ "$ran" = 0 ] && ! grep -q "^$fp	PASS" "$root/docs/ui-test-runs.log" 2>/dev/null; then
           echo "gate: this branch changes the app or the database, and the iPhone tests have not passed on it here ($fp). Run: bash scripts/run-ui-tests.sh (about 35 minutes; GitHub needs over an hour to say the same), then commit docs/ui-test-runs.log and push. For an early draft put FXE_UI_UNTESTED=1 before git push." >&2
           exit 2
@@ -205,13 +211,16 @@ if runs "$SUPA${OPT}functions${OPT}deploy"; then
     fi
   esac
 fi
-if runs "$SUPA${OPT}db${OPT}reset[^;&|]*--linked"; then
-  echo "gate: --linked is the hosted database, and a reset erases it. Never." >&2; exit 2
+if runs "$SUPA${OPT}db${OPT}reset[^;&|]*--linked" || runs "$SUPA${OPT}migration${OPT}down[^;&|]*--linked" \
+   || printf '%s' "$cmd" | grep -qE "supabase[^;&|]*(reset|down)[^;&|]*--db-url[^;&|]*(supabase\.(co|com)|amnaxvznkadkgzdxzegw|SUPABASE_DB_URL)"; then
+  echo "gate: that is the hosted database, and this erases it. Never." >&2; exit 2
 fi
 
 # psql straight at the hosted database could write it with no review.
 HOSTED='(supabase\.(co|com)|amnaxvznkadkgzdxzegw|\$\{?(SUPABASE_)?DB_URL)'
-if runs psql && { printf '%s' "$cmd" | grep -qE "psql[^;|]*$HOSTED" || printf '%s' "$bare" | grep -qE "$HOSTED"; }; then
+# The name in the same command as psql, or put in a variable for it.
+NAMED="(^|[;&|(]|[[:space:]])[A-Za-z_]+=[^;&|[:space:]]*$HOSTED[^;&|]*[;&[:space:]][^|]*psql[[:space:]]"
+if runs psql && printf '%s' "$cmd" | grep -qE "(^|[^A-Za-z0-9_.-])psql[[:space:]][^;&|]*$HOSTED|$NAMED"; then
   echo "gate: hosted is read with scripts/hosted-read.sh and written with supabase db push, never with psql." >&2; exit 2
 fi
 

@@ -100,6 +100,7 @@ ok a_new_problem_opens_an_issue "create:Card charges that never finished" "$(pro
 ok an_open_problem_is_told_once "" "$(prod $'7|OPEN|1|Card charges that never finished\n' "$stuck")"
 ok a_closed_one_stays_quiet_while_it_lasts "" "$(prod $'7|CLOSED|1|Card charges that never finished\n' "$stuck")"
 ok a_second_stuck_charge_is_told now:7\ comment:7 "$(prod $'7|OPEN|0|Card charges that never finished\n' "$stuck")"
+ok a_fall_is_written_down_quietly now:7 "$(prod $'7|OPEN|3|Card charges that never finished\n' "$stuck")"
 ok and_opens_a_closed_one_again now:7\ comment:7\ reopen:7 "$(prod $'7|CLOSED|0|Card charges that never finished\n' "$stuck")"
 ok a_problem_that_is_gone_is_closed "rename:7:Card charges that never finished (settled) close:7" "$(prod $'7|OPEN|1|Card charges that never finished\n' '')"
 ok one_a_person_closed_can_be_told_again "rename:7:Card charges that never finished (settled)" "$(prod $'7|CLOSED|1|Card charges that never finished\n' '')"

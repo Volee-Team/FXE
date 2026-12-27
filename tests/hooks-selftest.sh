@@ -239,6 +239,11 @@ while IFS='|' read -r want name c; do ok "$name" "$want" "$(at "${c//;;/|}")"; d
 2|merge_through_the_api|gh api -X PUT repos/o/r/pulls/230/merge
 2|a_reset_of_hosted|supabase db reset --linked
 2|psql_by_host_name|PGHOST=db.x.supabase.co psql -c 'select 1'
+2|undoing_a_migration_on_hosted|supabase migration down --linked
+2|a_reset_by_address|supabase db reset --db-url "$SUPABASE_DB_URL"
+2|psql_through_a_variable|u=$SUPABASE_DB_URL; psql "$u" -c 'select 1'
+0|looking_for_psql_is_not_running_it|grep -rn psql scripts ;; grep supabase.com
+0|printing_the_address_is_not_psql|which psql; echo $DB_URL
 0|functions_as_main_holds_them|supabase functions deploy one
 CASES
 for c in 'git --no-pager push' 'git -c a=b push' 'if true; then git push; fi' '{ git push; }' 'time git push' 'GIT_TRACE=1 git push'; do
@@ -269,6 +274,13 @@ ok merging_main_after_the_run_needs_no_second_one 0 "$(at 'git push')"
 echo 2 > "$T/h/FXETennis/a.swift"; git -C "$T/h" commit -qam more
 ok a_change_after_the_run_is_refused 2 "$(at 'git push')"
 ok deleting_a_branch_needs_no_run 0 "$(at 'git push origin --delete old')"
+ok a_version_tag_needs_no_run 0 "$(at 'git push origin v1.1.4-27')"
+ok a_delete_elsewhere_excuses_nothing 2 "$(at 'git push origin x && git branch -d merged')"
+ok a_branch_named_like_a_version_is_a_branch 2 "$(at 'git push -u origin v2-redesign')"
+git -C "$T/h" checkout -q mate; mkdir -p "$T/h/docs"; printf '%s\tPASS\tmate\n' abcdef0123456789 >> "$T/h/docs/ui-test-runs.log"; git -C "$T/h" add -A; git -C "$T/h" commit -qm 'mate ran it'
+git -C "$T/h" update-ref refs/remotes/origin/main HEAD; git -C "$T/h" checkout -q tested; cp "$ROOT/.gitattributes" "$T/h/.git/info/attributes"; git -C "$T/h" merge -q --no-edit origin/main
+ok both_runs_are_kept_by_the_merge 2 "$(grep -c PASS "$T/h/docs/ui-test-runs.log")"
+ok a_teammates_run_is_not_ours 2 "$(at 'git push')"
 mkdir -p "$T/h/supabase/functions/one"; echo 1 > "$T/h/supabase/functions/one/index.ts"; git -C "$T/h" add -A; git -C "$T/h" commit -qm fn
 ok an_unmerged_function_is_not_deployed 2 "$(at 'supabase functions deploy one')"
 git -C "$T/h" checkout -q -b notes origin/main; mkdir -p "$T/h/docs"; echo x > "$T/h/docs/x.md"; git -C "$T/h" add -A; git -C "$T/h" commit -qm notes

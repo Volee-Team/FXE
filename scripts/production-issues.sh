@@ -19,6 +19,8 @@ while IFS='|' read -r key title detail; do
       gh issue edit "$number" --body "$detail."
       gh issue comment "$number" --body "Now $detail."
       if [ "$state" = CLOSED ]; then gh issue reopen "$number"; fi
+    elif [ "${detail%% *}" -lt "$was" ]; then   # so the next rise is heard
+      gh issue edit "$number" --body "$detail."
     fi
     continue
   fi
