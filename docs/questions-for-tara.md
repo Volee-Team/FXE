@@ -958,6 +958,11 @@ Two more, found while checking her messages of 2026-12-26.
 **223. A Red Dot, Orange Dot or Yellow drop-in gets in by itself when there is room (question 208). Do you want a notification each time?**
 *Default: no. Status: answered 2026-12-26, "everything in parentheses is correct": no (decision 0072).*
 
+Her change of 2026-12-27 (sign up first, you answer after). 222 to 225 are on another branch.
+
+**226. Three things about it: do kids you already approved go straight in, do the Monday and Wednesday mini camps change too, and after a no does the parent read "[name]'s spot in [clinic] wasn't approved."?**
+*Default: yes to all three (Alex texted her these on 2026-12-27). Built that way, decision 0073. Status: open.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her

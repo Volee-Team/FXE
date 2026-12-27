@@ -309,6 +309,12 @@ sentences; "Still owed" became "Not charged yet".
 | The Waitlist's history line (question 105, her approved example) | **12 played, 5 canceled (2 late), 1 no-show** | Yes |
 | A member bringing a guest (question 93) | **Your card will be charged for your guests clinic rate** | No: a member bringing a guest is not built (question 95, "none for now", decision 0040). The guests Tara adds by name (decision 0052) are not charged through the app ("I would just take care of the payment"). Kept verbatim, "guests" without the apostrophe as she wrote it |
 
+## Juniors that need her approval (2026-12-27, decision 0073)
+
+| Where | Her words | Live? |
+|---|---|---|
+| A sign-up waiting for her: the parent's notification, the members' site's card and Bookings | **Tara will confirm your spot in the clinic momentarily.** | Yes, with `20261226000002`; not on the app's card (checklist J14) |
+
 ## Earlier points with Tara (status in `docs/questions-for-tara.md`)
 
 1. The NTRP rating guide: question 10. Her words, 2026-08-27: *"Rating guide

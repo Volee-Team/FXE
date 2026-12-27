@@ -103,8 +103,8 @@
                overflow-wrap: anywhere; }
   .saved-empty { margin: 4px 0; }
   /* A message line stays in sight however far down she tapped. */
-  :is(#msg, #players-msg, #js-msg, #jr-msg, #ct-msg):not(:empty) { position: sticky; top: 8px; bottom: 8px; z-index: 5; }
-  :is(#msg, #players-msg, #js-msg, #jr-msg, #ct-msg) > div { background: var(--fxe-surface-raised);
+  :is(#msg, #players-msg, #action-msg, #js-asks-msg, #js-msg, #jr-msg, #ct-msg):not(:empty) { position: sticky; top: 8px; bottom: 8px; z-index: 5; }
+  :is(#msg, #players-msg, #action-msg, #js-asks-msg, #js-msg, #jr-msg, #ct-msg) > div { background: var(--fxe-surface-raised);
     border: 1px solid var(--fxe-border); border-radius: 10px; padding: 10px 14px; }
   .hide { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden;
@@ -217,6 +217,9 @@ table.signups th { font-weight: 600; color: #6E6552; }
     <div id="action" class="hide">
       <h2>Action Needed</h2>
       <div id="action-msg"></div>
+      <!-- Decision 0073: sign-ups waiting for her yes or no, first
+           (junior-sessions.js). -->
+      <div id="signup-asks" class="card hide"></div>
       <div id="late" class="card hide"></div>
       <!-- Decision 0048: players asking to attend clinics above their rating. -->
       <div id="levels" class="card hide"></div>
@@ -291,6 +294,15 @@ table.signups th { font-weight: 600; color: #6E6552; }
          requests for Junior Elite and Elite, approving a child herself, and
          her programs. Nothing here decides who may ask: the server does. -->
     <div id="tab-juniors" role="tabpanel" class="hide">
+    <!-- Decision 0073: who signed up and waits for her answer, before
+         anything else on this tab (Tara, 2026-12-27: "it's not very easy on my
+         end to see who has registered and needs approval"). -->
+    <h2 data-fold="signup-asks">Sign-ups to approve</h2>
+    <div class="card" id="js-waiting"><p class="muted">Loading…</p></div>
+    <!-- What the server said about a sign-up above; the fold is the h2's next
+         element, so this comes after the card. It sticks to the bottom of the
+         window while a long list runs past it. -->
+    <div id="js-asks-msg"></div>
     <!-- Juniors phase 2 (decision 0063), drawn by junior-sessions.js: her
          school-year sessions, each class against its cap, the children
          signed up and the drop-ins. Counts are hers; parents see none. -->
@@ -2031,7 +2043,7 @@ function armCancel(b, text = "") {
 // Every reload draws the lists again, which would drop her keyboard place and a
 // cancel message half typed. `focused` is the last control she was on in these
 // lists, as a selector that finds the same one in the new HTML.
-const LISTS = "#clinics, #action, #p-results, #js-list, #js-detail, #jr-approvals, #jr-programs, #money, #tpl-list";
+const LISTS = "#clinics, #action, #p-results, #js-waiting, #js-list, #js-detail, #jr-approvals, #jr-programs, #money, #tpl-list";
 const NAMES_IT = (a) => a.name.startsWith("data-") && !/^data-(now|on|armed|armed-at|n|movein|cents|who|name|clinic|label|title)$/.test(a.name);
 const selectorOf = (el) => {
   const names = [...el.attributes].filter(NAMES_IT).map(a => `[${a.name}="${CSS.escape(a.value)}"]`).join("");
