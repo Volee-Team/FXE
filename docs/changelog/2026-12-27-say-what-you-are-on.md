@@ -5,7 +5,7 @@ what ur working on". Most of it existed (open PRs and claimed issues printed at
 session start, a warning on a file in the other person's PR). Three holes:
 
 1. The overlap warning never fired in a worktree, where nearly all work happens:
-   it compared `.claude/worktrees/<name>/docs/x.md` with `docs/x.md`.
+   it kept the worktree folder in front of the path, so no path ever matched.
 2. The list was read once, at the start of a chat that can live for days.
 3. Nothing said when work was visible to nobody. PR #221's first commit was
    2026-11-16 and its PR 2026-12-21.
