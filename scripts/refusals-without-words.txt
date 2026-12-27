@@ -1,0 +1,52 @@
+# Refusals no person needs words for: code, then why. Read by
+# scripts/check-refusal-codes.sh, which fails on a line that no longer applies.
+account_id_is_immutable a guard on a direct write; no screen makes one
+card_decline_not_writable a guard on a direct write; no screen makes one
+only_an_admin_may_change_a_role a guard on a direct write; no screen makes one
+only_member_and_pro_may_change a guard on a direct write; no screen makes one
+player_owner_is_immutable a guard on a direct write; no screen makes one
+signature_is_final a guard on a direct write; no screen makes one
+use_admin_refund_payment a guard on a direct write; no screen makes one
+already_live met by a script or an edge function, never by a person
+live_payments_exist met by a script or an edge function, never by a person
+dispute_incomplete met by a script or an edge function, never by a person
+feed_not_found met by a script or an edge function, never by a person
+invalid_build met by a script or an edge function, never by a person
+invalid_version met by a script or an edge function, never by a person
+payload_required met by a script or an edge function, never by a person
+bad_start court booking has no screen yet; words come with it
+courts_not_live court booking has no screen yet; words come with it
+day_limit court booking has no screen yet; words come with it
+in_the_past court booking has no screen yet; words come with it
+members_only court booking has no screen yet; words come with it
+not_open_yet court booking has no screen yet; words come with it
+outside_hours court booking has no screen yet; words come with it
+too_far_ahead court booking has no screen yet; words come with it
+upcoming_limit court booking has no screen yet; words come with it
+admin_cannot_delete the screens send only valid values; the general line if one ever does not
+amount_required the screens send only valid values; the general line if one ever does not
+dates_required the screens send only valid values; the general line if one ever does not
+decision_required the screens send only valid values; the general line if one ever does not
+gender_required the screens send only valid values; the general line if one ever does not
+invalid_argument the screens send only valid values; the general line if one ever does not
+invalid_court the screens send only valid values; the general line if one ever does not
+invalid_level the screens send only valid values; the general line if one ever does not
+invalid_outcome the screens send only valid values; the general line if one ever does not
+invalid_people the screens send only valid values; the general line if one ever does not
+invalid_round the screens send only valid values; the general line if one ever does not
+invalid_status the screens send only valid values; the general line if one ever does not
+invalid_value the screens send only valid values; the general line if one ever does not
+message_empty the screens send only valid values; the general line if one ever does not
+not_105 the screens send only valid values; the general line if one ever does not
+not_a_juniors_clinic the screens send only valid values; the general line if one ever does not
+not_a_sunday the screens send only valid values; the general line if one ever does not
+parent_required the screens send only valid values; the general line if one ever does not
+photo_duplicate the screens send only valid values; the general line if one ever does not
+too_many_dates the screens send only valid values; the general line if one ever does not
+dropin_not_open_yet only a page left open meets it; it gets the general line (backlog 2026-12-27)
+message_save_conflict only a page left open meets it; it gets the general line (backlog 2026-12-27)
+message_template_not_found only a page left open meets it; it gets the general line (backlog 2026-12-27)
+photo_in_use only a page left open meets it; it gets the general line (backlog 2026-12-27)
+photo_not_found only a page left open meets it; it gets the general line (backlog 2026-12-27)
+registration_still_open only a page left open meets it; it gets the general line (backlog 2026-12-27)
+signup_declined app 1.1.2 shows Ask Tara there and no Register, so only a page left open meets it; 1.1.4 has the words

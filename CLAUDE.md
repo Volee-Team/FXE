@@ -80,6 +80,10 @@ Where no screen exists, that is a feature to build, not a reason for an INSERT.
 * **Permission changes** - re-run `tests/sql/information_hiding.sql`. It is the safety-critical probe.
 * **Concurrency changes** - re-run `tests/sql/capacity_race.sh`.
 
+A push that changes the app or the database is refused until the iPhone tests
+have passed on it on this Mac (`gate.sh`; `FXE_UI_UNTESTED=1` for an early
+draft). What the tests cannot see, and what watches it: `docs/practice.md`.
+
 Never say "this should work." Either you verified it and can show the artifact, or you say plainly that you have not verified it yet.
 
 A probe is written from the rule, never from the code, and is seen failing once

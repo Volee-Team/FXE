@@ -78,6 +78,9 @@ except Exception: print("   (could not read)")'
 echo "-- Grants on hosted vs a fresh build (scripts/check-hosted-grants.sh)"
 bash scripts/check-hosted-grants.sh 2>&1 | grep -v "^   hosted [0-9]* grant lines"
 
+echo "-- Edge functions (hosted vs main)"
+bash scripts/check-functions-deployed.sh
+
 echo "-- GitHub"
 gh pr list --state open --json number,title,isDraft -q '.[] | "   #\(.number)\(if .isDraft then " (draft)" else "" end) \(.title)"' 2>/dev/null
 echo "   newest tags: $(git tag -l 'v*' --sort=-creatordate | head -3 | tr '\n' ' ')"

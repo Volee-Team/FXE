@@ -31,8 +31,8 @@ RELATIONS="clinics registrations players accounts player_notes clinic_templates 
 EDGE="delete-account stripe-charge stripe-setup-intent push admin-reset-link stripe-payouts clinic-photo-upload clinic-photo-purge"
 # Edge functions that take no JWT on purpose, each with its own credential and
 # a refusal that is not 401: review-submit (the link token; 400/404 without
-# one) and stripe-webhook (Stripe's signature; 400 bad_signature). Their
-# closedness is checked by their own harnesses. check-doc-inventory.sh
+# one) and stripe-webhook (Stripe's signature; 400 bad_signature, checked below).
+# review-submit's closedness is checked by its own harness. check-doc-inventory.sh
 # requires every function directory to be in EDGE or here. calendar-feed
 # (decision 0029) has no JWT either: its check is its own block below.
 EDGE_EXEMPT="review-submit stripe-webhook calendar-feed app-visit"
@@ -112,6 +112,17 @@ for e in $EDGE; do
   code=$(curl -s -o /dev/null -w '%{http_code}' -X POST "$URL/functions/v1/$e" -H "apikey: $KEY" -H "Content-Type: application/json" -d '{}')
   check edge "$e" "$code"
 done
+# stripe-webhook: the only thing that learns a card was saved or a charge went
+# through. Its own refusal of a bad signature proves it is deployed, that the
+# gateway asks Stripe for no JWT, and that the signing secret is there. A
+# redeploy without --no-verify-jwt answers 401 here, and to every Stripe event.
+n=$((n+1))
+hook=$(curl -s -w ' %{http_code}' -X POST "$URL/functions/v1/stripe-webhook" -H 'stripe-signature: t=1,v1=bad' -d '{}')
+if [[ "$hook" == *bad_signature*" 400" ]]; then
+  printf 'closed %-12s %-28s %s\n' edge stripe-webhook "400 (bad signature)"
+else
+  printf 'BROKEN %-12s %-28s %s (Stripe cannot report cards or charges)\n' edge stripe-webhook "${hook##* }"; bad=$((bad+1))
+fi
 # calendar-feed (decision 0029): a calendar app sends nothing but the URL,
 # so the token in it is the credential. A made-up token must get the
 # function's own refusal, a 404 with an EMPTY body; the gateway's 404 for a

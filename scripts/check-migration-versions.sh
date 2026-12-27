@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# No two migrations share a version.
+# No two migrations share a version, new ones are newest, and a function is
+# rewritten from its newest body.
 #
 # Supabase records an applied migration by the version string before the
 # first underscore, so two files with one version cannot both reach hosted:
@@ -45,3 +46,27 @@ if [ -n "$late" ]; then
   exit 1
 fi
 echo "Every migration new on this branch is newer than $BASE's newest ($newest)."
+
+# A function is replaced whole, so a body copied before somebody else changed it
+# puts the old behaviour back and nothing fails. 2026-12-27: two migrations
+# waiting on a branch would have undone parts of decision 0073. So a new
+# migration that rewrites a function names the migration it copied from.
+stale=$(BASE="$BASE" python3 - <<'PY'
+import os, pathlib, re, subprocess
+base = set(subprocess.run(["git", "ls-tree", "--name-only", os.environ["BASE"], "supabase/migrations/"], capture_output=True, text=True).stdout.split())
+last = {}
+for f in sorted(pathlib.Path("supabase/migrations").glob("*.sql")):
+    version, sql = f.name.split("_")[0], f.read_text()
+    names = set(re.findall(r'create\s+(?:or\s+replace\s+)?function\s+(?:"?public"?\.)?"?(\w+)', sql, re.I))
+    if str(f) not in base:
+        for n in sorted(names):
+            if n in last and last[n] not in sql: print(f"  OLD BODY?  {f.name} rewrites {n}, last written in {last[n]}")
+    for n in names: last[n] = version
+PY
+) || { echo "Could not read the migrations' functions."; exit 1; }
+if [ -n "$stale" ]; then
+  echo "$stale"
+  echo "Compare with that version, carry over what it added, and name its number in a comment."
+  exit 1
+fi
+echo "Every function a new migration rewrites starts from its newest body."
