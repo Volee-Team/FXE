@@ -61,10 +61,10 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 140 migrations on `main` (`ls supabase/migrations`), the newest `20261226000001_dropins_open_by_week.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 141 migrations on `main` (`ls supabase/migrations`), the newest `20261229000001_money_rows_faster.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 97 SQL probes and 36 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
+| Probe suite: 98 SQL probes and 36 shell probes (races and the API rush); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -999,7 +999,7 @@ revealing the same summary text the page's Copy my answers produces.
 
 ## 9. Testing and CI
 
-**SQL probes** in `tests/sql/`, 97 SQL probes, each printing PASS/FAIL rows,
+**SQL probes** in `tests/sql/`, 98 SQL probes, each printing PASS/FAIL rows,
 plus 36 shell probes that race transactions or call the API. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
@@ -1016,6 +1016,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 |---|---|
 | `information_hiding` | A non-admin cannot read any of the nine hidden facts through any surface; since 20260927300002 including the rows `cancel_registration` and `respond_to_invitation` hand back (no court, no canceler) |
 | `charge_each_player` | Decision 0037 from the rule: who owes on an ended, published clinic (came, no-show, late cancel, a declined card again, a sandbox fee after the live switch, a clinic that started before payments went on and ended after) and who does not (Waitlist, paid by hand, removed by Tara after the clinic, a draft, a refunded fee, a decline she resolved); one tap charges one person the kind money_rows names at the registration's price snapshot; a second tap, or a held charge, is `already_charged`; no card, not over (including under way), canceled, unpublished, before payments and payments off are refused; one late fee per person per clinic; a member and a pro can call neither; a removed player is not late and told nothing; EXECUTE for `authenticated` only. Red on three breaks (charging without asking what is owed, ignoring the payments switch, PUBLIC keeping EXECUTE) and, after the sql-auditor's 2026-10-04 cases, on drafts owing and on every late cancel owing, 42 checks |
+| `money_rows_same_rule` | 20261229000001: `money_rows` finds live fees in one pass and must still agree with `player_has_live_fee`, which charging asks. 105 fees by hand (every status, live, test or unknown mode, seven refunds): 30 count with live payments on, 36 before; a fee on the player's other sign-up counts, another player's does not, a replaced fee still held does; one clinic reads as the whole list. Red under 12 deliberate breaks, one at a time |
 | `money_since_payments_on` | 20260927300001 from the rule: a clinic that ended before `payments_enabled_at` owes nothing and Charge clinic refuses it (`clinic_before_payments`), one ending exactly at it owes, nothing owes while it is empty, a row Tara marked Paid is settled (not declined, not charged), a deleted account's decline is listed and flagged, the refund lookup index exists, both helpers internal. Red first on the old schema, 13 checks. Since 2026-09-28: a lost dispute leaves the fee charged, the clinic owes nothing, and Charge clinic answers already charged instead of charging again (red when `registration_has_live_fee` treats a lost dispute as money back) |
 | `held_payments` | 20260927300003: `admin_resolve_held_payment` moves only a held row (a member is refused, an in-flight or already resolved row is `payment_not_held`, an unknown outcome `invalid_outcome`), went through marks paid, did not go through frees the charge; `first_attempted_at` unreadable and unwritable by clients. Red first, 14 checks |
 | `privilege_escalation` | Self-promotion to admin fails three ways |
