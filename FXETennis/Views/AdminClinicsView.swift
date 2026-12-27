@@ -31,6 +31,7 @@ struct AdminClinicsReads: Sendable {
     var dropins: @Sendable () async throws -> [AdminDropinRequest] = { try await AdminRepository.dropinRequests() }
     var signups: @Sendable () async throws -> [AdminSignupRequest] = { try await AdminRepository.signupRequests() }
     var walkins: @Sendable () async throws -> [AdminWalkin] = { try await AdminRepository.walkins() }
+    var decideSignup: @Sendable (UUID, Bool) async throws -> Void = { try await AdminRepository.decideSignup($0, approve: $1) }
 
     static let live = AdminClinicsReads()
 }
@@ -194,10 +195,17 @@ final class AdminClinicsModel {
         }
     }
 
+    /// A yes counts at once on the session's other rows: with one place left,
+    /// a second Approve before the reload must still ask about the full session.
     func answer(_ request: AdminSignupRequest, approve: Bool) async {
         await answer(request.id, who: request.childName) {
-            try await AdminRepository.decideSignup(request.signupId, approve: approve)
+            try await self.reads.decideSignup(request.signupId, approve)
             self.signupRequests.removeAll { $0.id == request.id }
+            if approve {
+                for i in self.signupRequests.indices where self.signupRequests[i].sessionId == request.sessionId {
+                    self.signupRequests[i].signedUp += 1
+                }
+            }
         }
     }
 

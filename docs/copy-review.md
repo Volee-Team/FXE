@@ -1644,10 +1644,10 @@ Tara's own: "Tara will confirm your spot in the clinic momentarily." Alex's, tex
 
 | ☑ | Words | Where |
 |---|---|---|
-| ☑ | Cancel {Ava}'s sign-up for {Junior Elite}? / Yes, cancel / Keep it | members' site, taking back a sign-up that waits; the buttons are the drop-in's own |
+| ☑ | Cancel {Ava}'s sign-up for {Junior Elite}? / Yes, cancel / Keep it | members' site and the app, taking back a sign-up that waits; the buttons are the drop-in's own |
 | ☑ | {Dana} {Cole} asked to sign up {Ava} for {Junior Elite}. | the notification to Tara and the other admins |
 | ☑ | Sign-ups to approve ({2}) / No sign-ups waiting. / {2} to approve | Tara's laptop: the heading on Juniors, on Action Needed and in an open session; the empty list; the count on a session's row |
-| ☑ | {Ava Cole} (age {9}) signed up for {Junior Elite} / {Mondays} at {5:00 PM}, starting {Jan 4}. {6} of {8} signed up. / Parent: {Dana Cole}, {phone}, signed up {Dec 27, 1:05 PM} | Tara's laptop, a sign-up waiting |
-| ☑ | Are you sure you want to approve {Ava Cole}? This session is full ({8}/{8}). | Tara's laptop, Approve on a full session; the clinic question's shape |
-| ☑ | Really decline? | Tara's laptop, Decline's second click; the shape of "Really remove?" |
-| ☑ | That session is over. | Tara's laptop, an answer after the last class |
+| ☑ | {Ava Cole} (age {9}) signed up for {Junior Elite} / {Mondays} at {5:00 PM}, starting {Jan 4}. {6} of {8} signed up. / Parent: {Dana Cole}, {phone}, signed up {Dec 27, 1:05 PM} | Tara's laptop and phone, a sign-up waiting (the phone writes the age as "(9)", as its drop-in rows do, and leaves out the phone number and the time) |
+| ☑ | Are you sure you want to approve {Ava Cole}? This session is full ({8}/{8}). | Tara's laptop and phone, Approve on a full session; the clinic question's shape |
+| ☑ | Really decline? | Tara's laptop and phone, Decline's second click; the shape of "Really remove?" |
+| ☑ | That session is over. | Tara's laptop and phone, an answer after the last class |

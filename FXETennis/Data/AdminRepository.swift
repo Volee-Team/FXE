@@ -1194,6 +1194,7 @@ extension AdminRepository {
 /// in, not counted and not charged until she says yes.
 struct AdminSignupRequest: Decodable, Identifiable, Hashable, Sendable {
     let signupId: UUID
+    let sessionId: UUID
     let programName: String
     let weekday: Int
     let startTime: String
@@ -1204,7 +1205,7 @@ struct AdminSignupRequest: Decodable, Identifiable, Hashable, Sendable {
     let parentFirstName: String?
     let parentLastName: String?
     let status: String
-    let signedUp: Int
+    var signedUp: Int
     let capacity: Int
 
     var id: UUID { signupId }
@@ -1226,6 +1227,7 @@ struct AdminSignupRequest: Decodable, Identifiable, Hashable, Sendable {
     enum CodingKeys: String, CodingKey {
         case weekday, age, status, capacity
         case signupId = "signup_id"
+        case sessionId = "session_id"
         case programName = "program_name"
         case startTime = "start_time"
         case firstDate = "first_date"

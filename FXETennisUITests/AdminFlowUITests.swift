@@ -859,7 +859,10 @@ final class AdminFlowUITests: XCTestCase {
                       "A full session did not ask before Approve")
         keepScreenshot("2 full, asked first")
         XCTAssertEqual(try stack.count("junior_session_signups?player_id=eq.\(kids[1])&status=eq.requested"), 1)
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.06)).tap()
+        // Outside the bubble and outside the bar, which a tap would open instead.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        XCTAssertTrue(app.buttons["admin.signup.confirmApprove"].firstMatch.waitForNonExistence(timeout: 10),
+                      "The question did not close")
 
         let decline = app.buttons["admin.signup.decline"].firstMatch
         XCTAssertTrue(scrollUntilHittable(decline)); decline.tap()

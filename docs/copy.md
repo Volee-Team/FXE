@@ -313,7 +313,7 @@ sentences; "Still owed" became "Not charged yet".
 
 | Where | Her words | Live? |
 |---|---|---|
-| A sign-up waiting for her: the parent's notification, the members' site's card and Bookings | **Tara will confirm your spot in the clinic momentarily.** | Yes, with `20261226000002`; not on the app's card (checklist J14) |
+| A sign-up waiting for her: the parent's notification, the members' site's and the app's card and Bookings | **Tara will confirm your spot in the clinic momentarily.** | Yes, with `20261226000002`; on the app's card from 1.1.4 (checklist J14) |
 
 ## Earlier points with Tara (status in `docs/questions-for-tara.md`)
 

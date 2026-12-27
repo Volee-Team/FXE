@@ -230,6 +230,36 @@ final class AdminModelTests: XCTestCase {
         XCTAssertEqual(model.loadLine, "Couldn't load everything.")
     }
 
+    /// One place left and three waiting, one in another session. Her yes to
+    /// the first fills it, and the second row must know before any reload:
+    /// here the reload fails. A no fills nothing, and a yes the server
+    /// refused changes nothing.
+    func testAYesFillsTheSessionForTheRowsStillWaiting() async throws {
+        func row(_ n: Int, _ session: Int, _ signedUp: Int) -> String {
+            #"{"signup_id":"00000000-0000-0000-0000-00000000000\#(n)","session_id":"00000000-0000-0000-0000-0000000000a\#(session)","program_name":"Junior Elite","weekday":1,"start_time":"17:00:00","first_date":"2027-01-04","child_first_name":"Kid\#(n)","child_last_name":"Cole","age":9,"parent_first_name":"Dana","parent_last_name":"Cole","status":"requested","signed_up":\#(signedUp),"capacity":8}"#
+        }
+        let json = "[" + [row(1, 1, 7), row(2, 1, 7), row(3, 1, 7), row(4, 2, 7)].joined(separator: ",") + "]"
+        let all = try JSONDecoder().decode([AdminSignupRequest].self, from: Data(json.utf8))
+        let net = Switch()
+        let refuse = Switch()
+        var reads = listReads(net, clinics: [clinic()])
+        reads.signups = { if net.down { throw Down() }; return all }
+        reads.decideSignup = { _, _ in if refuse.down { throw Down() } }
+        let model = AdminClinicsModel(reads: reads)
+        await model.load(now: now)
+        net.down = true
+
+        await model.answer(all[2], approve: false)
+        XCTAssertEqual(model.signupRequests.map(\.signedUp), [7, 7, 7], "a no fills nothing")
+        refuse.down = true
+        await model.answer(all[0], approve: true)
+        XCTAssertEqual(model.signupRequests.map(\.signedUp), [7, 7, 7], "a refused yes fills nothing")
+        refuse.down = false
+        await model.answer(all[0], approve: true)
+        XCTAssertEqual(model.signupRequests.map(\.childFirstName), ["Kid2", "Kid4"])
+        XCTAssertEqual(model.signupRequests.map(\.isFull), [true, false], "the same session is full, the other is not")
+    }
+
     // MARK: - her clinic page: loads that overlap, and a slow read
 
     private func fee(_ e: RosterEntry, cents: Int = 1800) -> FeeDue {

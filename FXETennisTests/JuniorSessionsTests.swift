@@ -237,6 +237,13 @@ final class JuniorSessionsTests: XCTestCase {
                        "a child who is not in has no class to miss")
     }
 
+    func testASignupInAStateThisVersionDoesNotKnowIsNeverASecondRegister() throws {
+        let later = try session(sessionJSON(needsApproval: true, approval: "approved", signupStatus: "on_hold"))
+        XCTAssertEqual(JuniorSessionPlan.action(later, now: utc("2027-01-01T12:00:00Z")), .closed)
+        let canceled = try session(sessionJSON(needsApproval: true, approval: "approved", signupStatus: "canceled"))
+        XCTAssertEqual(JuniorSessionPlan.action(canceled, now: utc("2027-01-01T12:00:00Z")), .register)
+    }
+
     func testASignupTaraSaidNoToSaysSo() throws {
         let s = try session(sessionJSON(needsApproval: true, approval: "declined", signupStatus: "declined"))
         XCTAssertFalse(s.isSignedUp)

@@ -101,7 +101,7 @@ final class JuniorsFlowUITests: XCTestCase {
         let raw = RawRest(base: stack.base, key: stack.key)
         let elite = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Elite").first)
         let sam = try XCTUnwrap(try stack.ids("players?account_id=eq.\(parentAccount)&first_name=eq.Sam&is_active=eq.true").first)
-        try raw.post("program_approvals", ["player_id": sam, "program_id": elite, "status": "requested",
+        try raw.post("program_approvals", ["player_id": sam, "program_id": elite, "status": "requested", "source": "parent",
                                            "requested_by": parentAccount, "request_note": "Plays USTA L6."])
 
         // Decision 0065: Tara answers it on her phone, in Action Needed

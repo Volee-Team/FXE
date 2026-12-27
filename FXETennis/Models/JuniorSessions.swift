@@ -270,6 +270,8 @@ enum JuniorSessionPlan {
         if s.isSignedUp { return .youreIn }
         if s.mySignupStatus == "requested", let id = s.mySignupId { return .waiting(id) }
         if s.mySignupStatus == "declined" { return .declined }
+        // A sign-up in a state this version does not know: never a second Register.
+        if let status = s.mySignupStatus, status != "canceled" { return .closed }
         if !s.signupOpen { return .dropinOnly }
         if let opens = s.signupOpensAt, now < opens { return .opens(opens) }
         if JuniorClock.hasStarted(date: s.lastDate, time: s.startTime, now: now) { return .closed }
