@@ -168,6 +168,54 @@ final class JuniorSessionsUITests: XCTestCase {
         assertNoCap()
     }
 
+    /// Decision 0073: Junior Elite needs Tara. The parent registers, reads her
+    /// line with no You're In! and no second Register, takes it back, signs up
+    /// again, and after her no reads that it wasn't approved.
+    func testASignupThatWaitsIsCanceledAskedAgainAndDeclined() throws {
+        let fx = try fixture(program: "Junior Elite")
+        openChild()
+        let card = sessionCard()
+        func register() {
+            let button = card.buttons["session.register"]
+            XCTAssertTrue(scrollTo(button), "No Register for Session")
+            button.tap()
+            let yes = app.buttons.matching(identifier: "session.confirmRegister").firstMatch
+            XCTAssertTrue(yes.waitForExistence(timeout: 10), "No confirm before registering")
+            yes.tap()
+        }
+        let waiting = card.staticTexts["session.waiting"]
+        let mine = "junior_session_signups?session_id=eq.\(fx.session)&player_id=eq.\(fx.child)"
+
+        register()
+        let shown = waiting.waitForExistence(timeout: 15)
+        snap("1 waiting for Tara")
+        XCTAssertTrue(shown, "No line from Tara after registering")
+        XCTAssertEqual(waiting.label, "Tara will confirm your spot in the clinic momentarily.")
+        XCTAssertFalse(app.descendants(matching: .any)["session.youreIn"].exists, "You're In! before Tara said yes")
+        XCTAssertFalse(card.buttons["session.register"].exists, "Register is still offered while it waits")
+        XCTAssertEqual(try fx.stack.ids(mine + "&status=eq.requested").count, 1)
+        assertNoCap()
+
+        let cancel = card.buttons["session.cancelSignup"]
+        XCTAssertTrue(scrollTo(cancel)); cancel.tap()
+        let yes = app.buttons.matching(identifier: "session.confirmCancelSignup").firstMatch
+        XCTAssertTrue(yes.waitForExistence(timeout: 10), "No confirm before canceling")
+        snap("2 cancel, asked once more")
+        yes.tap()
+        XCTAssertTrue(waiting.waitForNonExistence(timeout: 15), "Still waiting after Cancel")
+        XCTAssertEqual(try fx.stack.ids(mine + "&status=eq.canceled").count, 1)
+
+        register()
+        XCTAssertTrue(waiting.waitForExistence(timeout: 15), "Could not sign up again after canceling")
+        try fx.stack.patch(mine + "&status=eq.requested", ["status": "declined", "decided_at": "2026-12-27T18:00:00Z"])
+        reopenChild()
+        let no = app.staticTexts["session.declined"]
+        XCTAssertTrue(scrollTo(no), "No line after Tara's no")
+        snap("3 after her no")
+        XCTAssertEqual(no.label, "\(childFirst)'s spot in Junior Elite wasn't approved.")
+        XCTAssertFalse(card.buttons["session.register"].exists, "Register came back after her no")
+    }
+
     func testDropinsAskedApprovedAndCanceled() throws {
         // Junior Elite needs Tara's approval, so both dates wait for her
         // (decision 0070: Red Dot's would be approved at once). Its ages are

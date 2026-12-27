@@ -1190,6 +1190,71 @@ extension AdminRepository {
     }
 }
 
+/// A child whose parent signed them up for a session of a program that needs
+/// Tara (decision 0073), as `admin_junior_signup_requests` returns it: not
+/// in, not counted and not charged until she says yes.
+struct AdminSignupRequest: Decodable, Identifiable, Hashable, Sendable {
+    let signupId: UUID
+    let sessionId: UUID
+    let programName: String
+    let weekday: Int
+    let startTime: String
+    let firstDate: String
+    let childFirstName: String
+    let childLastName: String
+    let age: Int?
+    let parentFirstName: String?
+    let parentLastName: String?
+    let status: String
+    var signedUp: Int
+    let capacity: Int
+
+    var id: UUID { signupId }
+    var isRequest: Bool { status == "requested" }
+    var isFull: Bool { signedUp >= capacity }
+    var childName: String { "\(childFirstName) \(childLastName)" }
+    /// "Ava Cole (9) signed up for Junior Elite", her laptop's words, with the
+    /// age as the program requests show it.
+    var line: String { "\(childName)\(age.map { " (\($0))" } ?? "") signed up for \(programName)" }
+    /// "Mondays at 5:00 PM, starting Jan 4. 6 of 8 signed up."
+    var sessionLine: String {
+        "\(JuniorSessionWords.weekdayPlural(weekday)) at \(JuniorSessionWords.wallTime(startTime)), "
+            + "starting \(JuniorSessionWords.monthDay(firstDate)). \(signedUp) of \(capacity) signed up."
+    }
+    var parentName: String? { PersonName.full(parentFirstName, parentLastName) }
+    /// Her laptop's question before a yes past the maximum.
+    var fullQuestion: String { "Are you sure you want to approve \(childName)? This session is full (\(signedUp)/\(capacity))." }
+
+    enum CodingKeys: String, CodingKey {
+        case weekday, age, status, capacity
+        case signupId = "signup_id"
+        case sessionId = "session_id"
+        case programName = "program_name"
+        case startTime = "start_time"
+        case firstDate = "first_date"
+        case childFirstName = "child_first_name"
+        case childLastName = "child_last_name"
+        case parentFirstName = "parent_first_name"
+        case parentLastName = "parent_last_name"
+        case signedUp = "signed_up"
+    }
+}
+
+extension AdminRepository {
+    static func signupRequests() async throws -> [AdminSignupRequest] {
+        try await supabase.rpc("admin_junior_signup_requests").execute().value
+    }
+
+    /// Her yes or no on a waiting sign-up. Refuses signup_not_open when it was
+    /// answered or canceled meanwhile, and session_over after the last class.
+    static func decideSignup(_ signup: UUID, approve: Bool) async throws {
+        struct P: Encodable { let p_signup: UUID; let p_approve: Bool }
+        try await supabase
+            .rpc("admin_decide_signup", params: P(p_signup: signup, p_approve: approve))
+            .execute()
+    }
+}
+
 /// A child a pro added to a class courtside who is not in the app yet
 /// (admin_junior_walkins, 20261210000005): nobody has been billed. Read only
 /// on the phone; she links the child to a family on her laptop.

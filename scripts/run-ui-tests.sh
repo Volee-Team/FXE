@@ -22,7 +22,7 @@
 #   bash scripts/run-ui-tests.sh                                       # iOS 27
 #   RUNTIME=26 DEVICE="iPhone SE (3rd generation)" bash scripts/run-ui-tests.sh
 #
-#   bash scripts/run-ui-tests.sh                      # everything, iPhone 17 Pro
+#   bash scripts/run-ui-tests.sh                      # everything, iPhone 17 on the newest iOS
 #   DEVICE="iPhone 16e" bash scripts/run-ui-tests.sh   # another simulator
 #   RUNTIME=26 DEVICE="iPhone 16" bash scripts/run-ui-tests.sh   # iOS 26
 #   bash scripts/run-ui-tests.sh -only-testing:FXETennisUITests/PlayerFlowUITests
@@ -41,7 +41,7 @@ fi
 echo $$ > "$LOCK/pid"
 trap 'rm -rf "$LOCK"; [ -n "${UDID:-}" ] && [ -n "${TEST_UDID:-}" ] && xcrun simctl shutdown "$TEST_UDID" 2>/dev/null' EXIT
 
-DEVICE="${DEVICE:-iPhone 17 Pro}"
+DEVICE="${DEVICE:-iPhone 17}"
 RUNTIME="${RUNTIME:-}"
 DD="${DERIVED_DATA:-/tmp/fxe-ui-dd}"
 # One log per device and iOS version: with one shared file, the iOS 18 run
@@ -105,6 +105,19 @@ for devs in json.load(sys.stdin)["devices"].values():
         if d["state"] == "Booted" and d["udid"] != sys.argv[1] and d["name"].startswith("FXE UI "): print(d["udid"])' "$UDID"); do
   xcrun simctl shutdown "$other" 2>/dev/null
 done
+
+# The phone speaks US English whatever the Mac speaks. A new or wiped simulator
+# copies the Mac's language, and on a Spanish Mac the tests could not find
+# "Not Now" on iOS's Save Password sheet (2026-12-27).
+xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1
+if [ "$(xcrun simctl spawn "$UDID" defaults read -g AppleLocale 2>/dev/null)" != "en_US" ] ||
+   ! xcrun simctl spawn "$UDID" defaults read -g AppleLanguages 2>/dev/null | sed -n 2p | grep -q '"\{0,1\}en'; then
+  xcrun simctl spawn "$UDID" defaults write -g AppleLanguages -array en-US
+  xcrun simctl spawn "$UDID" defaults write -g AppleLocale en_US
+  xcrun simctl shutdown "$UDID"
+  xcrun simctl bootstatus "$UDID" -b >/dev/null 2>&1
+  echo "Set the test phone to US English."
+fi
 
 echo "Resetting the local database..."
 supabase db reset >/tmp/fxe-ui-reset.log 2>&1 || { echo "supabase db reset failed; see /tmp/fxe-ui-reset.log"; exit 1; }

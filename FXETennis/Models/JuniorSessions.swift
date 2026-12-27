@@ -49,9 +49,11 @@ struct JuniorSession: Decodable, Identifiable, Hashable, Sendable {
     /// This family's opening: member or public, the server picks.
     let signupOpensAt: Date?
     let needsApproval: Bool
-    /// program_approvals.status for this child, or nil when never asked.
+    /// "approved" when this family may register, "declined" when Tara said no
+    /// to this session's sign-up (decision 0073).
     let approvalStatus: String?
     let mySignupId: UUID?
+    /// requested (waiting for Tara), in, or declined; nil without a sign-up.
     let mySignupStatus: String?
     /// The session's program, so its card can open Request Approval (issue 203).
     let programId: UUID?
@@ -153,11 +155,13 @@ struct JuniorBooking: Decodable, Identifiable, Hashable, Sendable {
     /// A drop-in's date; nil for a sign-up.
     let classDate: String?
     let startTime: String
-    /// A sign-up: in / canceled. A drop-in: JuniorDropinStatus.
+    /// A sign-up: requested / in / declined / canceled. A drop-in: JuniorDropinStatus.
     let status: String
     /// A sign-up's Can't Attend dates.
     let cantAttend: [String]
 
+    /// A sign-up Tara has not answered (decision 0073).
+    var isWaitingSignup: Bool { kind == .session && status == "requested" }
     var dropinStatus: JuniorDropinStatus? { kind == .dropin ? JuniorDropinStatus(rawValue: status) : nil }
 
     enum CodingKeys: String, CodingKey {
@@ -250,6 +254,11 @@ struct JuniorDropinRow: Identifiable, Equatable, Sendable {
 enum JuniorSessionAction: Equatable, Sendable {
     /// Signed up: You're In! and Can't Attend.
     case youreIn
+    /// Signed up, and Tara has not answered (decision 0073): her line, and
+    /// Cancel for that sign-up.
+    case waiting(UUID)
+    /// Tara said no to this sign-up.
+    case declined
     /// Tara switched sign-up off.
     case dropinOnly
     /// Before this family's opening.
@@ -264,6 +273,10 @@ enum JuniorSessionAction: Equatable, Sendable {
 enum JuniorSessionPlan {
     static func action(_ s: JuniorSession, now: Date) -> JuniorSessionAction {
         if s.isSignedUp { return .youreIn }
+        if s.mySignupStatus == "requested", let id = s.mySignupId { return .waiting(id) }
+        if s.mySignupStatus == "declined" { return .declined }
+        // A sign-up in a state this version does not know: never a second Register.
+        if let status = s.mySignupStatus, status != "canceled" { return .closed }
         if !s.signupOpen { return .dropinOnly }
         if let opens = s.signupOpensAt, now < opens { return .opens(opens) }
         if JuniorClock.hasStarted(date: s.lastDate, time: s.startTime, now: now) { return .closed }
@@ -369,7 +382,7 @@ enum JuniorSessionPlan {
     static func familyBookings(_ rows: [JuniorBooking], now: Date) -> [JuniorBooking] {
         rows.filter { b in
             switch b.kind {
-            case .session: return b.status == "in"
+            case .session: return b.status == "in" || b.isWaitingSignup
             case .dropin:
                 guard b.dropinStatus?.isLive == true, let date = b.classDate else { return false }
                 return !JuniorClock.hasStarted(date: date, time: b.startTime, now: now)
@@ -414,7 +427,8 @@ enum JuniorSessionPlan {
         // A double tap, or two phones: the reload shows You're In!.
         if m.contains("already_signed_up") { return say(nil) }
         if m.contains("session_not_found") || m.contains("not_a_class_date")
-            || m.contains("dropin_not_open") || m.contains("not_signed_up") {
+            || m.contains("dropin_not_open") || m.contains("not_signed_up")
+            || m.contains("signup_not_open") || m.contains("signup_declined") {
             return say(JuniorSessionCopy.changedLine)
         }
         return say(JuniorCopy.line(for: error, fallback: JuniorCopy.saveFailedLine))
@@ -495,6 +509,10 @@ enum JuniorSessionWords {
 
     /// "Register Ava for Red Dot?"
     static func registerQuestion(child: String, program: String) -> String { "Register \(child) for \(program)?" }
+    /// "Cancel Ava's sign-up for Junior Elite?" (decision 0073).
+    static func cancelSignupQuestion(child: String, program: String) -> String { "Cancel \(child)'s sign-up for \(program)?" }
+    /// "Ava's spot in Junior Elite wasn't approved.", the notification's words.
+    static func signupDeclinedLine(child: String, program: String) -> String { "\(child)'s spot in \(program) wasn't approved." }
     /// "Cancel the drop-in on Mon, Jan 11?"
     static func cancelDropinQuestion(_ ymd: String) -> String { "Cancel the drop-in on \(classDay(ymd))?" }
     /// "Ava can't attend Mon, Jan 18?"
@@ -567,6 +585,8 @@ enum JuniorSessionCopy {
         return URL(string: "sms:\(e164)&body=\(text)")
     }
 
+    /// Tara's, 2026-12-27 (decision 0073).
+    static let signupWaitingLine = "Tara will confirm your spot in the clinic momentarily."
     static let closedLine = "Registration has closed for this session."
     static let askApprovalLine = "Ask Tara for approval first."
     /// Decision 0065: only Tara puts a child outside a program's ages.

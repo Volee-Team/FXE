@@ -242,7 +242,7 @@ final class NotificationRoutingTests: XCTestCase {
         var asked = 0
         var withPlayer = resolver(mine: nil, roster: nil, reads: Reads())
         withPlayer.adminPlayer = { _ in asked += 1; return p }
-        for type in ["program_request", "dropin_request"] {
+        for type in ["program_request", "dropin_request", "signup_request"] {
             let tara = try await withPlayer.destination(for: .player(p.id), isAdmin: true, type: type)
             XCTAssertEqual(tara, .actionNeeded, type)
             let parent = try await withPlayer.destination(for: .player(p.id), isAdmin: false, type: type)

@@ -29,7 +29,9 @@ struct AdminClinicsReads: Sendable {
     var levels: @Sendable () async throws -> [AdminLevelApproval] = { try await AdminRepository.levelApprovals() }
     var programs: @Sendable () async throws -> [AdminProgramApproval] = { try await AdminRepository.programApprovals() }
     var dropins: @Sendable () async throws -> [AdminDropinRequest] = { try await AdminRepository.dropinRequests() }
+    var signups: @Sendable () async throws -> [AdminSignupRequest] = { try await AdminRepository.signupRequests() }
     var walkins: @Sendable () async throws -> [AdminWalkin] = { try await AdminRepository.walkins() }
+    var decideSignup: @Sendable (UUID, Bool) async throws -> Void = { try await AdminRepository.decideSignup($0, approve: $1) }
 
     static let live = AdminClinicsReads()
 }
@@ -74,6 +76,8 @@ final class AdminClinicsModel {
     var programRequests: [AdminProgramApproval] = []
     /// Parents asking to drop a child in to one session class (decision 0063).
     var dropinRequests: [AdminDropinRequest] = []
+    /// Sign-ups waiting for her yes or no (decision 0073).
+    var signupRequests: [AdminSignupRequest] = []
     /// Children a pro added courtside who are not in the app, so not billed.
     var walkins: [AdminWalkin] = []
     /// Rows with an answer on its way, so a second tap cannot send another.
@@ -105,6 +109,7 @@ final class AdminClinicsModel {
         async let programsRead = try? reads.programs()
         async let dropinsRead = try? reads.dropins()
         async let walkinsRead = try? reads.walkins()
+        async let signupsRead = try? reads.signups()  // quiet: LatestLoad counts the failure, and the old list stays
 
         // The clinics draw as soon as they are here; a slow read below must
         // not hide them.
@@ -123,7 +128,7 @@ final class AdminClinicsModel {
         let missing = Array(Set(owing).subtracting(shown.map(\.id)))
         async let olderRead = try? reads.clinicsById(missing)
         let (newOlder, newCounts, newPayments) = await (olderRead, countsRead, paymentsRead)
-        let rest = await (asksRead, noticesRead, zelleRead, disputesRead, heldRead, levelsRead, programsRead, dropinsRead, walkinsRead)
+        let rest = await (asksRead, noticesRead, zelleRead, disputesRead, heldRead, levelsRead, programsRead, dropinsRead, walkinsRead, signupsRead)
 
         keep(newOlder, \.older, mine)
         keep(newCounts.map { rosterCounts.merging($0) { _, new in new } }, \.rosterCounts, mine)
@@ -139,6 +144,7 @@ final class AdminClinicsModel {
         keep(rest.6?.filter(\.isRequest), \.programRequests, mine)
         keep(rest.7?.filter { $0.isOpen(now: now) }, \.dropinRequests, mine)
         keep(rest.8, \.walkins, mine)
+        keep(rest.9?.filter(\.isRequest), \.signupRequests, mine)
     }
 
     /// A read that failed keeps what was on screen: an empty Action Needed
@@ -189,6 +195,20 @@ final class AdminClinicsModel {
         }
     }
 
+    /// A yes counts at once on the session's other rows: with one place left,
+    /// a second Approve before the reload must still ask about the full session.
+    func answer(_ request: AdminSignupRequest, approve: Bool) async {
+        await answer(request.id, who: request.childName) {
+            try await self.reads.decideSignup(request.signupId, approve)
+            self.signupRequests.removeAll { $0.id == request.id }
+            if approve {
+                for i in self.signupRequests.indices where self.signupRequests[i].sessionId == request.sessionId {
+                    self.signupRequests[i].signedUp += 1
+                }
+            }
+        }
+    }
+
     /// One answer on one row, then the list again. The row is held while its
     /// answer is on the way: a second tap on a level request could otherwise
     /// take back the approval the player was just told about. An answered row
@@ -214,12 +234,20 @@ private struct PendingHeldAnswer {
     let outcome: String
 }
 
+/// An answer on a sign-up that asks once more: a no is final for that parent,
+/// and a yes can go past the maximum. The laptop asks at the same two.
+private struct PendingSignupAnswer {
+    let request: AdminSignupRequest
+    let approve: Bool
+}
+
 struct AdminClinicsView: View {
     /// False when a tapped request opens this page in the bell's stack or an
     /// alert's sheet (NotificationRouter), which brings its own navigation.
     var inTab = true
     @State private var model = AdminClinicsModel()
     @State private var pendingHeldAnswer: PendingHeldAnswer?
+    @State private var pendingSignupAnswer: PendingSignupAnswer?
     @State private var showNotices = false
 
     /// Canceled clinics wait behind Show canceled, as on the laptop
@@ -267,6 +295,17 @@ struct AdminClinicsView: View {
                             titleVisibility: .visible) {
             if let p = pendingHeldAnswer {
                 Button("Really?") { Task { await model.resolve(p.charge, outcome: p.outcome) } }
+            }
+        }
+        .confirmationDialog(pendingSignupAnswer.map { $0.approve ? $0.request.fullQuestion : $0.request.childName } ?? "",
+                            isPresented: .init(get: { pendingSignupAnswer != nil }, set: { if !$0 { pendingSignupAnswer = nil } }),
+                            titleVisibility: .visible, presenting: pendingSignupAnswer) { p in
+            if p.approve {
+                Button("Approve") { Task { await model.answer(p.request, approve: true); answered() } }
+                    .accessibilityIdentifier("admin.signup.confirmApprove")
+            } else {
+                Button("Really decline?", role: .destructive) { Task { await model.answer(p.request, approve: false); answered() } }
+                    .accessibilityIdentifier("admin.signup.confirmDecline")
             }
         }
         // A late request or a reply that came in while the app slept shows
@@ -387,7 +426,7 @@ struct AdminClinicsView: View {
         // Opened from the bell, this row would open the bell again.
         let news = inTab ? model.notices.count : 0
         let money = !model.uncharged.isEmpty || !model.declines.isEmpty || !model.disputes.isEmpty || !model.held.isEmpty
-        let requests = model.levelRequests.count + model.programRequests.count + model.dropinRequests.count + model.walkins.count
+        let requests = model.levelRequests.count + model.programRequests.count + model.dropinRequests.count + model.signupRequests.count + model.walkins.count
 
         return Group {
             if waiting > 0 || unpaid > 0 || pool > 0 || asks > 0 || news > 0 || money || requests > 0 {
@@ -484,6 +523,26 @@ struct AdminClinicsView: View {
                             }
                             .accessibilityElement(children: .contain)
                             .accessibilityIdentifier("admin.actionNeeded.program")
+                        }
+                        // Decision 0073: a sign-up that waits for her yes or
+                        // no. Full never stops her: she is asked first.
+                        ForEach(model.signupRequests) { r in
+                            VStack(alignment: .leading, spacing: 2) {
+                                needRow(Brand.Status.responseNeeded, r.line,
+                                        detail: [r.sessionLine, r.parentName.map { "Parent: \($0)" }].compactMap { $0 }.joined(separator: "\n"))
+                                HStack(spacing: Brand.Spacing.sm) {
+                                    answerButton("Approve", row: r.id, id: "admin.signup.approve") {
+                                        if r.isFull { pendingSignupAnswer = PendingSignupAnswer(request: r, approve: true) }
+                                        else { await model.answer(r, approve: true) }
+                                    }
+                                    answerButton("Decline", row: r.id, id: "admin.signup.decline") {
+                                        pendingSignupAnswer = PendingSignupAnswer(request: r, approve: false)
+                                    }
+                                }
+                                .padding(.leading, 17)
+                            }
+                            .accessibilityElement(children: .contain)
+                            .accessibilityIdentifier("admin.actionNeeded.signup")
                         }
                         // Decision 0063: a parent asks to drop a child in to
                         // one session class; she answers here or on her laptop.
