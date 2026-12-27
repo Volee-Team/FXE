@@ -29,6 +29,32 @@ FAIL=0
 # Her junior text, for the length of the script (the child must be signed).
 HAD_SETTING=$(psql -tAc "select count(*) from public.app_settings where key = 'junior_waiver_version';" | tr -d '[:space:]')
 OLD_SETTING=$(psql -tAc "select value from public.app_settings where key = 'junior_waiver_version';" | tr -d '[:space:]')
+# Put everything back however the script ends, Ctrl-C included: this one
+# changes settings or seed rows that every other probe reads.
+cleanup() {
+  wait
+  local id
+  for id in CLINIC LATE; do [ -n "${!id:-}" ] || printf -v "$id" '%s' 00000000-0000-0000-0000-000000000000; done
+  psql -q <<SQL >/dev/null
+delete from public.notifications where entity_id in (select id from public.registrations where clinic_id in ('$CLINIC', '$LATE'))
+   or entity_id in ('$CLINIC', '$LATE');
+delete from public.late_requests where clinic_id in ('$CLINIC', '$LATE');
+delete from public.registrations where clinic_id in ('$CLINIC', '$LATE');
+delete from public.clinics where id in ('$CLINIC', '$LATE');
+delete from public.junior_waiver_acceptances where version = 'juniors-race';
+delete from public.players where account_id = '$MARIA' and kind = 'junior' and last_name = 'Race';
+update public.accounts set account_type = 'adult' where id = '$MARIA'
+   and not exists (select 1 from public.players where account_id = '$MARIA' and kind = 'junior');
+SQL
+  if [ "$HAD_SETTING" = "1" ]; then
+    psql -q -c "update public.app_settings set value = '$OLD_SETTING' where key = 'junior_waiver_version';" >/dev/null
+  else
+    psql -q -c "delete from public.app_settings where key = 'junior_waiver_version';" >/dev/null
+  fi
+  psql -q -c "delete from public.waivers where version = 'juniors-race';" >/dev/null
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 psql -q -c "insert into public.waivers (version, kind, title, organizer, body)
             values ('juniors-race', 'junior', 'Race Waiver', 'Race', 'race text') on conflict do nothing;
             insert into public.app_settings (key, value) values ('junior_waiver_version', 'juniors-race')
@@ -116,25 +142,6 @@ KID=$(new_child RaceSix)
 REG=$(psql -tAqc "insert into public.registrations (clinic_id, player_id, status, source) values ('$CLINIC', '$KID', 'response_needed', 'admin') returning id;" | head -1 | tr -d '[:space:]')
 race "remove, then accept" "select public.remove_my_child('$KID'); select 'done';" \
      "select (public.respond_to_invitation('$REG', true)).status; select 'done';" "true|1|0"
-
-psql -q <<SQL >/dev/null
-delete from public.notifications where entity_id in (select id from public.registrations where clinic_id in ('$CLINIC', '$LATE'))
-   or entity_id in ('$CLINIC', '$LATE');
-delete from public.late_requests where clinic_id in ('$CLINIC', '$LATE');
-delete from public.registrations where clinic_id in ('$CLINIC', '$LATE');
-delete from public.clinics where id in ('$CLINIC', '$LATE');
-delete from public.junior_waiver_acceptances where version = 'juniors-race';
-delete from public.players where account_id = '$MARIA' and kind = 'junior' and last_name = 'Race';
-update public.accounts set account_type = 'adult' where id = '$MARIA'
-   and not exists (select 1 from public.players where account_id = '$MARIA' and kind = 'junior');
-SQL
-if [ "$HAD_SETTING" = "1" ]; then
-  psql -q -c "update public.app_settings set value = '$OLD_SETTING' where key = 'junior_waiver_version';" >/dev/null
-else
-  psql -q -c "delete from public.app_settings where key = 'junior_waiver_version';" >/dev/null
-fi
-psql -q -c "delete from public.waivers where version = 'juniors-race';" >/dev/null
-rm -rf "$TMP"
 
 echo ""
 [ "$FAIL" -eq 0 ] && echo "PASS: a Remove and a booking for the same child, either order, never leave an archived child holding a spot or a request"

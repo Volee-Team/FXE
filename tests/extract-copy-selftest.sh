@@ -24,6 +24,12 @@ struct Fixture {
     func l() { let zone = "America/New_York"; let fmt = "EEEE, MMM d" }
     func m() -> String { return "Waitlist" }
     func n() { x.confirmationDialog("Remove \(child.firstName) from your account?", isPresented: $p) {} }
+    func o() {
+        let confirm = title == "Cancel Registration"
+            ? "Yes, cancel my spot" : "Yes, leave the pool"
+    }
+    func p() { Text(busy ? "Moving \(entry.name) in" : "Move In") }
+    func q() { Image(systemName: open ? "chevron.up" : "chevron.down") }
     // return "Commented out."
 }
 SWIFT
@@ -74,6 +80,11 @@ expect_in  swift_interpolation_with_call    'Reminder sent to \(model.count(of: 
 expect_in  swift_refusal_line               "That name is too long."
 expect_in  swift_first_argument             'Remove \(child.firstName) from your account?'
 expect_in  swift_notification_body          "Awesome! Your spot is confirmed."
+expect_in  swift_ternary_label_true_side    "Yes, cancel my spot"
+expect_in  swift_ternary_label_false_side   "Yes, leave the pool"
+expect_in  swift_ternary_label_interpolated 'Moving \(entry.name) in'
+expect_in  swift_ternary_label_beside_it    "Move In"
+expect_out swift_ternary_symbol_name        "chevron."
 expect_out swift_error_code                 "name_too_long"
 expect_out swift_rpc_name                   "admin_send_message"
 expect_out swift_sf_symbol                  "checkmark.circle"

@@ -23,8 +23,7 @@ struct InvitePlayerSheet: View {
 
     @Environment(\.dismiss) private var dismiss
     @State private var query = ""
-    @State private var results: [PlayerSearchResult] = []
-    @State private var searchTask: Task<Void, Never>?
+    @State private var found = NameSearch<PlayerSearchResult>()
     @State private var busy = false
     @State private var error: String?
     @State private var confirmFull: PlayerSearchResult?
@@ -47,20 +46,30 @@ struct InvitePlayerSheet: View {
                         .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.sm))
                         .overlay(RoundedRectangle(cornerRadius: Brand.Radius.sm).stroke(Brand.border, lineWidth: Brand.Layout.borderWidth))
                         .accessibilityIdentifier("admin.invite.search")
-                        .onChange(of: query) { _, _ in search() }
+                        .onChange(of: query) { _, name in
+                            error = nil
+                            found.search(name) { try await AdminRepository.searchPlayers($0) }
+                        }
 
-                    if let error {
+                    if let error = error ?? found.error {
                         Text(error)
                             .brandFont(.subheadline)
                             .foregroundStyle(Brand.Status.canceled.ink)
                             .accessibilityIdentifier("admin.invite.error")
                     }
 
+                    if found.foundNobody {
+                        Text("Nobody by that name yet. They may need to sign up in the app first.")
+                            .brandFont(.body)
+                            .foregroundStyle(Brand.textSecondary)
+                            .accessibilityIdentifier("admin.invite.nobody")
+                    }
+
                     ScrollView {
                         VStack(spacing: 0) {
-                            ForEach(results) { p in
+                            ForEach(found.results) { p in
                                 row(p)
-                                if p.id != results.last?.id { Divider().background(Brand.hairline) }
+                                if p.id != found.results.last?.id { Divider().background(Brand.hairline) }
                             }
                         }
                     }
@@ -79,7 +88,7 @@ struct InvitePlayerSheet: View {
                 .onNavy()
             }
             .confirmationDialog(
-                confirmFull.map { ClinicFull.question(.invite, name: "\($0.firstName) \($0.lastName)",
+                confirmFull.map { ClinicFull.question(.invite, name: $0.displayName,
                                                       inCount: inCount, capacity: clinic.internalCapacity ?? 0) } ?? "",
                 isPresented: Binding(get: { confirmFull != nil }, set: { if !$0 { confirmFull = nil } }),
                 titleVisibility: .visible
@@ -95,7 +104,7 @@ struct InvitePlayerSheet: View {
 
     private func row(_ p: PlayerSearchResult) -> some View {
         let already = onClinic.contains(p.id)
-        let name = "\(p.firstName) \(p.lastName)"
+        let name = p.displayName
         return Button {
             if ClinicFull.isFull(inCount: inCount, capacity: clinic.internalCapacity) { confirmFull = p } else { invite(p) }
         } label: {
@@ -104,7 +113,7 @@ struct InvitePlayerSheet: View {
                     Text(name)
                         .brandFont(.bodyEmphasis)
                         .foregroundStyle(already ? Brand.textSecondary : Brand.textPrimary)
-                    Text(already ? "Already on this clinic" : (p.isMember ? "Member" : "Non-member"))
+                    Text(already ? "Already on this clinic" : [p.juniorLine, p.isMember ? "Member" : "Non-member"].compactMap { $0 }.joined(separator: ", "))
                         .brandFont(.caption)
                         .foregroundStyle(Brand.textSecondary)
                 }
@@ -127,31 +136,17 @@ struct InvitePlayerSheet: View {
         .accessibilityLabel(already ? "\(name), already on this clinic" : "Invite \(name)")
     }
 
-    private func search() {
-        searchTask?.cancel()
-        let q = query.trimmingCharacters(in: .whitespaces)
-        guard q.count >= 2 else { results = []; return }
-        searchTask = Task {
-            try? await Task.sleep(for: .milliseconds(250))
-            guard !Task.isCancelled else { return }
-            do {
-                results = try await AdminRepository.searchPlayers(q)
-                error = nil
-            } catch {
-                self.error = "Couldn't search right now. Check your connection and try again."
-            }
-        }
-    }
-
     private func invite(_ p: PlayerSearchResult) {
+        guard !busy else { return }
         busy = true
+        error = nil
         Task {
             do {
                 try await AdminRepository.invitePlayer(clinic: clinic.id, player: p.id)
                 await onInvited()
                 dismiss()
             } catch {
-                self.error = ClinicFull.inviteError(error, name: "\(p.firstName) \(p.lastName)")
+                self.error = ClinicFull.inviteError(error, name: p.displayName)
             }
             busy = false
         }

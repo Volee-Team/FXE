@@ -89,7 +89,7 @@ struct RootView: View {
                     // before you EVEN SEE the home screen"). Admins are exempt.
                     // Unknown (nil, a check that failed) still opens the app:
                     // register_for_clinic refuses an unsigned player anyway, and
-                    // its refusal brings this screen back (SessionStore.reopen).
+                    // its refusal opens the same form over the page (stepGates).
                     WaiverView()
                 } else if session.genderNeeded {
                     // Decision 0044: asked once of anyone who has not
@@ -99,7 +99,7 @@ struct RootView: View {
                     MainTabView()
                         .pushTapRouting()
                         .pushPermissionPrompt()
-                        .cardGate()
+                        .stepGates()
                 }
             }
         }

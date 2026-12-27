@@ -37,8 +37,8 @@ final class BrandTypeScaleTests: XCTestCase {
         // "Can 'tennis' be smaller, logo bit larger" (decision 0033; were 22
         // and 12).
         let kat: [Role: CGFloat] = [
-            .greeting: 34, .greetingAccent: 23, .wordmarkInitial: 56, .wordmarkLockup: 15,
-            .navRowLabel: 19, .tabBarLabel: 12, .body: 15, .title: 22, .headline: 17,
+            .greeting: 34, .greetingAccent: 23, .wordmarkLockup: 15,
+            .navRowLabel: 19, .body: 15, .title: 22, .headline: 17,
             .bodyEmphasis: 15, .subheadline: 13, .caption: 12, .chip: 12, .wordmarkCompact: 9,
         ]
         XCTAssertEqual(Set(kat.keys), Set(Role.allCases), "Every style in the scale has a stated size")
@@ -73,7 +73,7 @@ final class BrandTypeScaleTests: XCTestCase {
     }
 
     func testTheLogoKeepsItsSize() {
-        for role in [Role.wordmarkInitial, .wordmarkLockup, .wordmarkCompact] {
+        for role in [Role.wordmarkLockup, .wordmarkCompact] {
             XCTAssertEqual(role.uiFont(traits: traits(.accessibilityExtraExtraExtraLarge)).pointSize,
                            role.size, accuracy: 0.01, "\(role) is part of the mark")
         }

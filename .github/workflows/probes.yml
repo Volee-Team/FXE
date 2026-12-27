@@ -1,15 +1,24 @@
 name: probes
 
-# Every push and every pull request. The whole point is that a change which
-# breaks a rule Tara relies on fails here, not in front of her.
-# `push:` with no branch filter, deliberately. It used to be
-# `branches: [main]`, which meant CI never ran on the feature branches this
-# project's own SessionStart hook tells every session to create. Work happened
-# on a branch, CI watched main, and the two never met. (2026-08-13)
+# Every pull request, and every merge to main. The whole point is that a
+# change which breaks a rule Tara relies on fails here, not in front of her.
+# A branch with no pull request is not tested: open a draft one. Until
+# 2026-12-23 every push ran it too, so each push to an open pull request ran
+# the whole suite twice.
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+# A new push to a pull request cancels its older run. A run on main has a
+# group of its own, so no merge's run is ever cancelled.
+concurrency:
+  group: probes-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   sql-probes:
@@ -256,6 +265,12 @@ jobs:
       - name: Run the reset-link harness
         run: bash tests/reset/run.sh
 
+      # Tara's review page (review-submit) has no login, only a link. It is
+      # served by the same functions, so it is checked here and not in a job
+      # of its own.
+      - name: Run the review-page harness
+        run: bash tests/review/run.sh
+
       - name: Logs on failure
         if: failure()
         run: |
@@ -424,9 +439,9 @@ jobs:
   # is exactly how a test target with zero sources survived for days while the
   # suite reported green: nothing here ever tried to run it.
   # macOS minutes cost 10x. On a pull request the job runs only when something
-  # under FXETennis*/ or the project definition changed; on a push event it
-  # runs on every branch (the gate below says so), so every branch's history is
-  # a full record. A skipped job satisfies the required check on main.
+  # under FXETennis*/, the project definition or the database changed
+  # (scripts/app-changed.sh); a skipped job satisfies the required check. A
+  # merge to main always builds.
   # (Comment moved here 2026-09-12; it had sat above the browser-tests job.)
   ios-changes:
     name: Did Swift change?
@@ -438,20 +453,15 @@ jobs:
         with:
           fetch-depth: 0
       - id: diff
+        # Assigned first: a failure inside echo "$(...)" would be lost.
         run: |
-          if [ "${{ github.event_name }}" = "push" ]; then echo "ios=true" >> "$GITHUB_OUTPUT"; exit 0; fi
-          BASE="${{ github.event.pull_request.base.sha }}"
-          if git diff --name-only "$BASE...HEAD" | grep -qE '^(FXETennis|FXETennisTests|FXETennisUITests)/|^project\.yml$|^\.github/workflows/probes\.yml$|^supabase/migrations/|^supabase/seed\.sql$|^scripts/(ci-ui-tests|app-fingerprint|check-ui-test-record)\.sh$'; then
-            echo "ios=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ios=false" >> "$GITHUB_OUTPUT"
-          fi
-          cat "$GITHUB_OUTPUT"
+          ios=$(bash scripts/app-changed.sh probes.yml)
+          echo "ios=$ios" | tee -a "$GITHUB_OUTPUT"
 
   ios-build-and-test:
     name: Build iOS app + unit tests
     needs: ios-changes
-    if: needs.ios-changes.outputs.ios == 'true'
+    if: needs.ios-changes.outputs.ios != 'false'
     runs-on: xcode-27
     timeout-minutes: 45   # 30 ran out on its first run there (2026-12-12): the first boot of a new simulator is slow
     env:
@@ -633,9 +643,9 @@ jobs:
       # RPC and edge function answers a signed-out caller with 401/403/404.
       - name: Signed-out smoke against the hosted project
         env:
-          # Empty on a push to main: every 404 fails. On a PR (its base) and
-          # on a push to any other branch (origin/main), the branch's own new
-          # functions read PENDING (hosted-smoke.sh).
+          # Empty on main: every 404 fails. On a PR (its base) and on a run by
+          # hand on a branch (origin/main), the branch's own new functions
+          # read PENDING (hosted-smoke.sh).
           SMOKE_BASE_REF: ${{ github.base_ref && format('origin/{0}', github.base_ref) || (github.ref != 'refs/heads/main' && 'origin/main' || '') }}
         run: bash scripts/hosted-smoke.sh
       # The PENDING rule itself: a PR's new function passes, and the same
@@ -646,25 +656,18 @@ jobs:
   migration-immutability:
     name: No edits to existing migrations
     runs-on: ubuntu-latest
-    # Every event, never skipped (2026-12-13): a skipped copy from the push
-    # run is a passing check by the same name as the PR's. On a push the base
-    # is main; a push to main compares main with itself and passes.
+    # Every event, never skipped, and always compared with main: a pull request
+    # on top of another branch gets no new run when it is pointed at main.
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: Fail if a committed migration was modified
-        run: |
-          BASE="origin/${{ github.base_ref || 'main' }}"
-          CHANGED=$(git diff --name-only --diff-filter=M "$BASE"...HEAD -- supabase/migrations/ || true)
-          if [ -n "$CHANGED" ]; then
-            echo "::error::These migrations were modified rather than superseded:"
-            echo "$CHANGED"
-            echo ""
-            echo "A migration that may already be applied to the hosted database"
-            echo "must not be edited. Add a new migration that changes what you"
-            echo "need instead."
-            exit 1
-          fi
-          echo "No existing migrations were modified."
+      - name: Fail if a migration on main was edited, renamed or deleted
+        run: bash scripts/check-migrations-unchanged.sh
+      # No database: throwaway repositories, each breaking one rule.
+      - name: The merge gates can fail
+        run: bash tests/ci-gates-selftest.sh
+
+      - name: The scanners and the read-only hosted scripts do what they say
+        run: bash tests/scripts-selftest.sh

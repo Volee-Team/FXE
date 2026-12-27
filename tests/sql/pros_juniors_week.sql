@@ -131,8 +131,6 @@ begin
   -- Day 7 (Ava's Can't Attend, Cal's canceled drop-in) is past the week.
   insert into _probe_result values ('w1a_the_week_and_only_it',
     'Late/0/session/Ava/10/false,Now/0/dropin/Eli/10/false,Now/0/session/Ava/10/false,Week/6/requested/Eli/10/false', v);
-  -- A count, not text: the harness passes any actual that contains a
-  -- lettered expected, so extra rows after w1a's would not fail it.
   select count(*) into n from public.pro_junior_week() w where w.session_id in (s_now, s_late, s_week);
   insert into _probe_result values ('w1e_four_rows_exactly', '4', n::text);
   select w.parent_first_name || ' ' || w.parent_phone into v
@@ -317,7 +315,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

@@ -515,7 +515,9 @@ begin
                              -- Every pro is TOLD of Tara's session group
                              -- message (20261211000003); a notice, no power,
                              -- and no client calls it.
-                             'junior_session_recipients')
+                             'junior_session_recipients',
+                             -- And of a session she cancels (20261223000002).
+                             'admin_cancel_junior_session')
     union all
     select 'policy ' || pol.tablename || '.' || pol.policyname
       from pg_policies pol
@@ -732,7 +734,8 @@ begin
   insert into _probe_result values ('r10_a_pro_marks_the_child', 'ok',
     pg_temp.try(format('select public.pro_set_no_show(%L, true)', r_kid)));
   -- A late cancel stays Tara's: it takes the child off and bills the family.
-  insert into _probe_result values ('r10_a_pro_cannot_late_cancel_the_child', 'not_today',
+  -- not_authorized is what the app shows as "Only Tara can change this."
+  insert into _probe_result values ('r10_a_pro_cannot_late_cancel_the_child', 'not_authorized',
     pg_temp.try(format('select public.pro_mark_late_cancel(%L, null)', r_kid)));
   -- What a pro reads of the child is what is stored, as for an adult: a
   -- rating Tara set, and the family's member status (kept on the child by

@@ -66,7 +66,7 @@ enum RegistrationReminder {
     static func request(for clinic: ClinicPublic, at date: Date) -> UNNotificationRequest {
         let content = UNMutableNotificationContent()
         content.title = clinic.name
-        content.body = FXENotification.registrationIsOpen.body
+        content.body = FXENotification.registrationIsOpen
         content.sound = .default
         content.userInfo = ["entity_type": "clinic", "entity_id": clinic.id.uuidString.lowercased()]
         return UNNotificationRequest(identifier: identifier(for: clinic.id), content: content,

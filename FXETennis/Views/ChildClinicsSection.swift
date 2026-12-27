@@ -6,7 +6,7 @@
 //  §5): each juniors clinic open to this child, such as an Elite day, with
 //  its program, day, times and the child's price, and the one thing the
 //  parent can do: Register, Accept or Decline, Leave Waitlist, Cancel
-//  Registration (Tara's late-cancel sentence inside the cutoff), approval
+//  Registration (the adult page's late-cancel sheet inside the cutoff), approval
 //  first, when registration opens, or closed. The members' site's
 //  juniorClinicCard, the same words.
 //
@@ -30,16 +30,21 @@ struct ChildClinicsSection: View {
     @State private var working = false
     @State private var notice: (clinic: UUID, line: String)?
     @State private var pending: Pending?
+    @State private var lateCancel: Held?
+    /// app_settings.cancel_cutoff_hours, asked for before it is needed.
+    @State private var cutoffHours = 3
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    private enum Pending: Identifiable {
-        case cancel(JuniorClinic, late: Bool)
-        case leave(JuniorClinic)
-        var id: String {
-            switch self {
-            case .cancel(let c, _): return "c\(c.id)"
-            case .leave(let c): return "l\(c.id)"
-            }
-        }
+    /// A clinic with the child's live registration in it.
+    private struct Held: Identifiable {
+        let clinic: JuniorClinic
+        let registration: UUID
+        var id: UUID { registration }
+    }
+
+    private enum Pending {
+        case cancel(Held)
+        case leave(Held)
     }
 
     private var clinics: [JuniorClinic] { model.clinics[child.id] ?? [] }
@@ -48,22 +53,45 @@ struct ChildClinicsSection: View {
         if !clinics.isEmpty {
             SectionBlock(title: "Clinics") {
                 VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
-                    ForEach(clinics) { c in card(c, now: .now) }
+                    TimelineView(.explicit(RedrawSchedule.at(clinics.flatMap { JuniorClinicPlan.moments($0) }))) { _ in
+                        VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
+                            ForEach(clinics) { c in card(c, now: .now) }
+                        }
+                    }
+                }
+            }
+            .task { if let hours = try? await RegistrationRepository.cancelCutoffHours() { cutoffHours = hours } }
+            // Signed, or a card saved: the line that asked for it is out of date.
+            .onChange(of: session.stepsPassed) { old, new in if new > old { notice = nil } }
+            .onChange(of: child.waiverStatus) { _, new in if new == .signed { notice = nil } }
+            .sheet(item: $lateCancel) { held in
+                LateCancelSheet(cutoffHours: cutoffHours) { note in
+                    let line = await run(held.clinic) {
+                        try await RegistrationRepository.cancelRegistration(registrationId: held.registration, note: note)
+                    }
+                    // Still in: the sheet stays, saying why, with the note in it.
+                    return clinics.first { $0.id == held.clinic.id }?.registrationStatus == .in_ ? line : nil
                 }
             }
             .confirmationDialog(Text(question), isPresented: Binding(
                 get: { pending != nil }, set: { if !$0 { pending = nil } }
             ), titleVisibility: .visible, presenting: pending) { p in
                 switch p {
-                case .cancel(let c, let late):
-                    Button(late ? "Cancel my spot" : "Yes, cancel my spot", role: .destructive) {
-                        Task { await run(c) { try await RegistrationRepository.cancelRegistration(registrationId: c.registrationId!) } }
+                case .cancel(let held):
+                    Button("Yes, cancel my spot", role: .destructive) {
+                        // The cutoff can pass while this dialog is up.
+                        if isLate(held.clinic) { lateCancel = held; return }
+                        Task {
+                            await run(held.clinic) {
+                                try await RegistrationRepository.cancelRegistration(registrationId: held.registration)
+                            }
+                        }
                     }
                     .accessibilityIdentifier("jclinic.confirmCancel")
                     Button("Keep my spot", role: .cancel) {}
-                case .leave(let c):
+                case .leave(let held):
                     Button("Yes, leave the waitlist", role: .destructive) {
-                        Task { await run(c) { try await RegistrationRepository.leavePool(registrationId: c.registrationId!) } }
+                        Task { await run(held.clinic) { try await RegistrationRepository.leavePool(registrationId: held.registration) } }
                     }
                     .accessibilityIdentifier("jclinic.confirmLeave")
                     Button("Keep my spot", role: .cancel) {}
@@ -74,10 +102,14 @@ struct ChildClinicsSection: View {
 
     private var question: String {
         switch pending {
-        case .cancel(_, let late)?: return late ? JuniorClinicWords.lateCancelLine : "Cancel Registration"
+        case .cancel?: return "Cancel Registration"
         case .leave?: return "Leave Waitlist"
         case nil: return ""
         }
+    }
+
+    private func isLate(_ c: JuniorClinic) -> Bool {
+        CancelPolicy.isInsideCutoff(startsAt: c.startsAt, cutoffHours: cutoffHours)
     }
 
     private func card(_ c: JuniorClinic, now: Date) -> some View {
@@ -171,21 +203,27 @@ struct ChildClinicsSection: View {
                 Task { await run(c) { try await RegistrationRepository.register(clinicId: c.clinicId, playerId: child.id) } }
             }
         case .respond:
-            HStack(spacing: Brand.Spacing.sm) {
-                button("Accept", primary: true, id: "jclinic.accept") {
-                    Task { await run(c) { try await RegistrationRepository.respondToInvitation(registrationId: c.registrationId!, accept: true) } }
-                }
-                button("Decline", primary: false, id: "jclinic.decline") {
-                    Task { await run(c) { try await RegistrationRepository.respondToInvitation(registrationId: c.registrationId!, accept: false) } }
+            if let id = c.registrationId {
+                typeSize.rowOrStack(spacing: Brand.Spacing.sm) {
+                    button("Accept", primary: true, id: "jclinic.accept") {
+                        Task { await run(c) { try await RegistrationRepository.respondToInvitation(registrationId: id, accept: true) } }
+                    }
+                    button("Decline", primary: false, id: "jclinic.decline") {
+                        Task { await run(c) { try await RegistrationRepository.respondToInvitation(registrationId: id, accept: false) } }
+                    }
                 }
             }
         case .leaveWaitlist:
-            button("Leave Waitlist", primary: false, destructive: true, id: "jclinic.leave") { pending = .leave(c) }
+            if let id = c.registrationId {
+                button("Leave Waitlist", primary: false, destructive: true, id: "jclinic.leave") {
+                    pending = .leave(Held(clinic: c, registration: id))
+                }
+            }
         case .cancel:
-            button("Cancel Registration", primary: false, destructive: true, id: "jclinic.cancel") {
-                Task {
-                    let hours = (try? await RegistrationRepository.cancelCutoffHours()) ?? 3
-                    pending = .cancel(c, late: JuniorClinicPlan.isLateCancel(c, cutoffHours: hours, now: .now))
+            if let id = c.registrationId {
+                button("Cancel Registration", primary: false, destructive: true, id: "jclinic.cancel") {
+                    let held = Held(clinic: c, registration: id)
+                    if isLate(c) { lateCancel = held } else { pending = .cancel(held) }
                 }
             }
         case .askApproval:
@@ -203,23 +241,27 @@ struct ChildClinicsSection: View {
 
     /// Every write: the reload shows what the server decided; a refusal is a
     /// line under its clinic; a card or waiver refusal opens its step.
-    private func run(_ c: JuniorClinic, _ work: @escaping () async throws -> Void) async {
+    /// Returns that line.
+    @discardableResult
+    private func run(_ c: JuniorClinic, _ work: @escaping () async throws -> Void) async -> String? {
         working = true
         notice = nil
         defer { working = false }
         do {
             try await work()
             await model.loadSessions(for: child.id)
+            return nil
         } catch {
             let out = JuniorClinicPlan.outcome(for: error)
             await model.loadSessions(for: child.id)
             if let line = out.notice { notice = (c.id, line) }
             switch out.reopens {
-            case .card?: await session.reopen(.card, policy: CardPolicy.forJuniorRefusal(.card) ?? .juniors)
-            case .cardDeclined?: await session.reopen(.cardDeclined, policy: CardPolicy.forJuniorRefusal(.cardDeclined) ?? .juniors)
+            case .card?: await session.reopen(.card, policy: .juniors)
+            case .cardDeclined?: await session.reopen(.cardDeclined, policy: .juniors)
             case .waiver?: openWaiver()
             case nil: break
             }
+            return out.notice
         }
     }
 }

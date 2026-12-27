@@ -44,6 +44,11 @@ final class RefusalWordsTests: XCTestCase {
     func testFull() { XCTAssertEqual(notice("clinic_full"), "That clinic is full now.") }
     func testStarted() { XCTAssertEqual(notice("clinic_already_started"), "Registration has closed for this clinic.") }
     func testGone() { XCTAssertEqual(notice("clinic_not_found"), "That just changed. Here's the latest.") }
+    /// Canceling or leaving twice: nobody took a seat.
+    func testASecondCancelIsNotARace() {
+        XCTAssertEqual(notice("already_canceled"), "That just changed. Here's the latest.")
+        XCTAssertEqual(notice("not_in_pool"), "That just changed. Here's the latest.")
+    }
     func testARealRaceStillSaysSo() {
         XCTAssertEqual(notice("invitation_no_longer_available"), "Sorry, someone beat you to the punch. Here's the latest!")
     }

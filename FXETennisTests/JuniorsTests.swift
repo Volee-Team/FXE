@@ -222,6 +222,13 @@ final class JuniorsTests: XCTestCase {
         }
     }
 
+    /// A phone set to the Buddhist calendar still sends Gregorian years.
+    func testABirthdayIsAlwaysGregorian() {
+        XCTAssertEqual(JuniorCopy.birthdays.identifier, .gregorian)
+        let d = JuniorCopy.date(fromDateOnly: "2017-03-01")!
+        XCTAssertEqual(JuniorCopy.dateOnly(d), "2017-03-01")
+    }
+
     func testDateOnlyPadsMonthAndDay() {
         var cal = Calendar(identifier: .gregorian)
         cal.timeZone = TimeZone(identifier: "America/New_York")!

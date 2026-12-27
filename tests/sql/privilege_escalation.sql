@@ -134,12 +134,12 @@ begin
   -- hole by breaking the product. A player edits their own phone number.
   begin
     update public.accounts set phone = '704-555-9999' where id = MARIA_ACC;
-    insert into _probe_result values ('legitimate_contact_edit_still_works', 'ok', 'ok');
-  exception when others then
-    insert into _probe_result values ('legitimate_contact_edit_still_works', 'ok', 'BROKEN: ' || sqlerrm);
+  exception when others then null;
   end;
-
+  -- Read back: a policy that matches no row blocks the edit without an error.
   perform set_config('role', 'postgres', true);
+  insert into _probe_result values ('legitimate_contact_edit_still_works', '704-555-9999',
+    (select coalesce(phone, 'none') from public.accounts where id = MARIA_ACC));
 end $$;
 
 select

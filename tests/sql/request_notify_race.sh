@@ -35,6 +35,32 @@ TMP=$(mktemp -d)
 FAIL=0
 
 PREV=$(psql -tAqc "select coalesce((select value from public.app_settings where key = 'junior_waiver_version'), '<none>');" | tr -d '[:space:]')
+# Put everything back however the script ends, Ctrl-C included: this one
+# changes settings or seed rows that every other probe reads.
+cleanup() {
+  wait
+  local id
+  for id in UID_ KID SESSION; do [ -n "${!id:-}" ] || printf -v "$id" '%s' 00000000-0000-0000-0000-000000000000; done
+  psql -q <<SQL >/dev/null
+delete from public.notifications nt using public.players p where p.id = nt.entity_id and p.account_id = '$UID_';
+delete from public.junior_dropins where player_id = '$KID';
+delete from public.program_approvals a using public.players p where p.id = a.player_id and p.account_id = '$UID_';
+delete from public.junior_sessions where id = '$SESSION';
+delete from public.junior_programs where name = 'Notify Race Elite';
+delete from public.junior_waiver_acceptances where player_id = '$KID';
+delete from public.players where account_id = '$UID_';
+delete from auth.users where email = '$EMAIL';
+SQL
+  if [ "$PREV" = "<none>" ]; then
+    psql -q -c "delete from public.app_settings where key = 'junior_waiver_version';" >/dev/null
+  else
+    psql -q -c "update public.app_settings set value = '$PREV' where key = 'junior_waiver_version';" >/dev/null
+  fi
+  psql -q -c "delete from public.waivers w where w.version = 'race-notify' and w.kind = 'junior'
+              and not exists (select 1 from public.junior_waiver_acceptances x where x.version = w.version);" >/dev/null
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 psql -q <<'SQL'
 insert into public.waivers (version, kind, title, organizer, body)
 values ('race-notify', 'junior', 'Race Probe Waiver', 'Probe', 'probe') on conflict do nothing;
@@ -151,26 +177,6 @@ printf '  %-34s %s at once from 9: each admin told %s in all (want %s); requests
   "the cap under concurrency" "$BURST" "$CAPPED" "$WANT10" "$SAVED" "$BURST"
 [ "$CAPPED" = "$WANT10" ] || { echo "FAIL: the cap under concurrency: admins told $CAPPED, expected $WANT10"; FAIL=1; }
 [ "$SAVED" = "$BURST" ] || { echo "FAIL: the cap under concurrency: $SAVED of $BURST requests saved"; FAIL=1; }
-
-# Clean up the probe's own rows only.
-psql -q <<SQL >/dev/null
-delete from public.notifications nt using public.players p where p.id = nt.entity_id and p.account_id = '$UID_';
-delete from public.junior_dropins where player_id = '$KID';
-delete from public.program_approvals a using public.players p where p.id = a.player_id and p.account_id = '$UID_';
-delete from public.junior_sessions where id = '$SESSION';
-delete from public.junior_programs where name = 'Notify Race Elite';
-delete from public.junior_waiver_acceptances where player_id = '$KID';
-delete from public.players where account_id = '$UID_';
-delete from auth.users where email = '$EMAIL';
-SQL
-if [ "$PREV" = "<none>" ]; then
-  psql -q -c "delete from public.app_settings where key = 'junior_waiver_version';" >/dev/null
-else
-  psql -q -c "update public.app_settings set value = '$PREV' where key = 'junior_waiver_version';" >/dev/null
-fi
-psql -q -c "delete from public.waivers w where w.version = 'race-notify' and w.kind = 'junior'
-            and not exists (select 1 from public.junior_waiver_acceptances x where x.version = w.version);" >/dev/null
-rm -rf "$TMP"
 
 echo ""
 [ "$FAIL" -eq 0 ] && echo "PASS: two first taps at once tell each admin once, for a program approval and for a drop-in; the cap holds at exactly 10 under concurrency"

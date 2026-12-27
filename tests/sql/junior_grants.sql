@@ -46,7 +46,7 @@ insert into _fn values
   ('family_is_member', false), ('follow_junior_membership', false), ('junior_class_starts_at', false),
   ('junior_class_ends_at', false), ('junior_is_class_date', false), ('junior_session_dates', false),
   ('junior_has_live_fee', false), ('junior_fee_state', false), ('junior_own_child', false),
-  ('junior_require_waiver', false), ('junior_require_card', false),
+  ('junior_require_waiver', false), ('junior_require_card', false), ('junior_dropin_opens_at', false),
   ('payments_refund_inherits_parent', false), ('payments_sync_junior_paid', false),
   ('junior_membership_from_family', false), ('sync_family_membership', false),
   ('guard_junior_program_approval', false), ('accounts_deleted_cancel_junior', false),
@@ -54,7 +54,7 @@ insert into _fn values
   ('pro_junior_week', true), ('pro_set_junior_no_show', true), ('pro_junior_class_locked', false);
 
 insert into _probe_result
-select 'g0_every_listed_function_exists', '50',
+select 'g0_every_listed_function_exists', '51',
        count(*)::text from _fn f
  where exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = f.name);
 

@@ -1,5 +1,7 @@
 # 0025: The pro role
 
+**Widened since (forward note added 2026-12-23):** pros also see each adult's rating (0066) and whether they are a member (`20261210000004`), and, for juniors, the child's age, attendance and the parent's phone (0068). Still no money, no private note and no adult's phone. Point 1, "Tara stays the only admin": `20261211000006` makes John an admin too, with the admin notifications (0058, addendum).
+
 **Amended 2026-11-27 (`20261130000004`):** every pro is told of every clinic message Tara sends (not an Unpaid one, not on a draft). Tara, via John: *"every pro sees every clinic message"*. Since `20261130000007` also every cancel notice, with her message (Tara on the 2026-11-30 call: *"if I cancel a clinic, they should see"*; John: "yes they get notices"). A notice only; no new power.
 
 **Date:** 2026-09-28 · **Status:** Active; five defaults wait on Tara (below) · **Source:** Tara, 2026-09-28 (decision 0024) and 2026-09-22 (decision 0016)

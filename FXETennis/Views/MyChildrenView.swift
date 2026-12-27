@@ -40,31 +40,54 @@ final class JuniorsModel {
     var loaded = false
     /// The last load failed; what is on screen may be old.
     var loadError: String?
+    private var loads = LatestLoad<Part>()
+    /// Both kinds of load bring the bookings.
+    private enum Part: Hashable { case family, bookings, child(UUID) }
+    private let reads: Reads
+
+    /// The model's reads, so a test can answer them without a network.
+    struct Reads {
+        var children: @MainActor () async throws -> [Child] = { try await JuniorsRepository.myChildren() }
+        var programs: @MainActor () async throws -> [JuniorProgram] = { try await JuniorsRepository.programs() }
+        var approvals: @MainActor () async throws -> [ProgramApproval] = { try await JuniorsRepository.myApprovals() }
+        var bookings: @MainActor () async throws -> [JuniorBooking] = { try await JuniorsRepository.myBookings() }
+        var phone: @MainActor () async throws -> String? = { try await JuniorsRepository.taraTextPhone() }
+        var sessions: @MainActor (UUID) async throws -> [JuniorSession] = { try await JuniorsRepository.sessions(child: $0) }
+        var clinics: @MainActor (UUID) async throws -> [JuniorClinic] = { try await JuniorsRepository.clinics(child: $0) }
+        var childPrograms: @MainActor (UUID) async throws -> [JuniorProgram] = { try await JuniorsRepository.programs(child: $0) }
+    }
+
+    init(reads: Reads = Reads()) { self.reads = reads }
 
     func load() async {
         loading = true
         defer { loading = false }
+        let mine = loads.start()
+        let reads = reads
         do {
-            async let kids = JuniorsRepository.myChildren()
-            async let progs = JuniorsRepository.programs()
-            async let asks = JuniorsRepository.myApprovals()
+            async let kids = reads.children()
+            async let progs = reads.programs()
+            async let asks = reads.approvals()
             // Leniently, as the members' site: the Bookings list is extra,
             // and a failure keeps the children on screen.
-            async let books: [JuniorBooking]? = try? JuniorsRepository.myBookings()
+            async let books: [JuniorBooking]? = try? reads.bookings()
             // Leniently too: without it there is just no Text Tara button.
-            async let phone: Result<String?, Error> = Result { try await JuniorsRepository.taraTextPhone() }
+            async let phone: Result<String?, Error> = Result { try await reads.phone() }
             let (k, p, a) = try await (kids, progs, asks)
+            let (b, texts) = await (books, phone)
+            guard loads.take(mine, .family, ()) != nil else { return }
             // A failed read keeps the number shown; only a real answer changes it.
-            if case .success(let number) = await phone { taraTextPhone = number }
+            if case .success(let number) = texts { taraTextPhone = number }
             children = k
             programs = p
             approvals = a
-            if let b = await books { bookings = b }
-            loadError = nil
+            bookings = loads.take(mine, .bookings, b) ?? bookings
+            if !loads.isBehind(.family) { loadError = nil }
             loaded = true
         } catch {
             let failure = RequestFailure(error)
             if failure == .cancelled { return }
+            guard loads.fail(mine, .family) else { return }
             loadError = failure.line ?? JuniorCopy.loadFailedLine
         }
     }
@@ -77,32 +100,38 @@ final class JuniorsModel {
     /// account (not_your_child) has no sessions; the page says the child is
     /// gone.
     func loadSessions(for child: UUID) async {
+        let mine = loads.start()
+        let reads = reads
         do {
-            async let s = JuniorsRepository.sessions(child: child)
-            async let b = JuniorsRepository.myBookings()
-            async let c = JuniorsRepository.clinics(child: child)
+            async let s = reads.sessions(child)
+            async let b = reads.bookings()
+            async let c = reads.clinics(child)
             // Leniently: a server without the per-child list (before
             // 20261207000001) answers 404: the last list, else the full one,
             // stands in. The server still refuses a sign-up outside the ages.
-            async let g: [JuniorProgram]? = try? JuniorsRepository.programs(child: child)
-            async let phone: Result<String?, Error> = Result { try await JuniorsRepository.taraTextPhone() }
+            async let g: [JuniorProgram]? = try? reads.childPrograms(child)
+            async let phone: Result<String?, Error> = Result { try await reads.phone() }
             let (rows, books, days) = try await (s, b, c)
-            if case .success(let number) = await phone { taraTextPhone = number }
+            let (fits, texts) = await (g, phone)
+            guard loads.take(mine, .child(child), ()) != nil else { return }
+            if case .success(let number) = texts { taraTextPhone = number }
             clinics[child] = days
-            childPrograms[child] = await g ?? childPrograms[child] ?? programs
+            childPrograms[child] = fits ?? childPrograms[child] ?? programs
             sessions[child] = rows
-            bookings = books
-            sessionsError[child] = nil
+            bookings = loads.take(mine, .bookings, books) ?? bookings
+            if !loads.isBehind(.child(child)) { sessionsError[child] = nil }
         } catch {
             let failure = RequestFailure(error)
             if failure == .cancelled { return }
             if failure == .other, String(describing: error).contains("not_your_child") {
+                guard loads.take(mine, .child(child), ()) != nil else { return }
                 sessions[child] = []
                 clinics[child] = []
                 sessionsError[child] = nil
                 return
             }
-            sessionsError[child] = failure.line ?? JuniorCopy.loadFailedLine
+            guard loads.fail(mine, .child(child)) else { return }
+            sessionsError[child] = failure.line ?? JuniorCopy.programsLoadFailedLine
         }
     }
 }
@@ -198,6 +227,9 @@ struct MyChildrenView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.load() }
         .refreshable { await model.load() }
+        // Tara's answer (an approval, a drop-in) shows without a pull.
+        .reloadOnForeground { await model.load() }
+        .onChange(of: NotificationRouter.shared.reloads) { Task { await model.load() } }
         .sheet(isPresented: $adding, onDismiss: { Task { await model.load() } }) {
             ChildFormView(child: nil)
         }
@@ -237,9 +269,10 @@ extension MyChildrenView {
 /// "Ava, Red Dot" over "Mondays at 4:00 PM", and You're In! or the drop-in's chip.
 private struct BookingRow: View {
     let booking: JuniorBooking
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        HStack(alignment: .center, spacing: Brand.Spacing.sm) {
+        typeSize.rowOrStack(spacing: Brand.Spacing.sm) {
             VStack(alignment: .leading, spacing: 2) {
                 Text(JuniorSessionWords.bookingTitle(booking))
                     .brandFont(.bodyEmphasis)

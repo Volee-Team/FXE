@@ -29,6 +29,22 @@ ELITE=$(psql -tAc "select id from public.junior_programs where name = 'Elite';" 
 TMP=$(mktemp -d)
 FAIL=0
 
+# Put everything back however the script ends, Ctrl-C included: this one
+# changes settings or seed rows that every other probe reads.
+cleanup() {
+  wait
+  psql -q <<SQL >/dev/null
+-- Each request tells Tara (20261211000004); the notice goes with the child.
+delete from public.notifications where type = 'program_request'
+   and entity_id in (select id from public.players where account_id = '$MARIA' and last_name = 'Lockrace');
+delete from public.program_approvals where player_id in (select id from public.players where account_id = '$MARIA' and last_name = 'Lockrace');
+delete from public.players where account_id = '$MARIA' and last_name = 'Lockrace';
+update public.accounts set account_type = 'adult' where id = '$MARIA'
+   and not exists (select 1 from public.players where account_id = '$MARIA' and kind = 'junior');
+SQL
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 as_user() { # account, statement, seconds to hold the transaction open
   psql -tAq <<SQL 2>&1
 begin;
@@ -73,17 +89,6 @@ race "Tara preapproves, then rename" "$TARA" "select public.admin_preapprove_pro
 KID=$(new_child Before)
 race "rename, then Tara approves" "$MARIA" "select public.update_my_child('$KID', 'RenamedC', 'Lockrace', date '2014-01-01'); select 'done';" \
      "$TARA" "select public.admin_decide_program_approval('$KID', '$ELITE', true); select 'done';" "RenamedC|approved"
-
-psql -q <<SQL >/dev/null
--- Each request tells Tara (20261211000004); the notice goes with the child.
-delete from public.notifications where type = 'program_request'
-   and entity_id in (select id from public.players where account_id = '$MARIA' and last_name = 'Lockrace');
-delete from public.program_approvals where player_id in (select id from public.players where account_id = '$MARIA' and last_name = 'Lockrace');
-delete from public.players where account_id = '$MARIA' and last_name = 'Lockrace';
-update public.accounts set account_type = 'adult' where id = '$MARIA'
-   and not exists (select 1 from public.players where account_id = '$MARIA' and kind = 'junior');
-SQL
-rm -rf "$TMP"
 
 echo ""
 [ "$FAIL" -eq 0 ] && echo "PASS: a rename racing Tara's decision waits for it and is refused; the approved child keeps the approved name"

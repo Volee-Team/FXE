@@ -98,6 +98,9 @@ was decided then.
 ## Open
 
 - **Privacy policy:** done 2026-10-13, the MetricKit paragraph Alex approved on 2026-10-03.
+- **Verified end to end 2026-12-18** (forward note, 2026-12-23): the first
+  report, a crash on 1.1.1, reached `app_diagnostics` on hosted. Nothing tells
+  anyone when one arrives (checklist D6). Before that:
 - **Not verified end to end on a device.** MetricKit does not deliver on the
   simulator without Xcode's Debug → Simulate MetricKit Payloads; the pure
   parts are unit-tested and the RPC is probed, the hop between them is not.

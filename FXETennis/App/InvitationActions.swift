@@ -6,10 +6,8 @@
 //  invitation says "Tap below to accept", and "below" is two buttons on the
 //  notification. The app registers the category INVITATION at launch with an
 //  Accept and a Decline (PushAppDelegate); iOS shows them on any push whose
-//  `aps.category` is INVITATION. The server side is a separate change to
-//  supabase/functions/push/index.ts, which must set that category on
-//  invitation_received rows only. Until it is deployed no push carries the
-//  category, iOS shows no buttons, and a tap opens the clinic as before.
+//  `aps.category` is INVITATION, which supabase/functions/push/index.ts sets
+//  on invitation_received rows only.
 //
 //  A button answers WITHOUT opening the app, and only on an unlocked phone
 //  (.authenticationRequired: someone picking up a locked phone cannot answer
@@ -118,12 +116,15 @@ enum InvitationActions {
 
     /// The database refused the login itself: an invalid or expired token,
     /// or no token (PostgREST's JWT errors).
-    private static let refusedLogin: Set<String> = ["PGRST301", "PGRST302", "PGRST303"]
+    static let refusedLogin: Set<String> = ["PGRST301", "PGRST302", "PGRST303"]
 
     /// respond_to_invitation's refusals that move nothing and leave the
-    /// invitation open: no card, a declined card, no waiver (decision 0040;
-    /// waiver_required and junior_waiver_required since 20261210000002).
-    private static let stillOpen: Set<String> = ["card_required", "card_declined", "waiver_required", "junior_waiver_required"]
+    /// invitation open: no card, a declined card, no waiver (decision 0040),
+    /// a child's waiver not published yet, or a clinic that is full for now.
+    private static let stillOpen: Set<String> = [
+        "card_required", "card_declined", "waiver_required", "junior_waiver_required",
+        "junior_waiver_not_available", "clinic_full",
+    ]
 
     static func plan(after attempt: InvitationAttempt) -> InvitationActionPlan {
         switch attempt {
@@ -270,10 +271,11 @@ enum InvitationActions {
     }
 
     /// The session first: with none, nothing may be sent (the RPC would go
-    /// out with only the publishable key).
-    private static func send(accept: Bool, registrationId: UUID) async -> InvitationAttempt {
+    /// out with only the publishable key). A login whose sign-out was cut
+    /// short is none.
+    static func send(accept: Bool, registrationId: UUID) async -> InvitationAttempt {
         do {
-            _ = try await supabase.auth.session
+            if EndedLogin.matches(try await supabase.auth.session) { return .noSession }
         } catch {
             return attempt(afterSessionError: error)
         }

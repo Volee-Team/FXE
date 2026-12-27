@@ -64,14 +64,16 @@ struct DiagnosticReport: Codable, Equatable, Sendable {
     static let maxPayloadBytes = 60 * 1024
     static let maxAttempts = 5
 
-    /// The row for one diagnostic, or nil when MetricKit's data is not JSON.
+    /// The row for one diagnostic, its call stacks flat (`FlatStacks`), or nil
+    /// when MetricKit's data is not JSON.
     static func make(kind: Kind, json: Data,
                      appVersion: String?, build: String?, osVersion: String?, device: String?,
                      limit: Int = maxPayloadBytes) -> DiagnosticReport? {
-        guard let decoded = try? JSONDecoder().decode(AnyJSON.self, from: json) else { return nil }
+        guard let flat = FlatStacks.rewrite(json),
+              let decoded = try? JSONDecoder().decode(AnyJSON.self, from: flat) else { return nil }
         return DiagnosticReport(kind: kind, appVersion: appVersion, build: build,
                                 osVersion: osVersion, device: device,
-                                payload: fitted(decoded, limit: limit))
+                                payload: fitted(FlatStacks.crashedFirst(decoded), limit: limit))
     }
 
     /// An upper bound on the payload's size as Postgres measures it,
@@ -122,10 +124,166 @@ struct DiagnosticReport: Codable, Equatable, Sendable {
     }()
 }
 
+// MARK: - Call stacks, flat
+
+/// MetricKit nests one `subFrames` list per stack frame. JSONDecoder reads
+/// nesting by recursion, and MetricKit's queue has a 544 KB stack, so a deep
+/// report ran out of it and the reporter crashed the app. This rewrites the
+/// text in one pass, without recursion, before anything decodes it: each
+/// `callStackRootFrames` tree becomes `frames`, one list in the same order,
+/// every frame with its `depth` (a hang's tree can branch). `address` is left
+/// out: it differs on every launch, and the binary's UUID with the offset is
+/// what names the line.
+enum FlatStacks {
+    /// Deeper than anything MetricKit sends besides frames, and far from the
+    /// end of a small stack.
+    static let maxNesting = 32
+
+    /// Nil when it is not whole JSON, or still nests past `maxNesting`.
+    static func rewrite(_ json: Data) -> Data? {
+        let b = [UInt8](json)
+        var out: [UInt8] = []
+        out.reserveCapacity(b.count)
+        var i = 0, nesting = 0
+        while i < b.count {
+            switch b[i] {
+            case UInt8(ascii: "\""):
+                guard let end = endOfString(b, i) else { return nil }
+                if b[i..<end].elementsEqual(#""callStackRootFrames""#.utf8),
+                   let value = valueAfterKey(b, end), b[value] == UInt8(ascii: "[") {
+                    guard let list = frames(b, from: value + 1) else { return nil }
+                    out += Array(#""frames":["#.utf8) + list.text + [UInt8(ascii: "]")]
+                    i = list.end
+                } else {
+                    out += b[i..<end]
+                    i = end
+                }
+                continue
+            case UInt8(ascii: "["), UInt8(ascii: "{"):
+                nesting += 1
+                if nesting > maxNesting { return nil }
+            case UInt8(ascii: "]"), UInt8(ascii: "}"):
+                nesting -= 1
+            default: break
+            }
+            out.append(b[i])
+            i += 1
+        }
+        return Data(out)
+    }
+
+    /// Each row of a saved list as its own text, so one that cannot be read
+    /// costs only itself. What follows a broken end is left out.
+    static func rows(_ json: Data) -> [Data] {
+        let b = [UInt8](json)
+        var rows: [Data] = []
+        var start = 0, nesting = 0, i = 0
+        while i < b.count {
+            switch b[i] {
+            case UInt8(ascii: "\""):
+                guard let end = endOfString(b, i) else { return rows }
+                i = end
+                continue
+            case UInt8(ascii: "["), UInt8(ascii: "{"):
+                nesting += 1
+                if nesting == 2 { start = i }
+            case UInt8(ascii: "]"), UInt8(ascii: "}"):
+                nesting -= 1
+                if nesting == 1 { rows.append(Data(b[start...i])) }
+            default: break
+            }
+            i += 1
+        }
+        return rows
+    }
+
+    /// The stack MetricKit blames, first: a report over the size limit keeps
+    /// only its start.
+    static func crashedFirst(_ payload: AnyJSON) -> AnyJSON {
+        guard case var .object(report) = payload, case var .object(tree)? = report["callStackTree"],
+              case let .array(stacks)? = tree["callStacks"] else { return payload }
+        func blamed(_ stack: AnyJSON) -> Bool { stack.objectValue?["threadAttributed"] == .bool(true) }
+        tree["callStacks"] = .array(stacks.filter(blamed) + stacks.filter { !blamed($0) })
+        report["callStackTree"] = .object(tree)
+        return .object(report)
+    }
+
+    /// Every frame of one tree, parents before children, from just past its
+    /// "[" to just past its "]".
+    private static func frames(_ b: [UInt8], from start: Int) -> (text: [UInt8], end: Int)? {
+        var list: [[UInt8]] = []
+        var open: [Int] = []    // the frames being read, outermost first
+        var i = start
+        while i < b.count {
+            switch b[i] {
+            case UInt8(ascii: "{"):
+                list.append(Array(#"{"depth":\#(open.count)"#.utf8))
+                open.append(list.count - 1)
+                i += 1
+            case UInt8(ascii: "}"):
+                guard let done = open.popLast() else { return nil }
+                list[done].append(UInt8(ascii: "}"))
+                i += 1
+            case UInt8(ascii: "]"):
+                i += 1
+                if open.isEmpty { return (Array(list.joined(separator: [UInt8(ascii: ",")])), i) }
+            case UInt8(ascii: "\""):
+                guard let frame = open.last, let keyEnd = endOfString(b, i),
+                      let value = valueAfterKey(b, keyEnd) else { return nil }
+                let key = b[i..<keyEnd]
+                if key.elementsEqual(#""subFrames""#.utf8), b[value] == UInt8(ascii: "[") {
+                    i = value + 1
+                    continue
+                }
+                guard let end = endOfPlainValue(b, value) else { return nil }
+                if !key.elementsEqual(#""address""#.utf8) {
+                    list[frame] += [UInt8(ascii: ",")] + key + [UInt8(ascii: ":")] + b[value..<end]
+                }
+                i = end
+            default:
+                i += 1    // commas and spaces
+            }
+        }
+        return nil
+    }
+
+    /// Just past the closing quote of the string that opens at `start`.
+    private static func endOfString(_ b: [UInt8], _ start: Int) -> Int? {
+        var i = start + 1
+        while i < b.count {
+            if b[i] == UInt8(ascii: "\\") { i += 2; continue }
+            if b[i] == UInt8(ascii: "\"") { return i + 1 }
+            i += 1
+        }
+        return nil
+    }
+
+    private static func isSpace(_ byte: UInt8) -> Bool { [0x20, 0x09, 0x0A, 0x0D].contains(byte) }
+
+    /// Where the value starts, after a key's colon; nil when no colon follows.
+    private static func valueAfterKey(_ b: [UInt8], _ keyEnd: Int) -> Int? {
+        var i = keyEnd
+        while i < b.count, isSpace(b[i]) { i += 1 }
+        guard i < b.count, b[i] == UInt8(ascii: ":") else { return nil }
+        i += 1
+        while i < b.count, isSpace(b[i]) { i += 1 }
+        return i < b.count ? i : nil
+    }
+
+    /// The end of a string, number, true, false or null; nil for a list or an
+    /// object, which no frame has besides `subFrames`.
+    private static func endOfPlainValue(_ b: [UInt8], _ start: Int) -> Int? {
+        if b[start] == UInt8(ascii: "\"") { return endOfString(b, start) }
+        if b[start] == UInt8(ascii: "[") || b[start] == UInt8(ascii: "{") { return nil }
+        var i = start
+        while i < b.count, !isSpace(b[i]), ![UInt8(ascii: ","), UInt8(ascii: "}"), UInt8(ascii: "]")].contains(b[i]) { i += 1 }
+        return i > start ? i : nil
+    }
+}
+
 // MARK: - What happens to a send
 
 enum DiagnosticSendOutcome: Equatable {
-    case sent
     /// The server answered and will never take this row: drop it.
     case drop
     /// No usable answer, or not signed in yet: keep it for next time, as
@@ -137,12 +295,13 @@ enum DiagnosticSendOutcome: Equatable {
     case retry
 
     /// Read from what the request met, never from guessing: no answer keeps
-    /// the row; the server's own refusals drop it, except the two that mean
-    /// "not yet" (no session, or an account still being made).
+    /// the row; the server's own refusals drop it, except those that mean
+    /// "not yet" (no session, an expired one, or an account still being made).
     static func after(_ error: Error) -> DiagnosticSendOutcome {
         let failure = RequestFailure(error)
         if failure.isNoAnswer || failure == .cancelled { return .keep }
         if let postgrest = error as? PostgrestError {
+            if let code = postgrest.code, InvitationActions.refusedLogin.contains(code) { return .keep }
             switch postgrest.message {
             case "not_authenticated", "account_not_found": return .keep
             default: return .drop   // too_many_reports, payload_too_large, invalid_kind
@@ -169,11 +328,12 @@ struct PendingDiagnostics {
 
     private var file: URL { directory.appendingPathComponent("pending.json") }
 
+    /// Flat again on the way in: builds up to 24 saved the nested stacks.
     func load() -> [DiagnosticReport] {
-        guard let data = try? Data(contentsOf: file),
-              let reports = try? JSONDecoder().decode([DiagnosticReport].self, from: data)
-        else { return [] }
-        return reports
+        guard let data = try? Data(contentsOf: file) else { return [] }
+        return FlatStacks.rows(data).compactMap {
+            FlatStacks.rewrite($0).flatMap { try? JSONDecoder().decode(DiagnosticReport.self, from: $0) }
+        }
     }
 
     func append(_ new: [DiagnosticReport]) {
@@ -264,7 +424,7 @@ actor DiagnosticsOutbox {
                 store.remove(next.id)
             } catch {
                 switch DiagnosticSendOutcome.after(error) {
-                case .sent, .drop:
+                case .drop:
                     store.remove(next.id)
                 case .keep:
                     return

@@ -79,20 +79,6 @@ enum NTRPRating: Double, CaseIterable, Identifiable, Comparable {
         }
     }
 
-    /// One-line version of `detail`, for compact rows where the full sentence
-    /// will not fit. Verbatim from Volee's TutorialNTRPPage blurbs.
-    var summary: String {
-        switch self {
-        case .level2_0:      return "Very new"
-        case .level2_5:      return "Beginner with limited consistency"
-        case .level3_0:      return "Developing player, short rallies"
-        case .level3_5:      return "Intermediate, directional control"
-        case .level4_0:      return "Solid, dependable strokes"
-        case .level4_5:      return "Advanced, dictates play"
-        case .level5_0Plus:  return "High-level competitor"
-        }
-    }
-
     static func < (lhs: NTRPRating, rhs: NTRPRating) -> Bool {
         lhs.rawValue < rhs.rawValue
     }

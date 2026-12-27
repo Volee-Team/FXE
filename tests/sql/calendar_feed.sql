@@ -364,12 +364,6 @@ begin
   insert into _probe_result values ('search_path_pinned', '4', n::text);
 end $$;
 
--- Exact comparison only, deliberately. The first draft copied the other
--- probes' substring rule (an expected value with letters passes when it is
--- inside the actual one), and red-first caught it: with the 30-day window
--- removed, Maria's feed gained "Feed Old|in, " at the front and still read
--- PASS, and a Player Pool row did the same to the list after the changes.
--- Every error here is raised with an exact message, so nothing needs fuzz.
 select check_name, expected, actual,
        case when actual = expected then 'PASS' else 'FAIL' end as result
 from _probe_result order by check_name;

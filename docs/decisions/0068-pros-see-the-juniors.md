@@ -1,5 +1,7 @@
 # 0068. Pros see the juniors' week and mark Came / No-show (2026-12-09)
 
+**Point 5 overtaken (forward note added 2026-12-23):** Tara's laptop roster lists a session child's No-show dates since `20261211000002` (launch checklist J11).
+
 Juniors phase 3, part 1. Amends decision 0061 (no child for a pro until
 phase 3) for the session classes; Elite days follow in their own change
 (launch checklist J10).

@@ -13,15 +13,18 @@ import SwiftUI
 @Observable
 final class SavedMessagesModel {
     var messages: [SavedMessage] = []
+    /// Read at least once: until then an empty menu does not say there are none.
+    private(set) var loaded = false
     var busy = false
     var error: String?
 
     func load() async {
         do {
             messages = try await SavedMessagesRepository.list()
+            loaded = true
             error = nil
         } catch {
-            self.error = Self.line(for: error)
+            self.error = "Couldn't load your saved messages."
         }
     }
 
@@ -41,13 +44,8 @@ final class SavedMessagesModel {
             try await work()
             await load()
         } catch {
-            self.error = Self.line(for: error)
+            self.error = ServerRefusal.saveLine(for: error)
         }
-    }
-
-    /// Approved chrome only: the connection line, or the screen's usual one.
-    static func line(for error: Error) -> String {
-        RequestFailure(error).line ?? "That didn't save. Check your connection and try again."
     }
 }
 
@@ -56,14 +54,26 @@ final class SavedMessagesModel {
 struct SavedMessagesMenu: View {
     let model: SavedMessagesModel
     @Binding var text: String
+    /// A saved message waiting on "Replace what you typed?".
+    @State private var replacing: String?
+
+    /// Words she typed and has not saved are asked about before they go.
+    private func choose(_ body: String) {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        if typed.isEmpty || model.messages.contains(where: { $0.body == typed }) {
+            text = body
+        } else {
+            replacing = body
+        }
+    }
 
     var body: some View {
         Menu {
             if model.messages.isEmpty {
-                Text("No saved messages yet.")
+                Text(model.loaded ? "No saved messages yet." : (model.error ?? "Loading…"))
             } else {
                 ForEach(model.messages) { message in
-                    Button { text = message.body } label: { Text(message.body) }
+                    Button { choose(message.body) } label: { Text(message.body) }
                 }
                 Divider()
                 Menu("Remove") {
@@ -85,6 +95,10 @@ struct SavedMessagesMenu: View {
         }
         .disabled(model.busy)
         .accessibilityIdentifier("admin.savedMessages")
+        .alert("Replace what you typed?", isPresented: Binding(get: { replacing != nil }, set: { if !$0 { replacing = nil } })) {
+            Button("Replace") { if let replacing { text = replacing } }
+            Button("Keep editing", role: .cancel) {}
+        }
     }
 }
 

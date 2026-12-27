@@ -24,12 +24,10 @@ struct ChildDetailView: View {
     @State private var signing = false
     @State private var confirmRemove = false
     @State private var removing = false
-    @State private var requesting: UUID?
     /// The program whose Request Approval sheet is open (decision 0066).
     @State private var asking: JuniorProgram?
-    /// The last action's refusal, shown under the section it came from.
+    /// Why Remove was refused.
     @State private var detailsError: String?
-    @State private var programError: (program: UUID, line: String)?
 
     private var child: Child? { model.child(childId) }
 
@@ -52,6 +50,13 @@ struct ChildDetailView: View {
                         // Removed on another screen, or no longer on the
                         // account: nothing to show.
                         EmptyLine(JuniorCopy.notYourChildLine)
+                    } else if let loadError = model.loadError {
+                        // Opened from a notification: no list behind it.
+                        Text(loadError)
+                            .brandFont(.subheadline)
+                            .foregroundStyle(Brand.Status.canceled.ink)
+                            .fixedSize(horizontal: false, vertical: true)
+                        TryAgainButton(id: "child.retry") { await reload() }
                     } else {
                         PlaceholderRows()
                     }
@@ -63,25 +68,31 @@ struct ChildDetailView: View {
         .navyTitle(child?.firstName ?? "")
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadSessions(for: childId) }
-        .refreshable {
-            async let all: Void = model.load()
-            async let sessions: Void = model.loadSessions(for: childId)
-            _ = await (all, sessions)
-        }
-        .sheet(isPresented: $editing, onDismiss: { Task { await model.load() } }) {
+        .refreshable { await reload() }
+        // My Children, under this page, reloads itself; this page's own lists
+        // are only asked for here.
+        .reloadOnForeground { await model.loadSessions(for: childId) }
+        .onChange(of: NotificationRouter.shared.reloads) { Task { await model.loadSessions(for: childId) } }
+        // Both: a corrected birthday changes which programs and sessions fit.
+        .sheet(isPresented: $editing, onDismiss: { Task { await reload() } }) {
             if let child { ChildFormView(child: child) }
         }
-        .sheet(isPresented: $signing, onDismiss: { Task { await model.load(); await model.loadSessions(for: childId) } }) {
+        .sheet(isPresented: $signing, onDismiss: { Task { await reload() } }) {
             if let child { ChildWaiverView(child: child) }
         }
         .sheet(item: $asking) { program in
             if let child {
                 ApprovalRequestSheet(childFirstName: child.firstName, programName: program.name) { note in
-                    asking = nil
-                    Task { await request(program: program, child: child, note: note) }
+                    await request(program: program, child: child, note: note)
                 }
             }
         }
+    }
+
+    private func reload() async {
+        async let all: Void = model.load()
+        async let sessions: Void = model.loadSessions(for: childId)
+        _ = await (all, sessions)
     }
 
     private func header(_ child: Child) -> some View {
@@ -164,8 +175,7 @@ struct ChildDetailView: View {
     /// A session or clinic card's Request Approval: the Programs card's sheet,
     /// only while this child may ask and never has (issue 203 ask 3).
     private func askAction(_ programId: UUID?, _ rowStatus: String?, child: Child) -> (() -> Void)? {
-        guard requesting == nil,
-              let program = ProgramApprovalState.requestable(programId: programId, rowStatus: rowStatus, child: child.id,
+        guard let program = ProgramApprovalState.requestable(programId: programId, rowStatus: rowStatus, child: child.id,
                                                              programs: model.childPrograms[child.id] ?? [],
                                                              approvals: model.approvals)
         else { return nil }
@@ -184,6 +194,12 @@ struct ChildDetailView: View {
                         }
                     }
                 }
+            } else if let line = model.sessionsError[child.id] {
+                Text(line)
+                    .brandFont(.subheadline)
+                    .foregroundStyle(Brand.Status.canceled.ink)
+                    .fixedSize(horizontal: false, vertical: true)
+                TryAgainButton(id: "programs.retry") { await reload() }
             } else {
                 PlaceholderRows()
             }
@@ -205,26 +221,16 @@ struct ChildDetailView: View {
                 Button {
                     asking = program
                 } label: {
-                    Group {
-                        if requesting == program.id { ProgressView().tint(Brand.textOnNavy) }
-                        else { Text("Request Approval").brandFont(.button) }
-                    }
-                    .frame(maxWidth: .infinity)
-                    .frame(minHeight: Brand.Layout.comfortableTapTarget)
-                    .foregroundStyle(Brand.textOnNavy)
-                    .background(Brand.navy, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
+                    Text("Request Approval")
+                        .brandFont(.button)
+                        .frame(maxWidth: .infinity)
+                        .frame(minHeight: Brand.Layout.comfortableTapTarget)
+                        .foregroundStyle(Brand.textOnNavy)
+                        .background(Brand.navy, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
                 }
                 .buttonStyle(.plain)
-                .disabled(requesting != nil)
                 .accessibilityLabel("Request Approval for \(program.name)")
                 .accessibilityIdentifier("program.requestApproval")
-            }
-            if let programError, programError.program == program.id {
-                Text(programError.line)
-                    .brandFont(.subheadline)
-                    .foregroundStyle(Brand.Status.canceled.ink)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("program.error")
             }
         }
         .padding(Brand.Spacing.cardPadding)
@@ -263,18 +269,17 @@ struct ChildDetailView: View {
         }
     }
 
-    private func request(program: JuniorProgram, child: Child, note: String) async {
-        requesting = program.id
-        programError = nil
-        defer { requesting = nil }
+    /// Returns the line to show, or nil once Tara has it.
+    private func request(program: JuniorProgram, child: Child, note: String) async -> String? {
+        var line: String?
         do {
             try await JuniorsRepository.requestApproval(child: child.id, program: program.id, note: note)
-            await model.load()
         } catch {
-            if let line = JuniorCopy.line(for: error) { programError = (program.id, line) }
-            // A refusal like approval_declined means the status moved: show it.
-            await model.load()
+            line = JuniorCopy.line(for: error)
         }
+        // After a refusal too: approval_declined means the status moved.
+        await model.load()
+        return line
     }
 
     private func remove(_ child: Child) async {
@@ -368,15 +373,20 @@ struct ProgramSummary: View {
 struct ApprovalRequestSheet: View {
     let childFirstName: String
     let programName: String
-    let send: (String) -> Void
+    /// Sends it. Returns the line to show, or nil when it is sent: the sheet
+    /// keeps the note until then.
+    let send: (String) async -> String?
     @Environment(\.dismiss) private var dismiss
     @State private var note = ""
+    @State private var sending = false
+    @State private var error: String?
     @FocusState private var focused: Bool
 
     private var trimmed: String { note.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     var body: some View {
         NavigationStack {
+            ScrollView {
             VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
                 Text(programName)
                     .brandFont(.headline)
@@ -394,11 +404,25 @@ struct ApprovalRequestSheet: View {
                     .accessibilityLabel("Tell Tara about \(childFirstName)'s tennis background")
                     .accessibilityIdentifier("approval.note")
                     .onChange(of: note) { _, new in if new.count > 1000 { note = String(new.prefix(1000)) } }
+                if let error {
+                    Text(error)
+                        .brandFont(.subheadline)
+                        .foregroundStyle(Brand.Status.canceled.ink)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("approval.error")
+                }
                 Button {
-                    send(trimmed)
+                    sending = true
+                    Task {
+                        error = await send(trimmed)
+                        sending = false
+                        if error == nil { dismiss() }
+                    }
                 } label: {
-                    Text("Send")
-                        .brandFont(.button)
+                    Group {
+                        if sending { ProgressView().tint(Brand.textOnNavy) }
+                        else { Text("Send").brandFont(.button) }
+                    }
                         .frame(maxWidth: .infinity)
                         .frame(minHeight: Brand.Layout.comfortableTapTarget)
                         .foregroundStyle(Brand.textOnNavy)
@@ -406,18 +430,19 @@ struct ApprovalRequestSheet: View {
                                     in: RoundedRectangle(cornerRadius: Brand.Radius.md))
                 }
                 .buttonStyle(.plain)
-                .disabled(trimmed.isEmpty)
+                .disabled(trimmed.isEmpty || sending)
                 .accessibilityIdentifier("approval.send")
-                Spacer(minLength: 0)
             }
             .padding(Brand.Spacing.pageMargin)
-            .background(Brand.surface)
+            }
+            .background(Brand.surface.ignoresSafeArea())
             .crispTopEdge()
             .navyTitle("Request Approval")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("Cancel") { dismiss() }
+                        .disabled(sending)
                         .accessibilityIdentifier("approval.cancel")
                         .tint(Brand.textOnNavy)
                 }
@@ -425,5 +450,6 @@ struct ApprovalRequestSheet: View {
             }
             .onAppear { focused = true }
         }
+        .interactiveDismissDisabled(sending)
     }
 }

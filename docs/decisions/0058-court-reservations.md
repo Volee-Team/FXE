@@ -1,5 +1,7 @@
 # 0058. Court reservations in the app, step 1: the server (2026-11-16)
 
+**Forward note (2026-12-23):** the app half is not built: no app screen calls `courts_available_for_me()` or `book_court()`, so a tester has nowhere to book yet (launch checklist J12). "Hard rule 17" below means Tara's decision 17 in CLAUDE.md, a court number is never shown to a player.
+
 **Status:** the plan is John's, 2026-11-16 (*"lets get court reservatiosn up
 asap."*). The defaults are ours until Tara answers questions 197 to 207.
 Built in `supabase/migrations/20261211000005_court_reservations.sql`. It

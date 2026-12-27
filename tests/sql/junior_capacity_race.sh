@@ -23,6 +23,32 @@ psql() { docker exec -i "$DB" psql -U postgres -d postgres "$@"; }
 echo "Setting up: 1 session, cap $CAP, $N parents signing their child up at once"
 
 PREV=$(psql -tAqc "select coalesce((select value from public.app_settings where key = 'junior_waiver_version'), '<none>');" | tr -d '[:space:]')
+TMP=$(mktemp -d)
+# Put everything back however the script ends, Ctrl-C included: this one
+# changes settings or seed rows that every other probe reads.
+cleanup() {
+  wait
+  local id
+  for id in SESSION; do [ -n "${!id:-}" ] || printf -v "$id" '%s' 00000000-0000-0000-0000-000000000000; done
+  psql -q <<SQL >/dev/null
+delete from public.junior_session_signups where session_id = '$SESSION';
+delete from public.junior_sessions where id = '$SESSION';
+delete from public.junior_waiver_acceptances w using public.accounts a
+ where a.id = w.account_id and a.email like 'jrracer%@probe.test';
+delete from public.players p using public.accounts a
+ where a.id = p.account_id and a.email like 'jrracer%@probe.test';
+delete from auth.users where email like 'jrracer%@probe.test';
+SQL
+  if [ "$PREV" = "<none>" ]; then
+    psql -q -c "delete from public.app_settings where key = 'junior_waiver_version';" >/dev/null
+  else
+    psql -q -c "update public.app_settings set value = '$PREV' where key = 'junior_waiver_version';" >/dev/null
+  fi
+  psql -q -c "delete from public.waivers w where w.version = 'race-p2' and w.kind = 'junior'
+              and not exists (select 1 from public.junior_waiver_acceptances x where x.version = w.version);" >/dev/null
+  rm -rf "$TMP"
+}
+trap cleanup EXIT
 psql -q <<'SQL'
 insert into public.waivers (version, kind, title, organizer, body)
 values ('race-p2', 'junior', 'Race Probe Waiver', 'Probe', 'probe') on conflict do nothing;
@@ -61,7 +87,6 @@ begin
 end \$\$;
 SQL
 
-TMP=$(mktemp -d)
 for i in $(seq 1 "$N"); do
   (
     psql -tAc "
@@ -89,24 +114,6 @@ echo "  any other error     : $OTHER   (must be 0)"
 echo ""
 
 # Clean up the probe's own rows only.
-psql -q <<SQL >/dev/null
-delete from public.junior_session_signups where session_id = '$SESSION';
-delete from public.junior_sessions where id = '$SESSION';
-delete from public.junior_waiver_acceptances w using public.accounts a
- where a.id = w.account_id and a.email like 'jrracer%@probe.test';
-delete from public.players p using public.accounts a
- where a.id = p.account_id and a.email like 'jrracer%@probe.test';
-delete from auth.users where email like 'jrracer%@probe.test';
-SQL
-if [ "$PREV" = "<none>" ]; then
-  psql -q -c "delete from public.app_settings where key = 'junior_waiver_version';" >/dev/null
-else
-  psql -q -c "update public.app_settings set value = '$PREV' where key = 'junior_waiver_version';" >/dev/null
-fi
-psql -q -c "delete from public.waivers w where w.version = 'race-p2' and w.kind = 'junior'
-            and not exists (select 1 from public.junior_waiver_acceptances x where x.version = w.version);" >/dev/null
-rm -rf "$TMP"
-
 FAIL=0
 [ "$IN" = "$CAP" ]   || { echo "FAIL: cap $CAP session ended up with $IN signed up"; FAIL=1; }
 [ "$ROWS" = "$CAP" ] || { echo "FAIL: expected $CAP rows, got $ROWS"; FAIL=1; }

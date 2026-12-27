@@ -1,5 +1,7 @@
 # 0061. Juniors phase 1, the server: children, a waiver per child, programs, Elite approvals (2026-11-17)
 
+**Point 5 overtaken (forward note added 2026-12-23):** "No notifications yet" was true until `20261211000004`: a new program request now tells every admin. The words are question 196.
+
 **Status:** accepted by John, 2026-11-17 (*"yes start phase 1"*). Built in
 `supabase/migrations/20261118000001_juniors_family.sql` and its review
 fixes `20261118000002_juniors_family_review.sql`, pinned by

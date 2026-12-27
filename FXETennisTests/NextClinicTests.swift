@@ -28,7 +28,7 @@ final class NextClinicTests: XCTestCase {
 
     private func spot(_ clinic: ClinicPublic, _ status: RegistrationStatus) -> MyRegistration {
         MyRegistration(id: UUID(), clinicId: clinic.id, playerId: UUID(), status: status, paid: false,
-                       registeredAt: nil, invitedAt: nil, respondedAt: nil, canceledAt: nil,
+                       canceledAt: nil,
                        lateCancel: nil, courtesyUsed: nil)
     }
 

@@ -6,7 +6,7 @@
 //  2026-09-27). Every screen used to load only on first appearance and on
 //  pull-to-refresh, and iOS keeps a backgrounded app suspended for hours, so
 //  a resumed app showed yesterday's Home and bell count. Until push is live,
-//  opening the app is how a Player Pool player learns Tara invited her; and
+//  opening the app is how a player on the Waitlist learns Tara invited her; and
 //  Tara's Manage tab missed late requests the same way.
 //
 //  At most once per 30 seconds, so flicking between apps does not refetch

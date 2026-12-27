@@ -16,8 +16,7 @@ grant all on _probe_result to authenticated, anon;
 
 -- What each account can see through the player view, as a sorted list of
 -- message bodies in brackets, so an assertion is the whole answer, not one
--- row, and the harness's substring rule (letters in the expected value)
--- cannot pass a longer list that merely contains the expected one.
+-- row.
 create function pg_temp.seen(acct uuid) returns text language plpgsql as $f$
 declare out text;
 begin
@@ -109,7 +108,6 @@ end $$;
 
 select check_name, expected, actual,
        case when actual = expected
-              or (expected ~ '[a-z]' and actual like '%' || expected || '%')
             then 'PASS' else 'FAIL' end as result
 from _probe_result;
 rollback;

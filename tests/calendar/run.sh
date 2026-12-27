@@ -196,6 +196,9 @@ if command -v deno >/dev/null 2>&1; then
   else
     echo "$out" | tail -20; echo "  FAIL  ics.test.ts"; FAILED=1
   fi
+else
+  echo "  SKIP  the iCalendar rules: deno is not installed"
+  [ -z "${CI:-}" ] || { echo "  FAIL  CI must run them"; FAILED=1; }
 fi
 
 if [ $FAILED -eq 0 ]; then echo "Calendar feed: all checks passed."; else echo "Calendar feed: FAILURES above."; exit 1; fi

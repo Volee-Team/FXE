@@ -47,6 +47,12 @@ if ! diff -q <(FXE_DB_CONTAINER="$DB" bash scripts/gen-smoke-functions.sh --stdo
   diff <(FXE_DB_CONTAINER="$DB" bash scripts/gen-smoke-functions.sh --stdout) scripts/hosted-smoke-functions.txt | head -10
   FAIL=1
 fi
+# The same for every table and view.
+if ! gap=$(diff <(sql "select relname from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm') order by relname collate \"C\"") \
+                <(grep '^RELATIONS=' "$SMOKE" | cut -d'"' -f2 | tr ' ' '\n' | LC_ALL=C sort)); then
+  echo "  FAIL  RELATIONS in $SMOKE is not the schema's tables and views (< missing from it, > no longer in the schema):"
+  echo "$gap" | grep '^[<>]'; FAIL=1
+fi
 LISTED=$(grep -E '^(EDGE|EDGE_EXEMPT)=' "$SMOKE" | cut -d'"' -f2 | tr ' ' '\n')
 for d in supabase/functions/*/; do n=$(basename "$d"); [ "$n" = "_shared" ] && continue
   echo "$LISTED" | grep -qx "$n" || { echo "  FAIL  edge function '$n' is in neither EDGE nor EDGE_EXEMPT in $SMOKE"; FAIL=1; }

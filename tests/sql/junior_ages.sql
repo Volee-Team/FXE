@@ -31,9 +31,7 @@
 --       app) still lists every program; a parent cannot run Tara's check
 --       or read another family's child.
 --
--- Birthdays are relative to today, so the probe does not age. Lists are
--- compared in brackets: the harness passes any actual that CONTAINS an
--- expected with a letter, so "Level,Red,Ten" would pass "Level". Every
+-- Birthdays are relative to today, so the probe does not age. Every
 -- expected value is the literal answer of the rule.
 
 begin;
@@ -294,7 +292,6 @@ $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

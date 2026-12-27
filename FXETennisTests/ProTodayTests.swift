@@ -16,8 +16,13 @@ final class ProTodayTests: XCTestCase {
                     startsAt: now.addingTimeInterval(hours * 3600),
                     endsAt: now.addingTimeInterval(hours * 3600 + 3600),
                     registrationId: reg, firstName: reg == nil ? nil : first, lastName: reg == nil ? nil : last,
-                    courtNumber: reg == nil ? nil : court, noShow: reg == nil ? nil : noShow,
-                    lateCancel: reg == nil ? nil : false)
+                    courtNumber: reg == nil ? nil : court, noShow: reg == nil ? nil : noShow)
+    }
+
+    private func clinic(startsIn hours: Double, kind: String? = nil) -> ProTodayClinic {
+        var r = row(early, "Morning", startsIn: hours)
+        r.kind = kind
+        return ProToday.group([r])[0]
     }
 
     // MARK: - the week (20261107000002)
@@ -33,7 +38,7 @@ final class ProTodayTests: XCTestCase {
             let start = iso.date(from: s)!
             return ProTodayRow(clinicId: id, clinicName: name, startsAt: start, endsAt: start.addingTimeInterval(3600),
                                registrationId: UUID(), firstName: "Ann", lastName: "Lee",
-                               courtNumber: nil, noShow: false, lateCancel: false)
+                               courtNumber: nil, noShow: false)
         }
         let wed = UUID()
         let days = ProToday.days([
@@ -47,7 +52,7 @@ final class ProTodayTests: XCTestCase {
     }
 
     func testTheWeeksRefusalReadsAsChangedUnderYou() {
-        XCTAssertEqual(ProToday.message(forDescription: "not_this_week"), ProToday.changedUnderYou)
+        XCTAssertEqual(ProToday.message(for: refusal("not_this_week")), ServerRefusal.changedUnderYou)
     }
 
     // MARK: - grouping
@@ -170,40 +175,63 @@ final class ProTodayTests: XCTestCase {
     // MARK: - Late cancel, where the server would accept it
 
     func testLateCancelNotOfferedBeforeTheCutoff() {
-        XCTAssertFalse(ProToday.canLateCancel(startsAt: now.addingTimeInterval(3 * 3600), cutoffHours: 3, now: now))
+        XCTAssertFalse(ProToday.canLateCancel(clinic(startsIn: 3), cutoffHours: 3, now: now))
     }
 
     func testLateCancelOfferedInsideTheCutoff() {
-        XCTAssertTrue(ProToday.canLateCancel(startsAt: now.addingTimeInterval(3 * 3600 - 1), cutoffHours: 3, now: now))
+        XCTAssertTrue(ProToday.canLateCancel(clinic(startsIn: 3 - 1.0 / 3600), cutoffHours: 3, now: now))
     }
 
     func testLateCancelOfferedAfterTheStart() {
         // Tara may record it afterwards; so may a pro, the same day.
-        XCTAssertTrue(ProToday.canLateCancel(startsAt: now.addingTimeInterval(-2 * 3600), cutoffHours: 3, now: now))
+        XCTAssertTrue(ProToday.canLateCancel(clinic(startsIn: -2), cutoffHours: 3, now: now))
+    }
+
+    /// Only Tara late-cancels a child, so a pro is not offered it: the server
+    /// would refuse. A server that sends no kind keeps the button.
+    func testLateCancelIsNotOfferedOnAJuniorClinic() {
+        XCTAssertFalse(ProToday.canLateCancel(clinic(startsIn: -1, kind: "junior"), cutoffHours: 3, now: now))
+        XCTAssertTrue(ProToday.canLateCancel(clinic(startsIn: -1, kind: "adult"), cutoffHours: 3, now: now))
+        XCTAssertTrue(ProToday.canLateCancel(clinic(startsIn: -1), cutoffHours: 3, now: now))
+    }
+
+    func testKindDecodesAndMayBeMissing() throws {
+        func json(_ extra: String) -> Data {
+            Data(#"{"clinic_id":"00000000-0000-0000-0000-00000000000A","clinic_name":"Red Ball","starts_at":0,"ends_at":3600\#(extra)}"#.utf8)
+        }
+        XCTAssertEqual(try JSONDecoder().decode(ProTodayRow.self, from: json(#","kind":"junior""#)).kind, "junior")
+        XCTAssertNil(try JSONDecoder().decode(ProTodayRow.self, from: json("")).kind)
+    }
+
+    /// Nobody came or missed a clinic that has not started.
+    func testNoShowOnlyOnceStarted() {
+        XCTAssertFalse(ProToday.canMarkNoShow(clinic(startsIn: 0.01), now: now))
+        XCTAssertTrue(ProToday.canMarkNoShow(clinic(startsIn: 0), now: now))
+        XCTAssertTrue(ProToday.canMarkNoShow(clinic(startsIn: -5), now: now))
     }
 
     // MARK: - refusals, in words
 
     func testTheServersRefusalsInWords() {
-        XCTAssertEqual(ProToday.message(forDescription: "clinic_locked"), "Only Tara can change this.")
-        XCTAssertEqual(ProToday.message(forDescription: "not_late_yet"), "Not late yet.")
-        XCTAssertEqual(ProToday.message(forDescription: "clinic_canceled"), "That clinic is canceled.")
-        XCTAssertEqual(ProToday.message(forDescription: "registration_not_in"), "That just changed. Here's the latest.")
-        XCTAssertEqual(ProToday.message(forDescription: "not_today"), "That just changed. Here's the latest.")
-        XCTAssertEqual(ProToday.message(forDescription: "The network connection was lost."),
-                       "That didn't go through. Check your connection and try again.")
+        XCTAssertEqual(ProToday.message(for: refusal("clinic_locked")), "Only Tara can change this.")
+        XCTAssertEqual(ProToday.message(for: refusal("not_late_yet")), "Not late yet.")
+        XCTAssertEqual(ProToday.message(for: refusal("clinic_canceled")), "That clinic is canceled.")
+        XCTAssertEqual(ProToday.message(for: refusal("registration_not_in")), "That just changed. Here's the latest.")
+        XCTAssertEqual(ProToday.message(for: refusal("not_today")), "That just changed. Here's the latest.")
+        XCTAssertEqual(ProToday.message(for: URLError(.networkConnectionLost)),
+                       "Couldn't reach the server. Check your connection.")
     }
 
     /// Whatever the server says, a pro is never told a player was charged.
     func testAProIsNeverToldAboutMoney() {
         for code in ["charged_refund_first", "clinic_locked", "already_charged", "payments_disabled",
                      "not_authorized", "no_card_on_file", "something else"] {
-            let words = ProToday.message(forDescription: code).lowercased()
+            let words = ProToday.message(for: refusal(code)).lowercased()
             for money in ["charge", "refund", "fee", "paid", "card", "$"] {
                 XCTAssertFalse(words.contains(money), "\(code) became \"\(words)\", which mentions \(money)")
             }
         }
-        XCTAssertEqual(ProToday.message(forDescription: "charged_refund_first"), "Only Tara can change this.")
+        XCTAssertEqual(ProToday.message(for: refusal("charged_refund_first")), "Only Tara can change this.")
     }
 
     // MARK: - who gets the tab

@@ -13,8 +13,12 @@
 // those sentences was written by Tara or approved by Alex (hard rule 13);
 // nothing here may add to it, trim it, or "improve" it.
 //
-// Idempotent: pg_net may retry, and a row that already has delivered_at is
-// answered with `skipped` and never sent twice.
+// Called once per row: pg_net does not retry, and nothing else looks at a row
+// again. So a send that failed for a passing reason (isTransient) is tried
+// again here, to that phone only, before the row is given up on.
+//
+// A row that already has delivered_at, or that another call is sending right
+// now (claim), is answered with `skipped` and never sent twice.
 //
 // Nothing here throws at load. Until Apple issues the key the function
 // deploys, answers, and records `apns_not_configured` on the row, the same
@@ -83,6 +87,8 @@ async function handle(req: Request): Promise<Response> {
   const thread = await clinicOf(row.entity_type, row.entity_id);
   if (thread) aps["thread-id"] = thread;
 
+  if (!(await claim(id))) return json({ skipped: "in_progress" });
+
   const payload = JSON.stringify({
     aps,
     notification_id: row.id,
@@ -93,22 +99,64 @@ async function handle(req: Request): Promise<Response> {
 
   let sent = 0;
   const errors: string[] = [];
-  for (const d of devices) {
-    const out = await sendOne(cfg, d.apns_token, row.id, payload);
-    if (out.ok) { sent++; continue; }
-    errors.push(out.reason);
-    // Decision 0008: "Old tokens are pruned by APNs feedback." 410 is Apple
-    // saying the app is gone from that phone; BadDeviceToken is a token that
-    // was never valid for this topic and environment. Either way, sending to
-    // it again can only fail again.
-    if (out.status === 410 || (out.status === 400 && out.reason === "BadDeviceToken")) {
-      await admin.from("devices").delete().eq("account_id", row.account_id).eq("apns_token", d.apns_token);
+  let phones: string[] = devices.map((d) => d.apns_token);
+  for (let attempt = 0; phones.length > 0; attempt++) {
+    const wait = RETRY_WAITS_MS[attempt];
+    const again: string[] = [];
+    for (const phone of phones) {
+      const out = await sendOne(cfg, phone, row.id, payload);
+      if (out.ok) { sent++; continue; }
+      if (wait !== undefined && isTransient(out)) { again.push(phone); continue; }
+      errors.push(out.reason);
+      // Decision 0008: "Old tokens are pruned by APNs feedback." 410 is Apple
+      // saying the app is gone from that phone; BadDeviceToken is a token that
+      // was never valid for this topic and environment. Either way, sending to
+      // it again can only fail again.
+      if (out.status === 410 || (out.status === 400 && out.reason === "BadDeviceToken")) {
+        await admin.from("devices").delete().eq("account_id", row.account_id).eq("apns_token", phone);
+      }
+    }
+    phones = again;
+    if (phones.length > 0) {
+      // Before the wait: if this worker dies in it, the row still says that
+      // one phone has the message.
+      if (sent > 0) await record(id, { delivered_at: new Date().toISOString(), delivery_error: null });
+      await new Promise((r) => setTimeout(r, wait));
     }
   }
 
   if (sent > 0) await record(id, { delivered_at: new Date().toISOString(), delivery_error: null });
   else await record(id, { delivery_error: errors[0] ?? "unknown" });
   return json({ sent, failed: errors.length, errors });
+}
+
+// The waits before the second and the third try. Short on purpose: the
+// database hangs up on this call after 5 seconds (push_on_notification).
+const RETRY_WAITS_MS = [500, 1500];
+
+// Worth another try: no answer, Apple busy or down, or a provider token that
+// expired (sendOne has dropped it, so the next try signs a new one). When no
+// answer came, Apple may have taken the first try; both carry the row's id as
+// apns-collapse-id, so the phone shows one notification, not two.
+function isTransient(out: { status: number; reason: string }): boolean {
+  return out.status === 0 || out.status === 429 || out.status >= 500 || out.reason === "ExpiredProviderToken";
+}
+
+// One call sends a row at a time. The mark sits in delivery_error, which every
+// outcome overwrites, so a call that died leaves a trace; after CLAIM_STALE_MS
+// it no longer holds the row. A claim the database could not answer is not a
+// refusal: a lost push is worse than one Apple collapses.
+const CLAIM = "sending-";
+const CLAIM_STALE_MS = 5 * 60_000;
+async function claim(id: string): Promise<boolean> {
+  const stale = new Date(Date.now() - CLAIM_STALE_MS).toISOString();
+  const { data, error } = await admin.from("notifications")
+    .update({ delivery_error: CLAIM + new Date().toISOString() })
+    .eq("id", id).is("delivered_at", null)
+    .or(`delivery_error.is.null,delivery_error.not.like.${CLAIM}*,delivery_error.lt."${CLAIM}${stale}"`)
+    .select("id");
+  if (error) { console.error("push: claim", error.message); return true; }
+  return data.length > 0;
 }
 
 async function record(id: string, patch: Record<string, unknown>) {

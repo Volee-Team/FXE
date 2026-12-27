@@ -149,18 +149,6 @@ final class ClinicExtrasTests: XCTestCase {
                        "Are you sure you want to add Pat Visitor? Your clinic is full (25/25).")
     }
 
-    func testRefusalsInWords() {
-        struct E: Error, CustomStringConvertible { let description: String }
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "guest_already_added")), "That guest is already on this clinic.")
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "invalid_price")), "Enter a price above $0.")
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "already_paid")), "Already marked paid.")
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "not_in_clinic")), "That just changed. Here's the latest.")
-        // A pro saving rounds after the clinic left their week (decision 0056).
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "not_this_week")), "That clinic isn't in your week anymore.")
-        XCTAssertEqual(ClinicExtrasError.message(E(description: "offline")),
-                       "That didn't go through. Check your connection and try again.")
-    }
-
     /// S5 (audit 2026-12-21): rounds that failed to load showed every spot
     /// Open, and Save then replaced the court with what was picked.
     func testRoundsThatDidNotLoadCannotBeEdited() {

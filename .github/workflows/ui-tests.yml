@@ -37,13 +37,8 @@ jobs:
           fetch-depth: 0
       - id: diff
         run: |
-          BASE="${{ github.event.pull_request.base.sha }}"
-          if git diff --name-only "$BASE...HEAD" | grep -qE '^(FXETennis|FXETennisTests|FXETennisUITests)/|^project\.yml$|^\.github/workflows/ui-tests\.yml$|^supabase/migrations/|^supabase/seed\.sql$|^scripts/(ci-ui-tests|app-fingerprint|check-ui-test-record)\.sh$'; then
-            echo "ios=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "ios=false" >> "$GITHUB_OUTPUT"
-          fi
-          cat "$GITHUB_OUTPUT"
+          ios=$(bash scripts/app-changed.sh ui-tests.yml)
+          echo "ios=$ios" | tee -a "$GITHUB_OUTPUT"
 
   # The XCUITests walk the app the way a member and Tara do, against the
   # throwaway fxe-ci project (never production: CLAUDE.md, "no test fixtures

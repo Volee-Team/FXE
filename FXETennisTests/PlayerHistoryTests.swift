@@ -2,7 +2,7 @@
 //  PlayerHistoryTests.swift
 //  FXETennisTests
 //
-//  The history line under a name in the Player Pool (decision 0027 §1).
+//  The history line under a name on the Waitlist (decision 0027 §1).
 //  Expected strings written from the rule, by hand: "N played" always, then
 //  only the parts that are not zero, singular and plural right, and "New"
 //  when there is no history at all. The web admin's historyLine() says the

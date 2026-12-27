@@ -142,7 +142,7 @@ begin
   insert into _probe_result values ('a_player_cannot_list_guests', 'not_authorized', err);
   begin perform count(*) from public.clinic_guests; err := 'read';
   exception when others then err := sqlerrm; end;
-  insert into _probe_result values ('nobody_reads_the_table', 'permission denied', err);
+  insert into _probe_result values ('nobody_reads_the_table', 'permission denied for table clinic_guests', err);
   perform set_config('request.jwt.claims', json_build_object('sub', CASEY)::text, true);
   begin perform public.admin_set_guest_court(g.id, 1::smallint); err := 'set';
   exception when others then err := sqlerrm; end;
@@ -161,7 +161,6 @@ end $$;
 select check_name, expected, actual,
   case
     when actual = expected then 'PASS'
-    when expected ~ '[A-Za-z]' and strpos(actual, expected) > 0 then 'PASS'
     else 'FAIL'
   end as result
 from _probe_result

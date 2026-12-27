@@ -83,11 +83,19 @@ psql -q -c "delete from public.notifications where body like 'Everyone race %';
   delete from public.players where account_id in (select id from public.accounts where email like 'everyonerace-%');
   delete from public.accounts where id in ('$U1', '$U2');
   delete from auth.users where email like 'everyonerace-%@probe.test';" >/dev/null
+A1=$(cat "$TMP/a1"); B2=$(cat "$TMP/b2")
 rm -rf "$TMP"
 
-echo "order 1, send after a deletion in flight: $(echo "$B1" | grep -oE 'sent|ERROR:.*' | head -1)"
-echo "order 2, deletion after a send in flight: $(echo "$A2" | grep -oE 'deleted|ERROR:.*' | head -1)"
+did() { grep -oE '^(sent|deleted)$|ERROR:.*' <<< "$1" | head -1 | tr -s ' '; }
+ORDER1="$(did "$A1"), then $(did "$B1")"
+ORDER2="$(did "$B2"), then $(did "$A2")"
+echo "order 1, send after a deletion in flight: $ORDER1"
+echo "order 2, deletion after a send in flight: $ORDER2"
 FAIL=0
+# Zero rows is also what a function that refuses every call leaves behind, so
+# what each side did is checked too.
+[ "$ORDER1" = "deleted, then sent" ] || { echo "FAIL: order 1 was \"$ORDER1\""; FAIL=1; }
+[ "$ORDER2" = "sent, then deleted" ] || { echo "FAIL: order 2 was \"$ORDER2\""; FAIL=1; }
 [ "$ROWS1" = "0" ] || { echo "FAIL: order 1 left $ROWS1 notification(s) on a deleted account"; FAIL=1; }
 [ "$ROWS2" = "0" ] || { echo "FAIL: order 2 left $ROWS2 notification(s) on a deleted account"; FAIL=1; }
 [ "$FAIL" -eq 0 ] && echo "PASS: no Message everyone notification on a deleted account, in either order"

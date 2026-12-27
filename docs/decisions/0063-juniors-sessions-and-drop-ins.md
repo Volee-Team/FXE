@@ -1,5 +1,7 @@
 # 0063. Juniors phase 2, the server: school-year sessions, drop-ins, Elite by the day (2026-11-30)
 
+**Overtaken in part (forward note added 2026-12-23):** a sign-up and a declined drop-in now tell the parent (`20261210000006`), so default 186 and "No notification" below no longer hold. The numbers this record gives three questions are off: in `docs/questions-for-tara.md` the program names are 173, when a session is charged is 174, Elite days are 184, notifications are 186, and there is no 175. The board report counts session fees and leaves drop-ins out (question 185).
+
 **Narrowed by 0070 (2026-12-13, forward note):** "each date needs Tara's
 approval" now holds only for a program that needs approval (Elite, Junior
 Elite). In any other program a drop-in date with space is approved when
@@ -170,6 +172,10 @@ held, declined or disputed junior fee with its id, for
 report (Foxcroft's share) includes juniors is question 185.
 
 ### 5. Elite by the day is a clinic
+
+**Replaced by 0071 (2026-12-26, forward note):** Elite is now a session a child
+signs up for or drops in to, with drop-in dates that open week by week. What
+follows still works for any juniors clinic.
 
 An Elite day is a `clinics` row with audience `juniors`, tied to its program
 by `clinics.junior_program_id` (`admin_set_clinic_program`; only a juniors

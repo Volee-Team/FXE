@@ -1,6 +1,7 @@
 // What every page of the admin site loads, and what a refused sign-in says
 // (MVP audit 2026-09-27, items 17 and 15). Reads only; writes nothing.
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const TARA = { email: "tara@fxe.test", password: "password" };
 
@@ -135,6 +136,20 @@ test.describe("the QR code's link", () => {
     await page.waitForURL("https://apps.apple.com/app/fxe-tennis/id6814658300");
   });
 
+  test("an Android phone goes to the members' site, not to Apple's store (decision 0043)", async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL,
+      userAgent: "Mozilla/5.0 (Linux; Android 15; Pixel 9) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36" });
+    const page = await context.newPage();
+    const store = [];
+    await page.route("https://apps.apple.com/**", (route) => { store.push(route.request().url()); return route.abort(); });
+    await page.route("**/functions/v1/app-visit", (route) => route.fulfill({ status: 204 }));
+    await page.goto("/app/?via=qr");
+    await page.waitForURL("**/play/");
+    await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+    expect(store).toEqual([]);
+    await context.close();
+  });
+
   test("opening /app from the QR code counts one scan, and a plain open counts a link", async ({ page }) => {
     // Kat, 2026-09-29 (decision 0031). The beacon's body is the only thing
     // sent: which way they came, nothing about them.
@@ -162,5 +177,47 @@ test.describe("the QR code's link", () => {
     const res = await request.get("/app-qr.png");
     expect(res.status()).toBe(200);
     expect(res.headers()["content-type"]).toContain("image/png");
+  });
+});
+
+// The local server sends no headers, so the ones Vercel will send are read
+// from web/vercel.json and put on every answer here.
+test.describe("the security headers in vercel.json", () => {
+  const { headers } = JSON.parse(readFileSync(new URL("../vercel.json", import.meta.url), "utf8"));
+  const everywhere = headers.find((h) => h.source === "/(.*)");
+  const sent = Object.fromEntries(everywhere.headers.map((h) => [h.key.toLowerCase(), h.value]));
+  const asVercel = (page, origin) => page.route(`${origin}/**`, async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, headers: { ...res.headers(), ...sent } });
+  });
+
+  test("no other site can show the admin, the members' site or the reset page in a frame", async ({ page, baseURL }) => {
+    const origin = new URL(baseURL).origin;
+    await asVercel(page, origin);
+    await page.route("https://other.example/**", (route) => route.fulfill({ contentType: "text/html",
+      body: ["/index.html", "/play/", "/reset.html"].map((p) => `<iframe src="${origin}${p}"></iframe>`).join("") }));
+    const refusedFrames = [];
+    page.on("console", (m) => { if (/frame-ancestors/.test(m.text())) refusedFrames.push(m.text()); });
+    await page.goto("https://other.example/");
+    await expect.poll(() => refusedFrames.length).toBe(3);
+  });
+
+  test("they stop nothing the pages load, and the QR code still forwards", async ({ page, baseURL }) => {
+    const origin = new URL(baseURL).origin, broken = [];
+    await asVercel(page, origin);
+    page.on("console", (m) => { if (/Content Security Policy|MIME type|nosniff/i.test(m.text())) broken.push(m.text()); });
+    // Stripe's script, and the frame its card form draws inside our page.
+    await page.route("https://js.stripe.com/**", (route) => route.fulfill(route.request().url().endsWith("/v3/")
+      ? { contentType: "application/javascript", body: `window.Stripe = () => {};
+          addEventListener("load", () => { const f = document.createElement("iframe"); f.src = "https://js.stripe.com/card"; document.body.append(f); });` }
+      : { contentType: "text/html", body: "<p>card form</p>" }));
+    await page.goto("/play/");
+    await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+    await expect(page.frameLocator("iframe").getByText("card form")).toBeVisible();
+    for (const p of ["/index.html", "/reset.html", "/privacy.html", "/support.html", "/qr.html"]) await page.goto(p);
+    await page.route("https://apps.apple.com/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>store</title>" }));
+    await page.goto("/app/");
+    await page.waitForURL("https://apps.apple.com/app/fxe-tennis/id6814658300");
+    expect(broken).toEqual([]);
   });
 });

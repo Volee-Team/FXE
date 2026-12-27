@@ -281,23 +281,19 @@ from information_schema.role_table_grants
 where table_schema = 'public'
   and grantee in ('anon', 'authenticated')
   and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
-  and table_name in ('clinics_public', 'clinics_admin', 'my_registrations',
-                     'registrations_admin', 'my_clinic_messages', 'my_news',
-                     'revenue_by_clinic', 'revenue_by_segment', 'payments_ledger')
+  and table_name in (select viewname from pg_views where schemaname = 'public')
 group by table_name, grantee;
 
 -- The aggregate above emits a row only when a write grant EXISTS, so a clean
 -- schema produces none of them. Emit one positive assertion so this section can
 -- never be the "zero checks ran" case the harness now treats as red.
 insert into _probe_result
-select 'no_write_grants_on_any_player_view', '0', count(*)::text
+select 'no_write_grants_on_any_view', '0', count(*)::text
 from information_schema.role_table_grants
 where table_schema = 'public'
   and grantee in ('anon', 'authenticated')
   and privilege_type in ('INSERT', 'UPDATE', 'DELETE', 'TRUNCATE')
-  and table_name in ('clinics_public', 'clinics_admin', 'my_registrations',
-                     'registrations_admin', 'my_clinic_messages', 'my_news',
-                     'revenue_by_clinic', 'revenue_by_segment', 'payments_ledger');
+  and table_name in (select viewname from pg_views where schemaname = 'public');
 
 -- ------------------------------------------------- view column completeness --
 --

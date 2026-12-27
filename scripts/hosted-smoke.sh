@@ -25,7 +25,9 @@ URL="${SUPABASE_URL:-https://amnaxvznkadkgzdxzegw.supabase.co}"
 KEY="${SUPABASE_ANON_KEY:-$(grep -o 'sb_publishable_[A-Za-z0-9_-]*' "$(dirname "$0")/../web/config.js" | head -1)}"
 [ -n "$KEY" ] || { echo "no publishable key found"; exit 2; }
 
-RELATIONS="clinics registrations players accounts player_notes clinic_templates payments devices notifications app_settings waivers waiver_acceptances card_consents review_links review_responses reset_links_issued calendar_feeds app_link_visits app_diagnostics admin_settings late_requests clinic_messages clinic_message_recipients news_posts news_reads clinics_public my_registrations my_clinic_messages my_news my_past_clinics clinics_admin templates_admin registrations_admin payments_ledger revenue_by_clinic"
+# Every table and view in public; check-doc-inventory.sh fails when this and the
+# schema disagree.
+RELATIONS="clinics registrations players accounts player_notes clinic_templates payments devices notifications app_settings waivers waiver_acceptances card_consents review_links review_responses reset_links_issued calendar_feeds app_link_visits app_diagnostics admin_settings late_requests clinic_messages clinic_message_recipients news_posts news_reads clinics_public my_registrations my_clinic_messages my_news my_past_clinics clinics_admin templates_admin registrations_admin payments_ledger revenue_by_clinic app_versions clinic_guests clinic_round_spots court_blocks court_bookings court_hours court_testers courts junior_dropins junior_programs junior_session_absences junior_session_no_shows junior_session_signups junior_session_skips junior_sessions junior_waiver_acceptances junior_walkins level_approvals message_templates program_approvals revenue_by_segment"
 EDGE="delete-account stripe-charge stripe-setup-intent push admin-reset-link stripe-payouts clinic-photo-upload clinic-photo-purge"
 # Edge functions that take no JWT on purpose, each with its own credential and
 # a refusal that is not 401: review-submit (the link token; 400/404 without
@@ -43,17 +45,17 @@ BROWSER_EDGE="review-submit stripe-charge admin-reset-link stripe-payouts stripe
 # function stayed red here until it was pushed before merge with
 # FXE_PUSH_BEFORE_MERGE (#192 on 12-09, #193 on 12-10). probes.yml sets
 # SMOKE_BASE_REF to the PR's base, or to origin/main on a push to any other
-# branch; a function created in a migration file the branch adds then reads
-# PENDING on a 404 and does not fail. Unset (a push to main, the daily
+# branch; a function, table or view created in a migration file the branch adds
+# then reads PENDING on a 404 and does not fail. Unset (a push to main, the daily
 # hosted-watch, by hand) every 404 fails as before, so a merged migration
-# nobody pushed turns main red until it is pushed. Functions only: a new edge
-# function or table still needs its deploy before the merge.
+# nobody pushed turns main red until it is pushed. A new edge function still
+# needs its deploy before the merge.
 PENDING=" "
 if [ -n "${SMOKE_BASE_REF:-}" ]; then
   while IFS= read -r m; do
     [ -n "$m" ] || continue
-    for fn in $(grep -oiE 'create +(or +replace +)?function +public\.[a-z0-9_]+' "$m" | sed -E 's/.*public\.//' | tr 'A-Z' 'a-z'); do
-      PENDING="$PENDING$fn "
+    for made in $(grep -oiE 'create +(or +replace +)?(function|view|table( +if +not +exists)?) +public\.[a-z0-9_]+' "$m" | sed -E 's/.*public\.//' | tr 'A-Z' 'a-z'); do
+      PENDING="$PENDING$made "
     done
   done <<< "$(git diff --name-only --diff-filter=A "$SMOKE_BASE_REF...HEAD" -- supabase/migrations)"
   echo "pending (new in this PR): ${PENDING# }"
@@ -62,7 +64,7 @@ fi
 bad=0; n=0
 check() {  # kind name code
   n=$((n+1))
-  if [ "$1" = "rpc" ] && [ "$3" = "404" ] && [ "${PENDING#* $2 }" != "$PENDING" ]; then
+  if { [ "$1" = "rpc" ] || [ "$1" = "relation" ]; } && [ "$3" = "404" ] && [ "${PENDING#* $2 }" != "$PENDING" ]; then
     printf 'PENDING %-11s %-28s %s (new in this PR; pushed after merge)\n' "$1" "$2" "$3"; return
   fi
   case "$3" in
@@ -74,7 +76,7 @@ check() {  # kind name code
     *)   printf 'ODD    %-12s %-28s %s\n' "$1" "$2" "$3"; bad=$((bad+1)) ;;
   esac
 }
-for r in $RELATIONS; do
+for r in ${SMOKE_RELATIONS:-$RELATIONS}; do  # tests/smoke/pending.sh passes a short list
   code=$(curl -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/$r?select=*&limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
   check relation "$r" "$code"
 done

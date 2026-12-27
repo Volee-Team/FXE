@@ -89,8 +89,8 @@ test.describe("the rule", () => {
       const owed = new Set(["c-saturday-owed", "d-canceled-owed", "e-thursday"]);
       const ids = ({ current, earlier }) => ({ current: current.map(c => c.id), earlier: earlier.map(c => c.id) });
       return {
-        off: ids(splitThisWeek(clinics, { weekStart, paymentsOn: false, owed })),
-        on: ids(splitThisWeek(clinics, { weekStart, paymentsOn: true, owed })),
+        off: ids(splitThisWeek(clinics, { since: weekStart, paymentsOn: false, owed })),
+        on: ids(splitThisWeek(clinics, { since: weekStart, paymentsOn: true, owed })),
       };
     }, clinics);
     // Payments off: nothing is ever charged, so owing decides nothing.

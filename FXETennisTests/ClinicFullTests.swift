@@ -20,13 +20,12 @@ final class ClinicFullTests: XCTestCase {
     }
 
     func testInviteRefusalsInWords() {
-        struct E: Error, CustomStringConvertible { let description: String }
-        XCTAssertEqual(ClinicFull.inviteError(E(description: "already_registered"), name: "Ken Whitfield"),
+        XCTAssertEqual(ClinicFull.inviteError(refusal("already_registered"), name: "Ken Whitfield"),
                        "Ken Whitfield is already on this clinic.")
-        XCTAssertEqual(ClinicFull.inviteError(E(description: "clinic_not_published"), name: "x"), "Publish the clinic first.")
-        XCTAssertEqual(ClinicFull.inviteError(E(description: "waiver_required"), name: "Theo Grant"),
+        XCTAssertEqual(ClinicFull.inviteError(refusal("clinic_not_published"), name: "x"), "Publish the clinic first.")
+        XCTAssertEqual(ClinicFull.inviteError(refusal("waiver_required"), name: "Theo Grant"),
                        "Theo Grant hasn't signed the waiver yet.")
-        XCTAssertEqual(ClinicFull.inviteError(E(description: "offline"), name: "x"),
-                       "That didn't go through. Check your connection and try again.")
+        XCTAssertEqual(ClinicFull.inviteError(URLError(.timedOut), name: "x"),
+                       "Couldn't reach the server. Check your connection.")
     }
 }

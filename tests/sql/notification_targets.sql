@@ -205,7 +205,6 @@ select 'the_nine_known_producers_are_found', '9', count(*)::text
 
 select check_name, expected, actual,
        case when actual = expected
-              or (expected ~ '[a-z]' and actual like '%' || expected || '%')
             then 'PASS' else 'FAIL' end as result
 from _probe_result;
 rollback;

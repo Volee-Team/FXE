@@ -18,8 +18,9 @@ REF=amnaxvznkadkgzdxzegw
 curl() { command curl -m 20 "$@"; }   # a hung request must not hang the list
 TOK=$(security find-generic-password -s "Supabase CLI" -w 2>/dev/null | sed 's/^go-keyring-base64://' | (base64 -d 2>/dev/null || cat))
 q() {
+  printf 'Authorization: Bearer %s\n' "$TOK" |
   curl -s -X POST "https://api.supabase.com/v1/projects/$REF/database/query" \
-    -H "Authorization: Bearer $TOK" -H "Content-Type: application/json" \
+    -H @- -H "Content-Type: application/json" \
     -d "$(python3 -c 'import json,sys; print(json.dumps({"query": sys.argv[1]}))' "$1")"
 }
 behind=$(git fetch -q origin main 2>/dev/null; git rev-list --count HEAD..origin/main 2>/dev/null)
@@ -52,7 +53,8 @@ q "select count(*) as total, count(delivered_at) as delivered, count(delivery_er
   python3 -c "import json,sys; r=json.load(sys.stdin)[0]; w='' if r['errored']==0 or r['delivered']>0 else '   PUSH IS NOT WORKING: '+r['errors']+'\n'; print(f\"{w}   sent {r['total']}, delivered {r['delivered']}, failed {r['errored']} ({r['errors'] or 'none'}), last delivered {r['last_ok']}, devices {r['devices']}\")" 2>/dev/null
 
 echo "-- Stripe secrets on hosted (last changed)"
-curl -s "https://api.supabase.com/v1/projects/$REF/secrets" -H "Authorization: Bearer $TOK" |
+printf 'Authorization: Bearer %s\n' "$TOK" |
+  curl -s "https://api.supabase.com/v1/projects/$REF/secrets" -H @- |
   python3 -c "
 import json,sys
 for s in json.load(sys.stdin):

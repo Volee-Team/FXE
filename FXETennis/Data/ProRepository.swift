@@ -7,7 +7,7 @@
 //  convention as AdminRepository: a stateless enum; views never touch the
 //  client directly.
 //
-//  SECURITY NOTE. Nothing here is a privilege boundary. pro_today(),
+//  SECURITY NOTE. Nothing here is a privilege boundary. pro_week(),
 //  pro_set_no_show() and pro_mark_late_cancel() each ask is_pro() in the
 //  database and refuse anyone else, and the two writes refuse any clinic that
 //  is not today's in New York. A pro's account calling Tara's RPCs gets
@@ -22,14 +22,7 @@ import Supabase
 
 enum ProRepository {
 
-    /// Today's published clinics and who is You're In! in each.
-    static func today() async throws -> [ProTodayClinic] {
-        let rows: [ProTodayRow] = try await supabase.rpc("pro_today").execute().value
-        return ProToday.group(rows)
-    }
-
-    /// Today and the six days after it (pro_week, 20261107000002): the same
-    /// columns as pro_today.
+    /// Today and the six days after it (pro_week, 20261107000002).
     static func week() async throws -> [ProTodayRow] {
         try await supabase.rpc("pro_week").execute().value
     }
@@ -93,8 +86,8 @@ enum ProRepository {
             // Explicit nulls: PostgREST picks the function by argument names.
             func encode(to encoder: Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
-                if let v = p_signup { try c.encode(v, forKey: .p_signup) } else { try c.encodeNil(forKey: .p_signup) }
-                if let v = p_dropin { try c.encode(v, forKey: .p_dropin) } else { try c.encodeNil(forKey: .p_dropin) }
+                try c.encode(p_signup, forKey: .p_signup)
+                try c.encode(p_dropin, forKey: .p_dropin)
                 try c.encode(p_date, forKey: .p_date)
                 try c.encode(p_no_show, forKey: .p_no_show)
             }
@@ -118,7 +111,7 @@ enum ProRepository {
             func encode(to encoder: Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
                 try c.encode(p_registration, forKey: .p_registration)
-                if let n = p_court { try c.encode(n, forKey: .p_court) } else { try c.encodeNil(forKey: .p_court) }
+                try c.encode(p_court, forKey: .p_court)
             }
         }
         try await supabase
@@ -145,7 +138,7 @@ enum ProRepository {
             func encode(to encoder: Encoder) throws {
                 var c = encoder.container(keyedBy: CodingKeys.self)
                 try c.encode(p_registration, forKey: .p_registration)
-                if let n = p_note { try c.encode(n, forKey: .p_note) } else { try c.encodeNil(forKey: .p_note) }
+                try c.encode(p_note, forKey: .p_note)
             }
         }
         let trimmed = note?.trimmingCharacters(in: .whitespacesAndNewlines)

@@ -23,6 +23,19 @@ export async function readAll(build) {
   }
 }
 
+// The first `n` rows, for a list that shows some and offers more.
+export async function readUpTo(n, build) {
+  const rows = [];
+  while (rows.length < n) {
+    const size = Math.min(PAGE, n - rows.length);
+    const { data, error } = await build().range(rows.length, rows.length + size - 1);
+    if (error) return { error };
+    rows.push(...data);
+    if (data.length < size) break;
+  }
+  return { data: rows };
+}
+
 // .in() carries every id in the URL. A hundred ids at a time keeps it near
 // 4 KB, well inside what the gateway accepts. `build(ids)` returns a query for
 // that slice of ids.

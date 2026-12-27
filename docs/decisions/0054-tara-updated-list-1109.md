@@ -1,5 +1,7 @@
 # 0054. Tara's updated list: same-day declines, the 105 rounds, one player's price, warned at the cap (2026-11-09)
 
+**Changed in part by 0068 (forward note added 2026-12-23):** "Pros still see no phone anywhere" holds for adults. For a junior class in their week, pros see the parent's phone.
+
 **Status:** accepted by John, 2026-11-09 (he relayed her updated list and her
 answers, and asked for everything in 1.0.3, build 17). Item 8's "pros read,
 only Tara writes" is changed by decision 0056 (2026-11-11): a pro sets the

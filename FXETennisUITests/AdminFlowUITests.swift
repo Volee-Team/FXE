@@ -75,18 +75,10 @@ final class AdminFlowUITests: XCTestCase {
         XCTAssertFalse(app.buttons["admin.paidToggle"].firstMatch.exists,
                        "Paid toggle rendered while the card is the only way to pay")
 
-        // No-show: the toggle Tara uses after a clinic (decision 0012). Its label
-        // is built from the database row after the RPC returns.
-        let noShow = app.buttons["admin.noShowToggle"].firstMatch
-        XCTAssertTrue(noShow.waitForExistence(timeout: 10), "No Came/No-show control on the roster row")
-        noShow.tap()
-        let marked = NSPredicate(format: "label CONTAINS[c] 'no-show'")
-        expectation(for: marked, evaluatedWith: noShow)
-        waitForExpectations(timeout: 15)
-        noShow.tap()
-        let came = NSPredicate(format: "label CONTAINS[c] 'came'")
-        expectation(for: came, evaluatedWith: noShow)
-        waitForExpectations(timeout: 15)
+        // Came / No-show only once the clinic has started; the round trip is
+        // ProFlowUITests.testOnlyAProHasTheTodayTab, on a started clinic.
+        XCTAssertFalse(app.buttons["admin.noShowToggle"].firstMatch.exists,
+                       "Came / No-show offered on a clinic that has not started")
     }
 
     // MARK: - B. the Player Pool, Tara's hand-pick, and the answer
@@ -768,6 +760,25 @@ final class AdminFlowUITests: XCTestCase {
         keepScreenshot("2 after Approve")
         XCTAssertEqual(try stack.count("junior_dropins?player_id=eq.\(kid)&status=eq.approved"), 1,
                        "the database agrees: Tara's Approve from her phone")
+
+        // Tara, 2026-12-26: "I don't see juniors on my phone, only pc". The
+        // same session under Juniors, with the child she just approved.
+        let juniors = app.buttons["admin.juniors"]
+        XCTAssertTrue(scrollUntilHittable(juniors), "Manage has no Juniors")
+        juniors.tap()
+        let card = app.buttons.matching(identifier: "admin.juniors.session")
+            .matching(NSPredicate(format: "label CONTAINS %@", "UI drop-in session")).firstMatch
+        XCTAssertTrue(card.waitForExistence(timeout: 20), "The session is not on her Juniors list")
+        XCTAssertTrue(card.label.contains("0 signed up, 0 drop-ins waiting. Max 8."), "The card's counts: '\(card.label)'")
+        XCTAssertTrue(scrollUntilHittable(card), "Could not reach the session")
+        card.tap()
+        let row = app.descendants(matching: .any).matching(identifier: "admin.junior.dropin").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: 20), "The drop-in is not on the session's page")
+        XCTAssertTrue(row.staticTexts["Uidrop Okonkwo"].exists, "The drop-in does not name the child")
+        XCTAssertTrue(row.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", ": Approved")).firstMatch.exists,
+                      "The drop-in is not Approved")
+        XCTAssertFalse(app.buttons["admin.junior.approve"].exists, "Approve is still offered")
+        keepScreenshot("3 the session on her phone")
     }
 
     // MARK: - L. private clinics (decision 0062)

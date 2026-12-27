@@ -1,5 +1,7 @@
 # 0004 — Adults only in v1, juniors stay in the schema
 
+**Superseded in part (forward note added 2026-12-23):** juniors came back with 0057, 0061 and 0063, and are in the app since 1.1. What still stands is the reason for keeping the schema.
+
 **Date:** 2026-08-02 · **Status:** Active
 
 ## Decision

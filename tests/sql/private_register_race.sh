@@ -43,7 +43,10 @@ SQL
 wait $A
 
 LIVE=$(psql -tAc "select count(*) from public.registrations where clinic_id = '$CLINIC' and player_id = '$MARIA_P' and status <> 'canceled';" | tr -d '[:space:]')
-echo "  Maria's register : $(grep -oE 'registered [a-z_]+|ERROR:.*' "$TMP/b" | head -1)"
+ANSWER=$(grep -oE 'registered [a-z_]+|ERROR:.*' "$TMP/b" | head -1 | tr -s ' ')
+REMOVAL=$(grep -oE 'ERROR:.*' "$TMP/a" | head -1)
+echo "  Tara's removal   : ${REMOVAL:-landed}"
+echo "  Maria's register : $ANSWER   (must be ERROR: already_registered)"
 echo "  live rows after  : $LIVE   (must be 0)"
 echo ""
 
@@ -53,6 +56,12 @@ psql -q -c "delete from public.notifications where entity_id = '$CLINIC';
             delete from public.clinics where id = '$CLINIC';" >/dev/null
 rm -rf "$TMP"
 
+# No live row is also what a function that refuses every call leaves behind, so
+# what each side did is checked too.
+if [ "$ANSWER" != "ERROR: already_registered" ] || [ -n "$REMOVAL" ]; then
+  echo "FAIL: the two did not race: Maria got \"$ANSWER\", the removal ${REMOVAL:-landed}"
+  exit 1
+fi
 if [ "$LIVE" = "0" ]; then
   echo "PASS: a removal racing a sign-up on a private clinic leaves the player off it"
   exit 0

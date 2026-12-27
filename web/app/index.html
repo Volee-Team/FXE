@@ -7,11 +7,10 @@
 <!--
   The one link the QR code points at: https://fxe-tennis-admin.vercel.app/app
   (question 75, decision 0024). It forwards to wherever the app installs from,
-  so the code Tara prints and emails never has to change: TestFlight's public
-  link first, the App Store’s later. Change INSTALL_URL in app/target.js and deploy
+  so the code Tara prints and emails never has to change: the App Store, or
+  the members' site for Android, which has no app (decision 0043). To change
+  the store link, change INSTALL_URL in app/target.js and deploy
   (scripts/deploy-web.sh); nothing else.
-  Until it is set the page shows the mark and "Not available yet.", which is
-  what someone who scans early should see.
 -->
 <link rel="stylesheet" href="../tokens.css">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -53,7 +52,10 @@
     navigator.sendBeacon(`${CONFIG.url}/functions/v1/app-visit`,
       new Blob([JSON.stringify({ via })], { type: "text/plain" }));
   } catch { /* counting must never stop the forward */ }
-  if (INSTALL_URL) {
+  if (/Android/i.test(navigator.userAgent)) {
+    document.getElementById("soon").hidden = true;
+    location.replace("../play/");
+  } else if (INSTALL_URL) {
     document.getElementById("soon").hidden = true;
     const go = document.getElementById("go");
     go.href = INSTALL_URL;

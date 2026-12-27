@@ -10,9 +10,10 @@
 //   GET  ?token=&page_version=              -> { answers, saved_at }   (null, null when nothing saved yet)
 //
 // Errors: 404 unknown_link (no such token, or revoked), 400 bad_request
-// (shape or size), 405 method_not_allowed. answers is one JSON object under
-// 200 KB, replaced whole on every save; updated_at is stamped by the
-// database.
+// (shape or size), 405 method_not_allowed, 500 internal_error (the database's
+// own sentence goes to the log, never to the caller). answers is one JSON
+// object under 200 KB, replaced whole on every save; updated_at is stamped by
+// the database.
 //
 // Not built: rate limiting. The token is 32 random URL-safe characters and
 // a miss costs one primary-key lookup; a flood would be a nuisance, not a
@@ -36,8 +37,13 @@ const VERSION_SHAPE = /^[A-Za-z0-9._-]{1,32}$/;
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: CORS });
-  try { return await handle(req); } catch (e) { return json({ error: String((e as Error).message ?? e) }, 500, CORS); }
+  try { return await handle(req); } catch (e) { return failed((e as Error).message ?? e); }
 });
+
+function failed(why: unknown): Response {
+  console.error("review-submit:", why);
+  return json({ error: "internal_error" }, 500, CORS);
+}
 
 async function liveLink(token: string): Promise<boolean> {
   const { data } = await admin.from("review_links").select("token").eq("token", token).is("revoked_at", null).maybeSingle();
@@ -53,7 +59,7 @@ async function handle(req: Request): Promise<Response> {
     if (!(await liveLink(token))) return json({ error: "unknown_link" }, 404, CORS);
     const { data, error } = await admin.from("review_responses")
       .select("answers, updated_at").eq("token", token).eq("page_version", version).maybeSingle();
-    if (error) return json({ error: error.message }, 500, CORS);
+    if (error) return failed(error.message);
     return json({ answers: data?.answers ?? null, saved_at: data?.updated_at ?? null }, 200, CORS);
   }
 
@@ -74,6 +80,6 @@ async function handle(req: Request): Promise<Response> {
   const { data, error } = await admin.from("review_responses")
     .upsert({ token, page_version: version, answers }, { onConflict: "token,page_version" })
     .select("updated_at").single();
-  if (error) return json({ error: error.message }, 500, CORS);
+  if (error) return failed(error.message);
   return json({ saved_at: data.updated_at }, 200, CORS);
 }

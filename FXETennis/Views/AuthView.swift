@@ -3,8 +3,7 @@
 //  FXETennis
 //
 //  Sign in or create an account. Everyone makes an account (Tara, 2026-08-02).
-//  This is the lean shell: email + password against Supabase Auth. The full
-//  signup → profile onboarding (name, member y/n, NTRP) is built on top of this.
+//  Email and password against Supabase Auth; CompleteProfileView asks the rest.
 //
 
 import SwiftUI
@@ -154,9 +153,15 @@ struct AuthView: View {
 
                 if mode == .signIn {
                     Button(resetSent ? "Check your email for a reset link. It can take a few minutes." : "Forgot password?") {
-                        guard !resetSent else { return }
-                        Task { resetSent = await session.sendPasswordReset(email: email) }
+                        guard !resetSent, !working else { return }
+                        Task {
+                            working = true
+                            resetSent = await session.sendPasswordReset(email: email)
+                            working = false
+                        }
                     }
+                    // A corrected address can be sent its own link.
+                    .onChange(of: email) { resetSent = false }
                     .brandFont(.caption)
                     .foregroundStyle(resetSent ? Brand.Status.youreIn.ink : Brand.textPrimary)
                     .buttonStyle(QuietLinkButtonStyle())
