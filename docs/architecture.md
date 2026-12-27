@@ -1167,7 +1167,7 @@ the pro's screens, the status bar, the Return key) and 3 pro flows
 (`ProFlowUITests`: the pro's Manage tab and a No-show; only a pro has it; today's
 row at the XXXL text size keeps the name readable, the controls under it) and 2 juniors flows
 (`JuniorsFlowUITests`, decision 0061: Add a Child, sign the waiver for them on a local
-fixture text, Request Approval for Elite; and with no text published, the page says
+fixture text, no program asking for approval first (decision 0073); and with no text published, the page says
 so and Remove child archives them), and 5 juniors session flows (`JuniorSessionsUITests`,
 decision 0063: Register for Session showing the price and never the cap, drop-ins asked
 on Junior Elite with Tara's confirm line, approved and canceled, a Red Dot Drop In

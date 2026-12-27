@@ -4,9 +4,9 @@
 //
 //  Juniors phase 1 (decision 0061), driven as a parent drives it: Profile →
 //  My Children → Add a Child → the child's page → sign the waiver for them →
-//  Request Approval for Elite; and, with no waiver text published (hosted's
-//  state until Tara sends hers), the page says so, and the child can be
-//  removed.
+//  no program asks for approval first (decision 0073); and, with no waiver
+//  text published (hosted's state until Tara sends hers), the page says so,
+//  and the child can be removed.
 //
 //  The account is Priya (priya@fxe.test), whom no other UI test uses, so her
 //  children cannot disturb another test. Each test removes what it made, as
