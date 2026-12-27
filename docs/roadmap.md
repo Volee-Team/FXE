@@ -249,6 +249,7 @@ Recorded as said; prices were thrown out on the call and are not decisions.
 - **Juniors:** checklist J5 and `docs/juniors/plan.md`.
 - **Court reservations, juniors, the pool:** John hopes to have courts and juniors done by about 2027-01-15; the pool in February or March. Tara expects to keep ReserveMyCourt about one more year (checklist J6).
 - **Selling it to other clubs:** tiers were discussed (sign-ups; plus Stripe; plus court reservations; plus a minimal pool check-in), with a one-time setup fee and a monthly price, not before February. Public prices, read 2026-11-30: ReserveMyCourt at most $360 or $450 a year (per reservable amenity, about 700 clubs); CourtReserve from $159 to $549 a month, its branded app only on the top tier with a $499 setup; PlayByPoint from $199 a month. Apple 4.2.6: see "Kat's ask" below.
+- **A court used for two sports** (Tara, 2026-12-27, for other clubs): some clubs have tennis courts that double as pickleball courts, so a tennis booking must block the pickleball space it overlaps, and the other way round. Nothing at FXE needs it.
 - **Volee inside it:** a button or tab that opens Volee.
 
 ### Tara's "New update for app" (her text of 2026-12-10, relayed by John)

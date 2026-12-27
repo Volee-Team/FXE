@@ -16,6 +16,7 @@ caught one (a bug a test stops leaves no record, so that is a floor).
 - `scripts/check-functions-deployed.sh`: which live function is older than its code.
 - `scripts/hosted-smoke.sh` proves Stripe can reach the live webhook.
 - `gate.sh`: sees a merge or push inside an `if`, a loop, or after an option; compares a migration's content and not only its name; refuses `psql` at hosted; refuses an app or database push the iPhone tests have not passed here. The old gate fails 23 of the new cases.
+- `scripts/check-migration-versions.sh`: a migration that rewrites a function must name the newest version of it. Two waiting on a branch were written from older copies and would have undone parts of the juniors change.
 - The main folder moves itself to `main`'s newest commit at session start. It was 155 commits behind, so merged hook fixes were not running.
 
 **Fixed:** `stripe-charge` ignored a failed look at whether a clinic was
