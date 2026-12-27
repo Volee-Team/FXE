@@ -1,0 +1,31 @@
+# What a pull request must not do to the people already holding the app.
+# 2026-11-06: the server refused members for a reason their app had no words
+# for. 2026-12-22 and 12-26: failed reads were drawn as empty.
+#
+# Its own file, because probes.yml is being changed on another branch (issue
+# #230). GitHub does not require it; .claude/hooks/gate.sh refuses to merge a
+# pull request with any red check, so it still stops one.
+name: app-promises
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  app-promises:
+    name: The app people hold keeps working
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: The App Store version has words for every refusal
+        run: bash scripts/check-refusal-codes.sh
+      - name: No new line throws an error away
+        if: always()
+        run: bash scripts/check-quiet-errors.sh

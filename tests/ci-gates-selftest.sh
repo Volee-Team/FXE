@@ -56,6 +56,12 @@ ok an_edited_one_fails 1 "$(mig migrations-unchanged)"
 fresh; g mv supabase/migrations/20260101000001_a.sql supabase/migrations/20260103000001_a.sql; save
 ok a_renamed_one_fails 1 "$(mig migrations-unchanged)"
 ok the_version_check_alone_would_let_it_through 0 "$(mig migration-versions)"
+# ── a function rewritten from an old copy ──
+new() { printf '%s\ncreate or replace function public.f() returns int language sql as $$ select 1 $$;\n' "$2" > "$T/r/supabase/migrations/$1_f.sql"; }
+fresh; new 20260102000001 "--"; new 20260103000001 "--"; save
+ok a_function_from_an_older_body_fails 1 "$(mig migration-versions)"
+fresh; new 20260102000001 "--"; new 20260103000001 "-- from 20260102000001"; save
+ok naming_the_newest_body_passes 0 "$(mig migration-versions)"
 fresh; g rm -q supabase/migrations/20260101000001_a.sql; save
 ok a_deleted_one_fails 1 "$(mig migrations-unchanged)"
 g update-ref -d refs/remotes/origin/main

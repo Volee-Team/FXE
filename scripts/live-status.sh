@@ -75,6 +75,9 @@ try:
     if there-here: print("   on hosted, not in this folder (old folder, or pushed before merge):", " ".join(sorted(there-here)))
 except Exception: print("   (could not read)")'
 
+echo "-- Edge functions (hosted vs main)"
+bash scripts/check-functions-deployed.sh
+
 echo "-- GitHub"
 gh pr list --state open --json number,title,isDraft -q '.[] | "   #\(.number)\(if .isDraft then " (draft)" else "" end) \(.title)"' 2>/dev/null
 echo "   newest tags: $(git tag -l 'v*' --sort=-creatordate | head -3 | tr '\n' ' ')"

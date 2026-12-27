@@ -1,0 +1,31 @@
+# Lines per file that throw an error away or read a fixed number of rows
+# (scripts/check-quiet-errors.sh). It only shrinks.
+FXETennis/App/DiagnosticsReporter.swift 7
+FXETennis/App/InvitationActions.swift 4
+FXETennis/App/NotificationRouter.swift 2
+FXETennis/App/PushRegistrar.swift 1
+FXETennis/App/RegistrationReminders.swift 1
+FXETennis/App/Session.swift 9
+FXETennis/Data/AdminRepository.swift 2
+FXETennis/Data/EndedLogin.swift 3
+FXETennis/Data/Repositories.swift 1
+FXETennis/Data/Snapshot.swift 4
+FXETennis/Views/AdminClinicDetailView.swift 10
+FXETennis/Views/AdminClinicsView.swift 15
+FXETennis/Views/AdminJuniorsView.swift 5
+FXETennis/Views/CardOnFileView.swift 2
+FXETennis/Views/ChildClinicsSection.swift 1
+FXETennis/Views/ClinicDetailView.swift 3
+FXETennis/Views/Components/NameSearch.swift 1
+FXETennis/Views/HomeView.swift 1
+FXETennis/Views/MessagePlayerSheet.swift 1
+FXETennis/Views/MyChildrenView.swift 2
+FXETennis/Views/MyClinicsView.swift 1
+FXETennis/Views/NotificationsView.swift 1
+FXETennis/Views/PlayersDirectoryView.swift 1
+FXETennis/Views/ProTodayView.swift 3
+FXETennis/Views/ProfileView.swift 2
+web/app/index.html 1
+web/courts.js 1
+web/index.html 7
+web/play/play.js 5
