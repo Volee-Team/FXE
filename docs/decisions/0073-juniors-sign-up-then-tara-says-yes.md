@@ -30,12 +30,19 @@ a no the parent reads "[name]'s spot in [clinic] wasn't approved."
    needs no approval is unchanged.
 2. **A requested sign-up is not a sign-up yet.** It holds no place, is never
    charged, is on no roster and no pro's list, gets no session message, and is
-   in no count and no report. Tara sees it in its own list.
+   in no count and no report. Tara sees it in its own list. One that was never
+   in (`never_in`) is not a canceled sign-up either: taken back, or closed with
+   its session or account, it is not on the roster. One she approved and later
+   removed is.
 3. **She answers each one**, `admin_decide_signup`, one conditional update. Yes
    makes it `in`, with everything a normal sign-up does. A full session asks
    her first and never stops her. No makes it `declined`: that parent cannot ask
-   again for that session, as with a declined drop-in, and Tara can still Add
-   the child.
+   again for that session, as with a declined drop-in. **Her newest word wins:**
+   if she approves the child for the program after the no, Register works again
+   and the child goes straight in (`junior_no_stands` compares the two times),
+   and her own Add replaces the no. Once the last class has ended nothing is
+   left to answer: the request leaves her list and an answer is refused
+   (`session_over`).
 4. **A yes is for that session, not the program.** Approving the child for the
    program stays its own button. A child approved for the program while a
    sign-up waits still needs her yes on it.
@@ -66,15 +73,50 @@ If Tara makes one, only children she approved for Elite can register for it.
 - **Holding a place while it waits.** A child she may say no to would keep out
   one she said yes to.
 - **A new version of the read for old phones.** Two answers to one question.
+- **One tap for Decline.** It is final for that parent, and the rows move up as
+  each is answered, so it asks once more. Approve stays one tap: she can remove
+  a child she let in.
 
 ## Known limits
 
-- In 1.1.2 and 1.1.3 the card keeps showing Register for Session while the
-  sign-up waits. Tapping it again changes nothing. The notification is the only
-  place those parents read Tara's line. After a no the card says "Ask Tara for
-  approval first." with no button. The members' site shows all of it.
-- Tara's phone has no list of these yet, so she answers on her laptop
-  (`docs/launch-checklist.md` J14).
+**On app 1.1.2 and 1.1.3 a parent sees no change on the screen after
+Register.** The button stays, and tapping it again changes nothing. The only
+signs are the notification and the bell, which carry Tara's line. The members'
+site shows all of it. In the same apps:
+
+- After a no, the card says "Ask Tara for approval first." with no button. That
+  is wrong: she was asked and said no.
+- Nothing takes back a sign-up that waits, and the child cannot be removed until
+  Tara answers. The members' site can cancel it.
+- Tara's phone has no list of these, and a `signup_request` notice opens the
+  child's page. She answers on her laptop.
+
+What 1.1.4 changes, all of it (`docs/launch-checklist.md` J14):
+
+1. `JuniorSessionPlan.action` (`FXETennis/Models/JuniorSessions.swift`): two new
+   answers before `signupOpen` is read, waiting (`my_signup_status` is
+   `requested`) and declined (`declined`).
+2. `FXETennis/Views/ChildSessionsSection.swift`: waiting draws Tara's line and
+   Cancel, which calls `junior_cancel_signup` with `my_signup_id`; declined draws
+   "{child}'s spot in {program} wasn't approved."; neither draws Register.
+3. `familyBookings` (`JuniorSessions.swift`) keeps `requested` sessions, with
+   her line in place of You're In!.
+4. `outcome(for:)` (`JuniorSessions.swift`): `signup_not_open` and
+   `signup_declined` read "That just changed. Here's the latest."
+5. `FXETennis/App/NotificationRouter.swift`: `signup_request` opens Action
+   Needed, as `program_request` and `dropin_request` do.
+6. Tara's phone: the list from `admin_junior_signup_requests` with Approve and
+   Decline (`admin_decide_signup`), how many wait, and the full-session question.
+
+**An Elite day made as a clinic** still needs approval first, and since no
+program offers Request Approval any more, a parent of a child who is not
+approved has no way to ask for it in the app or on the site. Tara would approve
+the child herself on the Juniors tab.
+
+**A child already approved for the program, whom she then says no to for one
+session**, stays out of that session for the parent, because the no is newer.
+Approve on the program does nothing then (it is approved already); Tara's Add
+puts the child in.
 
 ## How we would know we were wrong
 
@@ -83,10 +125,34 @@ Tara misses one that waited.
 
 ## Undo
 
-A new migration, never an edit to `20261226000002`. First answer or cancel every
-`requested` row. Then put each function its header lists back to the version
-named there, drop `admin_decide_signup`, `admin_junior_signup_requests`,
-`junior_cancel_signup` and the trigger `junior_signup_approved_notice`, and make
-the unique index `where status = 'in'` again. The two columns and the wider
-status check can stay. Put the laptop page and the members' site back first:
-they call the new functions.
+Rehearsed 2026-12-27 on a local database holding every kind of sign-up: the
+rows that were `in` or `canceled` came through unchanged, all twelve functions
+matched their old bodies, and `origin/main`'s 97 SQL probes passed.
+
+1. **Tara answers what she can first.** The undo closes what is left without
+   telling anyone.
+2. **One new migration**, never an edit to `20261226000002`, in this order:
+   1. `update junior_session_signups set status = 'canceled', canceled_at = now()
+      where status in ('requested', 'declined')`. First, because the old
+      functions know only `in` and `canceled`, and the old roster shows every
+      row. These then read "Canceled" on her roster.
+   2. Drop the trigger `junior_signup_approved_notice`, then
+      `admin_decide_signup`, `admin_junior_signup_requests` and
+      `junior_cancel_signup`.
+   3. Put each of the twelve functions the migration's header lists back to the
+      version named beside it, with `create or replace` (it keeps the grants).
+   4. Drop `junior_no_stands`, last: two of those functions called it.
+   The three columns, the wider status check and the index stay. With only `in`
+   and `canceled` rows they change nothing.
+3. **In the same PR, the files that count functions:** run
+   `scripts/gen-smoke-functions.sh` after a reset
+   (`scripts/hosted-smoke-functions.txt` loses four), take the four out of
+   `tests/sql/junior_grants.sql` and its count from 55 to 51, take
+   `junior_no_stands` out of the list in `tests/sql/grants_are_explicit.sql`, put
+   `junior_sessions.sql` s7 back, and remove `signup_then_tara_decides.sql` and
+   `signup_answer_race.sh`.
+4. **The database goes first, the web pages after, or not at all.** This laptop
+   page reads a missing `admin_junior_signup_requests` as nobody waiting, and
+   the members' site still knows "Ask Tara for approval first." and Request
+   Approval. The other way round is wrong: the old laptop page has no list, so
+   sign-ups would wait unseen.

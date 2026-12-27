@@ -209,3 +209,66 @@ test("drop-ins week by week: unticked again after a lost answer, the next save t
   expect(server.last("admin_save_junior_session").p_dropins_by_week).toBe(false);
   await expect(listed(page, TEN)).not.toContainText("week by week");
 });
+
+// Sign-ups waiting for her (decision 0073).
+const ask = (n, over = {}) => ({ signup_id: id(n), session_id: TEN.id, program_name: "Junior Elite", title: TEN.title, weekday: 1, start_time: "16:00:00",
+  first_date: TEN.first_date, last_date: TEN.last_date, child_id: id(n + 5000), child_first_name: `Ask${n}`, child_last_name: "Able", age: 9,
+  parent_account_id: id(9), ...parent, status: "requested", requested_at: iso(Date.now() - DAY), decided_at: null, signed_up: 1, capacity: 10, ...over });
+
+// The laptop page can go out minutes before its migration does.
+test("before the sign-up functions exist, the roster, Charge and drop-ins still work", async ({ page }) => {
+  const missing = Object.assign(new Error("Could not find the function public.admin_junior_signup_requests"), { code: "PGRST202", status: 404 });
+  const server = await juniors(page, { admin_junior_signup_requests: () => missing,
+    admin_junior_session_roster: [signup(20, "Kit")], admin_junior_dropins: [dropin(21, "Dee")] });
+  await expect(page.locator("#js-waiting")).toHaveText("No sign-ups waiting.");
+  await openIt(page, TEN);
+  await expect(page.locator(`[data-dropin="${id(21)}"]`)).toContainText("Dee");
+  await page.locator(`[data-signup="${id(20)}"]`).getByRole("button", { name: "Charge $200" }).click();
+  await expect.poll(() => server.count("admin_charge_junior_signup")).toBe(1);
+  await page.getByRole("tab", { name: "This week" }).click();
+  await expect(page.locator("#action-msg")).toBeEmpty();
+});
+
+test("a failed read of the sign-ups says so, and never that none are waiting", async ({ page }) => {
+  await juniors(page, { admin_junior_signup_requests: () => new Error("connection reset by the test"),
+    admin_junior_session_roster: [signup(20, "Kit")] });
+  await expect(page.locator("#js-waiting .err")).toBeVisible();
+  await expect(page.locator("#js-waiting")).not.toContainText("No sign-ups waiting.");
+  await listed(page, TEN).getByRole("button", { name: "Open" }).click();
+  await expect(page.locator("#js-detail .err")).toBeVisible();
+  await page.getByRole("tab", { name: "This week" }).click();
+  await expect(page.locator("#action-msg")).toHaveText("Couldn't load everything.");
+});
+
+test("620 sign-ups: every one on Juniors, five and Show more in Action Needed", async ({ page }) => {
+  await juniors(page, { admin_junior_signup_requests: Array.from({ length: 620 }, (_, i) => ask(1000 + i)) });
+  await expect(page.locator("#tab-juniors h2").first()).toHaveText("Sign-ups to approve (620)");
+  await expect(page.locator("#js-waiting [data-signup-request]")).toHaveCount(620);
+  await expect(listed(page, TEN).locator("[data-to-approve]")).toHaveText("620 to approve");
+  await page.getByRole("tab", { name: "This week" }).click();
+  const card = page.locator("#signup-asks");
+  await expect(card).toContainText("Sign-ups to approve (620)");
+  await expect(card.locator("[data-signup-request]")).toHaveCount(5);
+  await card.getByRole("button", { name: "Show more" }).click();
+  await expect(card.locator("[data-signup-request]")).toHaveCount(620);
+  await expect(card.getByRole("button", { name: "Show more" })).toHaveCount(0);
+});
+
+test("a yes after the last class is refused in words", async ({ page }) => {
+  await juniors(page, { admin_junior_signup_requests: [ask(1000)], admin_decide_signup: () => new Error("session_over") });
+  await page.locator("#js-waiting").getByRole("button", { name: "Approve" }).click();
+  await expect(page.locator("#js-asks-msg")).toHaveText("That session is over.");
+});
+
+test("in Action Needed a refusal is said there, or on the week's line once nothing is left there", async ({ page }) => {
+  let left = [ask(1000), ask(1001)];
+  await fakeServer(page, { rpc: { admin_junior_signup_requests: () => left, admin_decide_signup: ({ p_signup }) => {
+    left = left.filter(r => r.signup_id !== p_signup); return new Error("signup_not_open"); } } });
+  await open(page);
+  for (const [n, line, empty] of [[1000, "#action-msg", "#msg"], [1001, "#msg", "#action-msg"]]) {
+    await page.locator(`#signup-asks [data-signup-request="${id(n)}"]`).getByRole("button", { name: "Approve" }).click();
+    await expect(page.locator(line)).toHaveText("Someone already handled that one.");
+    await expect(page.locator(empty)).toBeEmpty();
+  }
+  await expect(page.locator("#action")).toBeHidden();
+});

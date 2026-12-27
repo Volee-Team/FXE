@@ -18,6 +18,11 @@
 --   f  What a parent's page and the released apps read.
 --   g  A canceled session, a deleted account, a membership change, a child
 --      moved to another family, a removed child.
+--   i  A request that was never in is not a canceled sign-up on her roster.
+--   j  Her Add after her no replaces the no.   k  Approving the program leaves
+--      a waiting one waiting.   l  Approving it after a no opens Register
+--      again: her newest word wins.   m  Nothing is answered once the last
+--      class has ended.
 --
 -- Fixtures: Maria (member) and Rob (non-member) with children 10 years old,
 -- on "Gate Elite" (needs approval, any age) and "Gate Dot" (needs none).
@@ -44,6 +49,10 @@ $f$;
 create function pg_temp.state(s uuid, k uuid) returns text language sql as $f$
   select coalesce(string_agg(status, ',' order by signed_up_at, status), 'NONE')
     from public.junior_session_signups where session_id = s and player_id = k;
+$f$;
+-- The sign-up of a child in a session that is not canceled.
+create function pg_temp.sid(s uuid, k uuid) returns uuid language sql as $f$
+  select id from public.junior_session_signups where session_id = s and player_id = k and status <> 'canceled';
 $f$;
 -- "Jan 4" for a date, by hand (as junior_notices.sql).
 create function pg_temp.mon_d(d date) returns text language sql as $f$
@@ -322,7 +331,7 @@ begin
   -- Her own Add still works after her no, and on a waiting child is her yes.
   perform pg_temp.as_user(TARA);
   perform pg_temp.try(format('select public.admin_add_to_session(%L, %L)', s3, may));
-  insert into _probe_result values ('c17_she_can_add_after_a_no', 'declined,in', pg_temp.state(s3, may));
+  insert into _probe_result values ('c17_her_add_replaces_her_no', 'canceled,in', pg_temp.state(s3, may));
   perform pg_temp.as_user(MARIA);
   select x.my_signup_status into v from public.junior_sessions_for_child(may) x where x.session_id = s3;
   insert into _probe_result values ('f9_in_wins_over_an_old_no', 'in', v);
@@ -406,6 +415,118 @@ begin
     pg_temp.state(s_del, cal) || '|' || pg_temp.state(s_over, cal));
 end $$;
 
+-- Second block, from the audit of 2026-12-27. Its times are set by hand:
+-- now() stands still inside one transaction.
+do $$
+declare
+  TARA  constant uuid := '11111111-1111-1111-1111-111111111111';
+  KEN   constant uuid := '33333333-3333-3333-3333-333333333333';
+  elite uuid; k uuid[]; i int; mon date; dob date; ss uuid[]; s uuid; sg uuid; n int; v text;
+begin
+  mon := current_date + ((8 - extract(isodow from current_date)::int) % 7) + 7;
+  dob := (current_date - interval '10 years 1 month')::date;
+  select id into elite from public.junior_programs where name = 'Gate Elite';
+  update public.accounts set stripe_customer_id = 'cus_probe_ken2', card_last4 = '4242' where id = KEN;
+  perform pg_temp.as_user(TARA);
+  for i in 1..6 loop
+    select x.id into s from public.admin_save_junior_session(null, elite, 'Audit ' || i, mon, mon + 21, ((i + 6) || ':00')::time, ((i + 7) || ':00')::time,
+        8, 30000, 34000, 4000, 4500, now() - interval '2 days', now() - interval '1 day', true) x;
+    perform public.admin_publish_junior_session(s);
+    ss[i] := s;
+  end loop;
+  perform pg_temp.as_user(KEN);
+  for i in 1..5 loop
+    select x.id into sg from public.add_my_child('Kid' || i, 'Audit', dob) x;
+    k[i] := sg;
+    perform public.accept_child_waiver(k[i], 'p-0073', 'Ken Probe');
+  end loop;
+
+  -- ============================================================ i never in, so never canceled on her roster
+  -- Taken back by the parent.
+  perform pg_temp.ask(ss[1], k[1]);
+  perform pg_temp.try(format('select public.junior_cancel_signup(%L)', pg_temp.sid(ss[1], k[1])));
+  -- Beside one she approved and then removed.
+  perform pg_temp.ask(ss[1], k[2]);
+  select x.id into sg from public.junior_session_signups x where x.session_id = ss[1] and x.player_id = k[2];
+  perform pg_temp.as_user(TARA);
+  perform pg_temp.try(format('select public.admin_decide_signup(%L, true)', sg));
+  perform pg_temp.try(format('select public.admin_cancel_signup(%L)', sg));
+  select coalesce(string_agg(x.child_first_name || ' ' || x.status, ','), 'NONE') into v from public.admin_junior_session_roster(ss[1]) x;
+  insert into _probe_result values ('i1_taken_back_is_not_on_the_roster_a_removed_yes_is', 'Kid2 canceled', v);
+  -- The session is canceled with one waiting and one Tara's Add made hers.
+  perform pg_temp.as_user(KEN);
+  perform pg_temp.ask(ss[2], k[1]); perform pg_temp.ask(ss[2], k[2]);
+  perform pg_temp.as_user(TARA);
+  perform pg_temp.try(format('select public.admin_add_to_session(%L, %L)', ss[2], k[2]));
+  perform public.admin_cancel_junior_session(ss[2]);
+  select coalesce(string_agg(x.child_first_name || ' ' || x.status, ','), 'NONE') into v from public.admin_junior_session_roster(ss[2]) x;
+  insert into _probe_result values ('i2_nor_after_the_session_is_canceled', 'Kid2 canceled', v);
+
+  -- ============================================================ j her Add replaces her no
+  perform pg_temp.as_user(KEN);
+  perform pg_temp.ask(ss[3], k[1]);
+  perform pg_temp.as_user(TARA);
+  perform pg_temp.try(format('select public.admin_decide_signup(%L, false)', pg_temp.sid(ss[3], k[1])));
+  perform pg_temp.try(format('select public.admin_add_to_session(%L, %L)', ss[3], k[1]));
+  perform pg_temp.try(format('select public.admin_cancel_signup(%L)', pg_temp.sid(ss[3], k[1])));
+  perform pg_temp.as_user(KEN);
+  select x.approval_status || '|' || coalesce(x.my_signup_status, 'null') into v from public.junior_sessions_for_child(k[1]) x where x.session_id = ss[3];
+  insert into _probe_result values ('j1_a_later_remove_does_not_bring_the_no_back', 'approved|null', v);
+  perform pg_temp.as_user(TARA);
+  select count(*) into n from public.admin_junior_session_roster(ss[3]);
+  insert into _probe_result values ('j2_and_the_roster_has_the_one_sign_up', '1', n::text);
+
+  -- ============================================================ k approving the program while one waits
+  perform pg_temp.as_user(KEN);
+  perform pg_temp.ask(ss[4], k[3]);
+  perform pg_temp.as_user(TARA);
+  perform public.admin_preapprove_program(k[3], elite);
+  insert into _probe_result values ('k1_still_waits_for_her_yes', 'requested', pg_temp.state(ss[4], k[3]));
+  -- And a no to that one stands, though the program is approved: it is newer.
+  perform pg_temp.try(format('select public.admin_decide_signup(%L, false)', pg_temp.sid(ss[4], k[3])));
+  update public.program_approvals set decided_at = now() - interval '1 hour' where player_id = k[3];
+  perform pg_temp.as_user(KEN);
+  insert into _probe_result values ('k2_a_newer_no_stands', 'signup_declined', pg_temp.ask(ss[4], k[3]));
+  select x.approval_status || '|' || x.my_signup_status into v from public.junior_sessions_for_child(k[3]) x where x.session_id = ss[4];
+  insert into _probe_result values ('k3_and_the_card_says_so', 'declined|declined', v);
+
+  -- ============================================================ l approved after a no
+  perform pg_temp.ask(ss[5], k[4]);
+  perform pg_temp.as_user(TARA);
+  perform pg_temp.try(format('select public.admin_decide_signup(%L, false)', pg_temp.sid(ss[5], k[4])));
+  update public.junior_session_signups set decided_at = now() - interval '1 hour' where session_id = ss[5] and player_id = k[4];
+  perform public.admin_preapprove_program(k[4], elite);
+  perform pg_temp.as_user(KEN);
+  select x.approval_status || '|' || coalesce(x.my_signup_status, 'null') into v from public.junior_sessions_for_child(k[4]) x where x.session_id = ss[5];
+  insert into _probe_result values ('l1_the_card_offers_register_again', 'approved|null', v);
+  insert into _probe_result values ('l2_and_the_child_goes_straight_in', 'in', split_part(pg_temp.ask(ss[5], k[4]), '/', 1));
+  insert into _probe_result values ('l3_with_the_old_no_closed', 'canceled,in', pg_temp.state(ss[5], k[4]));
+
+  -- ============================================================ m the session is over
+  perform pg_temp.ask(ss[6], k[5]);
+  select x.id into sg from public.junior_session_signups x where x.session_id = ss[6] and x.player_id = k[5];
+  update public.junior_sessions set first_date = current_date - 8, last_date = current_date - 1 where id = ss[6];
+  perform pg_temp.as_user(TARA);
+  select count(*) into n from public.admin_junior_signup_requests() x where x.signup_id = sg;
+  insert into _probe_result values ('m1_not_on_her_list', '0', n::text);
+  insert into _probe_result values ('m2_no_yes', 'session_over', pg_temp.try(format('select public.admin_decide_signup(%L, true)', sg)));
+  insert into _probe_result values ('m3_no_no', 'session_over', pg_temp.try(format('select public.admin_decide_signup(%L, false)', sg)));
+  insert into _probe_result values ('m4_and_it_did_not_change', 'requested', pg_temp.state(ss[6], k[5]));
+  select count(*) into n from public.notifications where entity_id = k[5] and type in ('session_signed_up', 'signup_declined');
+  insert into _probe_result values ('m5_and_nobody_was_told', '0', n::text);
+  perform pg_temp.as_user(KEN);
+  select count(*) into n from public.my_junior_bookings() b where b.id = sg;
+  insert into _probe_result values ('m6_and_it_left_the_bookings', '0', n::text);
+
+  -- ============================================================ i again: the account is deleted
+  perform pg_temp.ask(ss[1], k[5]);
+  perform pg_temp.as_user(null);
+  update public.accounts set deleted_at = now() where id = KEN;
+  perform pg_temp.as_user(TARA);
+  select coalesce(string_agg(x.child_first_name || ' ' || x.status, ','), 'NONE') into v from public.admin_junior_session_roster(ss[1]) x;
+  insert into _probe_result values ('i3_nor_after_the_account_is_deleted', 'canceled/Kid2 canceled', pg_temp.state(ss[1], k[5]) || '/' || v);
+end $$;
+
 -- No count, cap or other child in what a parent calls, by its signature.
 insert into _probe_result
 select 'f10_no_count_columns_for_parents', '',
@@ -419,7 +540,10 @@ insert into _probe_result
 select 'h_' || f.sig || '_' || r, case when r = 'authenticated' then 'true' else 'false' end,
        has_function_privilege(r, 'public.' || f.sig, 'execute')::text
   from unnest(array['admin_decide_signup(uuid, boolean)', 'admin_junior_signup_requests(uuid)', 'junior_cancel_signup(uuid)']) f(sig),
-       unnest(array['anon', 'authenticated']) r;
+       unnest(array['anon', 'authenticated']) r
+union all
+select 'h_nobody_calls_junior_no_stands_' || r, 'false', has_function_privilege(r, 'public.junior_no_stands(uuid)', 'execute')::text
+  from unnest(array['anon', 'authenticated']) r;
 
 select check_name, expected, actual,
   case

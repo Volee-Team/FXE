@@ -76,7 +76,7 @@ How this file works, so it can be trusted:
   Elite day entered (`scripts/hosted-read.sh`). The double-105 rule and the
   level check are both off (J3).
 - **Tests:** 98 SQL probes plus 37 shell probes, 591 unit tests, 46
-  XCUITests, 251 browser tests, 141 migrations (`scripts/check-doc-claims.sh`,
+  XCUITests, 258 browser tests, 141 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-23 with #221 and #223 in the tree; `main` alone, without
   those two, was green on its last run: 2715 checks in its SQL probes, run
   51227192269). The UI suite runs on GitHub against `fxe-ci` on every PR that touches
@@ -200,7 +200,7 @@ observer.
 | SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 98 probes plus 37 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 138 checks plus the Deno error-rule tests (main CI, 2026-12-23) | no junior fee case (backlog). Real Stripe is live since 2026-10-14 (A10): 1033 charges succeeded, 3 failed, 3 refunds by 2026-12-23 |
 | Push pipeline against a mock APNs | every PR | 57 checks (main CI, 2026-12-23) | real APNs delivering since 2026-11-05 (C3) |
-| Web admin browser tests (Playwright, real sign-in) | every PR | 251 | a cold-start flake after a local reset (backlog) |
+| Web admin browser tests (Playwright, real sign-in) | every PR | 258 | a cold-start flake after a local reset (backlog) |
 | Swift unit tests (pure logic) | every PR | 591 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 294 targets, 0 open (hosted watch, 2026-12-23), including a browser preflight to each function the web admin calls | only the signed-out side |
 | XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 46 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 and 26 (`scripts/check-ui-test-record.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
@@ -288,7 +288,7 @@ each checked by an independent reviewer or the sql-auditor, then merged on
 | J10 | Pros on Elite days: a child on a juniors clinic shown in `pro_week` and `pro_today`, with the court, rounds and Came / No-show a pro has for adults (decision 0068 left them hidden: five guards, pinned by `pro_role` r10) | [me] | **OPEN**: merged 2026-12-11 (#199, in tag `v1.1.2-25`, on the App Store since 2026-12-17) and on hosted (`20261211000001`, read 2026-12-23): it moves all five guards at once; `pro_role` r10 now pins that a pro sees, seats, courts and marks the child (8 rows red before the migration). Left: seeing it with a real child. No Elite day is on hosted yet (0 juniors clinics, 2026-12-23), and Elite starts the week of 2027-01-04, so members' sign-up would open Thursday 2026-12-31 |
 | J11 | Tara sees the pros' session no-shows: her session roster (`admin_junior_session_roster`, laptop and phone) lists Can't Attend but not a pro's Came / No-show on a session child (decision 0068 §5) | [me] | **OPEN**: the laptop half merged 2026-12-11 (#199, in tag `v1.1.2-25`): `20261211000002` (on hosted, read 2026-12-23) adds `no_shows` to her roster and the laptop shows "No-show: Jan 11." (`pros_juniors_week` w7, the web test red without the line). Left: her phone has no session roster yet |
 | J12 | Courts for members on screens: the app's Book a Court and My Courts for TestFlight testers (`courts_available_for_me`, `court_day`, `book_court`, `cancel_court_booking`, `my_court_bookings`; decision 0058, `docs/courts/plan.md` step 3), then the members' site once `courts_live` is on | [me] | **OPEN**: server and Tara's laptop in PR #221 (`20261211000005`, not on hosted, 2026-12-23); no app or members' site screen calls the five functions yet (`scripts/rpc-without-caller.txt`); the app screens come in the TestFlight build after 1.1.2 (John, 2026-12-11) |
-| J14 | Sign up first, Tara answers after, in the app (decision 0073; J13 is on another branch): the parent's card and Bookings show her waiting line with Cancel and no second Register, and the line after a no; Tara's phone lists the sign-ups waiting, with Approve and Decline, and a `signup_request` notice opens it | [me] | **OPEN**: the server, the laptop and the members' site are built (`20261226000002`, this PR); the app is 1.1.4. Until then a parent on 1.1.2 or 1.1.3 reads Tara's line only in the notification, and Tara answers on her laptop |
+| J14 | Sign up first, Tara answers after, in the app (decision 0073; J13 is on another branch): the parent's card and Bookings show her waiting line with Cancel and no second Register, and the line after a no; Tara's phone lists the sign-ups waiting, with Approve and Decline, and a `signup_request` notice opens it; the six changes are listed in 0073's known limits | [me] | **OPEN**: the server, the laptop and the members' site are built (`20261226000002`, this PR); the app is 1.1.4. Until then a parent on 1.1.2 or 1.1.3 reads Tara's line only in the notification, and Tara answers on her laptop |
 
 **What the 2026-12-23 pass could not read.** These rows keep their word on the
 evidence already in them, because it sits in a dashboard, on a phone or with a

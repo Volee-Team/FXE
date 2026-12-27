@@ -29,6 +29,7 @@ function sessionLine(e) {
   if (m.includes("program_not_found")) return "Couldn't find that program.";
   if (m.includes("session_not_found")) return "Couldn't find that session.";
   if (m.includes("session_canceled")) return "That session is canceled.";
+  if (m.includes("session_over")) return "That session is over.";
   if (m.includes("session_not_draft")) return "That session is already published.";
   if (m.includes("session_has_bookings")) return "A session with children in it can't move to another program.";
   if (m.includes("date_has_dropins")) return "A drop-in is booked on that date.";
@@ -106,8 +107,13 @@ export function wireJuniorSessions(sb, d) {
   // A child whose parent signed them up for a program that needs her approval
   // (decision 0073): not in, not counted and not charged until she says yes.
   // Requests first, oldest first, a page at a time (read.js).
-  const readSignupRequests = (session = null) => readAll(() => sb.rpc("admin_junior_signup_requests", { p_session: session })
-    .order("status", { ascending: false }).order("requested_at").order("signup_id"));
+  // Until 20261226000002 is live the function does not exist (PGRST202), and
+  // nothing can be waiting: an empty list, so the rest of the tab still works.
+  const readSignupRequests = async (session = null) => {
+    const r = await readAll(() => sb.rpc("admin_junior_signup_requests", { p_session: session })
+      .order("status", { ascending: false }).order("requested_at").order("signup_id"));
+    return r.error?.code === "PGRST202" ? { data: [] } : r;
+  };
 
   const drawnAsks = new Map();   // each one as last drawn, on either tab
   function signupAskRow(r) {
@@ -122,7 +128,10 @@ export function wireJuniorSessions(sb, d) {
   const answerButtons = (r) => `<button class="small primary" data-signupapprove="${esc(r.signup_id)}">Approve</button>
       <button class="small" data-signupdecline="${esc(r.signup_id)}">Decline</button>`;
 
+  // How many, in the heading too: a folded list still says so.
+  const askHeading = (n) => `Sign-ups to approve${n ? ` (${n})` : ""}`;
   function drawWaiting(error) {
+    document.querySelector('h2[data-fold="signup-asks"] button').textContent = askHeading(waiting.length);
     $("js-waiting").innerHTML = error ? `<div class="err">${esc(sessionLine(error))}</div>`
       : waiting.length ? waiting.map(signupAskRow).join("") : `<p class="muted">No sign-ups waiting.</p>`;
   }
@@ -390,7 +399,7 @@ export function wireJuniorSessions(sb, d) {
   }
 
   // --------------------------------------------------------- every button
-  const MINE = ["jsopen", "jsclose", "jsedit", "jspublish", "jscancel", "jsskip", "jsunskip", "jsadd", "jsremove",
+  const MINE = ["signupmore", "jsopen", "jsclose", "jsedit", "jspublish", "jscancel", "jsskip", "jsunskip", "jsadd", "jsremove",
                 "jsprice", "jscharge", "jsrefund", "signupapprove", "signupdecline", "dropapprove", "dropdecline", "dropnoshow", "dropcharge", "dropremove", "walkinopen", "walkinlink", "walkinremove"];
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
@@ -403,6 +412,7 @@ export function wireJuniorSessions(sb, d) {
       $("js-detail").scrollIntoView({ block: "start" });
       return;
     }
+    if (ds.signupmore) { allAsks = true; return drawSignupAsks(); }
     if (ds.jsclose) { openId = null; return load(); }
     if (ds.walkinopen) {
       const box = document.querySelector(`[data-walkin-link="${ds.walkinopen}"]`);
@@ -430,7 +440,9 @@ export function wireJuniorSessions(sb, d) {
       return;
     }
     // Remove, Refund and Cancel session take a second click, as they do on
-    // This week and Money.
+    // This week and Money. So does Decline on a sign-up: it is final for that
+    // parent, and the rows move up as each one is answered.
+    if (ds.signupdecline && !askTwice(b, e, "Really decline?")) return;
     if (ds.jsremove || ds.jscancel || ds.walkinremove || ds.jsrefund || ds.dropremove) {
       const first = ds.armed !== "1";
       // A draft was never shown to a parent, so canceling one tells nobody.
@@ -459,8 +471,12 @@ export function wireJuniorSessions(sb, d) {
         return;
       }
     }
-    const onWeek = !!b.closest("#action");
-    const msg = onWeek ? $("msg") : $("js-msg");
+    // The answer goes beside the list she tapped in. Action Needed is hidden
+    // once nothing is left in it: then the week's own line says it.
+    const onWeek = !!b.closest("#action"), signupAsk = !!b.closest("#signup-asks"), inWaiting = !!b.closest("#js-waiting");
+    const msg = () => inWaiting ? $("js-asks-msg") : !onWeek ? $("js-msg")
+      : signupAsk && !$("action").classList.contains("hide") ? $("action-msg") : $("msg");
+    if (inWaiting) note($("js-msg"), ""); else if (!onWeek) note($("js-asks-msg"), "");
     b.disabled = true;
     let said = "";
     try {
@@ -505,7 +521,7 @@ export function wireJuniorSessions(sb, d) {
     const [failed] = await Promise.all([load(), reloadWeek()]);
     b.disabled = false;
     // The week says its own failed reads on its line: leave those standing.
-    if (said || !onWeek) note(msg, said || failed || "");
+    if (said || !onWeek) note(msg(), said || failed || "");
   });
 
   // --------------------------------------------------------- Action Needed
@@ -591,11 +607,22 @@ export function wireJuniorSessions(sb, d) {
     </div></div>`;
   }
 
+  // The first five, so a busy day does not push her week off the screen, then
+  // Show more for the rest, as on Money. The Juniors tab lists them all.
+  const FIRST_ASKS = 5;
+  let allAsks = false, weekAsks = [];
+  function drawSignupAsks() {
+    const g = $("signup-asks"), more = !allAsks && weekAsks.length > FIRST_ASKS;
+    g.innerHTML = weekAsks.length ? `<div class="name">${askHeading(weekAsks.length)}</div>`
+      + (more ? weekAsks.slice(0, FIRST_ASKS) : weekAsks).map(signupAskRow).join("")
+      + (more ? `<div class="row"><span class="grow"></span><button class="small" data-signupmore="1">Show more</button></div>` : "") : "";
+    g.classList.toggle("hide", !weekAsks.length);
+  }
+
   // Draws the four cards; says whether any has anything in it.
   function drawAction({ asks, fees, walkins = [], signups = [] }) {
-    const g = $("signup-asks");
-    g.innerHTML = signups.length ? `<div class="name">Sign-ups to approve</div>` + signups.map(signupAskRow).join("") : "";
-    g.classList.toggle("hide", !signups.length);
+    weekAsks = signups;
+    drawSignupAsks();
     const a = $("dropin-asks"), f = $("junior-fees"), w = $("junior-walkins");
     a.innerHTML = asks.length ? `<div class="name">Drop-in requests</div>` + asks.map(askRow).join("") : "";
     f.innerHTML = fees.length ? `<div class="name">Junior fees</div>` + fees.map(feeRow).join("") : "";

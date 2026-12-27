@@ -503,6 +503,7 @@ Re: \(clinicName)
 Re: your message
 Really cancel?
 Really cancel? Everyone is told.
+Really decline?
 Really refund?
 Really remove?
 Really?
@@ -669,6 +670,7 @@ That program isn't offered now.
 That session is already published.
 That session is canceled.
 That session is full now.
+That session is over.
 That session isn't published anymore.
 That's outside this program's ages.
 The Services are intended to be used by U.S. residents. Personal information you provide to us will be maintained and processed on servers located in the United States.
