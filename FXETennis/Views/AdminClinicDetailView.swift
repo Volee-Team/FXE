@@ -287,12 +287,16 @@ final class AdminClinicModel {
     func approveLate(_ request: UUID, name: String?, evenIfFull: Bool = false,
                      _ send: (UUID, Bool) async throws -> Void = { try await AdminRepository.resolveLateRequest(id: $0, approve: true, evenIfFull: $1) }) async {
         lateFull = nil
+        var asked: LateFull?
         await perform(request, who: name) {
             do { try await send(request, evenIfFull) } catch {
                 guard !evenIfFull, let question = ClinicFull.question(.add, name: name ?? "this player", refusal: error) else { throw error }
-                lateFull = LateFull(id: request, name: name, question: question)
+                asked = LateFull(id: request, name: name, question: question)
             }
         }
+        // Asked once the row is free again: while the page reloads, `perform`
+        // would drop her yes without a word.
+        if let asked { lateFull = asked }
     }
 
     /// Cancels the clinic; nil when it is canceled, else why not. Already

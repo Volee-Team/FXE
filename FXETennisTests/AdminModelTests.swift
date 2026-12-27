@@ -592,6 +592,32 @@ final class AdminModelTests: XCTestCase {
         XCTAssertTrue(model.failures.lines.isEmpty)
     }
 
+    /// Slow signal: her yes, tapped the moment the question shows, is sent
+    /// even if the page is still reloading behind it.
+    func testAYesToTheFullQuestionIsNeverDropped() async {
+        let gate = Gate(), calls = Calls(), c = clinic(), request = UUID()
+        var reads = pageReads(Switch(), c, roster: [])
+        reads.roster = { _ in if await calls.next() == 1 { await gate.pass() }; return [] }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        var sent: [Bool] = []
+        let server: (UUID, Bool) async throws -> Void = { _, yes in
+            sent.append(yes)
+            if !yes { throw PostgrestError(detail: nil, hint: "12/12", code: "P0001", message: "clinic_full") }
+        }
+        let first = Task { await model.approveLate(request, name: "Jane Doe", server) }
+        let yes = Task {
+            await wait("the question is up") { model.lateFull != nil }
+            await model.approveLate(request, name: "Jane Doe", evenIfFull: true, server)
+        }
+        await calls.first()
+        try? await Task.sleep(for: .milliseconds(100))
+        await gate.open()
+        await first.value
+        await yes.value
+        XCTAssertEqual(sent, [false, true])
+        XCTAssertNil(model.lateFull)
+    }
+
     func testAnyOtherRefusalOfALateRequestIsSaidWithNoQuestion() async {
         let c = clinic()
         let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
