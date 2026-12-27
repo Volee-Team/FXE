@@ -45,15 +45,15 @@ final class ProFlowUITests: XCTestCase {
         app.launch()
         signIn(as: pro)
 
-        XCTAssertTrue(todayTab.waitForExistence(timeout: 10), "A pro has no Manage tab")
+        XCTAssertTrue(todayTab.appears(within: 10), "A pro has no Manage tab")
 
         openToday()
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "admin.clinic.card").firstMatch.exists,
                        "A pro was given Tara's Manage")
-        XCTAssertTrue(app.staticTexts["TODAY"].waitForExistence(timeout: 20), "No TODAY heading on the pro's week")
-        XCTAssertTrue(app.staticTexts["Today Drill"].waitForExistence(timeout: 20),
+        XCTAssertTrue(app.staticTexts["TODAY"].appears(within: 20), "No TODAY heading on the pro's week")
+        XCTAssertTrue(app.staticTexts["Today Drill"].appears(within: 20),
                       "Today's seeded clinic is not on the Today tab. Texts: \(app.staticTexts.allElementsBoundByIndex.map(\.label).prefix(30))")
-        XCTAssertTrue(app.staticTexts["Lena Brooks"].waitForExistence(timeout: 10), "Lena is not listed")
+        XCTAssertTrue(app.staticTexts["Lena Brooks"].appears(within: 10), "Lena is not listed")
         XCTAssertTrue(app.staticTexts["Theo Grant"].exists, "Theo is not listed")
         // Decision 0066: each adult's rating beside the name (the seed's
         // Lena 3.5, Theo 3.0).
@@ -71,15 +71,15 @@ final class ProFlowUITests: XCTestCase {
         // A court for Theo, then none again (the seed has him on no court).
         let theoCourt = app.buttons.matching(identifier: "pro.court")
             .matching(NSPredicate(format: "label CONTAINS[c] 'Theo Grant'")).firstMatch
-        XCTAssertTrue(theoCourt.waitForExistence(timeout: 10), "No court menu on Theo's row")
+        XCTAssertTrue(theoCourt.appears(within: 10), "No court menu on Theo's row")
         theoCourt.tap()
-        XCTAssertTrue(app.buttons["Court 3"].waitForExistence(timeout: 10), "The court menu did not open")
+        XCTAssertTrue(app.buttons["Court 3"].appears(within: 10), "The court menu did not open")
         app.buttons["Court 3"].tap()
         expectation(for: NSPredicate(format: "label CONTAINS[c] 'court 3'"), evaluatedWith: theoCourt)
         waitForExpectations(timeout: 15)
         keepScreenshot("1b Theo on court 3")
         theoCourt.tap()
-        XCTAssertTrue(app.buttons["No court"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["No court"].appears(within: 10))
         app.buttons["No court"].tap()
         expectation(for: NSPredicate(format: "label CONTAINS[c] 'no court'"), evaluatedWith: theoCourt)
         waitForExpectations(timeout: 15)
@@ -88,7 +88,7 @@ final class ProFlowUITests: XCTestCase {
         // rebuilt from pro_today() after the RPC returns.
         let lena = app.buttons.matching(identifier: "pro.noShowToggle")
             .matching(NSPredicate(format: "label CONTAINS[c] 'Lena Brooks'")).firstMatch
-        XCTAssertTrue(lena.waitForExistence(timeout: 10), "No Came / No-show control on Lena's row")
+        XCTAssertTrue(lena.appears(within: 10), "No Came / No-show control on Lena's row")
         if lena.label.localizedCaseInsensitiveContains("no-show") {
             // A previous run stopped half way: start from Came.
             lena.tap()
@@ -128,13 +128,13 @@ final class ProFlowUITests: XCTestCase {
         app.launchArguments += ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"]
         app.launch()
         signIn(as: pro)
-        XCTAssertTrue(todayTab.waitForExistence(timeout: 10), "A pro has no Manage tab")
+        XCTAssertTrue(todayTab.appears(within: 10), "A pro has no Manage tab")
         openToday()
         let name = app.staticTexts["Lena Brooks"]
-        XCTAssertTrue(name.waitForExistence(timeout: 20), "Lena is not listed")
+        XCTAssertTrue(name.appears(within: 20), "Lena is not listed")
         let came = app.buttons.matching(identifier: "pro.noShowToggle")
             .matching(NSPredicate(format: "label CONTAINS[c] 'Lena Brooks'")).firstMatch
-        XCTAssertTrue(came.waitForExistence(timeout: 10), "No Came / No-show control on Lena's row")
+        XCTAssertTrue(came.appears(within: 10), "No Came / No-show control on Lena's row")
         keepScreenshot("2b Today's row at XXXL text")
         // The text's own width ("Lena Brooks" is about 115 points at XXXL);
         // squeezed by the controls it was 14.
@@ -149,12 +149,12 @@ final class ProFlowUITests: XCTestCase {
         try skipBeforeTodayDrillStarts()
         app.launch()
         signIn(as: member)
-        XCTAssertTrue(app.tabBars.buttons["Profile"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.tabBars.buttons["Profile"].appears(within: 10))
         XCTAssertFalse(app.tabBars.buttons["Manage"].exists, "A member was given Manage")
         signOut()
 
         signIn(as: admin)
-        XCTAssertTrue(app.tabBars.buttons["Manage"].waitForExistence(timeout: 10), "Tara lost Manage")
+        XCTAssertTrue(app.tabBars.buttons["Manage"].appears(within: 10), "Tara lost Manage")
 
         // Her roster of the same clinic still has her controls. Came /
         // No-show is on every You're In! row once the clinic has started;
@@ -166,13 +166,13 @@ final class ProFlowUITests: XCTestCase {
         app.tabBars.buttons["Manage"].tap()
         let card = app.descendants(matching: .any).matching(identifier: "admin.clinic.card")
             .matching(NSPredicate(format: "label CONTAINS[c] 'Today Drill'")).firstMatch
-        if !card.waitForExistence(timeout: 5) { app.tabBars.buttons["Manage"].tap() }
-        XCTAssertTrue(card.waitForExistence(timeout: 20), "No Manage card for Today Drill")
+        if !card.appears(within: 5) { app.tabBars.buttons["Manage"].tap() }
+        XCTAssertTrue(card.appears(within: 20), "No Manage card for Today Drill")
         card.tap()
         // Came to No-show and back (decision 0012). The label is built from
         // the database row after the RPC returns.
         let noShow = app.buttons["admin.noShowToggle"].firstMatch
-        XCTAssertTrue(noShow.waitForExistence(timeout: 20), "Tara's roster has no Came / No-show")
+        XCTAssertTrue(noShow.appears(within: 20), "Tara's roster has no Came / No-show")
         for word in ["no-show", "came"] {
             noShow.tap()
             expectation(for: NSPredicate(format: "label CONTAINS[c] %@", word), evaluatedWith: noShow)
@@ -225,26 +225,26 @@ final class ProFlowUITests: XCTestCase {
 
         app.launch()
         signIn(as: pro)
-        XCTAssertTrue(todayTab.waitForExistence(timeout: 10), "A pro has no Manage tab")
+        XCTAssertTrue(todayTab.appears(within: 10), "A pro has no Manage tab")
         openToday()
         let add = app.buttons["pro.junior.addWalkin"]
-        XCTAssertTrue(add.waitForExistence(timeout: 20), "No Add Walk-In on today's juniors class")
+        XCTAssertTrue(add.appears(within: 20), "No Add Walk-In on today's juniors class")
         keepScreenshot("1 today's juniors class, Add Walk-In")
         add.tap()
-        XCTAssertTrue(app.navigationBars["Add Walk-In"].waitForExistence(timeout: 10), "The Add Walk-In sheet never opened")
+        XCTAssertTrue(app.navigationBars["Add Walk-In"].appears(within: 10), "The Add Walk-In sheet never opened")
         let addButton = app.buttons["pro.walkin.add"]
         XCTAssertFalse(addButton.isEnabled, "Add was on with nothing typed")
         for (field, text) in [("pro.walkin.first", "Zoe"), ("pro.walkin.last", "Walkin"),
                               ("pro.walkin.parent", "Pat Walkin"), ("pro.walkin.phone", "7045550199")] {
             let el = app.textFields[field]
-            XCTAssertTrue(el.waitForExistence(timeout: 5), "No \(field)")
+            XCTAssertTrue(el.appears(within: 5), "No \(field)")
             el.tap()
             el.typeText(text)
         }
         keepScreenshot("2 the sheet, a child not in the app")
         XCTAssertTrue(addButton.isEnabled, "Add stayed off with both names, the parent and a phone")
         addButton.tap()
-        XCTAssertTrue(app.staticTexts["Zoe Walkin"].waitForExistence(timeout: 20), "Zoe is not on the class after Add")
+        XCTAssertTrue(app.staticTexts["Zoe Walkin"].appears(within: 20), "Zoe is not on the class after Add")
         let kinds = app.staticTexts.matching(identifier: "pro.junior.kind").allElementsBoundByIndex.map(\.label)
         XCTAssertTrue(kinds.contains("Walk-In"), "Kinds were \(kinds)")
         keepScreenshot("3 Zoe on the class as a Walk-In")
@@ -268,15 +268,15 @@ final class ProFlowUITests: XCTestCase {
     /// (2026-09-12), so tap once more before calling it a failure.
     private func openToday() {
         todayTab.tap()
-        if !app.navigationBars["Manage"].waitForExistence(timeout: 5) {
+        if !app.navigationBars["Manage"].appears(within: 5) {
             todayTab.tap()
         }
-        XCTAssertTrue(app.navigationBars["Manage"].waitForExistence(timeout: 15), "The Manage tab never opened")
+        XCTAssertTrue(app.navigationBars["Manage"].appears(within: 15), "The Manage tab never opened")
     }
 
     private func signIn(as email: String) {
         let emailField = app.textFields["auth.email"]
-        XCTAssertTrue(emailField.waitForExistence(timeout: 20), "Sign-in screen never appeared")
+        XCTAssertTrue(emailField.appears(within: 20), "Sign-in screen never appeared")
         emailField.tap()
         emailField.typeText(email)
         let password = app.secureTextFields["auth.password"]
@@ -285,30 +285,30 @@ final class ProFlowUITests: XCTestCase {
         dismissSavePasswordSheetIfPresent()
         app.buttons["auth.submit"].tap()
         dismissSavePasswordSheetIfPresent()
-        XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 25), "Home never appeared after sign-in")
+        XCTAssertTrue(app.staticTexts["home.greeting"].appears(within: 25), "Home never appeared after sign-in")
         dismissSavePasswordSheetIfPresent()
     }
 
     private func signOut() {
         dismissSavePasswordSheetIfPresent()
         app.buttons["Profile"].tap()
-        if !app.buttons["profile.signOut"].waitForExistence(timeout: 5) {
+        if !app.buttons["profile.signOut"].appears(within: 5) {
             app.buttons["Profile"].tap()
         }
         let out = app.buttons["profile.signOut"]
-        XCTAssertTrue(out.waitForExistence(timeout: 15), "No sign-out control on Profile")
+        XCTAssertTrue(out.appears(within: 15), "No sign-out control on Profile")
         // Profile is taller than the screen since My Children (decision 0061):
         // bring Sign Out up from under the floating tab bar before tapping it.
         for _ in 0..<3 where out.frame.maxY > app.frame.height - 120 { app.swipeUp() }
         out.tap()
-        XCTAssertTrue(app.textFields["auth.email"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.textFields["auth.email"].appears(within: 15))
     }
 
     private func dismissSavePasswordSheetIfPresent() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for source in [app!, springboard] {
             let notNow = source.buttons["Not Now"]
-            if notNow.waitForExistence(timeout: 2) { notNow.tap(); return }
+            if notNow.appears(within: SavePasswordSheet.wait(2)) { notNow.tap(); return }
         }
     }
 }

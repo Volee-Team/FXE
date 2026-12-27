@@ -18,3 +18,26 @@ on GitHub's machines, where the first test waits on a phone nobody started.
 
 Tried and left out: `-collect-test-diagnostics never` on the unit tests. It
 saves nothing on most runs, and a red run would lose its evidence.
+
+## The iPhone tests (2026-12-27): changed, not yet timed on GitHub
+
+They need the CI database, so only a pull request can time them. Before: iOS 26
+64 min, then iOS 27 73 min. From the step times in the iOS 26 recording of run
+52157721114 (46 tests, 2966 s of steps):
+
+| Where the time went | Seconds | Change |
+|---|---|---|
+| Looking for and closing "Save Password?" | 510 | Password saving is off on the test phone, so it never comes up |
+| Apple's wait looks after a second even when the thing is there | 494 | `appears(within:)` looks at once |
+
+So about 17 of those 49 minutes, per iOS version, is the most these two can
+save. That is a sum from a recording, not a measured result. The phone also starts during
+the build now, and the build is arm64 only (60 s to 37 s on a Mac).
+
+Checked here, on iOS 26.0 and 27.0: the new wait answers the same as Apple's
+(there: 0.01 s against 1.05 s; not there: both the full time). On iOS 27 the
+sheet came up on 4 of 4 sign-ins before the setting and 0 of 4 after. On iOS 26
+it did not come up here even before, so only GitHub can show that one.
+
+Tried and left out: writing the setting before the phone's first start. iOS
+overwrites it, and one iOS 26 phone hung.

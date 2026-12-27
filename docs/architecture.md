@@ -1163,7 +1163,8 @@ so and Remove child archives them), and 5 juniors session flows (`JuniorSessions
 decision 0063: Register for Session showing the price and never the cap, drop-ins asked
 on Junior Elite with Tara's confirm line, approved and canceled, a Red Dot Drop In
 approved at once with no confirm line (decision 0070), Can't Attend, and no card opening the card step with Tara's junior
-sentence). The UI tests run against the
+sentence). They wait through `appears(within:)` (`Waiting.swift`), which looks at once
+where Apple's looks after a second. The UI tests run against the
 local stack and are order-dependent on a fresh seed. In CI they run against
 the `fxe-ci` Supabase project (`scripts/ci-ui-tests.sh`, `docs/launch-checklist.md`
 §F); on a Mac, through `scripts/run-ui-tests.sh`. Both use iOS 27 and 26 (18 until 2026-12-12 and 17 until 2026-10-30),

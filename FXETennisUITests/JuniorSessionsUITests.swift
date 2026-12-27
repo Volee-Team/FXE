@@ -160,9 +160,9 @@ final class JuniorSessionsUITests: XCTestCase {
         XCTAssertTrue(scrollTo(register), "No Register for Session")
         register.tap()
         let yes = app.buttons.matching(identifier: "session.confirmRegister").firstMatch
-        XCTAssertTrue(yes.waitForExistence(timeout: 10), "No confirm before registering")
+        XCTAssertTrue(yes.appears(within: 10), "No confirm before registering")
         yes.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["session.youreIn"].waitForExistence(timeout: 15), "No You're In! after registering")
+        XCTAssertTrue(app.descendants(matching: .any)["session.youreIn"].appears(within: 15), "No You're In! after registering")
         XCTAssertEqual(try fx.stack.ids("junior_session_signups?session_id=eq.\(fx.session)&player_id=eq.\(fx.child)&status=eq.in").count, 1,
                        "the database agrees: one sign-up")
         assertNoCap()
@@ -178,7 +178,7 @@ final class JuniorSessionsUITests: XCTestCase {
         XCTAssertTrue(scrollTo(card.staticTexts["session.dropinSpace"]), "Tara's space line is missing")
         XCTAssertEqual(card.staticTexts["session.dropinSpace"].label, "Drop-ins are only when there is space.")
         let dates = card.buttons.matching(identifier: "session.dropinDate")
-        let haveDates = dates.firstMatch.waitForExistence(timeout: 10)
+        let haveDates = dates.firstMatch.appears(within: 10)
         if !haveDates { snap("no dates to pick") }
         XCTAssertTrue(haveDates, "No dates to pick")
         XCTAssertTrue(scrollTo(dates.element(boundBy: 0))); dates.element(boundBy: 0).tap()
@@ -207,7 +207,7 @@ final class JuniorSessionsUITests: XCTestCase {
         let cancel = rows.element(boundBy: 1).buttons["session.cancelDropin"]
         XCTAssertTrue(scrollTo(cancel)); cancel.tap()
         let yes = app.buttons.matching(identifier: "session.confirmCancelDropin").firstMatch
-        XCTAssertTrue(yes.waitForExistence(timeout: 10), "No confirm before canceling")
+        XCTAssertTrue(yes.appears(within: 10), "No confirm before canceling")
         yes.tap()
         XCTAssertTrue(waitForLabel(chips.element(boundBy: 1), contains: "Canceled", timeout: 30), "The second date was not canceled")
         XCTAssertEqual(try fx.stack.ids("junior_dropins?session_id=eq.\(fx.session)&status=eq.canceled").count, 1)
@@ -224,7 +224,7 @@ final class JuniorSessionsUITests: XCTestCase {
         XCTAssertTrue(scrollTo(card.staticTexts["session.dropinSpace"]), "Tara's space line is missing")
         XCTAssertFalse(card.staticTexts["session.dropinConfirm"].exists, "Red Dot shows Tara's confirm line")
         let dates = card.buttons.matching(identifier: "session.dropinDate")
-        XCTAssertTrue(dates.firstMatch.waitForExistence(timeout: 10), "No dates to pick")
+        XCTAssertTrue(dates.firstMatch.appears(within: 10), "No dates to pick")
         XCTAssertTrue(scrollTo(dates.element(boundBy: 0))); dates.element(boundBy: 0).tap()
         let dropIn = card.buttons["session.requestDropins"]
         XCTAssertTrue(scrollTo(dropIn))
@@ -252,9 +252,9 @@ final class JuniorSessionsUITests: XCTestCase {
         if !reached { snap("Can't Attend not reached") }
         XCTAssertTrue(reached, "Could not reach Can't Attend"); cant.tap()
         let yes = app.buttons.matching(identifier: "session.confirmCantAttend").firstMatch
-        XCTAssertTrue(yes.waitForExistence(timeout: 10), "No confirm before Can't Attend")
+        XCTAssertTrue(yes.appears(within: 10), "No confirm before Can't Attend")
         yes.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["session.cantAttendReported"].waitForExistence(timeout: 15),
+        XCTAssertTrue(app.descendants(matching: .any)["session.cantAttendReported"].appears(within: 15),
                       "The reported date did not show")
         let signup = try XCTUnwrap(try fx.stack.ids("junior_session_signups?session_id=eq.\(fx.session)&player_id=eq.\(fx.child)").first)
         XCTAssertEqual(try rows(fx.stack, "junior_session_absences?signup_id=eq.\(signup)&select=class_date"), 1,
@@ -267,9 +267,9 @@ final class JuniorSessionsUITests: XCTestCase {
         let register = sessionCard().buttons["session.register"]
         XCTAssertTrue(scrollTo(register)); register.tap()
         let yes = app.buttons.matching(identifier: "session.confirmRegister").firstMatch
-        XCTAssertTrue(yes.waitForExistence(timeout: 10)); yes.tap()
+        XCTAssertTrue(yes.appears(within: 10)); yes.tap()
         let policy = app.staticTexts["card.policy"]
-        XCTAssertTrue(policy.waitForExistence(timeout: 15), "Register without a card did not open the card step")
+        XCTAssertTrue(policy.appears(within: 15), "Register without a card did not open the card step")
         XCTAssertEqual(policy.label, "Your card will be charged on the first day of your scheduled clinic(s) you have registered for")
     }
 
@@ -278,26 +278,26 @@ final class JuniorSessionsUITests: XCTestCase {
     private func openChild() {
         app.launch()
         let email = app.textFields["auth.email"]
-        XCTAssertTrue(email.waitForExistence(timeout: 20), "Sign-in screen never appeared")
+        XCTAssertTrue(email.appears(within: 20), "Sign-in screen never appeared")
         email.tap(); email.typeText(parentEmail)
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText("password")
         app.buttons["auth.submit"].tap()
         dismissSavePasswordSheetIfPresent()
-        XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20), "Home never appeared")
+        XCTAssertTrue(app.staticTexts["home.greeting"].appears(within: 20), "Home never appeared")
         reopenChild()
     }
 
     private func reopenChild() {
         let profileTab = app.tabBars.buttons["Profile"].exists ? app.tabBars.buttons["Profile"] : app.buttons["Profile"].firstMatch
         profileTab.tap()
-        if !app.buttons["profile.signOut"].waitForExistence(timeout: 5) { profileTab.tap() }
+        if !app.buttons["profile.signOut"].appears(within: 5) { profileTab.tap() }
         let link = app.buttons["profile.myChildren"]
-        XCTAssertTrue(link.waitForExistence(timeout: 15), "Profile has no My Children")
+        XCTAssertTrue(link.appears(within: 15), "Profile has no My Children")
         XCTAssertTrue(scrollTo(link)); link.tap()
         let row = app.buttons.matching(identifier: "children.row")
             .matching(NSPredicate(format: "label CONTAINS %@", childFirst)).firstMatch
-        let found = row.waitForExistence(timeout: 15)
+        let found = row.appears(within: 15)
         if !found { snap("My Children without the child") }
         XCTAssertTrue(found, "The test child is not on My Children")
         row.tap()
@@ -307,7 +307,7 @@ final class JuniorSessionsUITests: XCTestCase {
         let card = app.descendants(matching: .any).matching(identifier: "session.card").firstMatch
         var tries = 0
         while !card.exists && tries < 8 { app.swipeUp(); tries += 1 }
-        XCTAssertTrue(card.waitForExistence(timeout: 15), "No session on the child's page")
+        XCTAssertTrue(card.appears(within: 15), "No session on the child's page")
         return card
     }
 
@@ -355,6 +355,6 @@ final class JuniorSessionsUITests: XCTestCase {
 
     private func dismissSavePasswordSheetIfPresent() {
         let notNow = app.buttons["Not Now"]
-        if notNow.waitForExistence(timeout: 2) { notNow.tap() }
+        if notNow.appears(within: SavePasswordSheet.wait(2)) { notNow.tap() }
     }
 }

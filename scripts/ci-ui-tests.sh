@@ -82,6 +82,22 @@ sys.exit(0 if any(d["name"] == sys.argv[2] for d in json.load(sys.stdin)["device
   done
   echo "::error::Could not make a $device on any iOS $major."; return 1
 }
+# "Save Password?" came up after nearly every sign-in and covered the app, and
+# looking for it took 8 of a run's 45 minutes (2026-12-27). iOS writes this
+# file on its first start and reads it on the next, so: start, turn password
+# saving off, start again. Fifteen minutes at most for each start: a stuck one
+# would hold the fxe-ci queue for the job's whole timeout (perl's alarm, as
+# macOS has no timeout command).
+NO_SAVING_KEY=restrictedBool.allowPasswordAutoFill.value
+phone_settings() {
+  echo "$HOME/Library/Developer/CoreSimulator/Devices/$1/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"
+}
+start_phone() {
+  perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$1" -b || return 1
+  plutil -replace "$NO_SAVING_KEY" -bool NO "$(phone_settings "$1")" || return 0
+  xcrun simctl shutdown "$1"
+  perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$1" -b
+}
 run_one() {
   local major=$1 device=$2 udid os log
   read -r udid os < <(xcrun simctl list devices available -j | python3 -c '
@@ -97,14 +113,25 @@ for rt, devs in json.load(sys.stdin)["devices"].items():
             best = (ver, d["udid"])
 print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$device" "$major")
   if [ -z "$udid" ]; then echo "::error::No simulator \"$device\" on iOS $major on this runner."; return 1; fi
-  # Start the phone and wait until it is ready. A phone made moments before
-  # and booted by the first test failed that test's launch twice on iOS 27
-  # ("does not have a process ID", 2026-12-12), and a later test's once.
-  # At most 15 minutes: a stuck boot would otherwise hold the fxe-ci queue for
-  # the job's whole timeout (perl's alarm, as macOS has no timeout command).
+  # Start the phone while the app builds, and wait until it is ready. A phone
+  # made moments before and booted by the first test failed that test's launch
+  # twice on iOS 27 ("does not have a process ID", 2026-12-12), and a later
+  # test's once.
   local boot_log; boot_log=$(mktemp)
-  perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$udid" -b >"$boot_log" 2>&1 \
+  start_phone "$udid" >"$boot_log" 2>&1 &
+  local boot_pid=$!
+  log="/tmp/ui-$major.log"
+  xcodebuild build-for-testing -project FXETennis.xcodeproj -scheme FXETennis \
+    -destination "platform=iOS Simulator,id=$udid" \
+    -derivedDataPath /tmp/dd ARCHS=arm64 >"$log" 2>&1
+  local built=$?
+  wait "$boot_pid" \
     || { echo "::error::The $device on iOS $os did not start (15-minute limit). Its last lines:"; tail -20 "$boot_log"; return 1; }
+  if [ "$built" -ne 0 ]; then grep -E "error:" "$log" | sort -u | head -20; echo "::error::iOS $os on $device: the build failed (xcodebuild exit $built)."; tail -40 "$log"; return 1; fi
+  # Read back, never assumed: without it the tests wait for the sheet as before.
+  local saving_off=0
+  [ "$(plutil -extract "$NO_SAVING_KEY" raw "$(phone_settings "$udid")" 2>/dev/null)" = false ] && saving_off=1
+  echo "Password saving off on this phone: $saving_off"
   # The seed's pro clinic is dated the New York day of the reset, so a run
   # that resets before midnight and tests after it finds the pro's Today
   # empty (2026-11-28: reset 23:57, four pro tests red on iOS 18). From
@@ -119,14 +146,14 @@ print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$devic
   echo "::group::Reset fxe-ci, then iOS $os on $device"
   supabase db reset --db-url "$DB_URL" --yes >/tmp/ci-reset.log 2>&1 || { tail -20 /tmp/ci-reset.log; echo "::endgroup::"; echo "::error::Resetting fxe-ci failed."; return 1; }
   echo "::endgroup::"
-  log="/tmp/ui-$major.log"
+  TEST_RUNNER_FXE_PASSWORD_SAVING_OFF="$saving_off" \
   TEST_RUNNER_FXE_SUPABASE_URL="$FXE_URL" \
   TEST_RUNNER_FXE_SUPABASE_ANON_KEY="$FXE_ANON_KEY" \
   TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY="$FXE_SERVICE_KEY" \
-  xcodebuild test -project FXETennis.xcodeproj -scheme FXETennis \
+  xcodebuild test-without-building -project FXETennis.xcodeproj -scheme FXETennis \
     -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath /tmp/dd -resultBundlePath "/tmp/ui-$major.xcresult" \
-    -retry-tests-on-failure -test-iterations 2 >"$log" 2>&1
+    -retry-tests-on-failure -test-iterations 2 >>"$log" 2>&1
   local rc=$?
   grep -E "Executed [0-9]+ tests?, with" "$log" | sort -u | sed 's/^[[:space:]]*/  /'
   local skipped; skipped=$(grep -cE "Test Case .* skipped \(" "$log")
