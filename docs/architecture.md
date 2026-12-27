@@ -1348,6 +1348,10 @@ and `CLAUDE.md` (the working rules; the diary is `docs/changelog/`).
 - **Drag-and-drop courts and a category filter.** (The members' site has
   `fxeclinics.com`; the admin stays on `fxe-tennis-admin.vercel.app`.)
 
+**The app people hold** (`app-promises.yml`, 2026-12-27): on every pull request,
+`scripts/check-refusal-codes.sh` (the App Store version has words for each new
+refusal) and `scripts/check-quiet-errors.sh` (no new line throws an error away).
+
 **Production watch** (`production-watch.yml`, 2026-12-27): every hour
 `scripts/check-production-health.sh` asks hosted whether the app crashed or
 froze on a phone, whether a charge has waited over two hours, and whether
