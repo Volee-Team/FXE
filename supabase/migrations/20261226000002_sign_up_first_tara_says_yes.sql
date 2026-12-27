@@ -9,7 +9,8 @@
 -- straight in, as before. Any other child's sign-up is 'requested': it holds
 -- no place, is never charged, is on no roster and in no count, until she
 -- answers. Yes makes it 'in'; no makes it 'declined', and the parent cannot
--- ask again for that session. Every other program is unchanged.
+-- ask again for that session unless she approves the child for the program
+-- later. Every other program is unchanged.
 --
 -- Read every function here that is not new as its newest body with only the
 -- lines marked "-- 0073" added or changed:
@@ -24,6 +25,7 @@
 --   accounts_deleted_cancel_junior  20261203000003
 --   admin_junior_session_roster     20261223000013
 --   remove_my_child                 20261223000004
+--   my_junior_bookings              20261203000002
 -- create or replace keeps each one's grants.
 --
 -- Undo: docs/decisions/0073-juniors-sign-up-then-tara-says-yes.md.
@@ -33,18 +35,37 @@ alter table public.junior_session_signups drop constraint junior_session_signups
 alter table public.junior_session_signups
   add constraint junior_session_signups_status_check
     check (status in ('requested', 'in', 'declined', 'canceled')),
+  add column never_in boolean not null default false,
   add column decided_at timestamptz,
   add column decided_by uuid references public.accounts(id) on delete set null;
 comment on column public.junior_session_signups.status is
   'requested: waiting for Tara (decision 0073), holds no place and owes nothing. '
   'in: signed up. declined: she said no. canceled: taken back.';
+comment on column public.junior_session_signups.never_in is
+  'True from a request until a yes: a canceled row that was never in is not a '
+  'canceled sign-up, and is not on the roster (decision 0073).';
 comment on column public.junior_session_signups.decided_at is
   'When Tara answered a requested sign-up; null for one that never waited.';
 
--- One live row per child and session, waiting or in.
+-- One row per child and session that is not canceled: waiting, in, or a no.
 drop index public.junior_session_signups_one_live;
 create unique index junior_session_signups_one_live on public.junior_session_signups (session_id, player_id)
-  where status in ('requested', 'in');
+  where status <> 'canceled';
+
+-- Does her no still stand? Her newest word wins: a child she approved for the
+-- program after the no may sign up (decision 0073).
+create function public.junior_no_stands(p_signup uuid)
+returns boolean
+language sql stable set search_path = public, pg_temp
+as $$
+  select exists (select 1 from public.junior_session_signups s
+                  where s.id = p_signup and s.status = 'declined'
+                    and not exists (select 1 from public.program_approvals a
+                                      join public.junior_sessions j on j.id = s.session_id
+                                     where a.player_id = s.player_id and a.program_id = j.program_id
+                                       and a.status = 'approved' and a.decided_at > s.decided_at));
+$$;
+revoke all on function public.junior_no_stands(uuid) from public, anon, authenticated;
 
 -- ============================================================ 2. the parent
 
@@ -129,9 +150,11 @@ begin
     return query select v_id, 'requested'::text, v_price;
     return;
   end if;
-  -- 0073: her no stands for the parent, as a declined drop-in date does.
+  -- 0073: her no stands for the parent, as a declined drop-in date does,
+  -- until she approves the child for the program.
   if exists (select 1 from public.junior_session_signups s
-              where s.session_id = p_session and s.player_id = p_child and s.status = 'declined') then
+              where s.session_id = p_session and s.player_id = p_child
+                and public.junior_no_stands(s.id)) then
     raise exception 'signup_declined' using errcode = 'P0001';
   end if;
   if (select count(*) from public.junior_session_signups s
@@ -140,8 +163,11 @@ begin
   end if;
 
   v_price := case when m then j.member_price_cents else j.nonmember_price_cents end;
-  insert into public.junior_session_signups (session_id, player_id, account_id, status, source, was_member, price_cents)
-  values (p_session, p_child, auth.uid(), v_status, 'parent', m, v_price)   -- 0073
+  update public.junior_session_signups s                                -- 0073: a no she has gone back on
+     set status = 'canceled', canceled_at = now(), canceled_by = auth.uid()
+   where s.session_id = p_session and s.player_id = p_child and s.status = 'declined';
+  insert into public.junior_session_signups (session_id, player_id, account_id, status, source, was_member, price_cents, never_in)
+  values (p_session, p_child, auth.uid(), v_status, 'parent', m, v_price, v_status = 'requested')   -- 0073
   returning id into v_id;
   if v_status = 'requested' then                                        -- 0073
     -- The parent reads Tara's own line; every admin hears once, under the
@@ -230,11 +256,10 @@ begin
            s.id, s.status
       from public.junior_sessions j
       join public.junior_programs g on g.id = j.program_id
-      -- 0073: the live row, waiting or in; else the newest no.
-      left join lateral (select x.id, x.status from public.junior_session_signups x
-                          where x.session_id = j.id and x.player_id = p_child
-                            and x.status in ('requested', 'in', 'declined')
-                          order by (x.status = 'declined'), x.signed_up_at desc, x.id limit 1) s on true
+      -- 0073: waiting, in, or a no that still stands: at most one row.
+      left join public.junior_session_signups s
+             on s.session_id = j.id and s.player_id = p_child
+            and (s.status in ('requested', 'in') or public.junior_no_stands(s.id))
      where j.status = 'published' and g.active
        and now() < public.junior_class_ends_at(j.id, j.last_date)
        and (public.junior_age_fits(g.age_guidance, c.date_of_birth)
@@ -289,6 +314,41 @@ begin
 end;
 $function$;
 
+-- A sign-up she never answered leaves Bookings when its session is over.
+create or replace FUNCTION public.my_junior_bookings()
+ RETURNS TABLE(kind text, id uuid, child_id uuid, child_first_name text, session_id uuid, program_name text, title text, weekday smallint, class_date date, start_time time without time zone, end_time time without time zone, status text, price_cents integer, paid boolean, cant_attend date[])
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if auth.uid() is null then
+    raise exception 'not_authenticated' using errcode = '42501';
+  end if;
+  return query
+    select 'session'::text, s.id, p.id, p.first_name, j.id, g.name, j.title, j.weekday,
+           null::date, j.start_time, j.end_time, s.status, s.price_cents, s.paid_at is not null,
+           array(select a.class_date from public.junior_session_absences a where a.signup_id = s.id order by 1)
+      from public.junior_session_signups s
+      join public.players p on p.id = s.player_id
+      join public.junior_sessions j on j.id = s.session_id
+      join public.junior_programs g on g.id = j.program_id
+     where p.account_id = auth.uid() and p.kind = 'junior' and p.is_active
+       and (s.status <> 'requested' or now() < public.junior_class_ends_at(j.id, j.last_date))   -- 0073
+    union all
+    select 'dropin'::text, d.id, p.id, p.first_name, j.id, g.name, j.title, j.weekday,
+           d.class_date, j.start_time, j.end_time, d.status, d.price_cents, d.paid_at is not null,
+           null::date[]
+      from public.junior_dropins d
+      join public.players p on p.id = d.player_id
+      join public.junior_sessions j on j.id = d.session_id
+      join public.junior_programs g on g.id = j.program_id
+     where p.account_id = auth.uid() and p.kind = 'junior' and p.is_active
+     order by 3, 1, 10, 5;
+end;
+$function$
+;
+
 create or replace function public.remove_my_child(p_child uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -331,7 +391,7 @@ $function$;
 
 -- ============================================================ 3. Tara
 -- Every sign-up that waits for her, and every one she said no to: one
--- session's, or all. The roster keeps only children who are or were in.
+-- session's, or all. One whose session is over is past answering.
 create function public.admin_junior_signup_requests(p_session uuid default null)
 returns table (signup_id uuid, session_id uuid, program_name text, title text, weekday smallint,
                start_time time, first_date date, last_date date,
@@ -355,7 +415,8 @@ begin
       join public.junior_programs g on g.id = j.program_id
       join public.players p  on p.id = s.player_id
       join public.accounts a on a.id = s.account_id
-     where s.status in ('requested', 'declined')
+     where (s.status = 'declined'
+            or (s.status = 'requested' and now() < public.junior_class_ends_at(j.id, j.last_date)))
        and (p_session is null or s.session_id = p_session)
      order by (s.status = 'requested') desc, s.signed_up_at, s.id;
 end;
@@ -379,8 +440,17 @@ begin
   perform 1 from public.junior_sessions j
    where j.id = (select s.session_id from public.junior_session_signups s where s.id = p_signup)
      for update;
+  -- After the last class a yes would charge for nothing and tell the parent
+  -- the child is in.
+  if exists (select 1 from public.junior_session_signups s
+               join public.junior_sessions j on j.id = s.session_id
+              where s.id = p_signup and s.status = 'requested'
+                and now() >= public.junior_class_ends_at(j.id, j.last_date)) then
+    raise exception 'session_over' using errcode = 'P0001';
+  end if;
   update public.junior_session_signups s
      set status = case when p_approve then 'in' else 'declined' end,
+         never_in = not p_approve,
          decided_at = now(), decided_by = auth.uid()
    where s.id = p_signup and s.status = 'requested'
   returning s.* into r;
@@ -407,7 +477,8 @@ revoke all on function public.admin_decide_signup(uuid, boolean) from public, an
 grant execute on function public.admin_decide_signup(uuid, boolean) to authenticated;
 
 -- The roster stays the children who are in, or were: her phone (1.1.3) would
--- list a waiting child there as one signed up.
+-- list a waiting child there as one signed up, and a request taken back was
+-- never a sign-up to call canceled.
 create or replace function public.admin_junior_session_roster(p_session uuid)
  RETURNS TABLE(signup_id uuid, child_id uuid, child_first_name text, child_last_name text, age integer, parent_account_id uuid, parent_first_name text, parent_last_name text, parent_phone text, status text, source text, was_member boolean, price_cents integer, price_set_by_admin boolean, fee_state text, payment_id uuid, failure_code text, signed_up_at timestamp with time zone, canceled_at timestamp with time zone, cant_attend date[], no_shows date[])
  LANGUAGE plpgsql
@@ -431,12 +502,13 @@ begin
                           where x.junior_signup_id = s.id and x.kind <> 'refund'
                             and x.replaced_at is null
                           order by x.created_at desc, x.id desc limit 1) f on true
-     where s.session_id = p_session and s.status in ('in', 'canceled')   -- 0073
+     where s.session_id = p_session and s.status in ('in', 'canceled') and not s.never_in   -- 0073
      order by (s.status = 'canceled'), p.last_name, p.first_name, s.signed_up_at;
 end;
 $function$;
 
--- Her Add on a child who is waiting is her yes to that sign-up.
+-- Her Add on a child who is waiting is her yes to that sign-up. After her own
+-- no it replaces the no, so a later Remove does not bring the no back.
 create or replace function public.admin_add_to_session(p_session uuid, p_child uuid)
  RETURNS TABLE(signup_id uuid, status text, price_cents integer)
  LANGUAGE plpgsql
@@ -467,7 +539,10 @@ begin
     raise exception 'already_signed_up' using errcode = 'P0001';
   end if;
   update public.junior_session_signups s                                -- 0073
-     set status = 'in', decided_at = now(), decided_by = auth.uid()
+     set status = 'canceled', canceled_at = now(), canceled_by = auth.uid()
+   where s.session_id = p_session and s.player_id = p_child and s.status = 'declined';
+  update public.junior_session_signups s                                -- 0073
+     set status = 'in', never_in = false, decided_at = now(), decided_by = auth.uid()
    where s.session_id = p_session and s.player_id = p_child and s.status = 'requested'
   returning s.id, s.price_cents into v_id, v_price;
   if found then

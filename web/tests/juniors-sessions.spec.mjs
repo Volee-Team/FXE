@@ -594,7 +594,12 @@ test.describe("sign-ups to approve", () => {
     const r = await waiting(db, s, kid), r2 = await waiting(db, s, other);
     await signInAdmin(page);
     await juniorsTab(page);
-    await expect(page.locator("#tab-juniors h2").first()).toHaveText("Sign-ups to approve");
+    await expect(page.locator("#tab-juniors h2").first()).toHaveText("Sign-ups to approve (2)");
+    // Folded, the heading still says how many.
+    await page.locator("#tab-juniors h2 button.fold").first().click();
+    await expect(page.locator("#js-waiting")).toBeHidden();
+    await expect(page.locator("#tab-juniors h2").first()).toHaveText("Sign-ups to approve (2)");
+    await page.locator("#tab-juniors h2 button.fold").first().click();
     const row = page.locator(`#js-waiting [data-signup-request="${r.id}"]`);
     await expect(row).toContainText(`Waitkid ${DANA.last}`);
     await expect(row).toContainText(/\(age [45]\)/);
@@ -617,14 +622,31 @@ test.describe("sign-ups to approve", () => {
     await expect(page.locator(`#js-detail [data-signup="${r.id}"]`)).toContainText("Waitkid");
     expect(await status(db, r)).toBe("in");
 
-    await page.locator(`#js-detail [data-signup-asked="${r2.id}"]`).getByRole("button", { name: "Decline" }).click();
+    const no = page.locator(`#js-detail [data-signup-asked="${r2.id}"]`);
+    await no.getByRole("button", { name: "Decline" }).click();
+    expect(await status(db, r2)).toBe("requested");
+    await confirmClick(no.getByRole("button", { name: "Really decline?" }));
     await expect(page.locator("#js-waiting")).toContainText("No sign-ups waiting.", { timeout: 15_000 });
+    await expect(page.locator("#tab-juniors h2").first()).toHaveText("Sign-ups to approve");
     await expect(page.locator(`#js-detail [data-signup-asked="${r2.id}"]`)).toContainText("Declined");
     await expect(list.locator("[data-to-approve]")).toHaveCount(0);
     expect(await status(db, r2)).toBe("declined");
   });
 
-  test("on This week's Action Needed too; Decline there tells the parent", async ({ page, request }) => {
+  test("Approve on This week's Action Needed puts the child in and tells the parent", async ({ page, request }) => {
+    const db = service(request);
+    const s = await asking(db);
+    const kid = await childOfDana(db, "Weekyes");
+    const r = await waiting(db, s, kid);
+    await signInAdmin(page);
+    await expect(page.locator("#signup-asks")).toContainText("Sign-ups to approve (1)");
+    await page.locator(`#signup-asks [data-signup-request="${r.id}"]`).getByRole("button", { name: "Approve" }).click();
+    await expect(page.locator("#signup-asks")).toBeHidden({ timeout: 15_000 });
+    expect(await status(db, r)).toBe("in");
+    expect((await db.get(`notifications?entity_id=eq.${kid.id}&type=eq.session_signed_up&select=body`)).length).toBe(1);
+  });
+
+  test("on This week's Action Needed too; Decline there asks once more, then tells the parent", async ({ page, request }) => {
     const db = service(request);
     const s = await asking(db);
     const kid = await childOfDana(db, "Weekkid");
@@ -632,7 +654,9 @@ test.describe("sign-ups to approve", () => {
     await signInAdmin(page);
     const row = page.locator(`#signup-asks [data-signup-request="${r.id}"]`);
     await expect(row).toContainText("signed up for Junior Elite");
-    await row.getByRole("button", { name: "Decline" }).click();
+    await row.getByRole("button", { name: "Decline" }).dblclick();
+    expect(await status(db, r)).toBe("requested");
+    await confirmClick(row.getByRole("button", { name: "Really decline?" }));
     await expect(page.locator("#signup-asks")).toBeHidden({ timeout: 15_000 });
     expect(await status(db, r)).toBe("declined");
     expect((await db.get(`notifications?entity_id=eq.${kid.id}&type=eq.signup_declined&select=body`)).map(n => n.body))
@@ -671,7 +695,9 @@ test.describe("sign-ups to approve", () => {
     await expect(yes).toBeVisible();
     await db.patch(`junior_session_signups?id=eq.${r.id}`, { status: "canceled", canceled_at: new Date().toISOString() });
     await yes.click();
-    await expect(page.locator("#js-msg")).toContainText("Someone already handled that one.", { timeout: 15_000 });
+    // Said beside the list she tapped in.
+    await expect(page.locator("#js-asks-msg")).toContainText("Someone already handled that one.", { timeout: 15_000 });
+    await expect(page.locator("#js-msg")).toBeEmpty();
     expect(await status(db, r)).toBe("canceled");
   });
 });

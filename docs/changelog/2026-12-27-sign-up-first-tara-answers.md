@@ -16,6 +16,15 @@ yes, they can come in or no, they cannot."* Decision 0073.
   the server now says the child may register. What they cannot show yet is in
   the decision's known limits and checklist J14.
 
+**Two reviews before it left the laptop** (the screens, and the SQL). Fixed,
+each with a test seen red first: a request that was never in showed on her
+roster as a canceled sign-up; a yes after the last class would have made a fee
+for nothing; a no outlived a later approval of the same child, and came back
+after her own Add; Decline took one tap; a refusal was said far from the list;
+forty rows would have pushed her week off the screen; and the laptop page broke
+an open session until its migration was live. The undo was wrong too, and is
+now rehearsed (0073).
+
 **Lesson.** Every reader of the sign-ups table was checked, not only the ones
 that count: the readers that ask for `'in'` were right already, and the one that
 asked for every row (`admin_junior_session_roster`) would have shown a waiting

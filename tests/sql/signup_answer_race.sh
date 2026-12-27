@@ -8,8 +8,11 @@
 #
 #   The first call holds its transaction open for three seconds; the second
 #   starts one second in. Yes then cancel, cancel then yes, yes twice, no
-#   then yes; and a first Register tapped twice, which must make one row and
-#   tell each admin once.
+#   then yes; a first Register tapped twice, which must make one row and
+#   tell each admin once; and her yes against the whole session being
+#   canceled and against the parent deleting the account, both ways round:
+#   whichever comes first, nobody is left in a canceled session or on a
+#   deleted account, and nothing deadlocks.
 #
 # Asserted on the rows and the notices, never on the error alone (hard rule 9).
 #
@@ -128,6 +131,29 @@ got="$(psql -tAc "select count(*) || '|' || coalesce(max((select count(*) from p
                     from public.junior_session_signups s, public.accounts a where s.session_id = '$SESSION' and a.id = '$TARA';" | tr -d '[:space:]')|$(said "$TMP/a")|$(said "$TMP/b")|$(notices signup_waiting)"
 printf '  %-26s %s\n' "Register twice at once" "$got"
 [ "$got" = "1|1|done|done|1" ] || { echo "FAIL: Register twice: got $got, want 1|1|done|done|1"; FAIL=1; }
+
+# Her yes against the session canceled, and against the account deleted.
+YES="select public.admin_decide_signup('SG', true); select 'done';"
+OFF="select public.admin_cancel_junior_session('$SESSION'); select 'done';"
+GONE="reset role; update public.accounts set deleted_at = now() where id = '$UID_'; select 'done';"
+end_race() { # label, first account, first statement, second account, second statement, want "status|first|second|in notices"
+  psql -q -c "update public.accounts set deleted_at = null where id = '$UID_';
+              update public.junior_sessions set status = 'published', canceled_at = null, canceled_by = null where id = '$SESSION';" >/dev/null
+  fresh
+  as_user "$2" "${3//SG/$SG}" 3 > "$TMP/a" &
+  local A=$!
+  sleep 1
+  as_user "$4" "${5//SG/$SG}" 0 > "$TMP/b"
+  wait $A
+  local got
+  got="$(psql -tAc "select status from public.junior_session_signups where id = '$SG';" | tr -d '[:space:]')|$(said "$TMP/a")|$(said "$TMP/b" | tr -s ' ')|$(notices session_signed_up)"
+  printf '  %-26s %s\n' "$1" "$got"
+  [ "$got" = "$6" ] || { echo "FAIL: $1: got $got, want $6"; FAIL=1; }
+}
+end_race "session off, then her yes" "$TARA" "$OFF"  "$TARA" "$YES"  "canceled|done|ERROR: signup_not_open|0"
+end_race "her yes, then session off" "$TARA" "$YES"  "$TARA" "$OFF"  "canceled|done|done|1"
+end_race "deleted, then her yes"     "$UID_" "$GONE" "$TARA" "$YES"  "canceled|done|ERROR: signup_not_open|0"
+end_race "her yes, then deleted"     "$TARA" "$YES"  "$UID_" "$GONE" "canceled|done|done|1"
 
 [ "$FAIL" -eq 0 ] && echo "PASS: one ending each, and told once"
 exit $FAIL

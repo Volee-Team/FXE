@@ -402,6 +402,38 @@ test.describe("a program that needs Tara's approval: sign up first, she answers 
     await expect(card(page, no).getByRole("button", { name: "Register for Session" })).toHaveCount(0);
   });
 
+  test("Cancel after she has said yes changes nothing and shows the latest", async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Speclate");
+    await giveCard(db, DANA);
+    const s = await askingSession(db);
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    await register(page, kid, s);
+    await expect(card(page, s)).toContainText(WAITING, { timeout: 15_000 });
+    await asTara(request, "admin_decide_signup", { p_signup: (await signups(db, kid))[0].id, p_approve: true });
+    await card(page, s).locator("[data-cancel-signup]").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Yes, cancel" }).click();
+    await expect(card(page, s)).toContainText("That just changed. Here's the latest.", { timeout: 15_000 });
+    await expect(card(page, s)).toContainText("You're In!");
+    expect(await signups(db, kid)).toMatchObject([{ status: "in" }]);
+  });
+
+  // Asked for the program before 2026-12-27, when that was the only way.
+  for (const status of ["requested", "declined"]) test(`a child whose old program request is ${status} may register, and waits`, async ({ page, request }) => {
+    const db = service(request);
+    const kid = await child(db, DANA, "Specold");
+    await giveCard(db, DANA);
+    const s = await askingSession(db);
+    await db.insert("program_approvals", { player_id: kid.id, program_id: s.program_id, status, source: "parent",
+      requested_by: DANA.account, requested_at: new Date().toISOString(), decided_at: status === "declined" ? new Date().toISOString() : null });
+    await signInPlay(page, DANA);
+    await openChild(page, kid);
+    await register(page, kid, s);
+    await expect(card(page, s)).toContainText(WAITING, { timeout: 15_000 });
+    expect(await signups(db, kid)).toMatchObject([{ status: "requested" }]);
+  });
+
   test("a child she approved before is in at once", async ({ page, request }) => {
     const db = service(request);
     const kid = await child(db, DANA, "Specpre");
