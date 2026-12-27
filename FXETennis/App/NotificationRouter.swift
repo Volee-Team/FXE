@@ -160,7 +160,7 @@ struct NotificationResolver: Sendable {
         switch target {
         // A parent's request about a child: answered in Action Needed, not
         // on the child's page, which holds only level requests.
-        case .player where type == "program_request" || type == "dropin_request":
+        case .player where type == "program_request" || type == "dropin_request" || type == "signup_request":
             return isAdmin ? .actionNeeded : nil
 
         case .player(let id):

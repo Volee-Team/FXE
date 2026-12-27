@@ -49,12 +49,14 @@ struct ChildSessionsSection: View {
 
     private enum Pending: Identifiable {
         case register(JuniorSession)
+        case cancelSignup(JuniorSession, signup: UUID)
         case cancelDropin(JuniorSession, JuniorDropinRow)
         case cantAttend(JuniorSession, signup: UUID, date: String)
 
         var id: String {
             switch self {
             case .register(let s): return "r\(s.id)"
+            case .cancelSignup(_, let id): return "s\(id)"
             case .cancelDropin(_, let r): return "c\(r.id)"
             case .cantAttend(let s, _, let d): return "a\(s.id)\(d)"
             }
@@ -104,6 +106,11 @@ struct ChildSessionsSection: View {
                 Button("Register for Session") { Task { await signUp(s) } }
                     .accessibilityIdentifier("session.confirmRegister")
                 Button("Cancel", role: .cancel) {}
+            case .cancelSignup(let s, let id):
+                Button("Yes, cancel", role: .destructive) { Task { await cancelSignup(s, id) } }
+                    .accessibilityIdentifier("session.confirmCancelSignup")
+                Button("Keep it", role: .cancel) {}
+                    .accessibilityIdentifier("session.keepSignup")
             case .cancelDropin(let s, let row):
                 Button("Yes, cancel", role: .destructive) { Task { await cancelDropin(s, row) } }
                     .accessibilityIdentifier("session.confirmCancelDropin")
@@ -120,6 +127,7 @@ struct ChildSessionsSection: View {
     private var pendingQuestion: String {
         switch pending {
         case .register(let s)?: return JuniorSessionWords.registerQuestion(child: child.firstName, program: s.programName)
+        case .cancelSignup(let s, _)?: return JuniorSessionWords.cancelSignupQuestion(child: child.firstName, program: s.programName)
         case .cancelDropin(_, let row)?: return JuniorSessionWords.cancelDropinQuestion(row.date)
         case .cantAttend(_, _, let date)?: return JuniorSessionWords.cantAttendQuestion(child: child.firstName, date: date)
         case nil: return ""
@@ -191,6 +199,24 @@ struct ChildSessionsSection: View {
         switch JuniorSessionPlan.action(s, now: now) {
         case .youreIn:
             youreIn(s, now: now)
+        case .waiting(let id):
+            Text(JuniorSessionCopy.signupWaitingLine)
+                .brandFont(.body)
+                .foregroundStyle(Brand.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("session.waiting")
+            Button("Cancel") { pending = .cancelSignup(s, signup: id) }
+                .brandFont(.subheadline)
+                .foregroundStyle(Brand.Status.canceled.ink)
+                .frame(minHeight: Brand.Layout.minTapTarget)
+                .disabled(working)
+                .accessibilityIdentifier("session.cancelSignup")
+        case .declined:
+            Text(JuniorSessionWords.signupDeclinedLine(child: child.firstName, program: s.programName))
+                .brandFont(.body)
+                .foregroundStyle(Brand.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("session.declined")
         case .dropinOnly:
             muted("Drop-in only", id: "session.dropinOnly")
         case .opens(let moment):
@@ -397,6 +423,10 @@ struct ChildSessionsSection: View {
 
     private func signUp(_ s: JuniorSession) async {
         await run(s.id) { try await JuniorsRepository.signUp(session: s.id, child: child.id) }
+    }
+
+    private func cancelSignup(_ s: JuniorSession, _ id: UUID) async {
+        await run(s.id) { try await JuniorsRepository.cancelSignup(id) }
     }
 
     private func requestDropins(_ s: JuniorSession, dates: [String]) async {
