@@ -164,6 +164,7 @@ junior_fee_state	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_signup":"
 junior_has_live_fee	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_signup":"00000000-0000-0000-0000-000000000000"}
 junior_is_class_date	{"p_date":"2026-01-01","p_session":"00000000-0000-0000-0000-000000000000"}
 junior_no_stands	{"p_signup":"00000000-0000-0000-0000-000000000000"}
+junior_one_class_fee_taken	{"p_child":"00000000-0000-0000-0000-000000000000","p_session":"00000000-0000-0000-0000-000000000000"}
 junior_own_child	{"p_child":"00000000-0000-0000-0000-000000000000"}
 junior_program_approved	{"p_child":"00000000-0000-0000-0000-000000000000","p_program":"00000000-0000-0000-0000-000000000000"}
 junior_program_day	{"p_name":"x"}
