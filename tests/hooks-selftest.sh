@@ -364,6 +364,8 @@ ok unseen_branch_is_named "2 1" "$(edit "$T/r/.claude/worktrees/w/docs/new.md") 
 ok unseen_branch_is_named_once 0 "$(edit "$T/r/.claude/worktrees/w/docs/new2.md")"
 fresh; printf 'me\t12\tWorking on: new\tBranch: unseen\n' > "$GH_ISSUES"
 ok an_issue_naming_the_branch_is_enough 0 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
+fresh; printf 'me\t12\tWorking on: new\tBranch: unseen. It fixes two things.\n' > "$GH_ISSUES"
+ok a_full_stop_after_the_branch_is_not_part_of_it 0 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
 fresh; printf 'me\t12\tWorking on: new\tBranch: unseen-2\n' > "$GH_ISSUES"
 ok a_longer_branch_name_is_another_branch 2 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
 fresh; printf 'john\t13\tWorking on: courts\tBranch: courts-9\n' > "$GH_ISSUES"
