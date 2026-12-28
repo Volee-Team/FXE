@@ -76,7 +76,7 @@ How this file works, so it can be trusted:
   and Wednesdays entered by Tara, who canceled two mini camps on 2026-12-27 (`scripts/hosted-read.sh`). The double-105 rule and the
   level check are both off (J3).
 - **Tests:** 100 SQL probes plus 41 shell probes, 603 unit tests, 48
-  XCUITests, 276 browser tests, 147 migrations (`scripts/check-doc-claims.sh`,
+  XCUITests, 277 browser tests, 147 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-23 with #221 and #223 in the tree; `main` alone, without
   those two, was green on its last run: 2715 checks in its SQL probes, run
   51227192269). The UI suite runs on GitHub against `fxe-ci` on every PR that touches
