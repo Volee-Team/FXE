@@ -128,14 +128,14 @@ struct WaiverForm: View {
     }
 
     /// Tara published a new version while this one was open.
-    static func isStale(_ error: Error) -> Bool { String(describing: error).contains("waiver_version_stale") }
+    static func isStale(_ error: Error) -> Bool { String(describing: error).says("waiver_version_stale") }
 
     /// Which refusal it was; nil for a request that was only cancelled.
     static func line(for error: Error) -> String? {
         if isStale(error) { return "The waiver was updated. Read it again and sign." }
         let text = String(describing: error)
-        if text.contains("legal_name_required") { return "Type your first and last name." }
-        if text.contains("account_not_found") || text.contains("not_authenticated") {
+        if text.says("legal_name_required") { return "Type your first and last name." }
+        if text.says("account_not_found") || text.says("not_authenticated") {
             return "Couldn't find your account. Sign out and sign in again."
         }
         return JuniorCopy.line(for: error, fallback: "Couldn't save your signature.")

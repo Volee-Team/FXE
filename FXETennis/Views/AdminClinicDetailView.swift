@@ -1269,7 +1269,7 @@ struct AdminClinicDetailView: View {
     /// Before clinic day the button puts the player straight into You're In!
     /// with her "You're all set" message; on the day it is an invitation they
     /// accept (decision 0047).
-    private var movesIn: Bool { ServiceWeek.isBeforeClinicDay(clinic.startsAt) }
+    private var movesIn: Bool { ServiceWeek.isBeforeClinicDay(clinic.startsAt, cutoffHours: model.cutoffHours) }
 
     /// Off the Waitlist, behind the same confirmation as You're In!'s
     /// Remove. Until 2026-09-28 no screen could do this, so her own "You've

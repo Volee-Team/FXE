@@ -52,6 +52,20 @@ final class RefusalWordsTests: XCTestCase {
     func testARealRaceStillSaysSo() {
         XCTAssertEqual(notice("invitation_no_longer_available"), "Sorry, someone beat you to the punch. Here's the latest!")
     }
+    /// A code is a whole word: found inside a longer one it answers for the
+    /// wrong refusal ("name_required" told a parent signing the waiver to add
+    /// the child's name, 2026-12-28).
+    func testACodeInsideALongerOneIsNotThatCode() {
+        let refusal = String(describing: PostgrestError(code: "P0001", message: "legal_name_required"))
+        XCTAssertTrue(refusal.says("legal_name_required"))
+        XCTAssertFalse(refusal.says("name_required"))
+        XCTAssertFalse(refusal.says("legal_name"))
+        XCTAssertNil(JuniorCopy.refusalLine(in: refusal))
+        // Both waivers still open the waiver.
+        for code in ["waiver_required", "junior_waiver_required"] {
+            XCTAssertEqual(ClinicDetailModel.outcome(for: PostgrestError(code: "P0001", message: code)).reopens, .waiver, code)
+        }
+    }
     func testAskingTwiceIsNotAnError() {
         XCTAssertTrue(ClinicDetailModel.isAlreadyAsked(PostgrestError(code: "23505", message: "duplicate key value violates unique constraint")))
         XCTAssertFalse(ClinicDetailModel.isAlreadyAsked(PostgrestError(code: "P0001", message: "clinic_full")))

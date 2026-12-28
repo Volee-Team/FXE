@@ -19,32 +19,32 @@
 // (decision 0038, nyFromInput / nyInputValue in week.js).
 import { nyInstant, nyFromInput, nyInputValue } from "./week.js";
 import { readAll } from "./read.js";
-import { esc, dialable, money, askTwice, twoClick, show, opened, friendly } from "./helpers.js";
+import { esc, dialable, money, askTwice, twoClick, show, opened, friendly, says } from "./helpers.js";
 
 // A session's refusals in words, then the page's own friendly().
 function sessionLine(e) {
   const m = (e?.message || String(e || "")).toLowerCase();
-  if (m.includes("missing_required_field")) return "Fill in every field.";
-  if (m.includes("invalid_session")) return "Check the dates, times and prices.";
-  if (m.includes("program_not_found")) return "Couldn't find that program.";
-  if (m.includes("session_not_found")) return "Couldn't find that session.";
-  if (m.includes("session_canceled")) return "That session is canceled.";
-  if (m.includes("session_over")) return "That session is over.";
-  if (m.includes("session_not_draft")) return "That session is already published.";
-  if (m.includes("session_has_bookings")) return "A session with children in it can't move to another program.";
-  if (m.includes("date_has_dropins")) return "A drop-in is booked on that date.";
-  if (m.includes("not_a_class_date")) return "That date isn't a class in this session.";
-  if (m.includes("child_not_found")) return "Couldn't find that child.";
-  if (m.includes("walkin_already_linked")) return "Someone already handled that one.";
-  if (m.includes("walkin_already_added")) return "That child is already on this class.";
-  if (m.includes("walkin_not_found")) return "That just changed. Here's the latest.";
-  if (m.includes("already_signed_up")) return "That child is already signed up.";
-  if (m.includes("invalid_price")) return "Enter a price of $0 or more.";
-  if (m.includes("dropin_not_open") || m.includes("signup_not_open")) return "Someone already handled that one.";
-  if (m.includes("class_not_started")) return "The class hasn't started yet.";
-  if (m.includes("class_not_over")) return "The class hasn't ended yet.";
-  if (m.includes("skip_not_found") || m.includes("signup_not_found") || m.includes("not_signed_up")
-      || m.includes("dropin_not_found") || m.includes("dropin_not_approved")) return "That just changed. Here's the latest.";
+  if (says(m, "missing_required_field")) return "Fill in every field.";
+  if (says(m, "invalid_session")) return "Check the dates, times and prices.";
+  if (says(m, "program_not_found")) return "Couldn't find that program.";
+  if (says(m, "session_not_found")) return "Couldn't find that session.";
+  if (says(m, "session_canceled")) return "That session is canceled.";
+  if (says(m, "session_over")) return "That session is over.";
+  if (says(m, "session_not_draft")) return "That session is already published.";
+  if (says(m, "session_has_bookings")) return "A session with children in it can't move to another program.";
+  if (says(m, "date_has_dropins")) return "A drop-in is booked on that date.";
+  if (says(m, "not_a_class_date")) return "That date isn't a class in this session.";
+  if (says(m, "child_not_found")) return "Couldn't find that child.";
+  if (says(m, "walkin_already_linked")) return "Someone already handled that one.";
+  if (says(m, "walkin_already_added")) return "That child is already on this class.";
+  if (says(m, "walkin_not_found")) return "That just changed. Here's the latest.";
+  if (says(m, "already_signed_up")) return "That child is already signed up.";
+  if (says(m, "invalid_price")) return "Enter a price of $0 or more.";
+  if (says(m, "dropin_not_open") || says(m, "signup_not_open")) return "Someone already handled that one.";
+  if (says(m, "class_not_started")) return "The class hasn't started yet.";
+  if (says(m, "class_not_over")) return "The class hasn't ended yet.";
+  if (says(m, "skip_not_found") || says(m, "signup_not_found") || says(m, "not_signed_up")
+      || says(m, "dropin_not_found") || says(m, "dropin_not_approved")) return "That just changed. Here's the latest.";
   return friendly(e);
 }
 

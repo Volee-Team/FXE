@@ -43,11 +43,17 @@ export function opened(dialog) {
   return () => dialog.open && dialog.dataset.opening === mine;
 }
 
+// Is this the refusal `code`? The whole word: searched as plain text,
+// "name_required" also answered for "legal_name_required", and a parent who
+// typed one name on the waiver was told to add the child's (2026-12-28).
+export const says = (text, code) => new RegExp(`(^|[^a-z0-9_])${code}($|[^a-z0-9_])`).test(text);
+
 // The refusals that mean the page was out of date.
 const CHANGED = ["nothing_owed", "not_in_clinic", "already_in_round", "decline_not_open", "not_owed", "not_waivable",
   "account_changed", "invitation_already_answered", "invitation_no_longer_available", "not_in_pool", "not_draft",
-  "registration_not_found", "clinic_not_found", "template_not_found", "payment_not_found", "guest_not_found"];
-const changed = (m) => CHANGED.some(code => m.includes(code));
+  "registration_not_found", "clinic_not_found", "template_not_found", "payment_not_found", "guest_not_found",
+  "message_template_not_found", "session_not_draft"];
+const changed = (m) => CHANGED.some(code => says(m, code));
 // No answer at all, in Chrome's, Safari's and Firefox's words.
 export const offline = (e) => /failed to fetch|load failed|networkerror when attempting/i.test(e?.message || String(e));
 
@@ -70,49 +76,49 @@ export function friendly(e) {
   if (!sendLimit && (code === "over_request_rate_limit" || m.includes("request rate limit") || e?.status === 429))
     return "Too many attempts. Try again in a minute.";
   if (m.includes("jwt expired")) return "Sign in again.";
-  if (m.includes("not_authorized") || m.includes("permission denied"))
+  if (says(m, "not_authorized") || m.includes("permission denied"))
     return "That account is not an administrator.";
   if (m.includes("invalid login")) return "That email or password didn't work.";
-  if (m.includes("name_required")) return "A clinic needs a name.";
-  if (m.includes("capacity_must_be_positive")) return "Max players must be at least 1.";
-  if (m.includes("duration_must_be_positive")) return "Length must be more than 0 minutes.";
-  if (m.includes("clinic_full")) return "That clinic is full now.";
+  if (says(m, "name_required")) return "A clinic needs a name.";
+  if (says(m, "capacity_must_be_positive")) return "Max players must be at least 1.";
+  if (says(m, "duration_must_be_positive")) return "Length must be more than 0 minutes.";
+  if (says(m, "clinic_full")) return "That clinic is full now.";
   // Decision 0054: one person's price and the 105 rounds.
-  if (m.includes("invalid_price")) return "Enter a price above $0.";
-  if (m.includes("already_paid")) return "Already marked paid.";
+  if (says(m, "invalid_price")) return "Enter a price above $0.";
+  if (says(m, "already_paid")) return "Already marked paid.";
   // Someone else, or another tab, got there first (hard rule 3). Whoever shows
   // this line reads the page again with it (`changed` below).
   if (changed(m)) return "That just changed. Here's the latest.";
-  if (m.includes("message_too_long") || m.includes("note_too_long")) return "That is too long. Shorten it.";
-  if (m.includes("request_not_pending")) return "Someone already handled that one.";
-  if (m.includes("already_canceled")) return "That clinic is already canceled.";
+  if (says(m, "message_too_long") || says(m, "note_too_long")) return "That is too long. Shorten it.";
+  if (says(m, "request_not_pending")) return "Someone already handled that one.";
+  if (says(m, "already_canceled")) return "That clinic is already canceled.";
   // 20260927100001/2: one fee per player per clinic, and Tara's late cancel.
-  if (m.includes("charged_refund_first")) return "Already charged: refund it first.";
-  if (m.includes("clinic_canceled")) return "That clinic is canceled.";
-  if (m.includes("clinic_ended")) return "That clinic is over.";
+  if (says(m, "charged_refund_first")) return "Already charged: refund it first.";
+  if (says(m, "clinic_canceled")) return "That clinic is canceled.";
+  if (says(m, "clinic_ended")) return "That clinic is over.";
   // A child on an adults' clinic, or an adult on a juniors one.
-  if (m.includes("wrong_player_kind")) return "That player can't go in this clinic.";
+  if (says(m, "wrong_player_kind")) return "That player can't go in this clinic.";
   // 20260927300001/3: nothing before card payments; a held charge resolved once.
-  if (m.includes("clinic_before_payments")) return "That clinic ended before card payments were on.";
-  if (m.includes("payment_not_held")) return "That charge is no longer held.";
-  if (m.includes("not_late_yet")) return "Not late yet.";
-  if (m.includes("payments_disabled")) return "Payments are switched off.";
-  if (m.includes("no_card_on_file")) return "No card on file for that player.";
-  if (m.includes("already_charged")) return "That one is already charged.";
-  if (m.includes("already_refunded")) return "That one is already refunded.";
-  if (m.includes("card_required")) return "That player has no card on file.";
-  if (m.includes("clinic_not_over")) return "The clinic hasn't ended yet.";
-  if (m.includes("registration_not_in")) return "Only a You're In! player can be a no-show.";
-  if (m.includes("not_refundable")) return "Only a paid charge can be refunded.";
-  if (m.includes("stripe_not_configured")) return "Stripe isn't connected yet.";
-  if (m.includes("stripe_unreachable") || m.includes("stripe_error")) return "Couldn't reach Stripe. Try again.";
-  if (m.includes("label_required")) return "Give the link a label.";
+  if (says(m, "clinic_before_payments")) return "That clinic ended before card payments were on.";
+  if (says(m, "payment_not_held")) return "That charge is no longer held.";
+  if (says(m, "not_late_yet")) return "Not late yet.";
+  if (says(m, "payments_disabled")) return "Payments are switched off.";
+  if (says(m, "no_card_on_file")) return "No card on file for that player.";
+  if (says(m, "already_charged")) return "That one is already charged.";
+  if (says(m, "already_refunded")) return "That one is already refunded.";
+  if (says(m, "card_required")) return "That player has no card on file.";
+  if (says(m, "clinic_not_over")) return "The clinic hasn't ended yet.";
+  if (says(m, "registration_not_in")) return "Only a You're In! player can be a no-show.";
+  if (says(m, "not_refundable")) return "Only a paid charge can be refunded.";
+  if (says(m, "stripe_not_configured")) return "Stripe isn't connected yet.";
+  if (says(m, "stripe_unreachable") || says(m, "stripe_error")) return "Couldn't reach Stripe. Try again.";
+  if (says(m, "label_required")) return "Give the link a label.";
   // 20260928600001: admin_set_pro. The page only offers the box where it
   // would work, so these are a stale page or a second tab.
-  if (m.includes("cannot_change_an_admin")) return "That account is an administrator.";
-  if (m.includes("cannot_change_own_role")) return "That is your own account.";
-  if (m.includes("account_deleted")) return "That account was deleted.";
-  if (m.includes("account_not_found")) return "Couldn't find that account.";
+  if (says(m, "cannot_change_an_admin")) return "That account is an administrator.";
+  if (says(m, "cannot_change_own_role")) return "That is your own account.";
+  if (says(m, "account_deleted")) return "That account was deleted.";
+  if (says(m, "account_not_found")) return "Couldn't find that account.";
   if (offline(e)) return "Couldn't reach the server. Check your connection.";
   // A code nobody has worded yet is for the console, not for Tara.
   if (/^[a-z0-9]+(_[a-z0-9]+)+$/.test(m.trim())) { console.error(m); return "Something went wrong."; }

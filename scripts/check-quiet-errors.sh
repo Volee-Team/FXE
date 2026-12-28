@@ -8,7 +8,9 @@
 # looked like none (12-26); a rating that never saved and said it had, for four
 # weeks (11-06).
 #
-# Counts, per file, the lines with try?, an empty catch, or a fixed .limit(N),
+# Counts, per file, the lines with try?, an empty catch, a fixed .limit(N), or
+# on the site an answer read without its error (`const { data } = await`,
+# `error ? [] :`; one of those asked an approved member to ask again),
 # and compares with scripts/quiet-errors.txt. A line with "quiet:" and a reason
 # is not counted. Fewer than listed also fails, so the list only shrinks:
 #   bash scripts/check-quiet-errors.sh --update   (after removing some)
@@ -18,7 +20,9 @@ python3 - "${1:-}" <<'PY'
 import collections, re, subprocess, sys
 LIST = "scripts/quiet-errors.txt"
 QUIET = {"swift": re.compile(r"\btry\?|\bcatch\s*\{\s*\}|\.limit\(\d+\)"),
-         "web": re.compile(r"\bcatch\s*(?:\(\w*\)\s*)?\{\s*(?:/\*.*?\*/\s*)?\}|\.catch\(\s*\(?\w*\)?\s*=>\s*(?:\{\s*\}|null|undefined)\s*\)|\.limit\(\d+\)")}
+         "web": re.compile(r"\bcatch\s*(?:\(\w*\)\s*)?\{\s*(?:/\*.*?\*/\s*)?\}|\.catch\(\s*\(?\w*\)?\s*=>\s*(?:\{\s*\}|null|undefined)\s*\)|\.limit\(\d+\)"
+                     # supabase-js never throws: an answer read without its error, or an error read as "none".
+                     r"|\b(?:const|let)\s*\{(?![^}]*\berror\b)[^}]*\b(?:data|count)\b[^}]*\}\s*=\s*await\b|\berror\s*\?\s*(?:\[\]|\{\}|null)")}
 files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "FXETennis/*.swift", "web/*.js", "web/*.html",
                         ":!web/tests", ":!web/vendor", ":!web/review.html"], capture_output=True, text=True).stdout.split("\n")
 found = collections.defaultdict(list)

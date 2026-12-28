@@ -221,7 +221,7 @@ enum JuniorCopy {
 
     /// The line for a refusal code found in an error's text, or nil.
     static func refusalLine(in text: String) -> String? {
-        refusals.first { text.contains($0.code) }?.line
+        refusals.first { text.says($0.code) }?.line
     }
 
     /// One line for any failure: a known refusal, then no signal, then the

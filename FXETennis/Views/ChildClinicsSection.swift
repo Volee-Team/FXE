@@ -128,8 +128,8 @@ struct ChildClinicsSection: View {
                 .foregroundStyle(Brand.navy)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("jclinic.name")
-            if let status = JuniorClinicPlan.chip(c) {
-                StatusChip(status.display)
+            if let status = JuniorClinicPlan.chip(c)?.display {
+                StatusChip(status)
                     .accessibilityIdentifier("jclinic.status")
             }
             line("calendar", JuniorClinicWords.dayLine(c), id: "jclinic.day")

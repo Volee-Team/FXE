@@ -411,24 +411,24 @@ enum JuniorSessionPlan {
         if failure.isNoAnswer { return Outcome(notice: failure.line, reopens: nil) }
         let m = String(describing: error)
         func say(_ line: String?, _ reopens: Reopen? = nil) -> Outcome { Outcome(notice: line, reopens: reopens) }
-        if m.contains("card_required") { return say(JuniorSessionCopy.cardRequiredLine, .card) }
-        if m.contains("card_declined") { return say(CardDecline.line((error as? PostgrestError)?.hint), .cardDeclined) }
-        if m.contains("junior_waiver_required") { return say(JuniorSessionCopy.waiverRequiredLine, .waiver) }
-        if m.contains("junior_waiver_not_available") { return say(JuniorSessionCopy.waiverNotAvailableLine) }
-        if m.contains("session_full") { return say(JuniorSessionCopy.sessionFullLine) }
-        if m.contains("age_out_of_range") { return say(JuniorSessionCopy.outsideAgesLine) }
-        if m.contains("program_approval_required") { return say(JuniorSessionCopy.askApprovalLine) }
-        if m.contains("registration_not_open") { return say(JuniorSessionCopy.notOpenLine) }
-        if m.contains("dropin_only") { return say(JuniorSessionCopy.dropinOnlyRefusalLine) }
-        if m.contains("session_over") { return say(JuniorSessionCopy.closedLine) }
-        if m.contains("session_canceled") { return say(JuniorSessionCopy.sessionCanceledLine) }
-        if m.contains("class_started") { return say(JuniorSessionCopy.classStartedLine) }
-        if m.contains("dropin_declined") { return say(JuniorSessionCopy.dropinDeclinedLine) }
+        if m.says("card_required") { return say(JuniorSessionCopy.cardRequiredLine, .card) }
+        if m.says("card_declined") { return say(CardDecline.line((error as? PostgrestError)?.hint), .cardDeclined) }
+        if m.says("junior_waiver_required") { return say(JuniorSessionCopy.waiverRequiredLine, .waiver) }
+        if m.says("junior_waiver_not_available") { return say(JuniorSessionCopy.waiverNotAvailableLine) }
+        if m.says("session_full") { return say(JuniorSessionCopy.sessionFullLine) }
+        if m.says("age_out_of_range") { return say(JuniorSessionCopy.outsideAgesLine) }
+        if m.says("program_approval_required") { return say(JuniorSessionCopy.askApprovalLine) }
+        if m.says("registration_not_open") { return say(JuniorSessionCopy.notOpenLine) }
+        if m.says("dropin_only") { return say(JuniorSessionCopy.dropinOnlyRefusalLine) }
+        if m.says("session_over") { return say(JuniorSessionCopy.closedLine) }
+        if m.says("session_canceled") { return say(JuniorSessionCopy.sessionCanceledLine) }
+        if m.says("class_started") { return say(JuniorSessionCopy.classStartedLine) }
+        if m.says("dropin_declined") { return say(JuniorSessionCopy.dropinDeclinedLine) }
         // A double tap, or two phones: the reload shows You're In!.
-        if m.contains("already_signed_up") { return say(nil) }
-        if m.contains("session_not_found") || m.contains("not_a_class_date")
-            || m.contains("dropin_not_open") || m.contains("not_signed_up")
-            || m.contains("signup_not_open") || m.contains("signup_declined") {
+        if m.says("already_signed_up") { return say(nil) }
+        if m.says("session_not_found") || m.says("not_a_class_date")
+            || m.says("dropin_not_open") || m.says("dropin_not_open_yet") || m.says("not_signed_up")
+            || m.says("signup_not_open") || m.says("signup_declined") {
             return say(JuniorSessionCopy.changedLine)
         }
         return say(JuniorCopy.line(for: error, fallback: JuniorCopy.saveFailedLine))

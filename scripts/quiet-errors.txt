@@ -27,5 +27,5 @@ FXETennis/Views/ProTodayView.swift 3
 FXETennis/Views/ProfileView.swift 2
 web/app/index.html 1
 web/courts.js 1
-web/index.html 7
-web/play/play.js 5
+web/index.html 12
+web/play/play.js 11

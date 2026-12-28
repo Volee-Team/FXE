@@ -37,8 +37,11 @@ enum LevelGate {
         case asked
     }
 
-    static func state(rating: Double?, minRating: Double?, approvals: [LevelApproval]) -> State {
-        guard let minRating, let rating, rating < minRating else { return .open }
+    /// `approvals`: nil when they could not be read. Then nothing is gated and
+    /// the server decides: an empty list asked a player Tara had already
+    /// approved to request it again (2026-12-28).
+    static func state(rating: Double?, minRating: Double?, approvals: [LevelApproval]?) -> State {
+        guard let minRating, let rating, rating < minRating, let approvals else { return .open }
         if approvals.contains(where: { $0.isApproved && $0.level >= minRating }) { return .open }
         if approvals.contains(where: { !$0.isApproved && $0.level == minRating }) { return .asked }
         return .mustAsk

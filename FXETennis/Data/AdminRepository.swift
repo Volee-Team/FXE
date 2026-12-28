@@ -248,7 +248,7 @@ struct RosterCounts: Equatable, Sendable {
                 if !row.paid { out[row.clinicId, default: .init()].unpaid += 1 }
             case .pool: out[row.clinicId, default: .init()].pool += 1
             case .responseNeeded: out[row.clinicId, default: .init()].responseNeeded += 1
-            case .canceled: break
+            case .canceled, .unknown: break
             }
         }
         for guest in guests { out[guest.clinicId, default: .init()].guests += 1 }

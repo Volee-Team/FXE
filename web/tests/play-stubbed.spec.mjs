@@ -455,3 +455,52 @@ test("Past lists every clinic played, not the newest 40", async ({ page }) => {
   await page.goto("/play/#/my-clinics");
   await expect(page.getByText(/^Played \d+\.$/)).toHaveCount(52);
 });
+
+test.describe("a failed read decides nothing (2026-12-28)", () => {
+  const below = { players: [player({ adult_rating: 2.5 })], clinics_public: [clinic({ min_rating: 3 })] };
+
+  test("approvals that cannot be read never ask an approved member to ask again", async ({ page }) => {
+    const s = await serve(page, { ...below, level_approvals: refused("connection reset") });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await expect(page.getByRole("button", { name: "Register" })).toBeVisible();
+    await expect(page.locator("#a-level")).toHaveCount(0);
+    // Read and empty, she does have to ask.
+    s.all.level_approvals = [];
+    await page.reload();
+    await expect(page.locator("#a-level")).toBeVisible();
+  });
+
+  test("payment switches that cannot be read offer Try again", async ({ page }) => {
+    const s = await serve(page, { app_settings: refused("connection reset") });
+    await signedIn(page);
+    await page.goto("/play/");
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible({ timeout: 20_000 });
+    s.all.app_settings = [{ key: "payments_enabled", value: "true" }, { key: "card_required", value: "true" }];
+    await page.getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator("h2.display")).toContainText(", Stub!");
+  });
+});
+
+test.describe("a refusal says its own words", () => {
+  test("leaving the Waitlist twice is not a race for a seat", async ({ page }) => {
+    await serve(page, { my_registrations: [{ id: REG, clinic_id: CLINIC, status: "pool", player_note: null, waitlist_position: 1 }], "rpc/leave_pool": refused("not_in_pool") });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.locator("#a-leave").click();
+    await page.getByRole("button", { name: "Yes, leave the waitlist" }).click();
+    await expect(page.getByText("That just changed. Here's the latest.")).toBeVisible();
+    await expect(page.getByText("beat you to the punch")).toHaveCount(0);
+  });
+
+  test("a parent's signature refused is about the parent's name, not the child's", async ({ page }) => {
+    await serve(page, { "rpc/my_children": [{ ...kid, waiver_status: "missing" }], "rpc/current_junior_waiver": [{ version: "1", title: "Waiver", organizer: "FXE", body: "Words." }],
+      "rpc/accept_child_waiver": refused("legal_name_required") });
+    await signedIn(page);
+    await page.goto(`/play/#/child-waiver/${KID}`);
+    await page.locator("#cw-agree").check();
+    await page.locator("#cw-name").fill("Stub Member");
+    await page.getByRole("button", { name: "Sign agreement" }).click();
+    await expect(page.locator("#cw-error")).toHaveText("Type your first and last name.");
+  });
+});

@@ -7,12 +7,16 @@
 # and Tara had it switched off within the hour.
 #
 # Reads the newest definition of each function in supabase/migrations for
-# raise exception 'some_code'. A code must be in the app's or the site's code.
+# raise exception 'some_code'. A code must have words on every surface that
+# calls a function raising it: the app, Tara's page, the members' site. Until
+# 2026-12-28 one surface's words answered for all three, and a second Leave on
+# the members' site said "someone beat you to the punch".
 # One newer than the app in the App Store must also be in that app, when that app
 # calls a function that raises it, or the phones already out there cannot explain
 # it. The version is asked of the App Store: 1.1.3 was tagged and never
 # uploaded, so the newest tag is not what people hold. Exceptions
-# go in scripts/refusals-without-words.txt, "code reason", and a line that no
+# go in scripts/refusals-without-words.txt, "code reason" for every surface or
+# "play:code reason" for one (app, admin, play), and a line that no
 # longer applies fails, so the list only shrinks.
 #   TAG=v1.2.3   compares with that release
 set -uo pipefail
@@ -49,22 +53,30 @@ now = codes(open(f).read() for f in sorted(glob.glob("supabase/migrations/*.sql"
 if not now: sys.exit("FAIL: found no refusals; the pattern no longer matches the migrations")
 old_files = [f for f in git("ls-tree", "-r", "--name-only", tag, "supabase/migrations").split() if f.endswith(".sql")]
 then = codes(git("show", f"{tag}:{f}") for f in sorted(old_files))
-app, site = read(["FXETennis/**/*.swift"]), read(["web/**/*.js", "web/**/*.html"])
+surfaces = {"app": read(["FXETennis/**/*.swift"]), "play": read(["web/play/*.js", "web/play/*.html"]), "admin": read(["web/*.js", "web/index.html"])}
 word = lambda c, text: re.search(rf"(?<![a-z0-9_]){c}(?![a-z0-9_])", text)
 released = subprocess.run(["git", "grep", "-hE", "[a-z]_[a-z]", tag, "--", "FXETennis"], capture_output=True, text=True).stdout
-silent = {c for c in now if not word(c, app) and not word(c, site)}
+calls = lambda text, fn: re.search(rf"[\"'`]{fn}[\"'`]", text)
+silent = {c for c in now if not any(word(c, text) for text in surfaces.values())}
+alone = {f"{s}:{c}" for s, text in surfaces.items() for c in now if c not in silent and not word(c, text) and any(calls(text, fn) for fn in now[c])}
+for s, text in surfaces.items():
+    if text and not any(calls(text, fn) for fns in now.values() for fn in fns): sys.exit(f"FAIL: {s} calls no function that refuses; the pattern no longer matches its code")
 early = {c for c in now if c not in then and not word(c, released) and any(word(fn, released) for fn in now[c])}
 why = dict(re.match(r"(\S+)\s*(.*)", l).groups() for l in open(LIST) if l.strip() and not l.startswith("#"))
 bad = 0
-for c in sorted(silent | early):
-    if why.get(c): continue
+for c in sorted(silent | early | alone):
+    if why.get(c) or c in alone and why.get(c.split(":")[1]): continue
     bad = 1
-    if c in silent: print(f"FAIL: the server can refuse with {c}, and neither the app nor the site has words for it")
+    if c in alone:
+        s, code = c.split(":"); who = {"app": "the app", "play": "the members' site", "admin": "Tara's page"}[s]
+        print(f"FAIL: {who} can be refused with {code} ({', '.join(sorted(fn for fn in now[code] if calls(surfaces[s], fn)))}) and has no words for it")
+    elif c in silent: print(f"FAIL: the server can refuse with {c}, and neither the app nor the site has words for it")
     else: print(f"FAIL: {c} is new since {tag}, and that app has no words for it. Ship the app first, or keep the rule switched off until it is out")
     print(f"      or list it in {LIST} with the reason nobody will meet it")
 # A note and no failure: a release or a merge elsewhere makes a line stale, and
 # that must not turn every open pull request red.
-for c in sorted(set(why) - silent - early): print(f"note: {LIST} lists {c}, which no longer needs it; remove the line")
+needed = silent | early | alone | {c.split(":")[1] for c in alone}
+for c in sorted(set(why) - needed): print(f"note: {LIST} lists {c}, which no longer needs it; remove the line")
 for c in sorted(c for c in why if not why[c]): print(f"FAIL: {LIST} gives no reason for {c}"); bad = 1
 if not bad: print(f"OK: {len(now)} refusals; {len(why)} listed with a reason; compared with {tag}")
 sys.exit(bad)

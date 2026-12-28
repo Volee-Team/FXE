@@ -912,7 +912,7 @@ import { createClient } from "./vendor/supabase-js.js";
 import { CONFIG, ENV } from "./config.js";
 import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, nyInputValue } from "./week.js";
 import { readAll, readByIds, readUpTo } from "./read.js";
-import { esc, dialable, money, twoClick, askTwice, show, opened, offline, friendly } from "./helpers.js";
+import { esc, dialable, money, twoClick, askTwice, show, opened, offline, friendly, says } from "./helpers.js";
 import { wireSavedMessages } from "./saved-messages.js";
 import { wireCourts } from "./courts.js";
 import { wireJuniors, requestRow, approvalWords } from "./juniors.js";
@@ -937,12 +937,12 @@ const STATUS = {
 // the phones, and a clinic never sits under the wrong week's heading.
 const fmtDate = (iso) => new Date(iso).toLocaleString(undefined,
   { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZone: "America/New_York" });
-// Before clinic day (New York), and more than 3 hours out, her Waitlist
+// Before clinic day (New York), and outside the cancel cutoff, her Waitlist
 // button puts the player straight in; otherwise it invites (decision 0047; the server decides, this only
 // names the button). en-CA gives YYYY-MM-DD, which compares as text.
 const nyDay = (d) => d.toLocaleDateString("en-CA", { timeZone: "America/New_York" });
 const beforeClinicDay = (c) => nyDay(new Date(c.starts_at)) > nyDay(new Date())
-  && new Date(c.starts_at) - Date.now() >= 3 * 3600_000; // and outside the 3-hour cancel cutoff
+  && new Date(c.starts_at) - Date.now() >= cutoffHours * 3600_000; // her setting, 3 today
 // Rain, half price (decision 0053): what reprice_clinic charges, half of the
 // price rounded to the cent (Postgres round(), half up, as Math.round for
 // these positive amounts).
@@ -1003,20 +1003,20 @@ const onClinic = (clinicId) => {
 // asking, so these are a stale page or a second tab.
 const guestError = (err) => {
   const m = (err?.message || String(err)).toLowerCase();
-  if (m.includes("guest_not_found") || m.includes("clinic_not_found")) return "That just changed. Here's the latest.";
-  if (m.includes("clinic_canceled")) return "That clinic is canceled.";
+  if (says(m, "guest_not_found") || says(m, "clinic_not_found")) return "That just changed. Here's the latest.";
+  if (says(m, "clinic_canceled")) return "That clinic is canceled.";
   return friendly(err);
 };
 // admin_invite_player's refusals in words (the phone's ClinicFull.inviteError).
 const inviteError = (err, name) => {
   const m = (err?.message || String(err)).toLowerCase();
-  if (m.includes("already_registered")) return `${name} is already on this clinic.`;
-  if (m.includes("clinic_not_published")) return "Publish the clinic first.";
-  if (m.includes("clinic_ended")) return "That clinic is over.";
-  if (m.includes("clinic_canceled")) return "That clinic is canceled.";
-  if (m.includes("player_not_found")) return "That player's account was deleted.";
-  if (m.includes("waiver_required")) return `${name} hasn't signed the waiver yet.`;
-  if (m.includes("not_authorized") || m.includes("permission denied")) return friendly(err);
+  if (says(m, "already_registered")) return `${name} is already on this clinic.`;
+  if (says(m, "clinic_not_published")) return "Publish the clinic first.";
+  if (says(m, "clinic_ended")) return "That clinic is over.";
+  if (says(m, "clinic_canceled")) return "That clinic is canceled.";
+  if (says(m, "player_not_found")) return "That player's account was deleted.";
+  if (says(m, "waiver_required")) return `${name} hasn't signed the waiver yet.`;
+  if (says(m, "not_authorized") || m.includes("permission denied")) return friendly(err);
   return "Couldn't reach the server. Check your connection.";
 };
 let cutoffHours = 3;
@@ -1677,7 +1677,7 @@ $("br-rate-save").addEventListener("click", async () => {
   if ($("br-rate").value.trim() === "") return note($("br-msg"), "Use a number from 0 to 25, in steps of 0.1.");
   const v = Number($("br-rate").value);
   const { data, error } = await sb.rpc("admin_set_board_share_percent", { p_percent: v });
-  if (error) return note($("br-msg"), (error.message || "").includes("percent_out_of_range")
+  if (error) return note($("br-msg"), says(error.message || "", "percent_out_of_range")
     ? "Use a number from 0 to 25, in steps of 0.1." : friendly(error));
   boardRate = Number(data);
   note($("br-msg"), "Saved.", true);
@@ -1731,7 +1731,7 @@ async function runBoardReport() {
     $("br-actions").classList.remove("hide");
   } catch (err) {
     const m = (err?.message || "").toLowerCase();
-    note($("br-msg"), m.includes("invalid_period") ? "Pick a From date on or before the To date." : friendly(err));
+    note($("br-msg"), says(m, "invalid_period") ? "Pick a From date on or before the To date." : friendly(err));
   } finally {
     $("br-run").disabled = false;
   }
@@ -2158,7 +2158,7 @@ $("tara-phone-save").onclick = async () => {
     $("tara-phone").value = data || "";
     note($("tara-phone-msg"), "Saved.", true);
   } catch (err) {
-    note($("tara-phone-msg"), String(err?.message || err).includes("invalid_phone") ? "Enter a 10-digit phone number." : friendly(err));
+    note($("tara-phone-msg"), says(String(err?.message || err), "invalid_phone") ? "Enter a 10-digit phone number." : friendly(err));
   } finally { btn.disabled = false; }
 };
 // Every message she writes goes through here. Tara, 2026-11-23: "are you sure
@@ -2218,7 +2218,7 @@ function wireSend(dialog, inputs, read) {
     } catch (err) {
       const words = m.refused?.(String(err?.message || err)) || friendly(err);
       if (still()) say(words); else note($(m.line), words);
-      if (String(err?.message || err).includes("player_not_on_clinic")) {
+      if (says(String(err?.message || err), "player_not_on_clinic")) {
         await loadClinics();
         if (still()) fillOnePlayer();   // they were canceled since it opened
       }
@@ -2241,7 +2241,7 @@ wireSend("sessionmessage", ["sm-body"], () => {
     to: () => withCount(`the ${title} group`, "admin_junior_session_message_count", { p_session: id }),
     send: (body) => sb.rpc("admin_message_junior_session", { p_session: id, p_body: body }),
     line: "js-msg",
-    refused: (m) => m.includes("session_not_live") || m.includes("session_not_found") ? "That session isn't published anymore." : null };
+    refused: (m) => says(m, "session_not_live") || says(m, "session_not_found") ? "That session isn't published anymore." : null };
 });
 // Tara, 2026-12-10: "allow user to minimize the box. So if I don't want to
 // see the 20 kids I approved, I have the option to just minimize." Each
@@ -2455,7 +2455,7 @@ document.addEventListener("click", async (e) => {
     b.disabled = true;
     try {
       const { error } = await sb.rpc("admin_resolve_decline", { p_payment: b.dataset.resolvedecline });
-      const raced = !!error && (error.message || "").toLowerCase().includes("decline_not_open");
+      const raced = !!error && says((error.message || "").toLowerCase(), "decline_not_open");
       if (error && !raced) throw error;
       await loadClinics();
       await loadMoney();
@@ -2945,8 +2945,8 @@ $("guest-save").onclick = async () => {
     { said: "", words: (err) => {
       // friendly() would call name_required "A clinic needs a name".
       const m = err?.message || "";
-      if (m.includes("guest_already_added")) return `${first} ${last} is already on this clinic.`;
-      if (m.includes("name_required") || m.includes("name_too_long")) return "Check the first and last name.";
+      if (says(m, "guest_already_added")) return `${first} ${last} is already on this clinic.`;
+      if (says(m, "name_required") || says(m, "name_too_long")) return "Check the first and last name.";
       return guestError(err);
     } });
 };
@@ -2954,7 +2954,7 @@ $("g-last").addEventListener("keydown", e => { if (e.key === "Enter" && !$("gues
 $("messageplayer-cancel").onclick = () => $("messageplayer").close();
 $("latecancel-keep").onclick = () => $("latecancel").close();
 $("latecancel-save").onclick = () => {
-  const reg = lateCancelReg, gone = (err) => (err?.message || "").toLowerCase().includes("registration_not_in");
+  const reg = lateCancelReg, gone = (err) => says((err?.message || "").toLowerCase(), "registration_not_in");
   return saveDialog("latecancel", [$("latecancel-save")], () =>
     callRpc("admin_mark_late_cancel", { p_registration: reg, p_note: $("lc-note").value.trim() || null }),
     { said: "", words: (err) => gone(err) ? JUST_CHANGED : friendly(err),
@@ -3377,7 +3377,7 @@ $("edit-save").onclick = async () => {
     await loadClinics();
   } catch (err) {
     // Decision 0053: the half was taken of this length's price.
-    const said = (err?.message || "").includes("rain_half_on")
+    const said = says(err?.message || "", "rain_half_on")
       ? "Turn off Charge half (rain) before changing the length." : friendly(err);
     if (said === JUST_CHANGED) await loadClinics();
     note(still() ? $("edit-msg") : $("msg"), said);
@@ -3420,8 +3420,8 @@ wireSend("message", ["m-body", "m-audience", "m-player"], () => {
       ? sb.rpc("admin_message_player", { p_player: player, p_body: body, p_clinic: clinic })
       : sb.rpc("send_clinic_message", { p_clinic: clinic, p_audience: audience, p_body: body }),
     line: "msg",
-    refused: (m) => m.includes("player_not_found") ? "That player's account was deleted."
-      : m.includes("player_not_on_clinic") ? "That just changed. Here's the latest." : null };
+    refused: (m) => says(m, "player_not_found") ? "That player's account was deleted."
+      : says(m, "player_not_on_clinic") ? "That just changed. Here's the latest." : null };
 });
 
 // The Players tab's message: a notification only, no clinic.
@@ -3430,7 +3430,7 @@ wireSend("messageplayer", ["mp-body"], () => {
   return { key: [player], body: $("mp-body").value.trim(), to: async () => who,
     send: (body) => sb.rpc("admin_message_player", { p_player: player, p_body: body }),
     line: "players-msg",
-    refused: (m) => m.includes("player_not_found") ? "That player's account was deleted." : null };
+    refused: (m) => says(m, "player_not_found") ? "That player's account was deleted." : null };
 });
 
 // Message everyone, from the Players tab. The recap names who and how many.

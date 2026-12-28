@@ -94,6 +94,7 @@ enum JuniorClinicPlan {
         case .in_?: return .cancel
         case .pool?: return .leaveWaitlist
         case .responseNeeded?: return .respond
+        case .unknown?: return .none
         case .canceled?, nil: break
         }
         if c.needsApproval && c.approvalStatus != "approved" { return .askApproval }

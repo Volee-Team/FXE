@@ -125,6 +125,14 @@ ok a_reason_passes 1 "$(ref | grep -c '^OK')"
 fn sign_up is_full > "$R/supabase/migrations/2.sql"
 ok a_reason_no_longer_needed_is_said 1 "$(ref | grep -c '^note: .*lists not_today')"
 
+# 2026-12-28: words on Tara's page answered for the members' site too.
+mkdir -p "$R/web/play"; fn leave_it not_in_line > "$R/supabase/migrations/2.sql"; : > "$R/scripts/refusals-without-words.txt"
+echo 'rpc("leave_it"); if (m === "not_in_line") say("Gone.")' > "$R/web/helpers.js"; echo 'rpc("leave_it")' > "$R/web/play/play.js"
+ok words_on_one_page_do_not_answer_for_another 1 "$(ref | grep -c "^FAIL: the members' site can be refused with not_in_line (leave_it)")"
+ok and_the_page_with_words_is_fine 0 "$(ref | grep -c "Tara's page can")"
+echo 'play:not_in_line nobody meets it' > "$R/scripts/refusals-without-words.txt"
+ok a_reason_for_one_page_passes 1 "$(ref | grep -c '^OK')"
+
 # ── check-quiet-errors.sh ──
 Q="$T/quiet"; git init -q -b main "$Q"; mkdir -p "$Q"/{scripts,web,FXETennis}; cp "$ROOT/scripts/check-quiet-errors.sh" "$Q/scripts/"
 quiet() { bash "$Q/scripts/check-quiet-errors.sh" 2>&1; }
@@ -136,6 +144,10 @@ echo 'x().catch(() => {});' > "$Q/web/a.js"
 ok a_new_swallowed_error_fails 1 "$(quiet | grep -c '^FAIL: web/a.js has 1')"
 echo 'try { y() } catch (e) {}' > "$Q/web/a.js"
 ok an_empty_catch_fails 1 "$(quiet | grep -c '^FAIL: web/a.js has 1')"
+for line in 'const { data: hours } = await sb.rpc("x");' 'return error ? [] : data || [];' 'const { count } = await sb.from("n").select();'; do echo "$line" > "$Q/web/a.js"
+  ok "an_answer_without_its_error_fails: ${line:0:24}" 1 "$(quiet | grep -c '^FAIL: web/a.js has 1')"; done
+for line in 'const { data, error } = await sb.rpc("x");' 'const { data: { user }, error: uErr } = await sb.auth.getUser();' 'return error ? null : data; // quiet: null is "not known"'; do echo "$line" > "$Q/web/a.js"
+  ok "one_with_its_error_passes: ${line:0:24}" 1 "$(quiet | grep -c '^OK: 1 known')"; done
 rm "$Q/web/a.js"; echo 'q.limit(12)' > "$Q/FXETennis/b.swift"
 ok a_fixed_cut_fails 1 "$(quiet | grep -c '^FAIL: FXETennis/b.swift has 1')"
 
