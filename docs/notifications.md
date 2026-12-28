@@ -34,8 +34,8 @@ the database layer as well. Do not add a count to a body string here.
 
 The catalogue below is what she wrote and what should fire. This table is what
 the database does: the newest definition, across `supabase/migrations/`, of
-every function that calls `notify_account`. There are twenty-one (re-derived
-2026-12-11 from the local database with 20261211000004 applied, `select
+every function that calls `notify_account`. There are twenty-five (re-derived
+2026-12-26 from the local database with 20261228000005 applied, `select
 proname from pg_proc where prosrc ~ 'notify_account\s*\('`): `cancel_clinic`,
 `cancel_invitation`, `cancel_registration`, `invite_from_pool`,
 `place_player`, `register_for_clinic`, `request_late_spot`,
@@ -46,8 +46,10 @@ proname from pg_proc where prosrc ~ 'notify_account\s*\('`): `cancel_clinic`,
 (20261203000004), the trigger function `junior_signup_notice`
 (20261210000006), `admin_message_junior_session` (20261211000003), and
 `request_program_approval` and `junior_request_dropins` (20261211000004),
-and `admin_cancel_court_booking` (20261211000005, court reservations,
-decision 0058). `notification_targets.sql`
+`admin_cancel_court_booking` (20261211000005, court reservations,
+decision 0058), `admin_cancel_junior_session`, and `delete_my_account`,
+`junior_cancel_dropin` and the trigger function
+`accounts_deleted_cancel_junior` (20261228000002, decision 0072). `notification_targets.sql`
 names nine of them in `the_nine_known_producers_are_found`;
 `cancel_invitation` (20260928500001) is the one it does not name, though its
 enumerating checks cover it.
@@ -61,9 +63,9 @@ her yes before it reaches a real player.
 |---|---|---|---|---|
 | `register_for_clinic` | `youre_in` / `added_to_pool` | The player whose spot it is, whoever tapped Register | #1 / #5, hers | 1, 5 |
 | `place_player` | `youre_in` | The player, only when Tara's placement is what put them in: not when they were already in, not for a draft, canceled or already-started clinic, and not when `resolve_late_request` is placing an approved late asker (that answer is its own row). Into the Pool: nothing | #1, hers | 1 |
-| `invite_from_pool` | `youre_in` / `invitation_received` | The player. Before clinic day (New York) and outside the 3-hour cutoff it is Move In: You're In! and #1, hers (decision 0047); on clinic day or inside the cutoff, an invitation | #1, or `A spot opened in {clinic}. Accept or decline.` | 1, or 2 (different words, contradiction (a)) |
-| `admin_invite_player` | `invitation_received` | The invited player (anyone not already on the clinic, decision 0051) | `A spot opened in {clinic}. Accept or decline.` | 2 (different words, contradiction (a)) |
-| `cancel_clinic` | `clinic_canceled` | Every live registration, a waiting late request (`20261125000002`) and every pro (`20261130000007`) | `{clinic} has been canceled.`, then her message when she wrote one | 7 (different words, contradiction (d)) |
+| `invite_from_pool` | `youre_in` / `invitation_received` | The player. Before clinic day (New York) and outside the 3-hour cutoff it is Move In: You're In! and #1, hers (decision 0047); on clinic day or inside the cutoff, an invitation | #1, or `A spot opened in {clinic} ({Dy Mon D, h:mm AM}). Accept or decline.` (the day and time since decision 0072) | 1, or 2 (different words, contradiction (a)) |
+| `admin_invite_player` | `invitation_received` | The invited player (anyone not already on the clinic, decision 0051) | `A spot opened in {clinic} ({Dy Mon D, h:mm AM}). Accept or decline.` (the day and time since decision 0072) | 2 (different words, contradiction (a)) |
+| `cancel_clinic` | `clinic_canceled` | Every live registration, a waiting late request (`20261125000002`) and every pro (`20261130000007`) | `{clinic} ({Dy Mon D, h:mm AM}) has been canceled.` (the day and time since decision 0072), then her message when she wrote one | 7 (different words, contradiction (d)) |
 | `send_clinic_message` | `clinic_message` | The audience she picked, one notice per account; and every pro, except an Unpaid message or a draft clinic (`20261130000004`) | Her typed body, pass-through | 12 |
 | `admin_message_player` | `clinic_message` (entity `player`, or `clinic` when sent on one) | One player | Her typed body, pass-through | 12 |
 | `admin_message_everyone` | `clinic_message`, entity `player` (the recipient's own adult player; none for an account with no player), as `admin_message_player` writes from the Players tab | Members, non-members or everyone, her choice; one notice per account; never the sender or a deleted account (`20261130000006`) | Her typed body, pass-through | 12 |
@@ -71,6 +73,9 @@ her yes before it reaches a real player.
 | `respond_to_invitation` | `invitation_accepted_player` | The player who accepted (never #1 as well; not when Tara has canceled the clinic, where "Your spot is confirmed" would be false; a decline sends the player nothing; an Accept refused `card_required` or `card_declined` moves nothing and sends nothing, decision 0040) | #3, hers | 3 |
 | `respond_to_invitation` | `invitation_accepted` / `invitation_declined` | Every admin | `{player} accepted their spot in {clinic}.` / `{player} declined {clinic} and is back on the Waitlist.` (`{player} declined {clinic}.` when the decline cancels the spot: on clinic day, decision 0054, or an invitation from Invite player, 0051) | 13, 14 |
 | `cancel_registration` | `player_canceled` | Every admin, only when the player canceled their own spot (since 20260927100002 an admin's removal does not reach the admins; `admin_mark_late_cancel` tells nobody) | `{player} canceled {clinic} on {Weekday, Mon D} at {h:mm AM}.` (the day and time since 2026-12-10, Tara: "indicate which 105 day and time", 20261210000003) plus ` Late, fee applies.` on a late cancel, plus ` Note: "{cancel_note}"` when a note was left (the ` Late, courtesy used.` branch is still in the SQL but unreachable since `courtesy_cancel_days = 0`, decision 0013) | 15 |
+| `delete_my_account` | `player_canceled`, entity `registration` | Every admin, once per upcoming spot the deletion gives back (You're In!, Waitlist or Response Needed); not for a clinic already played or one she canceled (decision 0072) | `Deleted Player canceled {clinic} on {Weekday, Mon D} at {h:mm AM}.`: the deletion has removed the name everywhere else, and a notice kept with it would undo that | 15 |
+| `delete_my_account`, through the trigger function `accounts_deleted_cancel_junior` | `player_canceled`, entity `player` (the child) | Every admin, once per approved drop-in still to come; a date still waiting for her says nothing (decision 0072) | `Deleted Player canceled {program} on {Weekday, Mon D} at {h:mm AM}.` | 15 |
+| `junior_cancel_dropin` | `player_canceled`, entity `player` (the child) | Every admin, when a parent cancels an approved drop-in; a date still waiting for her says nothing, and neither does her own cancel (decision 0072) | `{child} canceled {program} on {Weekday, Mon D} at {h:mm AM}.` | 15 |
 | `cancel_registration` | `removed_from_pool` | The player, when Tara (an admin who does not own the player) removes them from the Waitlist of a published clinic. Her removal from You're In! sends nothing. Offered since 2026-09-28: Remove on each Pool row, phone and laptop | `You've been removed from the Waitlist for {clinic}. Hope to see you at another clinic soon!` (#6, hers, with her 2026-10-30 rename, 20261030000002) | 6 |
 | `cancel_invitation` | `invitation_withdrawn` | The player whose invitation Tara takes back (they go back to the Waitlist, as Tara confirmed in question 94, decision 0040) | Hers, verbatim, 2026-09-28 (question 79, decision 0024): `The levels didn’t line up for this clinic, so we’ve released your spot. We keep each court close in level so everyone gets a great practice. We’ll catch you at the next clinic!` | 79 |
 | `request_late_spot` | `LATE_REQUEST` | Every admin | `{player} is asking to join {clinic}.` plus the quoted message if any | not in her list |

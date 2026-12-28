@@ -145,6 +145,18 @@ final class JuniorSessionsTests: XCTestCase {
         XCTAssertNil(JuniorSessionWords.daysOffLine(s))
     }
 
+    /// Decision 0072: the server says no drop-in date is open yet. A row
+    /// from a server without the column says nothing.
+    func testDropinsOpenLaterDecodes() throws {
+        XCTAssertFalse(try session(sessionJSON()).dropinsOpenLater)
+        func row(_ v: String) -> String { sessionJSON(classDates: []).replacingOccurrences(of: "\"weekday\":1", with: "\"weekday\":1,\"dropins_open_later\":\(v)") }
+        XCTAssertTrue(try session(row("true")).dropinsOpenLater)
+        XCTAssertFalse(try session(row("false")).dropinsOpenLater)
+        XCTAssertFalse(try session(row("null")).dropinsOpenLater)
+        XCTAssertEqual(JuniorSessionCopy.dropinsOpenLaterLine,
+                       "Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else.")
+    }
+
     func testFractionalSecondsInAnOpeningDecode() throws {
         let s = try session(sessionJSON(opensAt: "\"2026-12-15T13:00:00.000+00:00\""))
         XCTAssertEqual(s.signupOpensAt, utc("2026-12-15T13:00:00Z"))
@@ -221,6 +233,54 @@ final class JuniorSessionsTests: XCTestCase {
         }
         let approved = try session(sessionJSON(needsApproval: true, approval: "approved"))
         XCTAssertEqual(JuniorSessionPlan.action(approved, now: now), .register)
+    }
+
+    /// Decision 0073: signed up, and Tara has not answered. Her line and
+    /// Cancel, never You're In! and never a second Register, whatever else is
+    /// true of the session.
+    func testASignupTaraHasNotAnsweredWaits() throws {
+        let s = try session(sessionJSON(needsApproval: true, approval: "approved", signupStatus: "requested"))
+        XCTAssertFalse(s.isSignedUp)
+        XCTAssertEqual(JuniorSessionPlan.action(s, now: utc("2027-01-01T12:00:00Z")), .waiting(signupId))
+        XCTAssertEqual(JuniorSessionPlan.action(s, now: utc("2027-03-09T12:00:00Z")), .waiting(signupId))
+        let shut = try session(sessionJSON(signupOpen: false, needsApproval: true, approval: "approved", signupStatus: "requested"))
+        XCTAssertEqual(JuniorSessionPlan.action(shut, now: utc("2026-12-14T12:00:00Z")), .waiting(signupId))
+        XCTAssertEqual(JuniorSessionPlan.cantAttendDatesOffered(s, bookings: [], now: utc("2027-01-01T12:00:00Z")), [],
+                       "a child who is not in has no class to miss")
+    }
+
+    func testASignupInAStateThisVersionDoesNotKnowIsNeverASecondRegister() throws {
+        let later = try session(sessionJSON(needsApproval: true, approval: "approved", signupStatus: "on_hold"))
+        XCTAssertEqual(JuniorSessionPlan.action(later, now: utc("2027-01-01T12:00:00Z")), .closed)
+        let canceled = try session(sessionJSON(needsApproval: true, approval: "approved", signupStatus: "canceled"))
+        XCTAssertEqual(JuniorSessionPlan.action(canceled, now: utc("2027-01-01T12:00:00Z")), .register)
+    }
+
+    func testASignupTaraSaidNoToSaysSo() throws {
+        let s = try session(sessionJSON(needsApproval: true, approval: "declined", signupStatus: "declined"))
+        XCTAssertFalse(s.isSignedUp)
+        XCTAssertEqual(JuniorSessionPlan.action(s, now: utc("2027-01-01T12:00:00Z")), .declined)
+    }
+
+    /// Tara's sentence of 2026-12-27, letter for letter, and the no's words.
+    func testTheWordsOfASignupThatWaits() {
+        XCTAssertEqual(JuniorSessionCopy.signupWaitingLine, "Tara will confirm your spot in the clinic momentarily.")
+        XCTAssertEqual(JuniorSessionWords.signupDeclinedLine(child: "Ava", program: "Junior Elite"),
+                       "Ava's spot in Junior Elite wasn't approved.")
+        XCTAssertEqual(JuniorSessionWords.cancelSignupQuestion(child: "Ava", program: "Junior Elite"),
+                       "Cancel Ava's sign-up for Junior Elite?")
+    }
+
+    func testBookingsShowASignupThatWaitsAndNotANo() throws {
+        let rows = try bookings([
+            booking(kind: "session", status: "requested"),
+            booking(kind: "session", status: "declined", first: "Ben"),
+            booking(kind: "session", status: "in", first: "Cal"),
+            booking(kind: "dropin", date: "2027-02-01", status: "requested", first: "Dee"),
+        ])
+        let kept = JuniorSessionPlan.familyBookings(rows, now: utc("2027-01-20T12:00:00Z"))
+        XCTAssertEqual(kept.map(\.childFirstName), ["Ava", "Cal", "Dee"])
+        XCTAssertEqual(kept.map(\.isWaitingSignup), [true, false, false], "only a sign-up waits this way: a drop-in has its own chip")
     }
 
     /// The site's order: the opening and the close come before approval.
@@ -440,6 +500,8 @@ final class JuniorSessionsTests: XCTestCase {
             ("dropin_not_open", "That just changed. Here's the latest."),
             ("dropin_not_open_yet", "That just changed. Here's the latest."),
             ("not_signed_up", "That just changed. Here's the latest."),
+            ("signup_not_open", "That just changed. Here's the latest."),
+            ("signup_declined", "That just changed. Here's the latest."),
             ("dates_required", "That didn't save. Check your connection and try again."),
         ]
         for (code, want) in cases { XCTAssertEqual(line(code), want, code) }

@@ -10,7 +10,7 @@
 #   build and run the Debug app on a booted simulator, sign in as maria@fxe.test
 #   bash tests/push/simctl-push.sh
 #       pushes tests/push/simctl-invitation.apns: "A spot opened in Evening
-#       Coed. Accept or decline.", naming the seeded row and its registration
+#       Coed (Mon Oct 5, 6:00 PM). Accept or decline.", naming the seeded row and its registration
 #   bash tests/push/simctl-push.sh --latest tara@fxe.test
 #       builds the payload from that account's newest notification the way
 #       index.ts does (the body, sound, the unread count as the badge, the row

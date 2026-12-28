@@ -304,6 +304,44 @@ test("a session with no open drop-in dates still shows, and a date closed meanwh
   expect(s.sent("rpc/junior_request_dropins")[0].body).toEqual({ p_session: S1, p_child: KID, p_dates: [day(4)] });
 });
 
+// Decision 0072, Tara's sentence: before a week's drop-ins open, and only then.
+const OPENS = "Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else.";
+test("before a week's drop-ins open the card says when they do", async ({ page }) => {
+  const S1 = "55555555-5555-4555-8555-555555555551";
+  const day = (n) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() + n * 24 * H));
+  let over = { class_dates: [], dropins_open_later: true }, booked = [];
+  await signedIn(page);
+  await serve(page, { "rpc/my_children": [kid], "rpc/my_junior_bookings": () => booked,
+    "rpc/junior_sessions_for_child": () => [{ session_id: S1, program_id: "p1", program_name: "Elite", title: "", weekday: 1,
+      first_date: day(4), last_date: day(11), start_time: "16:00:00", end_time: "17:00:00", days_off: [],
+      price_cents: 30000, dropin_price_cents: 4000, signup_open: true, signup_opens_at: at(-48 * H), needs_approval: true,
+      approval_status: "approved", my_signup_id: null, my_signup_status: null, ...over }] });
+  await page.goto(`/play/#/child/${KID}`);
+  const box = page.locator(`[data-session="${S1}"] [data-dropins]`);
+  // The sentence alone: nothing to pick, so nothing about space or confirming.
+  await expect(box).toHaveText(OPENS);
+
+  // A date asked for before stays listed under it.
+  booked = [{ kind: "dropin", id: REG, child_id: KID, child_first_name: "Quinn", session_id: S1, program_name: "Elite", title: "", weekday: 1,
+    class_date: day(4), start_time: "16:00:00", end_time: "17:00:00", status: "approved", price_cents: 4000, paid: false, cant_attend: null }];
+  await page.reload();
+  await expect(box.locator("[data-dropin-row]")).toHaveCount(1);
+  await expect(box.locator("[data-dropins-later]")).toHaveText(OPENS);
+
+  // A date opened: it is offered, and the sentence is gone.
+  booked = [];
+  over = { class_dates: [day(4)], dropins_open_later: false };
+  await page.reload();
+  await expect(box.locator("[data-dropin-date]")).toHaveCount(1);
+  await expect(page.getByText(OPENS)).toHaveCount(0);
+
+  // Signed up for the session: it is not about them.
+  over = { class_dates: [day(4)], dropins_open_later: false, my_signup_id: REG, my_signup_status: "in" };
+  await page.reload();
+  await expect(page.locator(`[data-session="${S1}"]`)).toContainText("You're In!");
+  await expect(page.getByText(OPENS)).toHaveCount(0);
+});
+
 test.describe("a notification about a child opens the child's page", () => {
   const note = (over) => ({ id: "n1", type: "x", body: "About Quinn", created_at: at(-H), read_at: null, ...over });
   for (const [what, row] of [["naming the child", { entity_type: "player", entity_id: KID }],

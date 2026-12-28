@@ -1,4 +1,5 @@
 import XCTest
+import Supabase
 @testable import FXETennis
 
 /// Tara's list, her clinic page and the pro's week when a read or a tap fails:
@@ -75,6 +76,7 @@ final class AdminModelTests: XCTestCase {
         r.programs = { try answer([]) }
         r.dropins = { try answer([]) }
         r.walkins = { try answer([]) }
+        r.signups = { try answer([]) }
         return r
     }
 
@@ -202,6 +204,61 @@ final class AdminModelTests: XCTestCase {
         let model = AdminClinicsModel(reads: reads)
         await model.load(now: now)
         XCTAssertEqual(model.walkins.count, 1)
+    }
+
+    /// Decision 0073: only a sign-up still waiting is hers to answer, a no
+    /// she gave is not asked again, and a failed read keeps what was there.
+    func testSignupsWaitingReachActionNeeded() async throws {
+        func row(_ n: Int, _ first: String, _ status: String, _ signedUp: Int) -> String {
+            #"{"signup_id":"00000000-0000-0000-0000-00000000000\#(n)","session_id":"00000000-0000-0000-0000-000000000009","program_name":"Junior Elite","title":"","weekday":1,"start_time":"17:00:00","first_date":"2027-01-04","last_date":"2027-03-08","child_id":"00000000-0000-0000-0000-000000000008","child_first_name":"\#(first)","child_last_name":"Cole","age":9,"parent_account_id":"00000000-0000-0000-0000-000000000007","parent_first_name":"Dana","parent_last_name":"Cole","parent_phone":null,"status":"\#(status)","requested_at":"2026-12-27T18:05:00+00:00","decided_at":null,"signed_up":\#(signedUp),"capacity":8}"#
+        }
+        let json = "[" + [row(1, "Ava", "requested", 6), row(2, "Ben", "declined", 6), row(3, "Cal", "requested", 8)].joined(separator: ",") + "]"
+        let all = try JSONDecoder().decode([AdminSignupRequest].self, from: Data(json.utf8))
+        let net = Switch()
+        var reads = listReads(net, clinics: [clinic()])
+        reads.signups = { if net.down { throw Down() }; return all }
+        let model = AdminClinicsModel(reads: reads)
+        await model.load(now: now)
+        XCTAssertEqual(model.signupRequests.map(\.childFirstName), ["Ava", "Cal"])
+        XCTAssertEqual(all[0].line, "Ava Cole (9) signed up for Junior Elite")
+        XCTAssertEqual(all[0].sessionLine, "Mondays at 5:00 PM, starting Jan 4. 6 of 8 signed up.")
+        XCTAssertEqual(all[0].parentName, "Dana Cole")
+        XCTAssertEqual(all.map(\.isFull), [false, false, true])
+        XCTAssertEqual(all[2].fullQuestion, "Are you sure you want to approve Cal Cole? This session is full (8/8).")
+        net.down = true
+        await model.load(now: now)
+        XCTAssertEqual(model.signupRequests.count, 2)
+        XCTAssertEqual(model.loadLine, "Couldn't load everything.")
+    }
+
+    /// One place left and three waiting, one in another session. Her yes to
+    /// the first fills it, and the second row must know before any reload:
+    /// here the reload fails. A no fills nothing, and a yes the server
+    /// refused changes nothing.
+    func testAYesFillsTheSessionForTheRowsStillWaiting() async throws {
+        func row(_ n: Int, _ session: Int, _ signedUp: Int) -> String {
+            #"{"signup_id":"00000000-0000-0000-0000-00000000000\#(n)","session_id":"00000000-0000-0000-0000-0000000000a\#(session)","program_name":"Junior Elite","weekday":1,"start_time":"17:00:00","first_date":"2027-01-04","child_first_name":"Kid\#(n)","child_last_name":"Cole","age":9,"parent_first_name":"Dana","parent_last_name":"Cole","status":"requested","signed_up":\#(signedUp),"capacity":8}"#
+        }
+        let json = "[" + [row(1, 1, 7), row(2, 1, 7), row(3, 1, 7), row(4, 2, 7)].joined(separator: ",") + "]"
+        let all = try JSONDecoder().decode([AdminSignupRequest].self, from: Data(json.utf8))
+        let net = Switch()
+        let refuse = Switch()
+        var reads = listReads(net, clinics: [clinic()])
+        reads.signups = { if net.down { throw Down() }; return all }
+        reads.decideSignup = { _, _ in if refuse.down { throw Down() } }
+        let model = AdminClinicsModel(reads: reads)
+        await model.load(now: now)
+        net.down = true
+
+        await model.answer(all[2], approve: false)
+        XCTAssertEqual(model.signupRequests.map(\.signedUp), [7, 7, 7], "a no fills nothing")
+        refuse.down = true
+        await model.answer(all[0], approve: true)
+        XCTAssertEqual(model.signupRequests.map(\.signedUp), [7, 7, 7], "a refused yes fills nothing")
+        refuse.down = false
+        await model.answer(all[0], approve: true)
+        XCTAssertEqual(model.signupRequests.map(\.childFirstName), ["Kid2", "Kid4"])
+        XCTAssertEqual(model.signupRequests.map(\.isFull), [true, false], "the same session is full, the other is not")
     }
 
     // MARK: - her clinic page: loads that overlap, and a slow read
@@ -509,6 +566,64 @@ final class AdminModelTests: XCTestCase {
         XCTAssertEqual(model.clinic.memberPriceCents, 1800)
         await model.perform(c.id, saved: { $0.memberPriceCents = 2500 }) {}
         XCTAssertEqual(model.clinic.memberPriceCents, 2500)
+    }
+
+    /// Decision 0072: the server says full, nobody moves and nothing reads as
+    /// a failure; the question stands until she answers, and her yes is the
+    /// only call that carries one.
+    func testALateRequestOnAFullClinicAsksThenGoesThrough() async {
+        let c = clinic(), request = UUID()
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
+        var sent: [Bool] = []
+        let server: (UUID, Bool) async throws -> Void = { id, yes in
+            XCTAssertEqual(id, request)
+            sent.append(yes)
+            if !yes { throw PostgrestError(detail: nil, hint: "12/12", code: "P0001", message: "clinic_full") }
+        }
+        await model.approveLate(request, name: "Jane Doe", server)
+        XCTAssertEqual(sent, [false])
+        XCTAssertEqual(model.lateFull?.id, request)
+        XCTAssertEqual(model.lateFull?.name, "Jane Doe")
+        XCTAssertEqual(model.lateFull?.question, "Are you sure you want to add Jane Doe? Your clinic is full (12/12).")
+        XCTAssertTrue(model.failures.lines.isEmpty)
+        await model.approveLate(request, name: "Jane Doe", evenIfFull: true, server)
+        XCTAssertEqual(sent, [false, true])
+        XCTAssertNil(model.lateFull)
+        XCTAssertTrue(model.failures.lines.isEmpty)
+    }
+
+    /// Slow signal: her yes, tapped the moment the question shows, is sent
+    /// even if the page is still reloading behind it.
+    func testAYesToTheFullQuestionIsNeverDropped() async {
+        let gate = Gate(), calls = Calls(), c = clinic(), request = UUID()
+        var reads = pageReads(Switch(), c, roster: [])
+        reads.roster = { _ in if await calls.next() == 1 { await gate.pass() }; return [] }
+        let model = AdminClinicModel(clinic: c, reads: reads)
+        var sent: [Bool] = []
+        let server: (UUID, Bool) async throws -> Void = { _, yes in
+            sent.append(yes)
+            if !yes { throw PostgrestError(detail: nil, hint: "12/12", code: "P0001", message: "clinic_full") }
+        }
+        let first = Task { await model.approveLate(request, name: "Jane Doe", server) }
+        let yes = Task {
+            await wait("the question is up") { model.lateFull != nil }
+            await model.approveLate(request, name: "Jane Doe", evenIfFull: true, server)
+        }
+        await calls.first()
+        try? await Task.sleep(for: .milliseconds(100))
+        await gate.open()
+        await first.value
+        await yes.value
+        XCTAssertEqual(sent, [false, true])
+        XCTAssertNil(model.lateFull)
+    }
+
+    func testAnyOtherRefusalOfALateRequestIsSaidWithNoQuestion() async {
+        let c = clinic()
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
+        await model.approveLate(UUID(), name: "Jane Doe") { _, _ in throw refusal("request_not_pending") }
+        XCTAssertNil(model.lateFull)
+        XCTAssertEqual(model.failures.lines.map(\.text), ["Jane Doe: That just changed. Here's the latest."])
     }
 
     /// Capacity raised on the laptop reaches the full question (audit A20).

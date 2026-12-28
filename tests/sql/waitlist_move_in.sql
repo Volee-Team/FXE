@@ -143,7 +143,7 @@ begin
     v.status::text || '|' || case when v.invited_at is not null then 'stamped' else 'null' end);
   select string_agg(type || ':' || body, ' ; ') into got from public.notifications where entity_id = r_today;
   insert into _probe_result values ('on_clinic_day_sends_the_invitation',
-    'invitation_received:A spot opened in Probe Move Today. Accept or decline.', coalesce(got, ''));
+    'invitation_received:A spot opened in Probe Move Today (' || to_char((select c.starts_at from public.clinics c join public.registrations g on g.clinic_id = c.id where g.id = r_today) at time zone 'America/New_York', 'Dy Mon FMDD, FMHH12:MI AM') || '). Accept or decline.', coalesce(got, ''));
 
   -- 4. The day after today begins at New York midnight: 12:30 AM tomorrow
   --    moves in (while it is more than 3 hours away), 11:30 PM today invites.

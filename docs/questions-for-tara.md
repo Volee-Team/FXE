@@ -848,7 +848,7 @@ charged are questions 173 and 174 (from the 2026-11-30 call); Elite is 184.
 ## AR. Drop-ins without your approval (added 2026-12-13, decision 0070)
 
 **208. You said only Elite and Junior Elite need your approval, so a Red Dot, Orange Dot or Yellow drop-in date with room is now confirmed the moment the parent taps it. Three things we decided for now; OK? (1) A full day still comes to you to approve or decline, as today. (2) If whole-session sign-ups come in after drop-ins were confirmed, the class can go over your cap that day, as when you approve past it today. (3) You can't take back a drop-in confirmed this way; you still decide whether to charge it.**
-*Default: all three as described (20261213000001). Status: open.*
+*Default: all three as described (20261213000001). (1) is hers, by text 2026-12-13: "Red does not need my approval at all. Just when it goes over cap". Status: open for (2) and (3).*
 
 ## AK. Christmas week and the pros' fees (added 2026-11-14, docs audit)
 
@@ -909,51 +909,66 @@ Junior sessions don't hold courts yet, so someone could book a court during one.
 ## AS. From the 2026-12-23 audit (added 2026-12-23)
 
 **209. The line under the membership question at sign-up is yours: "Members get 24-hour early access to all clinics". Since everyone else moved to Friday noon it is 28 hours. What should it say?**
-*Default: "Members get early access to all clinics" (draft, not shown yet). Status: open.*
+*Default: "Members get early access to all clinics" (draft, not shown yet). Status: answered 2026-12-26, "everything in parentheses is correct": "Members get early access to all clinics" (decision 0072).*
 
 **210. The card sentence is about clinics only, and juniors have their own. Can one line cover everything, now that you charge a junior session with your own tap?**
 Today: "Your card will only be charged after a clinic you attended, a late cancellation or no-show. Cancel at least 3 hours before clinic and you will not be charged."
 *Default (draft, not shown yet): "Your card is charged after a clinic, drop-in or Elite day you attended, a late cancellation or no-show. Cancel a clinic at least 3 hours before and you will not be charged. A full junior session is charged after you sign up, which can be before the first class." Status: open.*
 
 **211. Someone deletes their account while they are in an upcoming clinic. Their spot opens and nothing tells you. Do you want a notification?**
-*Default: yes, the same one you get when a player cancels. Status: open.*
+*Default: yes, the same one you get when a player cancels. Status: answered 2026-12-26, "everything in parentheses is correct": yes (decision 0072).*
 
 **212. A parent cancels a drop-in that was already confirmed. It leaves your roster and nothing tells you. Do you want a notification?**
-*Default: yes, the same way an adult's cancel tells you. Status: open.*
+*Default: yes, the same way an adult's cancel tells you. Status: answered 2026-11-07, in her juniors spec: "Approved drop-in cancels: Free any time before class starts. Update roster and notify Tara." Built with decision 0072.*
 
 **213. "Ladies 105 has been canceled." and "A spot opened in Ladies 105." don't say which day. Someone can be in two with the same name. Add the day and time?**
-*Default: yes, as on your own cancel notice since December: "Ladies 105 (Tue Jan 12, 9:00 AM) has been canceled." Status: open.*
+*Default: yes, as on your own cancel notice since December: "Ladies 105 (Tue Jan 12, 9:00 AM) has been canceled." Status: answered 2026-12-26, "everything in parentheses is correct": yes (decision 0072).*
 
 **214. Elite days: after sign-ups close, 3 hours before, can a parent still ask you for a late spot, as an adult can?**
-*Default: no change; today the page only says "Registration has closed for this clinic." Status: open.*
+*Default: no change; today the page only says "Registration has closed for this clinic." Status: answered 2026-12-26, overtaken: Elite drop-ins are asked for on the session now, until the class starts (decision 0072).*
 
 **215. The Active switch on a player: what should turning it off do? Today an adult you switch off can still sign up for clinics.**
-*Default: no change until you say. The other choice: they can't sign up or ask for a late spot, and you can still add them yourself. Status: open.*
+*Default: no change until you say. The other choice: they can't sign up or ask for a late spot, and you can still add them yourself. Status: answered 2026-12-26, "everything in parentheses is correct": leave it as it is for now (decision 0072).*
 
 **216. A late request on a full clinic: the app refuses when you say yes, because you once said "assuming there is space". Everywhere else it asks "are you sure" and lets you. Should this ask too?**
-*Default: ask, like the rest. Status: open.*
+*Default: ask, like the rest. Status: answered 2026-12-26, "everything in parentheses is correct": ask, then let her (decision 0072).*
 
 **217. A child who came as a walk-in and never signed up: how long should the app keep the name, the parent's phone and the note?**
-*Default: until the end of that season, then removed; the class count stays. Status: open.*
+*Default: until the end of that season, then removed; the class count stays. Status: answered 2026-12-26, "everything in parentheses is correct": until the season ends (decision 0072).*
 
 Three from her Elite change of 2026-12-26 (her words are in `docs/roadmap.md`).
 
 **218. Elite: is it still kids only, or can adults sign up too? "A hybrid of adult and junior" reads both ways.**
-*Default: kids only. "Hybrid" is how sign-up works: a whole session like the juniors, or one week at a time like the adults. Status: open.*
+*Default: kids only. "Hybrid" is how sign-up works: a whole session like the juniors, or one week at a time like the adults. Status: answered 2026-12-26, "everything in parentheses is correct": kids only (decision 0072).*
 
 **219. Elite drop-ins: do you still say yes to each child's date, or are they in if there is room?**
-*Default: you say yes to each, as you asked on 2026-12-13 for Elite and Junior Elite. Status: open.*
+*Default: you say yes to each, as you asked on 2026-12-13 for Elite and Junior Elite. Status: answered 2026-12-26, "everything in parentheses is correct": she approves each date (decision 0072).*
 
 **220. Junior Elite drop-ins: stay as they are (any date, any time), or open week by week like Elite?**
-*Default: stay as they are. Only Elite changes. Status: open.*
+*Default: stay as they are. Only Elite changes. Status: answered 2026-12-26, "everything in parentheses is correct": stays as it is (decision 0072).*
 
 **221. Before a week's Elite drop-ins open, what should parents read there?**
-*Default: "Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else." Until you say, no dates show and nothing says why. Status: open.*
+*Default: "Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else." Until you say, no dates show and nothing says why. Status: answered 2026-12-26, "everything in parentheses is correct": the default, word for word (decision 0072).*
 
-Her change of 2026-12-27 (sign up first, you answer after). 222 to 225 are on another branch.
+Two more, found while checking her messages of 2026-12-26.
+
+**222. When you copy a week and you had changed a clinic's price by hand (the $15 babysitting), should the copy keep your price? Today only Elite days keep theirs; every other copy goes back to the usual price.**
+*Default: keep your price. Status: answered 2026-12-26, "no need to worry about this too much": no change (decision 0072).*
+
+**223. A Red Dot, Orange Dot or Yellow drop-in gets in by itself when there is room (question 208). Do you want a notification each time?**
+*Default: no. Status: answered 2026-12-26, "everything in parentheses is correct": no (decision 0072).*
+
+One more, found on the phone while building her answer to 221.
+
+**224. The Elite drop-in line says "Thursday", and a parent can see it weeks before the class. On December 26, for a class on January 11, "Thursday" reads as December 31, but drop-ins open January 7. Should it say which week?**
+*Default: "Drop-ins open the Thursday before each class week at 8 AM for members and that Friday at noon for everyone else." (draft, not shown). Until you say, your words from 221 stay. Status: open.*
+
+**225. A walk-in child's name, parent's phone and note go "at the end of that season" (question 217). Your winter camps are one-day sessions, so "the end" would be that same night, before you could call the parent. Would 30 days after the last class work for everything, camps and seasons?**
+*Default: yes, 30 days after the last class of the session they came to. Until you say, nothing is erased. Status: open.*
+Her change of 2026-12-27 (sign up first, you answer after).
 
 **226. Three things about it: do kids you already approved go straight in, do the Monday and Wednesday mini camps change too, and after a no does the parent read "[name]'s spot in [clinic] wasn't approved."?**
-*Default: yes to all three (Alex texted her these on 2026-12-27). Built that way, decision 0073. Status: open.*
+*Default: yes to all three (Alex texted her these on 2026-12-27). Built that way, decision 0073. Status: answered 2026-12-27 for the first two, "Yes to all": kids already approved go straight in, and both mini camps change too (decision 0073). The words after a no were not in that text; they stay as Alex approved them.*
 
 ### How 52 to 57 are being sent
 

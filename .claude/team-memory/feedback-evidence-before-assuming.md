@@ -7,7 +7,7 @@ metadata:
 
 Alex, 2026-12-22: before assuming anything is wrong, and before doing anything, gather the maximum amount of evidence possible.
 
-**Why:** 2026-12-11. Tara said children had "requested approval" and she could only find them by searching. Four answers from code and data were each partly wrong. One look at her laptop settled it in two minutes: the Juniors tab's search shows a dark **Approve** button beside every child, including children she has already approved, so she read "Approve" as "this child asked". Nothing was broken except the label. Separately she was getting no notification for real requests, which only the `notifications` rows showed.
+**Why:** 2026-12-11. Tara said children had "requested approval" and she could only find them by searching. Four answers from code and data were each partly wrong. One look at her laptop settled it in two minutes: the Juniors tab's search showed a dark **Approve** button beside every child, including children she had already approved, so she read "Approve" as "this child asked". Nothing was broken except the label. Separately she was getting no notification for real requests, which only the `notifications` rows showed. Both were fixed the same day: an approved child now reads Approved, and she is told about each request (#203).
 
 **How to apply:**
 1. Restate what the person says they see, in their words.

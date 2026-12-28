@@ -130,6 +130,13 @@ enum JuniorsRepository {
         _ = try await supabase.rpc("junior_sign_up", params: P(p_session: session, p_child: child)).execute()
     }
 
+    /// Takes back a sign-up Tara has not answered (decision 0073). Refuses
+    /// not_your_child, signup_not_open.
+    static func cancelSignup(_ id: UUID) async throws {
+        struct P: Encodable { let p_signup: UUID }
+        _ = try await supabase.rpc("junior_cancel_signup", params: P(p_signup: id)).execute()
+    }
+
     /// Request Drop-In for one or more class dates ("yyyy-MM-dd"), all or
     /// none. Refuses the waiver and card refusals, session_not_found,
     /// session_canceled, already_signed_up, not_a_class_date, class_started,
