@@ -11,7 +11,7 @@ ok() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "MISS  $1: wanted [$2
 # A small repo of its own, so the queue and the log are never the real ones.
 git init -q -b main "$T/r"; git -C "$T/r" config user.email t@example.com; git -C "$T/r" config user.name t
 mkdir -p "$T/r/scripts" "$T/r/.claude/hooks" "$T/r/.claude/team-memory"
-cp "$ROOT/scripts/lessons.py" "$ROOT/scripts/check-prompt-log.py" "$T/r/scripts/"
+cp "$ROOT/scripts/lessons.py" "$ROOT/scripts/check-prompt-log.py" "$ROOT/scripts/watch_age.py" "$T/r/scripts/"
 cp "$ROOT"/.claude/hooks/*.sh "$ROOT"/.claude/hooks/*.py "$T/r/.claude/hooks/"
 echo .claude/.cache/ > "$T/r/.gitignore"; echo docs/prompt-log/ >> "$T/r/.gitignore"
 git -C "$T/r" add -A; git -C "$T/r" commit -qm one
@@ -82,6 +82,47 @@ for l in 'Answer question #5 about the waitlist' "You're #5 on the Waitlist" 'Jo
   ok "not_a_pull_request: $l" 0 "$(listed $'## Still open\n- '"$l")"
 done
 ok a_line_that_starts_with_the_number 2 "$(listed $'## Still open\n- #5 waits for John')"
+
+# ── and a list needs a look first ──
+two=$'## Still open\n- ask Tara\n- press Submit'
+said() { python3 -c '
+import json, sys
+u = lambda t, **k: json.dumps({"type": "user", "message": {"content": t}, **k})
+a = lambda c: json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": c}}]}})
+look = a("bash scripts/live-status.sh")
+print("\n".join({"never": [u("hi"), a("ls")], "looked": [u("hi"), look], "before": [u("hi"), look, u("and now?")],
+  "named": [u("hi"), a("grep -n gh scripts/live-status.sh")], "chained": [u("hi"), a("cd x && time bash scripts/live-status.sh | tail")],
+  "marked": [u("hi"), look, u("and now?", origin={"kind": "human"})],
+  "job": [u("hi"), look, u("<task-notification>", origin={"kind": "task-notification"})], "result": [u("hi"), look, u([{"type": "tool_result"}])]}[sys.argv[1]]))' "$1" > "$T/said.jsonl"
+  python3 -c 'import json,sys; print(json.dumps({"last_assistant_message":sys.argv[1],"stop_hook_active":False,"transcript_path":sys.argv[2]}))' "${2:-$two}" "$T/said.jsonl" | PATH="$T/fake:$PATH" python3 .claude/hooks/open_list_check.py 2>"$T/why"; echo $?; }
+ok a_list_from_memory_is_sent_back 2 "$(said never)"
+ok it_says_what_to_run 1 "$(grep -c 'live-status.sh has not run' "$T/why")"
+ok a_list_after_a_look_is_fine 0 "$(said looked)"
+ok a_look_before_his_last_message_is_old 2 "$(said before)"
+ok also_when_the_app_marks_it_as_typed 2 "$(said marked)"
+ok a_finished_job_is_not_his_message 0 "$(said job)"
+ok nor_is_a_commands_answer 0 "$(said result)"
+ok one_line_needs_no_look 0 "$(said never $'## Still open\n- nothing')"
+# The shapes the first draft was blind to (independent review, 2026-12-28).
+ok a_blank_line_above_the_heading 2 "$(said never $'Done.\n\n'"$two")"
+ok a_blank_line_and_a_merged_pr 2 "$(listed $'Done.\n\n## Still open\n- merge #5')"
+ok a_heading_per_person_is_still_the_list 2 "$(said never $'Done.\n\n## Still open\n\n### Alex\n- sign in\n### Tara\n- say yes')"
+ok bold_with_a_blank_line 2 "$(said never $'Done.\n\n**Still open**\n\n- ask Tara\n- press Submit')"
+ok nothing_for_anyone_needs_no_look 0 "$(said never $'Done.\n\n## Still open\n- Alex: nothing\n- Tara: nothing')"
+ok naming_the_script_is_not_running_it 2 "$(said named)"
+ok run_inside_a_longer_command 0 "$(said chained)"
+ok a_null_transcript_still_checks_prs 2 "$(python3 -c 'import json,sys; print(json.dumps({"last_assistant_message": sys.argv[1], "transcript_path": None}))' $'Done.\n\n## Still open\n- merge #5\n- ask Tara' | PATH="$T/fake:$PATH" python3 .claude/hooks/open_list_check.py 2>/dev/null; echo $?)"
+printf '\xff\xfe not text\n' > "$T/bad.jsonl"
+ok a_broken_transcript_is_not_a_crash 2 "$(python3 -c 'import json,sys; print(json.dumps({"last_assistant_message": sys.argv[1], "transcript_path": sys.argv[2]}))' $'## Still open\n- merge #5\n- ask Tara' "$T/bad.jsonl" | PATH="$T/fake:$PATH" python3 .claude/hooks/open_list_check.py 2>/dev/null; echo $?)"
+ok no_transcript_no_opinion 0 "$(listed "$two")"
+
+# ── how old a watch is ──
+age() { printf '%s' "$1" | python3 scripts/watch_age.py w 7; }
+ran() { python3 -c 'import datetime as d, json, sys; print(json.dumps([{"createdAt": (d.datetime.now(d.timezone.utc) - d.timedelta(hours=float(sys.argv[1]))).strftime("%Y-%m-%dT%H:%M:%SZ"), "conclusion": "success"}]))' "$1"; }
+ok a_fresh_watch_is_not_late "   w: 2 hours ago, success" "$(age "$(ran 2)")"
+ok a_watch_that_stopped_is_late "   w: LATE, 9 hours ago, success" "$(age "$(ran 9)")"
+ok a_watch_that_never_ran_is_late 1 "$(age '[]' | grep -c LATE)"
+ok no_answer_is_not_fine "   w: (could not read)" "$(age '')"
 ok a_numbered_step_too 2 "$(listed $'## Still open\n1. #5 waits for John')"
 ok a_number_in_brackets_too 2 "$(listed $'## Still open\n- the PR (#5) waits')"
 ok a_list_of_prs_is_read_whole 2 "$(listed $'## Still open\n- PRs #6 and #7 wait for you')"
@@ -408,6 +449,13 @@ B=$(( $(date +%s) - A ))
 echo "{\"source\":\"compact\",\"cwd\":\"$T/r\",\"transcript_path\":\"$T/t.jsonl\"}" | PATH="$T/bin:/usr/bin:/bin" bash .claude/hooks/session-start.sh > "$T/again" 2>&1
 ok compaction_puts_the_words_back 1 "$(grep -cx 'a message the hook never wrote' "$T/again")"
 mkdir "$T/nogh"; for b in bash git python3 perl sed grep awk cat date mktemp rm cp mkdir head sort tr wc ls dirname touch; do ln -s "$(command -v $b)" "$T/nogh/$b" 2>/dev/null; done
+# An old Claude Code ignores newer guards without a word.
+mkdir -p "$T/oldcc" "$T/newcc"
+printf '#!/bin/bash\necho "2.1.99 (Claude Code)"\n' > "$T/oldcc/claude"; printf '#!/bin/bash\necho "2.2.0 (Claude Code)"\n' > "$T/newcc/claude"; chmod +x "$T/oldcc/claude" "$T/newcc/claude"
+for v in old new; do echo '{"source":"startup"}' | CLAUDE_CODE_EXECPATH= PATH="$T/${v}cc:$T/nogh" bash .claude/hooks/session-start.sh > "$T/$v" 2>/dev/null; done
+ok start_says_claude_is_old 1 "$(grep -c 'OLD CLAUDE CODE: this machine has 2.1.99' "$T/old")"
+ok the_apps_own_copy_is_the_one_asked 1 "$(echo '{"source":"startup"}' | CLAUDE_CODE_EXECPATH="$T/oldcc/claude" PATH="$T/newcc:$T/nogh" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c 'this machine has 2.1.99')"
+ok start_is_quiet_when_new 0 "$(grep -c 'OLD CLAUDE CODE' "$T/new")"
 redstart() { mkdir -p "$T/gh5"; printf '%s\n' '#!/bin/bash' "case \"\$*\" in *\"--label main-red\"*) printf '%s' '$1';; esac" > "$T/gh5/gh"; chmod +x "$T/gh5/gh"
   echo '{"source":"compact"}' | PATH="$T/gh5:$PATH" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c "$2"; }
 ok start_says_main_is_red 1 "$(redstart '  - #9 main is red: probes' '#9 main is red: probes')"

@@ -177,7 +177,7 @@ if runs "$PUSH"; then
       # here, it would have refused every push from 2026-12-29, fixes included.
       if ! out=$(cd "$root" && DOC_DATES=warn bash "scripts/$s.sh" 2>&1); then
         echo "gate: scripts/$s.sh fails, so CI's doc job would too. Fix it before pushing:" >&2
-        printf '%s\n' "$out" | grep -E 'FAIL' | head -5 >&2
+        printf '%s\n' "$out" | grep -E 'FAIL|MISSING|:[0-9]+  ' | head -5 >&2   # check-doc-paths says MISSING, and names file:line
         exit 2
       fi
     done
