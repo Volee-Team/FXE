@@ -62,8 +62,9 @@ final class ClinicDetailModel {
     /// registration, so a canceled clinic kept its Register button and a moved
     /// start kept the old cutoff (audit 2026-10-12).
     var freshClinic: ClinicPublic?
-    /// This player's level requests and approvals (decision 0048).
-    var levelApprovals: [LevelApproval] = []
+    /// This player's level requests and approvals (decision 0048); nil until
+    /// a read has worked.
+    var levelApprovals: [LevelApproval]?
     /// Remembered from the page's first load, so a reload after an action
     /// (which knows only the clinic) still reads the approvals.
     private var playerId: UUID?
@@ -125,17 +126,20 @@ final class ClinicDetailModel {
             // answer with no clinic in it is not that: it is gone.
             let current: Result<ClinicPublic?, Error>
             do { current = .success(try await reads.clinic(clinicId)) } catch { current = .failure(error) }
+            // Leniently too: a failed read keeps what was known, and with
+            // nothing known gates nothing. Read before anything is drawn, so
+            // Register and Request Approval never swap under a finger.
+            var levels: [LevelApproval]?
+            if let id = self.playerId { levels = try? await reads.approvals(id) }
             guard request >= shown else { return }
             shown = request
+            if let levels { levelApprovals = levels }
             registration = regs.first { $0.clinicId == clinicId && $0.status != .canceled }
             knowsRegistration = true
             if case .success(let clinic) = current {
                 if let clinic { freshClinic = clinic }
                 gone = clinic == nil
             }
-            // Leniently too: a server without the table (an older build of
-            // it) gates nothing, and the server still decides.
-            if let id = self.playerId, let rows = try? await reads.approvals(id), request >= shown { levelApprovals = rows }
             let board = try await reads.messages(clinicId)
             guard request >= shown else { return }
             messages = board
@@ -171,7 +175,7 @@ final class ClinicDetailModel {
         let text = String(describing: error)
         // A card on file is required to register once payments are on
         // (decision 0012). The card step reopens with fresh switches.
-        if text.contains("card_required") {
+        if text.says("card_required") {
             return FailureOutcome(notice: "Add a card on your Profile to register.", reopens: .card)
         }
         // Decision 0024, Tara's question 78: a card whose last charge was
@@ -179,66 +183,66 @@ final class ClinicDetailModel {
         // isn't working". Stripe's code rides in the refusal's hint
         // (20260928700001), in her approved words (CardDecline). The card
         // step opens so a new card can be saved. Not a race.
-        if text.contains("card_declined") {
+        if text.says("card_declined") {
             return FailureOutcome(notice: CardDecline.line((error as? PostgrestError)?.hint),
                                   reopens: .cardDeclined)
         }
         // A new waiver version, or Not now earlier: the waiver opens over
         // this page (decision 0013 §4), and the words stay under it.
-        if text.contains("waiver_required") {
+        if text.says("waiver_required") || text.says("junior_waiver_required") {
             return FailureOutcome(notice: "Sign the waiver first.", reopens: .waiver)
         }
         // Decision 0015 §13. Placeholder words until Tara writes them
         // (question 63); without this line a blocked non-member was
         // told someone beat them to the punch, which is not what happened.
-        if text.contains("back_to_back_105") {
+        if text.says("back_to_back_105") {
             return FailureOutcome(notice: "Non-members can take one 105 a day until 48 hours before.", reopens: nil)
         }
         // A canceled clinic has no spots (20260928300001) and a finished one
         // cannot be joined (20260928400001). Nobody beat anyone to it, so not
         // the race line: the page's own approved words for each.
-        if text.contains("clinic_canceled") {
+        if text.says("clinic_canceled") {
             return FailureOutcome(notice: "This clinic has been canceled.", reopens: nil)
         }
-        if text.contains("clinic_ended") || text.contains("registration_closed") {
+        if text.says("clinic_ended") || text.says("registration_closed") {
             return FailureOutcome(notice: "Registration has closed for this clinic.", reopens: nil)
         }
         // A double tap, or the same player on two phones: she is already in,
         // and the reload shows it. "Someone beat you" beside her own
         // You're In! chip read as losing (review, 2026-10-04).
-        if text.contains("already_registered") {
+        if text.says("already_registered") {
             return FailureOutcome(notice: nil, reopens: nil)
         }
         // Refusals that are not races, in words that say what happened
         // (audit 2026-10-12: each read "someone beat you to the punch").
-        if text.contains("registration_not_open") {
+        if text.says("registration_not_open") {
             return FailureOutcome(notice: "Registration isn't open yet.", reopens: nil)
         }
-        if text.contains("clinic_full") {
+        if text.says("clinic_full") {
             return FailureOutcome(notice: "That clinic is full now.", reopens: nil)
         }
-        if text.contains("clinic_already_started") {
+        if text.says("clinic_already_started") {
             return FailureOutcome(notice: "Registration has closed for this clinic.", reopens: nil)
         }
         // Decision 0048: below the clinic's level with no approval, met on a
         // page loaded before Tara removed one. The reload shows her button.
-        if text.contains("level_approval_required") {
+        if text.says("level_approval_required") {
             return FailureOutcome(notice: "Ask Tara for approval first.", reopens: nil)
         }
         // Asked when no longer needed: Tara approved meanwhile, or the
         // rating changed. The reload shows Register.
-        if text.contains("approval_not_needed") {
+        if text.says("approval_not_needed") {
             return FailureOutcome(notice: "That just changed. Here's the latest.", reopens: nil)
         }
         // The clinic is not theirs to join any more (decision 0044, or Tara
         // canceled it: the reload drops the button), or a second cancel or
         // Leave met a spot already gone. Nobody took a seat from anyone.
-        if ["clinic_not_found", "audience_mismatch", "already_canceled", "not_in_pool"].contains(where: text.contains) {
+        if ["clinic_not_found", "audience_mismatch", "already_canceled", "not_in_pool"].contains(where: text.says) {
             return FailureOutcome(notice: "That just changed. Here's the latest.", reopens: nil)
         }
         // The note could not be saved: the clinic started, or the spot is
         // gone (decision 0039). Not a race for a seat.
-        if text.contains("note_not_editable") || text.contains("note_too_long") {
+        if text.says("note_not_editable") || text.says("note_too_long") {
             return FailureOutcome(notice: "Couldn't save your note.", reopens: nil)
         }
         let failure = RequestFailure(error)
@@ -429,7 +433,7 @@ struct ClinicDetailView: View {
             if model.registration != nil { noteDraft = saved ?? "" }
         }
         .task {
-            cutoffHours = (try? await RegistrationRepository.cancelCutoffHours()) ?? 3
+            if let hours = try? await RegistrationRepository.cancelCutoffHours() { cutoffHours = hours }   // quiet: read again before any cancel (CancelPolicy.cancel)
         }
         .sheet(isPresented: $addingToCalendar) {
             AddToCalendarSheet(clinic: clinic) { addingToCalendar = false }
@@ -507,8 +511,8 @@ struct ClinicDetailView: View {
             if clinic.isCanceled {
                 StatusChip(.canceled)
                     .accessibilityIdentifier("clinic.statusChip")
-            } else if let reg = model.registration {
-                StatusChip(reg.status.display)
+            } else if let status = model.registration?.status.display {
+                StatusChip(status)
                     .statusChipMotion()
                     .accessibilityIdentifier("clinic.statusChip")
             }
@@ -650,14 +654,13 @@ struct ClinicDetailView: View {
                     .disabled(model.working)
                 } else {
                     destructiveButton("Cancel Registration", confirm: "Yes, cancel my spot") {
-                        // The clock again at the confirm: the cutoff can pass
-                        // between the tap and "Yes, cancel my spot". Late now
-                        // means the late sheet, never a silent fee.
-                        if CancelPolicy.isInsideCutoff(startsAt: clinic.startsAt, cutoffHours: cutoffHours) {
+                        // Late by now means the late sheet, never a silent fee.
+                        try await CancelPolicy.cancel(startsAt: clinic.startsAt, hours: RegistrationRepository.cancelCutoffHours) {
+                            cutoffHours = $0
                             lateCancel = reg
-                            return
+                        } cancel: {
+                            try await RegistrationRepository.cancelRegistration(registrationId: reg.id)
                         }
-                        try await RegistrationRepository.cancelRegistration(registrationId: reg.id)
                     }
                 }
             case .pool:
@@ -686,7 +689,7 @@ struct ClinicDetailView: View {
                         try await RegistrationRepository.respondToInvitation(registrationId: reg.id, accept: false)
                     }
                 }
-            case .canceled:
+            case .canceled, .unknown:
                 EmptyView()
             }
         } else {

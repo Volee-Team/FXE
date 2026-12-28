@@ -127,6 +127,7 @@ struct PastClinic: Codable, Identifiable, Sendable {
         if clinicCanceled == true { return "Canceled" }
         if status == .canceled { return lateCancel == true ? "Canceled late" : "Canceled" }
         if noShow == true { return "No-show" }
+        if status == .unknown { return "" }
         if let cents = priceCentsCharged { return "Played, \(cents.centsAsPrice)" }
         return "Played"
     }

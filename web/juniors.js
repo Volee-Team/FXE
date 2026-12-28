@@ -13,19 +13,19 @@
 // (requestRows below, drawn by index.html's loadActionNeeded).
 
 import { readAll } from "./read.js";
-import { esc, dialable, friendly, show, opened } from "./helpers.js";
+import { esc, dialable, friendly, says, show, opened } from "./helpers.js";
 
 // A program's refusals in words, then the page's own friendly(). Program
 // errors come first because friendly() reads name_required as a clinic's.
 function programLine(e) {
   const m = (e?.message || String(e || "")).toLowerCase();
-  if (m.includes("name_required")) return "A program needs a name.";
-  if (m.includes("program_name_taken")) return "A program already has that name.";
-  if (m.includes("program_not_found")) return "Couldn't find that program.";
-  if (m.includes("child_not_found")) return "Couldn't find that child.";
-  if (m.includes("approval_not_needed")) return "That program doesn't need approval.";
-  if (m.includes("approval_already_decided")) return "Someone already handled that one.";
-  if (m.includes("approval_not_found")) return "That just changed. Here's the latest.";
+  if (says(m, "name_required")) return "A program needs a name.";
+  if (says(m, "program_name_taken")) return "A program already has that name.";
+  if (says(m, "program_not_found")) return "Couldn't find that program.";
+  if (says(m, "child_not_found")) return "Couldn't find that child.";
+  if (says(m, "approval_not_needed")) return "That program doesn't need approval.";
+  if (says(m, "approval_already_decided")) return "Someone already handled that one.";
+  if (says(m, "approval_not_found")) return "That just changed. Here's the latest.";
   return friendly(e);
 }
 

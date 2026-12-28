@@ -526,6 +526,26 @@ final class AdminModelTests: XCTestCase {
         XCTAssertEqual(model.cutoffHours, 5)
     }
 
+    /// Move In or Invite by her setting, never a 3 written on the page: 11 PM
+    /// for a 3 AM start is four hours, and pageReads' cutoff is five.
+    func testHerWaitlistButtonFollowsHerCutoff() async {
+        let c = clinic(startsIn: 24), late = c.startsAt.addingTimeInterval(-4 * 3600)
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: []))
+        await model.load()
+        XCTAssertFalse(model.movesIn(now: late), "inside her cutoff it is an invitation")
+        XCTAssertTrue(model.movesIn(now: late.addingTimeInterval(-2 * 3600)))
+    }
+
+    /// Someone whose status this version cannot read is in none of the four
+    /// lists, so the page says something is missing.
+    func testARowThisVersionCannotReadIsSaid() async {
+        let c = clinic()
+        let model = AdminClinicModel(clinic: c, reads: pageReads(Switch(), c, roster: [entry(c.id), entry(c.id, status: .unknown)]))
+        await model.load()
+        XCTAssertEqual(model.youreIn.count, 1)
+        XCTAssertEqual(model.loadLine, "Couldn't load everything.")
+    }
+
     func testAFailedFirstLoadDoesNotSayNobodyIsIn() async {
         let net = Switch(), c = clinic()
         net.down = true

@@ -47,8 +47,10 @@ final class AdminClinicModel {
     /// have answered, one way or the other, "11/12" could be a full clinic.
     var countsKnown: Bool { loaded && (guestsLoaded || loads.missed.contains(.guests)) }
     /// What could not be read. What was on screen stays.
+    /// A row whose status this version does not know is in no section, so it
+    /// is said too.
     var loadLine: String? {
-        loads.missed.count > 1 ? "Couldn't load everything." : loads.missed.first?.line
+        loads.missed.count > 1 || roster.contains { $0.registration.status == .unknown } ? "Couldn't load everything." : loads.missed.first?.line
     }
     /// Taps that did not go through, one per row.
     var failures = ActionFailures()
@@ -153,6 +155,12 @@ final class AdminClinicModel {
             && entry.registration.status == .in_
             && !entry.registration.hasLiveCharge
             && CancelPolicy.isInsideCutoff(startsAt: clinic.startsAt, cutoffHours: cutoffHours, now: now)
+    }
+
+    /// Her Waitlist button: Move In before clinic day, Invite on it (decision
+    /// 0047), by the same cutoff the server reads.
+    func movesIn(now: Date = .now) -> Bool {
+        ServiceWeek.isBeforeClinicDay(clinic.startsAt, cutoffHours: cutoffHours, now: now)
     }
 
     /// Moves after every load, done or failed: the page scrolls to a
@@ -1269,7 +1277,7 @@ struct AdminClinicDetailView: View {
     /// Before clinic day the button puts the player straight into You're In!
     /// with her "You're all set" message; on the day it is an invitation they
     /// accept (decision 0047).
-    private var movesIn: Bool { ServiceWeek.isBeforeClinicDay(clinic.startsAt) }
+    private var movesIn: Bool { model.movesIn() }
 
     /// Off the Waitlist, behind the same confirmation as You're In!'s
     /// Remove. Until 2026-09-28 no screen could do this, so her own "You've

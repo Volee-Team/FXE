@@ -74,6 +74,35 @@ final class ClinicPageTests: XCTestCase {
         XCTAssertTrue(kept.knowsRegistration)
     }
 
+    /// Approvals that could not be read are not "none", and what was known stays.
+    func testAFailedReadOfTheApprovalsForgetsNothing() async {
+        let me = UUID(), yes = LevelApproval(playerId: me, level: 3, status: "approved")
+        var down = true
+        var answers = reads(clinic: clinic())
+        answers.approvals = { _ in if down { throw URLError(.timedOut) } else { return [yes] } }
+        let model = ClinicDetailModel(reads: answers)
+        await model.load(clinicId: clinicId, playerId: me)
+        XCTAssertTrue(model.loaded)
+        XCTAssertNil(model.levelApprovals)
+        down = false
+        await model.load(clinicId: clinicId)
+        XCTAssertEqual(model.levelApprovals?.count, 1)
+        down = true
+        await model.load(clinicId: clinicId)
+        XCTAssertEqual(model.levelApprovals?.count, 1)
+    }
+
+    /// Register is offered from `knowsRegistration` on, so the approvals must
+    /// be in by then, or the button changes under a finger.
+    func testTheApprovalsAreReadBeforeTheButtonIsDrawn() async {
+        var answers = reads(clinic: clinic()), model: ClinicDetailModel?, knewTooSoon = false
+        answers.approvals = { _ in knewTooSoon = model?.knowsRegistration ?? true; return [] }
+        model = ClinicDetailModel(reads: answers)
+        await model?.load(clinicId: clinicId, playerId: UUID())
+        XCTAssertFalse(knewTooSoon)
+        XCTAssertEqual(model?.knowsRegistration, true)
+    }
+
     /// The first load is held until the second has landed.
     func testAnOlderAnswerDoesNotReplaceANewerOne() async throws {
         let old = try spot("pool"), new = try spot("in")

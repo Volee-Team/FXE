@@ -15,6 +15,7 @@
 import { createClient } from "../vendor/supabase-js.js";
 import { CONFIG, ENV } from "../config.js";
 import { serviceWeekStart, weekLabel } from "../week.js";
+import { says } from "../helpers.js";
 import { keepFresh, typedWords, countedFetch } from "../fresh.js";
 
 // implicit flow, like the admin: a reset emailed from here finishes on
@@ -56,17 +57,19 @@ const levelLabel = (level, gender) => {
 function levelGate(c, approvals) {
   const r = S.player?.adult_rating, min = c.min_rating;
   if (r == null || min == null || Number(r) >= Number(min)) return null;
+  if (!approvals) return null;
   if (approvals.some((a) => a.status === "approved" && Number(a.level) >= Number(min))) return null;
   const asked = approvals.some((a) => a.status === "requested" && Number(a.level) === Number(min));
   return { level: Number(min), asked };
 }
-// The player's own requests and approvals. Leniently: no answer gates
-// nothing here, and the server still decides.
+// The player's own requests and approvals; null when the read failed. Then
+// nothing is gated here and the server still decides: an empty list asked a
+// member Tara had already approved to request it again (2026-12-28).
 async function loadApprovals() {
   if (!S.player) return [];
   const { data, error } = await sb.from("level_approvals")
     .select("player_id,level,status,requested_at,approved_at").eq("player_id", S.player.id);
-  return error ? [] : data || [];
+  return error ? null : data || [];   // quiet: null is "not known", and gates nothing
 }
 
 // Tara and Kat's permission sentence (PaymentsRepository.CardConsent.words).
@@ -152,23 +155,25 @@ function authFriendly(e) {
 // ClinicDetailModel.outcome(for:)
 function actionOutcome(e) {
   const m = raw(e);
-  if (m.includes("card_required")) return { notice: "Add a card on your Profile to register.", reopens: "card" };
-  if (m.includes("card_declined")) return { notice: declineLine(e?.hint), reopens: "card" };
-  if (m.includes("waiver_required")) return { notice: "Sign the waiver first.", reopens: "waiver" };
-  if (m.includes("back_to_back_105")) return { notice: "Non-members can take one 105 a day until 48 hours before." };
-  if (m.includes("clinic_canceled")) return { notice: "This clinic has been canceled." };
-  if (m.includes("clinic_ended") || m.includes("registration_closed") || m.includes("clinic_already_started"))
+  if (says(m, "card_required")) return { notice: "Add a card on your Profile to register.", reopens: "card" };
+  if (says(m, "card_declined")) return { notice: declineLine(e?.hint), reopens: "card" };
+  if (says(m, "waiver_required") || says(m, "junior_waiver_required")) return { notice: "Sign the waiver first.", reopens: "waiver" };
+  if (says(m, "back_to_back_105")) return { notice: "Non-members can take one 105 a day until 48 hours before." };
+  if (says(m, "clinic_canceled")) return { notice: "This clinic has been canceled." };
+  if (says(m, "clinic_ended") || says(m, "registration_closed") || says(m, "clinic_already_started"))
     return { notice: "Registration has closed for this clinic." };
-  if (m.includes("already_registered")) return { notice: null };
-  if (m.includes("registration_not_open")) return { notice: "Registration isn't open yet." };
-  if (m.includes("clinic_full")) return { notice: "That clinic is full now." };
+  if (says(m, "already_registered")) return { notice: null };
+  if (says(m, "registration_not_open")) return { notice: "Registration isn't open yet." };
+  if (says(m, "clinic_full")) return { notice: "That clinic is full now." };
   // level_approval_required (decision 0048): a page loaded before Tara
   // removed an approval. The reload shows the request button.
-  if (m.includes("level_approval_required")) return { notice: "Ask Tara for approval first." };
+  if (says(m, "level_approval_required")) return { notice: "Ask Tara for approval first." };
   // audience_mismatch (decision 0044): a page loaded before the answer.
   // approval_not_needed (decision 0048): Tara approved, or the rating changed.
-  if (m.includes("clinic_not_found") || m.includes("audience_mismatch") || m.includes("approval_not_needed")) return { notice: "That just changed. Here's the latest." };
-  if (m.includes("note_not_editable") || m.includes("note_too_long")) return { notice: "Couldn't save your note." };
+  // already_canceled, not_in_pool: a second cancel or Leave, from another tab.
+  if (says(m, "clinic_not_found") || says(m, "audience_mismatch") || says(m, "approval_not_needed")
+      || says(m, "already_canceled") || says(m, "not_in_pool")) return { notice: "That just changed. Here's the latest." };
+  if (says(m, "note_not_editable") || says(m, "note_too_long")) return { notice: "Couldn't save your note." };
   const line = failureLine(e);
   if (line) return { notice: line };
   return { notice: "Sorry, someone beat you to the punch. Here's the latest!" };
@@ -228,7 +233,8 @@ async function loadProfile() {
     sb.rpc("my_card_consent"),
     sb.from("app_settings").select("key, value").in("key", ["payments_enabled", "card_required"]),
   ]);
-  if (w.error) throw w.error;
+  // A failed read of the switches would hide the card steps and say nothing.
+  for (const r of [w, consent, settings]) if (r.error) throw r.error;
   S.waiver = w.data === true;
   S.cardConsent = consent.data === true;
   const on = Object.fromEntries((settings.data || []).map((r) => [r.key, r.value === "true"]));
@@ -265,7 +271,8 @@ async function loadClinics() {
 }
 
 async function refreshUnread() {
-  const { count } = await sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+  const { count, error } = await sb.from("notifications").select("id", { count: "exact", head: true }).is("read_at", null);
+  if (error) return;   // the dot stays as it was: no answer is not "nothing new"
   S.unread = count || 0;
   document.getElementById("bell-dot").hidden = S.unread === 0;
   document.getElementById("bell").setAttribute("aria-label", S.unread ? `Notifications, ${S.unread} unread` : "Notifications");
@@ -455,7 +462,7 @@ function renderGenderQuestion(error = "") {
     btn.disabled = true; btn.textContent = "Saving…";
     const { error: e } = await sb.rpc("set_my_gender", { p_player: S.player.id, p_gender: gender });
     // Already answered (another device, or Tara): the reload settles it.
-    if (e && !raw(e).includes("gender_already_set")) {
+    if (e && !says(raw(e), "gender_already_set")) {
       renderGenderQuestion(failureLine(e) || "Something went wrong. Please try again.");
       return;
     }
@@ -554,10 +561,10 @@ async function renderWaiver(error = "") {
     if (!e) { S.waiver = true; go("#/home"); return; }
     const m = raw(e);
     // New words to read: only this one redraws the page.
-    if (m.includes("waiver_version_stale")) { renderWaiver("The waiver was updated. Read it again and sign."); return; }
+    if (says(m, "waiver_version_stale")) { renderWaiver("The waiver was updated. Read it again and sign."); return; }
     btn.disabled = false; btn.textContent = "Agree and sign";
-    if (m.includes("legal_name_required")) line.textContent = "Type your first and last name.";
-    else if (m.includes("account_not_found") || m.includes("not_authenticated")) line.textContent = "Couldn't find your account. Sign out and sign in again.";
+    if (says(m, "legal_name_required")) line.textContent = "Type your first and last name.";
+    else if (says(m, "account_not_found") || says(m, "not_authenticated")) line.textContent = "Couldn't find your account. Sign out and sign in again.";
     else line.textContent = failureLine(e) || "Couldn't save your signature.";
   };
   wireExitFooter();
@@ -659,6 +666,7 @@ async function renderClinic(id, notice = "") {
     ]);
     if (one.error) throw one.error;
     if (regs.error) throw regs.error;
+    if (msgs.error) throw msgs.error;   // "no messages" would hide what Tara wrote
     c = one.data; S.regs = regs.data || []; messages = msgs.data || []; approvals = levels;
   } catch (e) {
     if (gen === renderGen) view.innerHTML = `<p class="error">${esc(failureLine(e) || "Couldn't load this clinic.")}</p>`;
@@ -764,13 +772,14 @@ async function renderClinic(id, notice = "") {
       run(() => sb.rpc("leave_pool", { p_registration: reg.id }));
   });
   on("a-cancel", async () => {
-    const { data: hours } = await sb.rpc("cancel_cutoff_hours");
-    const cutoff = typeof hours === "number" ? hours : 3;
+    const { data: cutoff, error } = await sb.rpc("cancel_cutoff_hours");
+    // Not known is not 3: a late cancel is charged, and has to say so first.
+    if (error) { run(() => ({ error })); return; }
     const inside = () => t(c.starts_at) - now() < cutoff * 3600 * 1000;
-    if (inside()) { lateCancelPanel(); return; }
+    if (inside()) { lateCancelPanel(cutoff); return; }
     if (!(await confirmDialog("Cancel Registration", "Yes, cancel my spot", "Keep my spot"))) return;
     // The clock again at the confirm: late now means the note, never a silent fee.
-    if (inside()) { lateCancelPanel(); return; }
+    if (inside()) { lateCancelPanel(cutoff); return; }
     run(() => sb.rpc("cancel_registration", { p_registration: reg.id, p_note: null }));
   });
   on("a-late", async () => {
@@ -798,11 +807,11 @@ async function renderClinic(id, notice = "") {
   on("note-save", () => run(() => sb.rpc("set_my_registration_note", { p_registration: reg.id, p_note: noteValue() || "" })));
 
   // LateCancelSheet: Tara's sentence, verbatim, and an optional note.
-  function lateCancelPanel() {
+  function lateCancelPanel(hours) {
     const box = document.getElementById("late-cancel");
     box.innerHTML = `<div class="card stack" style="margin-top:16px">
         <p class="emph" style="margin:0">Cancel Registration</p>
-        <p style="margin:0">This cancellation is within 3 hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.</p>
+        <p style="margin:0">This cancellation is within ${hours} hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.</p>
         <textarea id="lc-note" placeholder="Note for Tara (optional)" aria-label="Note for Tara (optional)"></textarea>
         <button class="btn solid-danger" id="lc-go">Cancel my spot</button>
         <button class="btn quiet" id="lc-keep">Keep my spot</button>
@@ -903,8 +912,8 @@ function mountCardOnFile(el, afterRedirect = false, junior = false) {
     if (error) {
       const status = error.context?.status;
       const body = await error.context?.text?.().catch(() => "") ?? "";
-      if (status === 503 || body.includes("stripe_not_configured")) note.textContent = "Cards aren't set up yet.";
-      else if (status === 409 || body.includes("card_consent_required")) { S.cardConsent = false; note.textContent = "Check the box to continue"; }
+      if (status === 503 || says(body, "stripe_not_configured")) note.textContent = "Cards aren't set up yet.";
+      else if (status === 409 || says(body, "card_consent_required")) { S.cardConsent = false; note.textContent = "Check the box to continue"; }
       else note.textContent = "That didn't work. Check your connection and try again.";
       sync(); return;
     }
@@ -1052,7 +1061,7 @@ function renderProfile() {
   // Each approval in Tara's words (decision 0048), under the rating.
   if (p) loadApprovals().then((rows) => {
     const el = document.getElementById("p-levels");
-    const approved = rows.filter((r) => r.status === "approved").sort((x, y) => x.level - y.level);
+    const approved = (rows || []).filter((r) => r.status === "approved").sort((x, y) => x.level - y.level);
     if (gen !== renderGen || !el || !approved.length) return;
     el.innerHTML = approved.map((r) => `<div data-approved="${esc(r.level)}">Approved to attend: ${esc(levelLabel(r.level, p.gender))}</div>`).join("");
     el.hidden = false;
@@ -1157,20 +1166,20 @@ const todayNY = () => new Date().toLocaleDateString("en-CA", { timeZone: TZ });
 function juniorLine(e, fallback) {
   const f = failureLine(e); if (f) return f;
   const m = raw(e);
-  if (m.includes("too_many_children")) return "An account can have up to 10 children.";
-  if (m.includes("child_exists")) return "That child is already on your account.";
-  if (m.includes("child_locked")) return "Only Tara can change this child's name or birthday now.";
-  if (m.includes("child_has_upcoming")) return "This child has a clinic coming up, so they can't be removed yet.";
-  if (m.includes("name_required")) return "Add the child's first and last name.";
-  if (m.includes("invalid_birthday")) return "Enter a birthday that isn't in the future.";
-  if (m.includes("not_your_child")) return "Couldn't find that child.";
-  if (m.includes("junior_waiver_not_available")) return "The waiver isn't available yet.";
-  if (m.includes("waiver_version_stale")) return "The waiver was updated. Read it again and sign.";
-  if (m.includes("legal_name_required")) return "Type your first and last name.";
-  if (m.includes("approval_declined")) return "Tara declined this request.";
-  if (m.includes("approval_not_needed")) return "This program doesn't need approval.";
-  if (m.includes("program_not_found")) return "That program isn't offered now.";
-  if (m.includes("account_not_found") || m.includes("not_authenticated")) return "Couldn't find your account. Sign out and sign in again.";
+  if (says(m, "too_many_children")) return "An account can have up to 10 children.";
+  if (says(m, "child_exists")) return "That child is already on your account.";
+  if (says(m, "child_locked")) return "Only Tara can change this child's name or birthday now.";
+  if (says(m, "child_has_upcoming")) return "This child has a clinic coming up, so they can't be removed yet.";
+  if (says(m, "name_required")) return "Add the child's first and last name.";
+  if (says(m, "invalid_birthday")) return "Enter a birthday that isn't in the future.";
+  if (says(m, "not_your_child")) return "Couldn't find that child.";
+  if (says(m, "junior_waiver_not_available")) return "The waiver isn't available yet.";
+  if (says(m, "waiver_version_stale")) return "The waiver was updated. Read it again and sign.";
+  if (says(m, "legal_name_required")) return "Type your first and last name.";
+  if (says(m, "approval_declined")) return "Tara declined this request.";
+  if (says(m, "approval_not_needed")) return "This program doesn't need approval.";
+  if (says(m, "program_not_found")) return "That program isn't offered now.";
+  if (says(m, "account_not_found") || says(m, "not_authenticated")) return "Couldn't find your account. Sign out and sign in again.";
   return fallback;
 }
 
@@ -1285,17 +1294,17 @@ async function renderChild(id, error = "", flash = null) {
       sb.rpc("junior_clinics_for_child", { p_child: id }),
       // Leniently: without it there is just no Text Tara button.
       sb.rpc("tara_text_phone").then((r) => { taraPhone = r.error ? null : r.data; })]);
-    if (j.error && !raw(j.error).includes("not_your_child")) throw j.error;
+    if (j.error && !says(raw(j.error), "not_your_child")) throw j.error;
     days = j.data || [];
     // Before 20261207000001 is live the function does not exist (PGRST202):
     // the full list stands in, so the deploy order cannot break this page.
     let g2 = g;
     if (g.error?.code === "PGRST202") g2 = await sb.rpc("list_junior_programs");
-    if (g2.error && !raw(g2.error).includes("not_your_child")) throw g2.error;
+    if (g2.error && !says(raw(g2.error), "not_your_child")) throw g2.error;
     if (a.error) throw a.error;
     // A child who is not this account's never gets this far (not_your_child
     // is "Couldn't find that child." below).
-    if (s.error && !raw(s.error).includes("not_your_child")) throw s.error;
+    if (s.error && !says(raw(s.error), "not_your_child")) throw s.error;
     kids = k; programs = g2.data || []; approvals = a.data || []; sessions = s.data || []; bookings = b;
   } catch (e) {
     if (gen === renderGen) view.innerHTML = `<p class="error">${esc(juniorLine(e, "Couldn't load your children."))}</p>`;
@@ -1434,7 +1443,7 @@ async function renderChildWaiver(id, error = "") {
     if (!e) { go(`#/child/${id}`); return; }
     const words = juniorLine(e, "Couldn't save your signature.");
     // New words to read: only this one redraws the page.
-    if (raw(e).includes("waiver_version_stale")) { renderChildWaiver(id, words); return; }
+    if (says(raw(e), "waiver_version_stale")) { renderChildWaiver(id, words); return; }
     line.textContent = words; btn.disabled = false; btn.textContent = "Sign agreement";
   };
 }
@@ -1510,22 +1519,22 @@ async function readBookings() {
 // gate reads every line. `reopens` sends the parent where the fix is.
 function sessionOutcome(e) {
   const m = raw(e);
-  if (m.includes("card_required")) return { notice: "Add a card on your Profile to register.", reopens: "card" };
-  if (m.includes("card_declined")) return { notice: declineLine(e?.hint), reopens: "card" };
-  if (m.includes("junior_waiver_required")) return { notice: "Sign the waiver first.", reopens: "waiver" };
-  if (m.includes("junior_waiver_not_available")) return { notice: "The waiver isn't available yet." };
-  if (m.includes("session_full")) return { notice: "That session is full now." };
-  if (m.includes("program_approval_required")) return { notice: "Ask Tara for approval first." };
-  if (m.includes("age_out_of_range")) return { notice: "That's outside this program's ages." };
-  if (m.includes("registration_not_open")) return { notice: "Registration isn't open yet." };
-  if (m.includes("dropin_only")) return { notice: "This session is drop-in only." };
-  if (m.includes("session_over")) return { notice: "Registration has closed for this session." };
-  if (m.includes("session_canceled")) return { notice: "This session has been canceled." };
-  if (m.includes("class_started")) return { notice: "That class has already started." };
-  if (m.includes("dropin_declined")) return { notice: "Tara declined one of those dates." };
-  if (m.includes("already_signed_up")) return { notice: "" };
-  if (m.includes("session_not_found") || m.includes("not_a_class_date") || m.includes("dropin_not_open") || m.includes("not_signed_up")
-      || m.includes("signup_not_open") || m.includes("signup_declined"))
+  if (says(m, "card_required")) return { notice: "Add a card on your Profile to register.", reopens: "card" };
+  if (says(m, "card_declined")) return { notice: declineLine(e?.hint), reopens: "card" };
+  if (says(m, "junior_waiver_required")) return { notice: "Sign the waiver first.", reopens: "waiver" };
+  if (says(m, "junior_waiver_not_available")) return { notice: "The waiver isn't available yet." };
+  if (says(m, "session_full")) return { notice: "That session is full now." };
+  if (says(m, "program_approval_required")) return { notice: "Ask Tara for approval first." };
+  if (says(m, "age_out_of_range")) return { notice: "That's outside this program's ages." };
+  if (says(m, "registration_not_open")) return { notice: "Registration isn't open yet." };
+  if (says(m, "dropin_only")) return { notice: "This session is drop-in only." };
+  if (says(m, "session_over")) return { notice: "Registration has closed for this session." };
+  if (says(m, "session_canceled")) return { notice: "This session has been canceled." };
+  if (says(m, "class_started")) return { notice: "That class has already started." };
+  if (says(m, "dropin_declined")) return { notice: "Tara declined one of those dates." };
+  if (says(m, "already_signed_up")) return { notice: "" };
+  if (says(m, "session_not_found") || says(m, "not_a_class_date") || says(m, "dropin_not_open") || says(m, "dropin_not_open_yet") || says(m, "not_signed_up")
+      || says(m, "signup_not_open") || says(m, "signup_declined"))
     return { notice: "That just changed. Here's the latest." };
   return { notice: juniorLine(e, "That didn't save. Check your connection and try again.") };
 }
@@ -1728,7 +1737,7 @@ function juniorClinicCard(c, notice) {
 // A juniors refusal in the juniors words; anything else as an adult clinic's.
 function juniorClinicOutcome(e) {
   const m = raw(e);
-  if (["card_", "junior_waiver", "program_approval_required", "age_out_of_range"].some((x) => m.includes(x))) return sessionOutcome(e);
+  if (["card_required", "card_declined", "junior_waiver_required", "junior_waiver_not_available", "program_approval_required", "age_out_of_range"].some((x) => says(m, x))) return sessionOutcome(e);
   return actionOutcome(e);
 }
 
@@ -1756,12 +1765,12 @@ function wireJuniorClinics(id, k, days, gen) {
   // The adult cancel's rule and Tara's sentence (decision 0013): inside the
   // cutoff the full fee applies, and the parent is told before, never after.
   each("data-jc-cancel", async (c) => {
-    const { data: hours } = await sb.rpc("cancel_cutoff_hours");
-    const cutoff = typeof hours === "number" ? hours : 3;
+    const { data: cutoff, error } = await sb.rpc("cancel_cutoff_hours");
+    if (error) { run(c.clinic_id, () => ({ error })); return; }
     const inside = () => t(c.starts_at) - now() < cutoff * 3600 * 1000;
     if (!inside() && !(await confirmDialog("Cancel Registration", "Yes, cancel my spot", "Keep my spot"))) return;
     // The clock again after that yes: late now means the fee's own question.
-    if (inside() && !(await confirmDialog("This cancellation is within 3 hours of clinic and the full clinic fee will apply.", "Cancel my spot", "Keep my spot"))) return;
+    if (inside() && !(await confirmDialog(`This cancellation is within ${cutoff} hours of clinic and the full clinic fee will apply.`, "Cancel my spot", "Keep my spot"))) return;
     run(c.clinic_id, () => sb.rpc("cancel_registration", { p_registration: c.registration_id, p_note: null }));
   });
 }

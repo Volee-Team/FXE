@@ -123,7 +123,7 @@ final class JuniorsModel {
         } catch {
             let failure = RequestFailure(error)
             if failure == .cancelled { return }
-            if failure == .other, String(describing: error).contains("not_your_child") {
+            if failure == .other, String(describing: error).says("not_your_child") {
                 guard loads.take(mine, .child(child), ()) != nil else { return }
                 sessions[child] = []
                 clinics[child] = []

@@ -313,7 +313,7 @@ struct ClinicRow: View {
 
     @ViewBuilder private var trailing: some View {
         if let reg = registration {
-            StatusDot(reg.status.display)
+            if let status = reg.status.display { StatusDot(status) }
         } else if let price = clinic.priceCents(forMember: isMember) {
             Text(price.centsAsPrice)
                 .brandFont(.subheadline)

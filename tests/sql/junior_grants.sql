@@ -42,7 +42,7 @@ insert into _fn values
   ('admin_junior_clinic_programs', true), ('junior_sessions_for_child', true), ('junior_sign_up', true),
   ('junior_cant_attend', true), ('junior_request_dropins', true), ('junior_cancel_dropin', true),
   ('my_junior_bookings', true), ('junior_clinics_for_child', true), ('remove_my_child', true),
-  ('admin_junior_fees_to_follow_up', true), ('junior_signup_covers_dropins', false), ('junior_membership_follows', false),
+  ('admin_junior_fees_to_follow_up', true), ('admin_junior_fees_not_charged', true), ('junior_signup_covers_dropins', false), ('junior_membership_follows', false),
   ('family_is_member', false), ('follow_junior_membership', false), ('junior_class_starts_at', false),
   ('junior_class_ends_at', false), ('junior_is_class_date', false), ('junior_session_dates', false),
   ('junior_has_live_fee', false), ('junior_fee_state', false), ('junior_own_child', false),
@@ -58,7 +58,7 @@ insert into _fn values
   ('pro_junior_week', true), ('pro_set_junior_no_show', true), ('pro_junior_class_locked', false);
 
 insert into _probe_result
-select 'g0_every_listed_function_exists', '56',
+select 'g0_every_listed_function_exists', '57',
        count(*)::text from _fn f
  where exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = f.name);
 

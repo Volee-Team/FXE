@@ -13,6 +13,11 @@ final class LevelGateTests: XCTestCase {
         LevelApproval(playerId: player, level: level, status: status)
     }
 
+    /// A failed read is not "no approvals": it asked an approved player again.
+    func testApprovalsThatCouldNotBeReadGateNothing() {
+        XCTAssertEqual(LevelGate.state(rating: 2.5, minRating: 3.0, approvals: nil), .open)
+    }
+
     func testTwoFiveMustAskForThreeOh() {
         XCTAssertEqual(LevelGate.state(rating: 2.5, minRating: 3.0, approvals: []), .mustAsk)
     }

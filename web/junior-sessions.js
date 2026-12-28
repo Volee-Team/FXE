@@ -19,32 +19,32 @@
 // (decision 0038, nyFromInput / nyInputValue in week.js).
 import { nyInstant, nyFromInput, nyInputValue } from "./week.js";
 import { readAll } from "./read.js";
-import { esc, dialable, money, askTwice, twoClick, show, opened, friendly } from "./helpers.js";
+import { esc, dialable, money, askTwice, twoClick, show, opened, friendly, says } from "./helpers.js";
 
 // A session's refusals in words, then the page's own friendly().
 function sessionLine(e) {
   const m = (e?.message || String(e || "")).toLowerCase();
-  if (m.includes("missing_required_field")) return "Fill in every field.";
-  if (m.includes("invalid_session")) return "Check the dates, times and prices.";
-  if (m.includes("program_not_found")) return "Couldn't find that program.";
-  if (m.includes("session_not_found")) return "Couldn't find that session.";
-  if (m.includes("session_canceled")) return "That session is canceled.";
-  if (m.includes("session_over")) return "That session is over.";
-  if (m.includes("session_not_draft")) return "That session is already published.";
-  if (m.includes("session_has_bookings")) return "A session with children in it can't move to another program.";
-  if (m.includes("date_has_dropins")) return "A drop-in is booked on that date.";
-  if (m.includes("not_a_class_date")) return "That date isn't a class in this session.";
-  if (m.includes("child_not_found")) return "Couldn't find that child.";
-  if (m.includes("walkin_already_linked")) return "Someone already handled that one.";
-  if (m.includes("walkin_already_added")) return "That child is already on this class.";
-  if (m.includes("walkin_not_found")) return "That just changed. Here's the latest.";
-  if (m.includes("already_signed_up")) return "That child is already signed up.";
-  if (m.includes("invalid_price")) return "Enter a price of $0 or more.";
-  if (m.includes("dropin_not_open") || m.includes("signup_not_open")) return "Someone already handled that one.";
-  if (m.includes("class_not_started")) return "The class hasn't started yet.";
-  if (m.includes("class_not_over")) return "The class hasn't ended yet.";
-  if (m.includes("skip_not_found") || m.includes("signup_not_found") || m.includes("not_signed_up")
-      || m.includes("dropin_not_found") || m.includes("dropin_not_approved")) return "That just changed. Here's the latest.";
+  if (says(m, "missing_required_field")) return "Fill in every field.";
+  if (says(m, "invalid_session")) return "Check the dates, times and prices.";
+  if (says(m, "program_not_found")) return "Couldn't find that program.";
+  if (says(m, "session_not_found")) return "Couldn't find that session.";
+  if (says(m, "session_canceled")) return "That session is canceled.";
+  if (says(m, "session_over")) return "That session is over.";
+  if (says(m, "session_not_draft")) return "That session is already published.";
+  if (says(m, "session_has_bookings")) return "A session with children in it can't move to another program.";
+  if (says(m, "date_has_dropins")) return "A drop-in is booked on that date.";
+  if (says(m, "not_a_class_date")) return "That date isn't a class in this session.";
+  if (says(m, "child_not_found")) return "Couldn't find that child.";
+  if (says(m, "walkin_already_linked")) return "Someone already handled that one.";
+  if (says(m, "walkin_already_added")) return "That child is already on this class.";
+  if (says(m, "walkin_not_found")) return "That just changed. Here's the latest.";
+  if (says(m, "already_signed_up")) return "That child is already signed up.";
+  if (says(m, "invalid_price")) return "Enter a price of $0 or more.";
+  if (says(m, "dropin_not_open") || says(m, "signup_not_open")) return "Someone already handled that one.";
+  if (says(m, "class_not_started")) return "The class hasn't started yet.";
+  if (says(m, "class_not_over")) return "The class hasn't ended yet.";
+  if (says(m, "skip_not_found") || says(m, "signup_not_found") || says(m, "not_signed_up")
+      || says(m, "dropin_not_found") || says(m, "dropin_not_approved")) return "That just changed. Here's the latest.";
   return friendly(e);
 }
 
@@ -145,7 +145,7 @@ export function wireJuniorSessions(sb, d) {
   // class dates alone she could not tell Elite had them (2026-12-27).
   const maxAndPrices = (s) => `Max ${esc(s.capacity)}. Session ${money(s.member_price_cents)} member / ${money(s.nonmember_price_cents)} non-member. Drop-in ${money(s.dropin_member_price_cents)} member / ${money(s.dropin_nonmember_price_cents)} non-member.`;
   function sessionRow(s) {
-    const [label, cls] = STATUS[s.status];
+    const [label, cls] = STATUS[s.status] || [esc(s.status), "done"];   // one new status never empties her list
     const offs = (s.days_off || []).map(x => dateWords(x, false)).join(", ");
     const asks = waiting.filter(r => r.session_id === s.id).length;
     return `<div class="row" data-session-row="${esc(s.id)}">
@@ -542,17 +542,19 @@ export function wireJuniorSessions(sb, d) {
   // declined, disputed, a refund held or failed, paid on a canceled session). Read leniently, like the
   // other Action Needed cards: an error shows nothing rather than a blank week.
   async function readAction() {
-    const [drops, fees, walkins, signups] = await Promise.all([
+    const [drops, fees, notCharged, walkins, signups] = await Promise.all([
       readAll(() => sb.rpc("admin_junior_dropins").order("class_date").order("child_last_name").order("child_first_name").order("dropin_id")),
       sb.rpc("admin_junior_fees_to_follow_up"),
+      sb.rpc("admin_junior_fees_not_charged"),
       sb.rpc("admin_junior_walkins"),
       readSignupRequests()]);
     return {
       signups: (signups.data || []).filter(r => r.status === "requested"),
       asks: (drops.data || []).filter(r => r.status === "requested"),
       fees: fees.data || [],
+      notCharged: notCharged.data || [],
       walkins: walkins.data || [],
-      error: drops.error || fees.error || walkins.error || signups.error,
+      error: drops.error || fees.error || notCharged.error || walkins.error || signups.error,
     };
   }
 
@@ -600,6 +602,15 @@ export function wireJuniorSessions(sb, d) {
     </div>`;
   }
 
+  // A class that is over with fees she has not charged, as an adult clinic says
+  // it. Open is where each child's Charge button is.
+  const notChargedRow = (r) => `<div class="row" data-junior-uncharged="${esc(r.session_id)}">
+      <span class="grow"><span class="name">${esc(r.name)}</span><span class="muted"> on ${esc(dateWords(r.class_date))}</span><br>
+        <span class="muted">Not charged yet: ${esc(r.children)}</span></span>
+      <span class="name">${money(r.amount_cents)}</span>
+      <button class="small" data-jsopen="${esc(r.session_id)}">Open</button>
+    </div>`;
+
   // A child a pro added courtside who is not in the app yet (spec 05:
   // "Payment follow-up needed"). Link to child, once the parent has signed
   // up and added them, makes it that child's drop-in (question 194).
@@ -633,17 +644,17 @@ export function wireJuniorSessions(sb, d) {
   }
 
   // Draws the four cards; says whether any has anything in it.
-  function drawAction({ asks, fees, walkins = [], signups = [] }) {
+  function drawAction({ asks, fees, notCharged = [], walkins = [], signups = [] }) {
     weekAsks = signups;
     drawSignupAsks();
     const a = $("dropin-asks"), f = $("junior-fees"), w = $("junior-walkins");
     a.innerHTML = asks.length ? `<div class="name">Drop-in requests</div>` + asks.map(askRow).join("") : "";
-    f.innerHTML = fees.length ? `<div class="name">Junior fees</div>` + fees.map(feeRow).join("") : "";
+    f.innerHTML = fees.length + notCharged.length ? `<div class="name">Junior fees</div>` + fees.map(feeRow).join("") + notCharged.map(notChargedRow).join("") : "";
     w.innerHTML = walkins.length ? `<div class="name">Walk-ins: payment follow-up needed</div>` + walkins.map(walkinRow).join("") : "";
     a.classList.toggle("hide", !asks.length);
-    f.classList.toggle("hide", !fees.length);
+    f.classList.toggle("hide", !(fees.length + notCharged.length));
     w.classList.toggle("hide", !walkins.length);
-    return signups.length + asks.length + fees.length + walkins.length > 0;
+    return signups.length + asks.length + fees.length + notCharged.length + walkins.length > 0;
   }
 
   // Link to child: her search over children, in the walk-in's own row.

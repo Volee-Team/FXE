@@ -155,6 +155,20 @@ test("a Move in from before clinic day does not invite on clinic day", async ({ 
   await expect(card(page, NEXT).getByRole("button", { name: "Invite", exact: true })).toBeVisible();
 });
 
+// invite_from_pool confirms at once until her cutoff setting before a clinic
+// tomorrow, and invites inside it. The page had 3 hours written in.
+for (const [setting, words] of [["3", "Move in"], ["5", "Invite"]]) test(`with a ${setting}-hour cutoff, 4 hours before a clinic after midnight says ${words}`, async ({ page }) => {
+  const hourNY = (ms) => Number(new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }));
+  let night = Math.ceil(Date.now() / HOUR) * HOUR;
+  while (hourNY(night) !== 22) night += HOUR;
+  const soon = clinic(52, { name: "After Midnight", starts_at: iso(night + 4 * HOUR), ends_at: iso(night + 5 * HOUR) });
+  await fakeServer(page, { tables: { clinics_admin: [soon], players: [ANN], registrations_admin: [reg(72, soon, ANN, "pool")],
+    app_settings: [{ key: "payments_enabled", value: "true" }, { key: "cancel_cutoff_hours", value: setting }, { key: "zelle_allowed", value: "false" }] } });
+  await page.clock.install({ time: night });
+  await open(page);
+  await expect(card(page, soon).getByRole("button", { name: words, exact: true })).toBeVisible();
+});
+
 test("Copy to next week never copies a week that is not on screen", async ({ page }) => {
   const server = await fakeServer(page, { tables: { clinics_admin: [NEXT] }, rpc: { admin_copy_week: [{ created: 1 }] } });
   await page.clock.install();

@@ -38,6 +38,7 @@ admin_invite_player	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player
 admin_junior_age_check	{"p_child":"00000000-0000-0000-0000-000000000000","p_session":"00000000-0000-0000-0000-000000000000"}
 admin_junior_clinic_programs	{}
 admin_junior_dropins	{"p_session":"00000000-0000-0000-0000-000000000000"}
+admin_junior_fees_not_charged	{}
 admin_junior_fees_to_follow_up	{}
 admin_junior_programs	{}
 admin_junior_session_days	{"p_session":"00000000-0000-0000-0000-000000000000"}
