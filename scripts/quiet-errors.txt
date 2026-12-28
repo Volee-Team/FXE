@@ -15,11 +15,12 @@ FXETennis/Views/AdminClinicsView.swift 15
 FXETennis/Views/AdminJuniorsView.swift 5
 FXETennis/Views/CardOnFileView.swift 2
 FXETennis/Views/ChildClinicsSection.swift 1
+FXETennis/Views/ChildDetailView.swift 1
 FXETennis/Views/ClinicDetailView.swift 3
 FXETennis/Views/Components/NameSearch.swift 1
 FXETennis/Views/HomeView.swift 1
 FXETennis/Views/MessagePlayerSheet.swift 1
-FXETennis/Views/MyChildrenView.swift 2
+FXETennis/Views/MyChildrenView.swift 3
 FXETennis/Views/MyClinicsView.swift 1
 FXETennis/Views/NotificationsView.swift 1
 FXETennis/Views/PlayersDirectoryView.swift 1
@@ -27,5 +28,5 @@ FXETennis/Views/ProTodayView.swift 3
 FXETennis/Views/ProfileView.swift 2
 web/app/index.html 1
 web/courts.js 1
-web/index.html 7
-web/play/play.js 5
+web/index.html 8
+web/play/play.js 10

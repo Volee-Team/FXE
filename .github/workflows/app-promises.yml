@@ -29,3 +29,9 @@ jobs:
       - name: No new line throws an error away
         if: always()
         run: bash scripts/check-quiet-errors.sh
+      - name: A fixed bug says who noticed it
+        if: always()
+        run: bash scripts/check-bug-log.sh
+      - name: A new question for Tara has an example
+        if: always()
+        run: bash scripts/check-guesses.sh --check
