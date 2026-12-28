@@ -142,6 +142,18 @@ test.beforeEach(async ({ request }) => cleanUp(service(request)));
 test.afterEach(async ({ request }) => cleanUp(service(request)));
 
 test.describe("Tara's sessions", () => {
+  test("An opened session says its prices: whole session and drop-in, member and non-member", async ({ page, request }) => {
+    // Tara, 2026-12-27, looking at an opened Elite session: "Elite should be
+    // package / session price and drop in price". It had both, one screen back.
+    const db = service(request);
+    const s = await session(db, { title: "Spec Prices", capacity: 12, member_price_cents: 28000, nonmember_price_cents: 32000,
+                                  dropin_member_price_cents: 3800, dropin_nonmember_price_cents: 4200 });
+    await signInAdmin(page);
+    await juniorsTab(page);
+    await openSession(page, s);
+    await expect(page.locator("#js-detail")).toContainText("Session $280 member / $320 non-member. Drop-in $38 member / $42 non-member.");
+  });
+
   test("makes a session in the dialog, publishes it, edits it, and cancels it on the second click", async ({ page, request }) => {
     const db = service(request);
     const red = await program(db, "Red Dot");
