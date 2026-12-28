@@ -677,7 +677,7 @@ async function renderClinic(id, notice = "") {
     return;
   }
   if (gen !== renderGen) return;
-  if (!c) { view.innerHTML = `<p class="muted">That just changed. Here's the latest.</p>`; return; }
+  if (!c) { view.innerHTML = `<p class="muted says">That just changed. Here's the latest.</p>`; return; }
   const reg = regFor(c.id);
   const canceled = c.status === "canceled";
   const p = priceFor(c);
@@ -698,7 +698,7 @@ async function renderClinic(id, notice = "") {
     else if (reg.status === "response_needed") action = `<div class="two">
         <button class="btn primary" id="a-accept">Accept</button>
         <button class="btn secondary" id="a-decline">Decline</button></div>`;
-  } else if (gate && gate.asked) action = `<p class="muted center card" id="level-asked">Request sent. Tara will let you know.</p>`;
+  } else if (gate && gate.asked) action = `<p class="muted center card says" id="level-asked">Request sent. Tara will let you know.</p>`;
   else if (gate) {
     // Tara's words, verbatim (email of 2026-10-15, decision 0048).
     const label = levelLabel(gate.level, S.player.gender);
@@ -798,7 +798,7 @@ async function renderClinic(id, notice = "") {
       if (out.reopens === "waiver") { S.waiver = false; await renderWaiver(); return; }
       renderClinic(id, out.notice); return;
     }
-    document.getElementById("late").innerHTML = `<p class="emph" style="margin:0">Tara has your message.</p>
+    document.getElementById("late").innerHTML = `<p class="emph says" style="margin:0">Tara has your message.</p>
       <p class="muted" style="margin:0">She will let you know as soon as possible if there is room in this clinic</p>`;
   });
   // Asks Tara; registers for nothing. A second tap changes nothing.
@@ -873,7 +873,7 @@ function mountCardOnFile(el, afterRedirect = false, junior = false) {
         <button class="link" id="c-add">${hasCard ? "Change card" : "Add a card"}</button>
       </div>
       <div id="stripe-element"></div>
-      <p class="caption" id="c-note"></p>
+      <p class="caption says" id="c-note"></p>
       <button class="link" id="c-refresh" hidden>Refresh</button>
     </div>`;
   const perm = document.getElementById("c-perm");

@@ -7,12 +7,16 @@
 //   * a new address: focus goes to the screen's title;
 //   * a redraw of the same screen: back to the button pressed, or to the title
 //     when that button is gone;
-//   * an error or a notice is said once, and nothing else is.
-const LINES = ".notice:not([role]), .error:not([role])";
+//   * an error, a notice or a line marked "says" is said, and nothing else is.
+const LINES = ":is(.notice, .error, .says):not([role])";
 
 export function keepPlace(view, said) {
-  let last = null, moved = false, line = "", quiet;
-  const title = () => document.getElementById("bar-title");
+  let last = null, tapped = null, moved = false, line = "", quiet;
+  // The bar's title, or the page's own name on a page the bar has none for.
+  const title = () => {
+    const bar = document.getElementById("bar-title");
+    return bar.classList.contains("sr-only") && view.querySelector("h2") || bar;
+  };
   const focus = (el) => {
     if (!el.matches("a, button, input, select, textarea, summary")) el.tabIndex = -1;
     el.focus({ preventScroll: true });
@@ -22,15 +26,23 @@ export function keepPlace(view, said) {
     const by = el.id ? `#${CSS.escape(el.id)}`
       : [...el.attributes].filter((a) => a.name.startsWith("data-")).map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join("");
     const found = by && view.querySelector(by);
-    return found && !found.disabled ? found : null;
+    return found && !found.disabled && found.getClientRects().length ? found : null;
+  };
+  // Said after the focus has moved, or the move would talk over it; gone again
+  // once said, so it is not also read twice in passing.
+  const say = (words) => {
+    clearTimeout(quiet); said.textContent = "";
+    if (words) quiet = setTimeout(() => { said.textContent = words; quiet = setTimeout(() => { said.textContent = ""; }, 4000); }, 150);
   };
   // A tap is a new question: the same answer is said again. It is also the place
-  // to come back to: an iPhone leaves the focus in the field she typed in, and
-  // that would bring the keyboard up again.
+  // to come back to, whatever the focus does meanwhile: an iPhone leaves it in the
+  // field she typed in, a closed "Are you sure?" puts it back there, and either
+  // would bring the keyboard up again.
   view.addEventListener("click", (e) => {
-    line = said.textContent = "";
-    last = e.target.closest("a, button") || last;
+    tapped = e.target.closest("a, button");
+    if (tapped) { line = ""; say(""); }
   }, true);
+  for (const what of ["pointerdown", "keydown"]) view.addEventListener(what, () => { tapped = null; }, true);
   document.addEventListener("focusin", (e) => { last = view.contains(e.target) ? e.target : null; });
   // Tapped away on purpose: no redraw may bring a phone's keyboard back up.
   document.addEventListener("focusout", (e) => queueMicrotask(() => {
@@ -39,14 +51,12 @@ export function keepPlace(view, said) {
   window.addEventListener("hashchange", () => { moved = true; });
   new MutationObserver(() => {
     const now = [...view.querySelectorAll(LINES)].map((e) => e.textContent.trim()).filter(Boolean).join(" ");
-    if (now !== line) {
-      said.textContent = line = now;
-      clearTimeout(quiet); quiet = setTimeout(() => { said.textContent = ""; }, 4000);   // said, so not also read twice in passing
-    }
+    if (now !== line) say(line = now);
     if (view.querySelector(".placeholder, .spinner")) return;   // still loading
+    const from = tapped || last;
     // Gone with the old drawing, or dropped while the button rested.
-    const lost = last && document.activeElement === document.body && !(last.isConnected && last.disabled);
-    if (moved) { moved = false; if (!view.contains(document.activeElement)) focus(title()); }
-    else if (lost) focus(last.isConnected ? last : again(last) || title());
+    const lost = from && document.activeElement === document.body && !(from.isConnected && from.disabled);
+    if (moved) { moved = false; tapped = null; if (!view.contains(document.activeElement)) focus(title()); }
+    else if (lost) { tapped = null; focus(from.isConnected ? from : again(from) || title()); }
   }).observe(view, { childList: true, subtree: true, characterData: true });
 }

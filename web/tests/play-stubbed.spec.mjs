@@ -594,7 +594,7 @@ test.describe("a keyboard and a screen reader (WCAG 2.2 AA)", () => {
     await page.goto(`/play/#/clinic/${CLINIC}`);
     await page.getByRole("button", { name: "Register" }).press("Enter");
     await expect(page.locator(".chip.in")).toBeVisible();
-    await expect.poll(() => focused(page)).toBe("bar-title");   // Register is gone
+    await expect.poll(() => focused(page)).toBe("Stub Clinic");   // Register is gone
   });
 
   // Every line the page has said, in order.
@@ -609,9 +609,10 @@ test.describe("a keyboard and a screen reader (WCAG 2.2 AA)", () => {
     await page.goto(`/play/#/clinic/${CLINIC}`);
     const register = page.getByRole("button", { name: "Register" });
     await register.press("Enter");
-    await listen(page).catch(() => {});
     await expect(page.locator(".notice")).toHaveText(NO_SIGNAL);
     await expect(register).toBeFocused();
+    await expect(page.locator("#said")).toHaveText(NO_SIGNAL);
+    await listen(page);   // only what the second try says
     await register.press("Enter");
     await expect.poll(() => heard(page)).toContain(NO_SIGNAL);
     await expect(register).toBeFocused();
@@ -639,6 +640,42 @@ test.describe("a keyboard and a screen reader (WCAG 2.2 AA)", () => {
     await expect(page.locator("#view .notice")).toHaveText("That clinic is full now.");
     await expect.poll(() => focused(page)).not.toBe("BODY");
     expect(await focused(page)).not.toBe("note");
+  });
+
+  test("leaving the Waitlist from the note does not bring its keyboard back", async ({ page }) => {
+    let regs = inPool;
+    await serve(page, { my_registrations: () => regs, "rpc/leave_pool": () => { regs = []; return { status: 200, body: null }; } });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.locator("#note").focus();
+    await page.locator("#a-leave").evaluate((b) => b.click());
+    await page.getByRole("button", { name: "Yes, leave the waitlist" }).evaluate((b) => b.click());
+    await expect(page.getByRole("button", { name: "Register" })).toBeVisible();
+    await expect.poll(() => focused(page)).toBe("Stub Clinic");
+  });
+
+  test("after a note is saved the focus stays on the clinic", async ({ page }) => {
+    let note = null;
+    await serve(page, { my_registrations: () => [{ ...inPool[0], player_note: note }],
+      "rpc/set_my_registration_note": () => { note = "Back at 9."; return { status: 200, body: null }; } });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.locator("#note").fill("Back at 9.");
+    await page.locator("#note-save").press("Enter");
+    await expect(page.locator("#note-save")).toBeHidden();
+    await expect.poll(() => focused(page)).toBe("Stub Clinic");
+  });
+
+  test("a card that could not be added is said", async ({ page }) => {
+    await serve(page, { "fn/stripe-setup-intent": "offline" });
+    await signedIn(page);
+    await page.goto("/play/#/profile");
+    await expect(page.locator("#c-add")).toBeVisible();
+    await page.locator("#c-perm").check();
+    await listen(page);
+    await page.locator("#c-add").press("Enter");
+    await expect(page.locator("#c-note")).toHaveText("That didn't work. Check your connection and try again.");
+    await expect.poll(() => heard(page)).toEqual(["That didn't work. Check your connection and try again."]);
   });
 
   test("a refusal is said, once, and only the refusal", async ({ page }) => {

@@ -19,3 +19,8 @@ server later) is listed under that word; it used to be on no list at all.
 Also supabase-js 2.121.0 and Playwright 1.66.1 (they replace Dependabot's #213,
 #214 and #245), and `.claude/rules/registration.md` now says the double-105 rule
 has been off since 2026-11-25.
+
+Two reviews of it found: a refused card was no longer said at all, since only errors and
+notices were; the same refusal was silent the second time; after a saved note the focus
+still fell off the page; and a closed "Are you sure?" on an iPhone could bring the
+keyboard back. Each has a test.
