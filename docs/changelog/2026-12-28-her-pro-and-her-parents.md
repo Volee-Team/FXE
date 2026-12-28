@@ -25,3 +25,9 @@ a failed read of the children's waivers now says "Couldn't load everything."
 instead of nothing. The checks GitHub runs in seconds had not been run before the
 35 minutes on the simulator, and two of them would have refused the branch; the
 gate now runs them first (`.claude/hooks/gate.sh`).
+
+**Two browser tests failed on Sign In, and the page was not at fault.** Their
+recordings show scripts that never arrived: Python's `http.server` lets five
+connections wait and resets the rest, and the admin page asks for eleven at once.
+A burst of 480 requests lost 33 on it and none with a longer queue
+(`web/playwright.config.mjs`).
