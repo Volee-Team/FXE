@@ -17,6 +17,7 @@ import { CONFIG, ENV } from "../config.js";
 import { serviceWeekStart, weekLabel } from "../week.js";
 import { says } from "../helpers.js";
 import { keepFresh, typedWords, countedFetch } from "../fresh.js";
+import { keepPlace } from "./place.js";
 
 // implicit flow, like the admin: a reset emailed from here finishes on
 // ../reset.html, and a reset started in the app finishes there too.
@@ -26,6 +27,7 @@ import { keepFresh, typedWords, countedFetch } from "../fresh.js";
 // other (2026-10-25, tests/play.spec.mjs "Tara signed in on the admin site").
 const sb = createClient(CONFIG.url, CONFIG.key, { auth: { flowType: "implicit", storageKey: "fxe-play-auth" }, global: { fetch: countedFetch } });
 const view = document.getElementById("view");
+keepPlace(view, document.getElementById("said"));
 const TZ = "America/New_York";
 const HORIZON_DAYS = 35;                       // ClinicRepository.upcoming
 const NOTE_LIMIT = 300;                        // ClinicNote.limit
@@ -282,6 +284,7 @@ async function refreshUnread() {
 
 function chrome({ title = "", back = false, tab = null, bell = false, mark = !title }) {
   document.getElementById("bar-title").textContent = title;
+  document.getElementById("bar-title").hidden = !title;
   document.getElementById("mark").hidden = !mark;
   document.getElementById("back").hidden = !back;
   document.getElementById("bell").hidden = !bell;

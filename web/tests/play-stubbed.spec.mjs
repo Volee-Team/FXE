@@ -2,6 +2,7 @@
 // for what a seeded stack cannot give on demand: no signal, a refused card, a
 // clock about to cross the cutoff, a bank's check that fails. No database.
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 const API = "http://localhost:54321";
 const USER = { id: "99999999-9999-9999-9999-999999999999", aud: "authenticated", role: "authenticated", email: "stub@fxe.test" };
@@ -538,5 +539,76 @@ test.describe("a refusal says its own words", () => {
     await page.locator("#cw-name").fill("Stub Member");
     await page.getByRole("button", { name: "Sign agreement" }).click();
     await expect(page.locator("#cw-error")).toHaveText("Type your first and last name.");
+  });
+});
+
+test.describe("a keyboard and a screen reader (WCAG 2.2 AA)", () => {
+  const focused = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.textContent.trim() || document.activeElement.tagName);
+  const inPool = [{ id: REG, clinic_id: CLINIC, status: "pool", player_note: null, waitlist_position: 1 }];
+
+  for (const [name, hash] of [["Home", "home"], ["Clinics", "clinics"], ["a clinic", `clinic/${CLINIC}`], ["Profile", "profile"], ["Edit details", "edit"],
+    ["My Clinics", "my-clinics"], ["notifications", "notifications"], ["My Children", "children"], ["a child", `child/${KID}`], ["a new child", "child/new"]]) {
+    test(`${name} has no accessibility fault a machine can find`, async ({ page }) => {
+      await serve(page, { my_registrations: inPool, "rpc/my_children": [kid], "rpc/junior_clinics_for_child": [eliteDay()],
+        notifications: [{ id: "n1", body: "You're in!", created_at: at(-H), read_at: null, entity_type: "clinic", entity_id: CLINIC }] });
+      await signedIn(page);
+      await page.goto(`/play/#/${hash}`);
+      await expect(page.locator("#view .placeholder, #view .spinner")).toHaveCount(0);
+      await expect(page.locator("#view")).not.toBeEmpty();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 120)).join(" | ")}`)).toEqual([]);
+    });
+  }
+
+  test("sign-in has none either", async ({ page }) => {
+    await page.goto("/play/");
+    await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 120)).join(" | ")}`)).toEqual([]);
+  });
+
+  test("a new page starts at its title", async ({ page }) => {
+    await serve(page);
+    await signedIn(page);
+    await page.goto("/play/#/home");
+    await page.locator("#tabs").getByText("Clinics").press("Enter");
+    await expect(page.locator("a.card")).toBeVisible();
+    await expect.poll(() => focused(page)).toBe("bar-title");
+  });
+
+  test("after Register the focus is on that clinic, not at the top of the page", async ({ page }) => {
+    let regs = [];
+    await serve(page, { my_registrations: () => regs, "rpc/register_for_clinic": () => { regs = [{ ...inPool[0], status: "in" }]; return { status: 200, body: REG }; } });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.getByRole("button", { name: "Register" }).press("Enter");
+    await expect(page.locator(".chip.in")).toBeVisible();
+    await expect.poll(() => focused(page)).not.toBe("BODY");
+  });
+
+  test("a refusal is said, once, and only the refusal", async ({ page }) => {
+    await serve(page, { "rpc/register_for_clinic": refused("clinic_full") });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.getByRole("button", { name: "Register" }).press("Enter");
+    await expect(page.getByRole("status")).toHaveText("That clinic is full now.");
+    await expect(page.locator("main[aria-live]")).toHaveCount(0);
+  });
+
+  test("a field she left does not take the focus back", async ({ page }) => {
+    await serve(page);
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.locator("#note").focus();
+    await page.evaluate(() => document.activeElement.blur());
+    await comeBack(page);
+    await expect.poll(() => focused(page)).toBe("BODY");
+  });
+
+  test("text grows with the size chosen in the browser", async ({ page }) => {
+    await page.goto("/play/");
+    await page.addStyleTag({ content: "html { font-size: 24px; }" });
+    expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe("24px");
+    expect(await page.locator("#email").evaluate((e) => getComputedStyle(e).fontSize)).toBe("24px");
   });
 });
