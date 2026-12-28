@@ -24,6 +24,13 @@ The first draft of the first one was blind: the app marks typed messages with
 an origin, and the draft took any origin for a robot. Found by counting the
 marks in a real transcript before trusting the tests.
 
+The second draft was blind too, and the independent review found it before the
+merge: `\W*` in the heading's pattern ate the blank line above "## Still open",
+so the list under it read as empty. The new tests all put the heading first.
+On 533 real lists the draft saw 155 and this version sees 526. The check for
+finished pull requests had carried the same hole since 2026-12-23, which is why
+it had never fired.
+
 Not built, on purpose: another date rule (they froze the repo five times), and
 removing the gate's uncommitted-files rule (9 blocks, no catch), which loosens a
 guard and is Alex's and John's call.

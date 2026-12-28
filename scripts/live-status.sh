@@ -90,7 +90,7 @@ echo "   tara-answers issues open: $(gh issue list --label tara-answers --state 
 # five hours for months, all green, so nobody saw it. A green run says nothing
 # about the runs that never happened.
 echo "-- Watches on GitHub (last scheduled run; late means more than twice its real pace)"
-for w in sign-up-times-watch:12 production-watch:12 review-watch:16 hosted-watch:48 backup:48 doc-dates:48; do
+for w in sign-up-times-watch:12 production-watch:12 review-watch:16 hosted-watch:48 backup:48 doc-dates:48 main-watch:24; do
   gh run list --workflow "${w%:*}.yml" --event schedule -L 1 --json createdAt,conclusion 2>/dev/null |
     python3 scripts/watch_age.py "${w%:*}" "${w#*:}"
 done

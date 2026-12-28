@@ -17,11 +17,18 @@ import json, re, subprocess, sys
 
 d = json.load(sys.stdin)
 text = d.get("last_assistant_message") or ""
-starts = [m.start() for m in re.finditer(r"(?im)^\W*still open\b", text)]
+# [^\w\n], never \W: \W ate the blank line above the heading, the split below
+# then cut at that same heading, and the list read as empty. 422 of 591 real
+# lists had that shape (independent review, 2026-12-28).
+starts = [m.start() for m in re.finditer(r"(?im)^[^\w\n]*still open\b", text)]
 if d.get("stop_hook_active") or not starts:
     sys.exit(0)
 section = re.sub(r"```.*?```", "", text[starts[-1]:], flags=re.S)
-section = re.split(r"\n#{1,6} ", section, maxsplit=1)[0]
+# Up to the next heading of its own rank: "### Alex" under it is still the list.
+rank = len(re.match(r"\s*(#*)", section).group(1)) or 6
+section = re.split(r"\n#{1,%d} " % rank, section, maxsplit=1)[0]
+
+
 def typed(e, content, blocks):
     """A person's own words: not a finished job, a command's answer or a summary."""
     if e.get("isMeta") or e.get("isCompactSummary") or (e.get("origin") or {}).get("kind", "human") != "human":
@@ -32,10 +39,15 @@ def typed(e, content, blocks):
     return bool(e.get("origin")) or not re.match(r"\s*(<|This session is being continued)", text)
 
 
+# Run, not only named: grep and git log name it too.
+RAN = re.compile(r"(?:^|[;&|(\n])\s*(?:time\s+|\w+=\S+\s+)*(?:(?:ba|z)?sh\s+)?[^\s;&|]*live-status\.sh\b")
+EMPTY = re.compile(r"(?i)^\W*(?:[\w' ]{1,30}:\W*)?(?:nothing|none)\b.{0,30}$")
+
+
 def looked(path):
     """Did live-status.sh run since the person last typed? None: cannot tell."""
     ran = None
-    with open(path) as f:
+    with open(path, errors="replace") as f:
         for line in f:
             try:
                 e = json.loads(line)
@@ -49,15 +61,15 @@ def looked(path):
                 ran = False
             elif e.get("type") == "assistant":
                 for b in blocks:
-                    if b.get("type") == "tool_use" and "live-status.sh" in str((b.get("input") or {}).get("command")):
+                    if b.get("type") == "tool_use" and RAN.search(str((b.get("input") or {}).get("command"))):
                         ran = True
     return ran
 
 
-items = [l for l in section.splitlines()[1:] if re.match(r"\s*(?:[-*]|\d+\.)\s+\S", l)]
+items = [l for l in section.splitlines()[1:] if re.match(r"\s*(?:[-*]|\d+\.)\s+\S", l) and not EMPTY.match(l)]
 try:
     blind = len(items) >= 2 and looked(d["transcript_path"]) is False
-except (KeyError, OSError, AttributeError):
+except (KeyError, OSError, AttributeError, TypeError):
     blind = False
 if blind:
     print("This \"Still open\" list was written without looking: scripts/live-status.sh has not run since the last "

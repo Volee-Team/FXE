@@ -104,7 +104,8 @@ fi
 # onFailure "block", REVIEW.md and the Interrupt hook without a word: a laptop
 # sat on 2.1.335 for weeks (2026-12-23). Raise FLOOR when a guard needs more.
 FLOOR=2.1.348
-V=$(limit 5 claude --version 2>/dev/null | grep -oE '^[0-9]+(\.[0-9]+)+')
+# The app runs its own copy (CLAUDE_CODE_EXECPATH), which need not be the PATH's.
+V=$(limit 5 "${CLAUDE_CODE_EXECPATH:-claude}" --version 2>/dev/null | grep -oE '^[0-9]+(\.[0-9]+)+')
 if [ -n "$V" ] && [ "$(printf '%s\n' "$FLOOR" "$V" | sort -V | head -1)" != "$FLOOR" ]; then
   echo ""
   echo "OLD CLAUDE CODE: this machine has $V and the guards in this repo need $FLOOR or newer, or some of them silently do nothing. Update it (claude update), then start a new chat."
