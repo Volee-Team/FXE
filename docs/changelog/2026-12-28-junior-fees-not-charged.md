@@ -10,3 +10,6 @@ canceled, free and no-card bookings are left out. She sees it and nobody else do
 Rejected: reading each session's list from the page (one request per session, more
 every week), and counting unpaid drop-ins only (with those charged the row would go
 while a sign-up of the same day was still owed).
+
+Review found the rule "one class, one fee" and the minute a class ends were not tested
+here, and that fees already paid were looked up on every load. All three are fixed.

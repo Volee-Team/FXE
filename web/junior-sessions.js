@@ -606,7 +606,7 @@ export function wireJuniorSessions(sb, d) {
   // it. Open is where each child's Charge button is.
   const notChargedRow = (r) => `<div class="row" data-junior-uncharged="${esc(r.session_id)}">
       <span class="grow"><span class="name">${esc(r.name)}</span><span class="muted"> on ${esc(dateWords(r.class_date))}</span><br>
-        <span class="muted">Not charged yet: ${r.children}</span></span>
+        <span class="muted">Not charged yet: ${esc(r.children)}</span></span>
       <span class="name">${money(r.amount_cents)}</span>
       <button class="small" data-jsopen="${esc(r.session_id)}">Open</button>
     </div>`;
