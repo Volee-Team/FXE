@@ -1253,7 +1253,7 @@ async function renderChildForm(id = null, error = "", values = null) {
       <label class="field">First Name<input type="text" id="c-first" value="${esc(k.first_name)}" autocomplete="off"></label>
       <label class="field">Last Name<input type="text" id="c-last" value="${esc(k.last_name)}" autocomplete="off"></label>
       <label class="field">Birthday<input type="date" id="c-dob" value="${esc(k.date_of_birth || "")}" max="${todayNY()}"></label>
-      <p class="error" id="c-error" role="status">${esc(error)}</p>
+      <p class="error" id="c-error">${esc(error)}</p>
       <button class="btn primary" id="c-save">Save</button>
       <a class="btn quiet" href="${id ? `#/child/${esc(id)}` : "#/children"}">Cancel</a>
     </div>`;
@@ -1361,7 +1361,7 @@ async function renderChild(id, error = "", flash = null) {
           ${requestButton(g)}</div>
         ${approvalCell(g)}
       </div>`).join("") : `<p class="muted">No programs yet</p>`}</div>
-    <p class="error" id="c-error" role="status">${esc(error)}</p>
+    <p class="error" id="c-error">${esc(error)}</p>
     <div class="stack" style="margin-top:12px">
       <a class="btn quiet" href="#/child-edit/${esc(id)}" id="c-edit">Edit details</a>
     </div>

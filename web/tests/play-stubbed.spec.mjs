@@ -597,6 +597,50 @@ test.describe("a keyboard and a screen reader (WCAG 2.2 AA)", () => {
     await expect.poll(() => focused(page)).toBe("bar-title");   // Register is gone
   });
 
+  // Every line the page has said, in order.
+  const listen = (page) => page.evaluate(() => { window.heard = [];
+    new MutationObserver(() => { const t = document.getElementById("said").textContent; if (t) window.heard.push(t); })
+      .observe(document.getElementById("said"), { childList: true, characterData: true, subtree: true }); });
+  const heard = (page) => page.evaluate(() => window.heard);
+
+  test("no signal: the line is said at every try, and the focus stays on the button", async ({ page }) => {
+    await serve(page, { "rpc/register_for_clinic": "offline" });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    const register = page.getByRole("button", { name: "Register" });
+    await register.press("Enter");
+    await listen(page).catch(() => {});
+    await expect(page.locator(".notice")).toHaveText(NO_SIGNAL);
+    await expect(register).toBeFocused();
+    await register.press("Enter");
+    await expect.poll(() => heard(page)).toContain(NO_SIGNAL);
+    await expect(register).toBeFocused();
+  });
+
+  test("a child not saved is said, and nothing twice", async ({ page }) => {
+    await serve(page, { "rpc/my_children": [kid] });
+    await signedIn(page);
+    await page.goto("/play/#/child/new");
+    await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+    await listen(page);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator("#view #c-error")).not.toBeEmpty();
+    const line = await page.locator("#view #c-error").textContent();
+    await expect.poll(() => heard(page)).toEqual([line]);
+  });
+
+  test("a tap elsewhere does not bring the note's keyboard back", async ({ page }) => {
+    await serve(page, { "rpc/register_for_clinic": refused("clinic_full") });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.locator("#note").focus();
+    // As Safari on an iPhone taps: a click, and the focus left where it was.
+    await page.getByRole("button", { name: "Register" }).evaluate((b) => b.click());
+    await expect(page.locator("#view .notice")).toHaveText("That clinic is full now.");
+    await expect.poll(() => focused(page)).not.toBe("BODY");
+    expect(await focused(page)).not.toBe("note");
+  });
+
   test("a refusal is said, once, and only the refusal", async ({ page }) => {
     await serve(page, { "rpc/register_for_clinic": refused("clinic_full") });
     await signedIn(page);

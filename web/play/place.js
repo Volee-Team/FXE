@@ -24,6 +24,13 @@ export function keepPlace(view, said) {
     const found = by && view.querySelector(by);
     return found && !found.disabled ? found : null;
   };
+  // A tap is a new question: the same answer is said again. It is also the place
+  // to come back to: an iPhone leaves the focus in the field she typed in, and
+  // that would bring the keyboard up again.
+  view.addEventListener("click", (e) => {
+    line = said.textContent = "";
+    last = e.target.closest("a, button") || last;
+  }, true);
   document.addEventListener("focusin", (e) => { last = view.contains(e.target) ? e.target : null; });
   // Tapped away on purpose: no redraw may bring a phone's keyboard back up.
   document.addEventListener("focusout", (e) => queueMicrotask(() => {
@@ -34,11 +41,12 @@ export function keepPlace(view, said) {
     const now = [...view.querySelectorAll(LINES)].map((e) => e.textContent.trim()).filter(Boolean).join(" ");
     if (now !== line) {
       said.textContent = line = now;
-      clearTimeout(quiet); quiet = setTimeout(() => { said.textContent = ""; }, 1500);   // said, so not also read twice in passing
+      clearTimeout(quiet); quiet = setTimeout(() => { said.textContent = ""; }, 4000);   // said, so not also read twice in passing
     }
     if (view.querySelector(".placeholder, .spinner")) return;   // still loading
-    const lost = last && !last.isConnected && document.activeElement === document.body;
+    // Gone with the old drawing, or dropped while the button rested.
+    const lost = last && document.activeElement === document.body && !(last.isConnected && last.disabled);
     if (moved) { moved = false; if (!view.contains(document.activeElement)) focus(title()); }
-    else if (lost) focus(again(last) || title());
+    else if (lost) focus(last.isConnected ? last : again(last) || title());
   }).observe(view, { childList: true, subtree: true, characterData: true });
 }
