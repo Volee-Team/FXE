@@ -12,6 +12,8 @@
 --   n7 a session she canceled keeps the drop-in already played, and only that
 --   n8 nothing while payments are off
 --   n9 a parent, a pro and nobody are refused
+--   n10 one class booked twice: the first fee charged, the second is not owed
+--   n11 "over" is the minute the class ends, New York time
 begin;
 create temporary table _probe_result (check_name text, expected text, actual text) on commit drop;
 create function pg_temp.as_user(u uuid) returns void language sql as $f$
@@ -33,7 +35,7 @@ declare
   KEN   constant uuid := '33333333-3333-3333-3333-333333333333';
   CASEY constant uuid := '77777777-7777-7777-7777-777777777777';
   orange uuid; today date; dob date; camp uuid; long uuid; later uuid; gone uuid;
-  kid uuid[]; k uuid; kens uuid; d1 uuid; d2 uuid; sg uuid; v text;
+  kid uuid[]; k uuid; kens uuid; d1 uuid; d2 uuid; sg uuid; v text; edge timestamptz;
 begin
   today := (now() at time zone 'America/New_York')::date;
   dob := (today - interval '10 years 1 month')::date;
@@ -82,12 +84,26 @@ begin
   perform public.admin_charge_junior_dropin(d1);
   insert into _probe_result values ('n5_charging_one_takes_it_off',
     'NcCamp -1: 2/7600, NcGone -7: 1/3500, NcLong -7: 1/9000', pg_temp.owed());
+  insert into public.junior_session_signups (session_id, player_id, account_id, status, source, was_member, price_cents)
+  values (camp, kid[1], MARIA, 'in', 'parent', true, 4000);
+  insert into _probe_result values ('n10_one_class_one_fee',
+    'NcCamp -1: 2/7600, NcGone -7: 1/3500, NcLong -7: 1/9000', pg_temp.owed());
   perform public.admin_charge_junior_signup(sg);
   perform public.admin_charge_junior_dropin(d2);
   update public.payments set status = 'failed', failure_code = 'card_declined' where junior_dropin_id = d2;
   insert into _probe_result values ('n6_declined_is_not_here', 'NcGone -7: 1/3500, NcLong -7: 1/9000', pg_temp.owed());
   update public.payments set resolved_at = now() where junior_dropin_id = d2;
   insert into _probe_result values ('n6_resolved_is_not_here', 'NcGone -7: 1/3500, NcLong -7: 1/9000', pg_temp.owed());
+
+  foreach edge in array array[now() - interval '1 minute', now() + interval '1 minute'] loop
+    select id into camp from public.admin_save_junior_session(null, orange, case when edge < now() then 'NdOver' else 'NdSoon' end,
+      (edge at time zone 'America/New_York')::date, (edge at time zone 'America/New_York')::date, '00:00', (edge at time zone 'America/New_York')::time,
+      8, 4000, 4500, 3500, 4000, now() - interval '9 days', now() - interval '8 days', true);
+    insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents)
+    values (camp, kid[1], MARIA, (edge at time zone 'America/New_York')::date, 'approved', true, 3500);
+  end loop;
+  insert into _probe_result values ('n11_over_is_the_minute_it_ends', 'NdOver',
+    (select string_agg(x.name, ',') from public.admin_junior_fees_not_charged() x where x.name like 'Nd%'));
 
   update public.app_settings set value = 'false' where key = 'payments_enabled';
   insert into _probe_result values ('n8_nothing_while_payments_are_off', 'nothing', pg_temp.owed());

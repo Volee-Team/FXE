@@ -26,11 +26,11 @@ begin
       from (select s.session_id, s.player_id, s.account_id, s.price_cents, s.id as signup_id, null::uuid as dropin_id,
                    (select min(x) from public.junior_session_dates(s.session_id) x) as class_date
               from public.junior_session_signups s
-             where s.status = 'in' and s.price_cents > 0
+             where s.status = 'in' and s.price_cents > 0 and s.paid_at is null
             union all
             select d.session_id, d.player_id, d.account_id, d.price_cents, null, d.id, d.class_date
               from public.junior_dropins d
-             where d.status = 'approved' and d.price_cents > 0) b
+             where d.status = 'approved' and d.price_cents > 0 and d.paid_at is null) b
       join public.junior_sessions j on j.id = b.session_id
       join public.junior_programs g on g.id = j.program_id
       join public.accounts a on a.id = b.account_id and a.stripe_customer_id is not null and a.card_last4 is not null
