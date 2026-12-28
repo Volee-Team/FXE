@@ -29,6 +29,7 @@ struct Fixture {
             ? "Yes, cancel my spot" : "Yes, leave the pool"
     }
     func p() { Text(busy ? "Moving \(entry.name) in" : "Move In") }
+    var r: some View { Toggle("Show canceled", isOn: $shown) }
     func q() { Image(systemName: open ? "chevron.up" : "chevron.down") }
     // return "Commented out."
 }
@@ -84,6 +85,7 @@ expect_in  swift_ternary_label_true_side    "Yes, cancel my spot"
 expect_in  swift_ternary_label_false_side   "Yes, leave the pool"
 expect_in  swift_ternary_label_interpolated 'Moving \(entry.name) in'
 expect_in  swift_ternary_label_beside_it    "Move In"
+expect_in  swift_toggle_label               "Show canceled"
 expect_out swift_ternary_symbol_name        "chevron."
 expect_out swift_error_code                 "name_too_long"
 expect_out swift_rpc_name                   "admin_send_message"

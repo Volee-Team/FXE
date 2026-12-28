@@ -89,6 +89,8 @@ async function dropin(db, s, kid, date, over = {}) {
   return db.insert("junior_dropins", { session_id: s.id, player_id: kid.id, account_id: DANA.account,
     class_date: date, status: "requested", was_member: true, price_cents: 2500, ...over });
 }
+const danasCard = (db) => db.patch(`accounts?id=eq.${DANA.account}`, { stripe_customer_id: "cus_spec_dana", card_brand: "visa", card_last4: "4242" });
+
 async function cleanUp(db) {
   const ss = await db.get("junior_sessions?title=like.Spec*&select=id");
   const ids = ss.map(s => s.id).join(",");
@@ -110,7 +112,7 @@ async function cleanUp(db) {
     await db.del(`notifications?entity_id=eq.${k.id}`);
     await db.del(`players?id=eq.${k.id}`);
   }
-  await db.patch(`accounts?id=eq.${DANA.account}`, { account_type: "adult" });
+  await db.patch(`accounts?id=eq.${DANA.account}`, { account_type: "adult", stripe_customer_id: null, card_brand: null, card_last4: null });
   await db.patch("app_settings?key=eq.payments_enabled", { value: "false" });
 }
 
@@ -513,6 +515,11 @@ test.describe("a session's roster", () => {
     await page.reload();
     await juniorsTab(page);
     await openSession(page, s);
+    // No saved card: said, and nothing queued.
+    await row.getByRole("button", { name: "Charge $150" }).click();
+    await expect(page.locator("#js-msg")).toContainText("No card on file for that player.");
+    expect(await db.get(`payments?junior_signup_id=eq.${signups[0].id}&select=id`)).toEqual([]);
+    await danasCard(db);
     await row.getByRole("button", { name: "Charge $150" }).click();
     await expect(row.getByRole("button", { name: /^Charge/ })).toHaveCount(0, { timeout: 15_000 });
     await expect(row).toContainText("Processing.");
@@ -576,6 +583,7 @@ test.describe("drop-ins", () => {
     await expect(row(done)).toContainText("$20, set by you", { timeout: 15_000 });
 
     await db.patch("app_settings?key=eq.payments_enabled", { value: "true" });
+    await danasCard(db);
     await page.reload();
     await juniorsTab(page);
     await openSession(page, s);

@@ -8,10 +8,10 @@
 # looked like none (12-26); a rating that never saved and said it had, for four
 # weeks (11-06).
 #
-# Counts, per file, the lines with try?, an empty catch, a fixed .limit(N), or
-# on the site an answer read without its error (`const { data } = await`,
-# `error ? [] :`, `x.data || []` with x.error nowhere near; one of those asked an
-# approved member to ask again),
+# Counts, per file, the lines with try?, an empty catch, a catch that only
+# empties the list, a fixed .limit(N) or .prefix(N), or on the web an answer read
+# without its error (`const { data } = await`, `error ? [] :`, `x.data || []`
+# with x.error nowhere near; one of those asked an approved member to ask again),
 # and compares with scripts/quiet-errors.txt. A line with "quiet:" and a reason
 # is not counted. Fewer than listed also fails, so the list only shrinks:
 #   bash scripts/check-quiet-errors.sh --update   (after removing some)
@@ -20,7 +20,7 @@ cd "$(dirname "$0")/.." || exit 2
 python3 - "${1:-}" <<'PY'
 import collections, re, subprocess, sys
 LIST = "scripts/quiet-errors.txt"
-QUIET = {"swift": re.compile(r"\btry\?|\bcatch\s*\{\s*\}|\.limit\(\d+\)"),
+QUIET = {"swift": re.compile(r"\btry\?|\bcatch\s*\{\s*\}|\.(?:limit|prefix)\(\d+\)|\bcatch\s*\{\s*\w+\s*=\s*(?:\[\]|nil|\"\")\s*\}"),
          "web": re.compile(r"\bcatch\s*(?:\(\w*\)\s*)?\{\s*(?:/\*.*?\*/\s*)?\}|\.catch\(\s*\(?\w*\)?\s*=>\s*(?:\{\s*\}|null|undefined)\s*\)|\.limit\(\d+\)"
                      # supabase-js never throws: an answer read without its error, or an error read as "none".
                      r"|\b(?:const|let)\s*\{(?![^}]*\berror\b)[^}]*\b(?:data|count)\b[^}]*\}\s*=\s*await\b|\berror\s*\?\s*(?:\[\]|\{\}|null)")}
@@ -34,7 +34,7 @@ for f in filter(None, files):
     for i, line in enumerate(lines, 1):
         code = line.strip()
         if code.startswith(("//", "*", "/*")) or re.search(r"quiet:\s*\w", line): continue
-        near = "\n".join(lines[max(0, i - 60):i + 25])
+        near = "\n".join(lines[max(0, i - 100):i + 25])
         unread = f.endswith((".js", ".html")) and any(
             not re.search(rf"\b{x}\.error\b", near) and not re.search(r"\.(?:some|find)\(\(?(\w+)\)? => \1\??\.error\)", near)
             for x in re.findall(r"\b(\w+)\.data \|\| (?:\[\]|\{\}|0)", line))

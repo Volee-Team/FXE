@@ -64,7 +64,7 @@ most important thing to understand here, and it is section 5.
 | Postgres schema, RLS, narrow views, RPCs | 147 migrations (`ls supabase/migrations`), the newest `20261228000005_say_when_dropins_open.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 100 SQL probes and 40 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
+| Probe suite: 100 SQL probes and 41 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -1015,7 +1015,7 @@ revealing the same summary text the page's Copy my answers produces.
 ## 9. Testing and CI
 
 **SQL probes** in `tests/sql/`, 100 SQL probes, each printing PASS/FAIL rows,
-plus 40 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
+plus 41 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
 FAIL or ERROR row in output bigger than a pipe buffer.
@@ -1155,6 +1155,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `calendar_feed_race.sh` | Two first calls of `my_calendar_feed_token` at once (one held open three seconds) get the same token and leave one row (red without the re-read after the insert, and with a plain INSERT, 2026-09-28) |
 | `refund_price_race.sh` | 20261223000001, each way round: Tara's new price and her Charge on a refunded fee, and a refund that fails against stripe-charge's claim of the new fee. One fee stands after each, and a fee that could still be stopped is not sent. Red without the price change's locks, without the trigger, and with a trigger that ignores the claim (2026-12-23) |
 | `deletion_backfill.sh` | The last statement of 20261223000006, read out of the migration and run over a member deleted earlier: their words go, their waiting late request closes, nobody is told, another member is untouched (red with either half removed, 2026-12-23) |
+| `junior_one_class_fee_race.sh` | A child's sign-up and drop-in for the only class of a session, charged at the same instant from two tabs: exactly one live fee (the session lock in both charge functions) |
 | `one_fee_race.sh` | Two concurrent charges of different kinds for one player in one clinic (the unique index cannot see them): exactly one live fee survives (the per player-and-clinic lock in `admin_charge_registration`, 20260927100001; red without it, 2026-09-27: both went through) |
 | `copy_week_race.sh` | Two simultaneous Copy to next week calls for one week (`admin_copy_week`, 20260928800002): the first holds its transaction open, the second waits on the advisory lock, then creates nothing; one draft per clinic (red without the lock, 2026-09-28: six drafts of a three-clinic week, one clinic copied twice) |
 | `message_template_race.sh` | Two saves of one text at the same moment (decision 0030), the first held open: one live row and both get its id. Red with a check-then-insert and no unique index (two rows) and with the index but no ON CONFLICT (a unique violation), 2026-09-28 |
@@ -1190,7 +1191,7 @@ the `fxe-ci` Supabase project (`scripts/ci-ui-tests.sh`, `docs/launch-checklist.
 §F); on a Mac, through `scripts/run-ui-tests.sh`. Both use iOS 27 and 26 (18 until 2026-12-12 and 17 until 2026-10-30),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 276 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 284 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the
@@ -1374,12 +1375,23 @@ and `CLAUDE.md` (the working rules; the diary is `docs/changelog/`).
 `scripts/check-refusal-codes.sh` (the App Store version has words for each new
 refusal) and `scripts/check-quiet-errors.sh` (no new line throws an error away).
 
-**Production watch** (`production-watch.yml`, 2026-12-27): every hour
+**Production watch** (`production-watch.yml`, 2026-12-27): asked for every hour,
+and started by GitHub every 3 to 8 hours in practice,
 `scripts/check-production-health.sh` asks hosted whether the app crashed or
 froze on a phone, whether a charge has waited over two hours, and whether
 notifications fail to reach phones. `scripts/production-issues.sh` keeps one
 `production` issue per problem, with no names in it, and closes it when the
 problem is gone.
+
+**Main watch** (`main-watch.yml`, 2026-12-27): after every run on `main`,
+`scripts/check-main-runs.sh` says which workflow is red there now. A run that
+only lacked a machine is started again; anything else is one `main-red` issue,
+printed first in every new chat, and `gate.sh` refuses a merge while it is open.
+
+**Bug log** (`scripts/check-bug-log.sh`, in `app-promises.yml`): a bug moved to
+Fixed needs its row in `docs/bugs-that-got-through.md`, which it counts by month. **Guesses**
+(`scripts/check-guesses.sh`): a new question for Tara needs an example, and each
+new chat lists the rules live on our own default.
 
 **Sign-up times watch** (`sign-up-times-watch.yml`, 2026-12-23): every quarter
 hour on GitHub's machines, `scripts/check-week-opens-together.sh` asks hosted

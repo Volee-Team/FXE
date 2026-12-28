@@ -153,3 +153,28 @@ test("a session with nothing queued sends nothing to Stripe when opened", async 
   await expect(page.locator(`[data-signup="${id(21)}"]`)).toContainText("Paid");
   expect(server.count("stripe-charge")).toBe(0);
 });
+
+test("a slow Stripe leaves no old Charge button, and one tap is one send", async ({ page }) => {
+  // CI has no edge functions, so each send took seconds to fail: the tap sent
+  // twice before the page was drawn again, with Charge $200 still on it.
+  let fee = { fee_state: "not_charged" }, sends = 0, answer;
+  await juniors(page, { admin_junior_session_roster: () => [signup(20, "Kit", fee)],
+    admin_charge_junior_signup: () => { fee = { fee_state: "processing", payment_id: id(30) }; return id(30); } });
+  const slow = new Promise((done) => { answer = done; });
+  await page.route("**/functions/v1/stripe-charge", async (route) => {
+    if (++sends > 1) await slow;
+    await route.fulfill({ status: 503, json: { error: "stripe_unreachable" } });
+  });
+  const row = page.locator(`[data-signup="${id(20)}"]`), charge = row.getByRole("button", { name: /^Charge/ });
+  await charge.click();
+  await expect(charge).toHaveCount(0);
+  await expect(row).toContainText("Processing");
+  await expect(page.locator("#js-msg")).toContainText("Couldn't reach Stripe. Try again.");
+  expect(sends).toBe(1);
+  // Opened again it sends again, and the session shows without waiting for it.
+  await page.locator("#js-detail").getByRole("button", { name: "Close" }).click();
+  await listed(page, TEN).getByRole("button", { name: "Open" }).click();
+  await expect.poll(() => sends).toBe(2);
+  await expect(row).toContainText("Processing");
+  answer();
+});

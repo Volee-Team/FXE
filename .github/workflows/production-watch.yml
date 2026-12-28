@@ -1,6 +1,9 @@
 name: Production watch
 
-# Every hour: did the app crash on someone's phone, is a card charge stuck, are
+# Asked for every hour. GitHub really starts scheduled jobs every 3 to 8 hours
+# here, 5.5 on average (measured 2026-12-27 on Sign-up times watch, asked for
+# every quarter hour), so this is a few times a day: see docs/backlog.md.
+# Did the app crash on someone's phone, is a card charge stuck, are
 # notifications failing to go out? One issue per problem, assigned to Alex
 # (GitHub emails him), closed by this job once the problem is gone.
 # scripts/check-production-health.sh says what counts and why.

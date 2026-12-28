@@ -16,6 +16,15 @@ first, then Add the waiting child, and the sign-up could be charged as well. The
 block moved to where the money leaves: `admin_charge_junior_signup` refuses
 `already_charged` when that one class is paid for.
 
+A second independent review, just before the merge, found the way round that
+one: the drop-in's card is declined after her yes. Neither row is paid then,
+both offer Charge, and only the sign-up's charge asked about the other. One
+rule, `junior_one_class_fee_taken`, now answers for both, and both lock the
+session, so two open tabs cannot each take one
+(`tests/sql/junior_one_class_fee_race.sh`: two fees on the old functions, one
+on the new). The lesson is the shape: a rule about two rows belongs in both
+doors, and a one-sided guard passes every test written from its own side.
+
 A review of the whole junior charge, before the first real one, found two more:
 
 - A family with no saved card got "card was declined". Both junior charges now
@@ -29,9 +38,17 @@ Left as it is: after a yes and then Remove, the child owes nothing for a class
 played. Remove is Tara's own tap, and she can add the drop-in again.
 
 The probe, `tests/sql/junior_one_class_one_fee.sql`, was red on the old
-function first (two rows, `in|approved`), then green; each of the nine rules
+function first (two rows, `in|approved`), then green; each rule
 was taken out once and seen red.
 
 Questions 227 to 232 for Tara come from the same night. Two backlog rows
 pointed at a fix that would have closed the only way to bill a child who came
 while waiting; they now wait for question 227.
+
+Three things CI said that this Mac could not. The roster drew itself again only
+after sending a queued fee, and a Charge tap sent twice: where nothing answers
+for Stripe, "Charge $20" stayed on her screen for both waits. It draws first
+now, and one tap is one send. `tara_request_notifications` had Monday Jan 4
+written by hand and dates counted from today, and the two met this week, which
+turned `main` red. And the smoke test's "the PR run passes" now prints what was
+odd when it does not.

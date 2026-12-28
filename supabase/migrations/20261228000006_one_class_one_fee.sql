@@ -14,10 +14,14 @@
 -- A drop-in she has charged or marked paid is left alone: canceling it would
 -- hide money that was taken. The charge refuses instead (the sql-auditor,
 -- 2026-12-27): with the drop-in paid, the sign-up for that one class cannot
--- be charged too. That body is 20261203000002's with one condition added.
+-- be charged too. Those bodies are 20261203000002's with that added.
 -- Both junior charges also ask for a saved card first, as the adult one does
 -- (admin_charge_player): without it Tara read "card was declined" for a family
 -- that never saved one (payment review, 2026-12-27).
+-- The same rule holds the other way round (independent review, 2026-12-28): a
+-- drop-in whose card is declined after her yes is unpaid again, and both rows
+-- offered Charge. junior_one_class_fee_taken answers for both charges, and
+-- both lock the session, so two open tabs cannot each take one.
 -- A pro's walk-in lets go of the canceled drop-in, as it does for any child
 -- signed up for the session: the sign-up carries the class.
 create or replace function public.junior_signup_covers_dropins(p_session uuid, p_child uuid)
@@ -46,6 +50,23 @@ end;
 $$;
 revoke all on function public.junior_signup_covers_dropins(uuid, uuid) from public, anon, authenticated;
 
+-- In a session with one class: has this child's fee for it been taken, by the
+-- sign-up or by a drop-in? Money taken counts whatever the row says now; Paid
+-- set by hand counts while the row stands.
+create or replace function public.junior_one_class_fee_taken(p_session uuid, p_child uuid)
+returns boolean
+language sql stable security definer set search_path = public, pg_temp
+as $$
+  select (select count(*) from public.junior_session_dates(p_session)) = 1
+     and (exists (select 1 from public.junior_session_signups s
+                   where s.session_id = p_session and s.player_id = p_child
+                     and ((s.status = 'in' and s.paid_at is not null) or public.junior_has_live_fee(s.id, null)))
+          or exists (select 1 from public.junior_dropins d
+                      where d.session_id = p_session and d.player_id = p_child
+                        and ((d.status = 'approved' and d.paid_at is not null) or public.junior_has_live_fee(null, d.id))));
+$$;
+revoke all on function public.junior_one_class_fee_taken(uuid, uuid) from public, anon, authenticated;
+
 create or replace function public.admin_charge_junior_signup(p_signup uuid)
 returns jsonb
 language plpgsql security definer set search_path = public, pg_temp
@@ -62,19 +83,15 @@ begin
   if not found then
     raise exception 'signup_not_found' using errcode = 'P0002';
   end if;
-  -- Session first, sign-up second: the order every other writer takes.
-  perform 1 from public.junior_sessions j where j.id = s.session_id for share;
+  -- Session first, sign-up second: the order every other writer takes. For
+  -- update: this child's drop-in charge has to wait for this one.
+  perform 1 from public.junior_sessions j where j.id = s.session_id for update;
   select * into s from public.junior_session_signups x where x.id = p_signup for update;
   if s.status <> 'in' then
     raise exception 'not_owed' using errcode = 'P0001';
   end if;
   if s.paid_at is not null or public.junior_has_live_fee(p_signup, null)
-     -- One class, one fee: this child's drop-in for the only class is paid.
-     or ((select count(*) from public.junior_session_dates(s.session_id)) = 1
-         and exists (select 1 from public.junior_dropins d
-                      where d.session_id = s.session_id and d.player_id = s.player_id
-                        and d.status = 'approved'
-                        and (d.paid_at is not null or public.junior_has_live_fee(null, d.id)))) then
+     or public.junior_one_class_fee_taken(s.session_id, s.player_id) then
     raise exception 'already_charged' using errcode = 'P0001';
   end if;
   if s.price_cents <= 0 then
@@ -112,7 +129,7 @@ begin
   if not found then
     raise exception 'dropin_not_found' using errcode = 'P0002';
   end if;
-  perform 1 from public.junior_sessions j where j.id = d.session_id for share;
+  perform 1 from public.junior_sessions j where j.id = d.session_id for update;
   select * into d from public.junior_dropins x where x.id = p_dropin for update;
   if d.status <> 'approved' then
     raise exception 'not_owed' using errcode = 'P0001';
@@ -120,7 +137,8 @@ begin
   if now() < public.junior_class_ends_at(d.session_id, d.class_date) then
     raise exception 'class_not_over' using errcode = 'P0001';
   end if;
-  if d.paid_at is not null or public.junior_has_live_fee(null, p_dropin) then
+  if d.paid_at is not null or public.junior_has_live_fee(null, p_dropin)
+     or public.junior_one_class_fee_taken(d.session_id, d.player_id) then
     raise exception 'already_charged' using errcode = 'P0001';
   end if;
   if d.price_cents <= 0 then
