@@ -3,6 +3,7 @@ A block needs a reason, and its end after its start.
 A clinic needs a name.
 A drop-in is booked on that date.
 A new day opens at
+A new version is available.
 A program already has that name.
 A program needs a name.
 A session with children in it can't move to another program.

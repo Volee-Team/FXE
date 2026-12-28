@@ -866,7 +866,9 @@ decision 0063; `courts.js`: the Courts tab, decision 0058: a day of the five
 courts from `admin_court_day`, Book a court, Block courts listing the bookings
 under a block, a warning for every booking a clinic or block overlaps, and
 Court rules with the members switch shown locked, the hours and the TestFlight
-testers), and `vendor/supabase-js.js`, plus the Playwright tooling (`package.json`,
+testers), `fresh.js` with `version.js`: a page left open, Tara's or a member's,
+notices a newer deploy and reloads itself, or offers Refresh when something is
+half done (`scripts/deploy-web.sh` writes the version), and `vendor/supabase-js.js`, plus the Playwright tooling (`package.json`,
 `playwright.config.mjs`, `tests/`). **supabase-js is vendored**, never loaded
 from a CDN (MVP audit 2026-09-27, item 17; it came from esm.sh at a floating
 `@2` until then): the npm package's own browser bundle at the exact version
@@ -1187,7 +1189,7 @@ the `fxe-ci` Supabase project (`scripts/ci-ui-tests.sh`, `docs/launch-checklist.
 §F); on a Mac, through `scripts/run-ui-tests.sh`. Both use iOS 27 and 26 (18 until 2026-12-12 and 17 until 2026-10-30),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 262 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 274 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the

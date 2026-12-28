@@ -23,7 +23,7 @@ server, RPC-only authority) all still hold and are what the shipped page does.
 card) and `web/app/index.html` with `web/app/target.js` (the one link the QR
 code says, forwarding to the install link); `play/` (the members' site,
 decision 0043); `vercel.json` (redirects); the modules `config.js`, `week.js`,
-`read.js`, `saved-messages.js`, `juniors.js`, `junior-sessions.js`, `tokens.css` and `vendor/supabase-js.js`;
+`read.js`, `saved-messages.js`, `juniors.js`, `junior-sessions.js`, `fresh.js`, `version.js`, `tokens.css` and `vendor/supabase-js.js`;
 the images `gator.png`, `gator-tile.png`, `app-qr.svg`, `app-qr.png`; and the
 Playwright tooling (`package.json`, `playwright.config.mjs`, `tests/` with
 `admin`, `juniors`, `juniors-play`, `juniors-sessions`, `pages`, `play`, `saved-messages`, `tools` and `week` specs), which

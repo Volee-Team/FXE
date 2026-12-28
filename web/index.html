@@ -917,10 +917,11 @@ import { wireSavedMessages } from "./saved-messages.js";
 import { wireCourts } from "./courts.js";
 import { wireJuniors, requestRow, approvalWords } from "./juniors.js";
 import { wireJuniorSessions } from "./junior-sessions.js";
+import { keepFresh, typedWords, countedFetch } from "./fresh.js";
 
 // implicit flow: a reset started on one device (the phone) must finish on
 // another (this page). PKCE ties the emailed code to the device that asked.
-const sb = createClient(CONFIG.url, CONFIG.key, { auth: { flowType: "implicit" } });
+const sb = createClient(CONFIG.url, CONFIG.key, { auth: { flowType: "implicit" }, global: { fetch: countedFetch } });
 const $ = (id) => document.getElementById(id);
 
 // Locked terminology. These exact words appear in CLAUDE.md and Brand.swift and
@@ -2084,6 +2085,8 @@ function refreshIfOld(minutes) {
 }
 document.addEventListener("visibilitychange", () => refreshIfOld(5));
 window.addEventListener("focus", () => refreshIfOld(5));
+// That reads new data. New code needs the page itself loaded again (fresh.js).
+const toNewVersion = keepFresh({ busy: () => inTheMiddle() || typedWords() });
 const JUST_CHANGED = "That just changed. Here's the latest.";
 // A dialog's Save. The buttons rest while it runs, the answer never touches a
 // dialog opened since, and a refusal brings the latest behind the box, then
@@ -2289,6 +2292,7 @@ const showTab = (name) => {
 };
 for (const b of document.querySelectorAll(".tabs [role=tab]")) b.addEventListener("click", () => {
   showTab(b.dataset.tab);
+  if (toNewVersion()) return;   // the reload opens this same tab
   if (b.dataset.tab === "week" || b.dataset.tab === "players") refreshIfOld(2);
   if (b.dataset.tab === "money") { loadPayouts(); loadMoney(); }
   if (b.dataset.tab === "signups") loadSignups();
