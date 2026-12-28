@@ -45,6 +45,13 @@ test.describe("money", () => {
     await expect.poll(() => server.count("admin_charge_player")).toBe(1);
   });
 
+  test("a player whose status this page does not know is still on the clinic", async ({ page }) => {
+    await fakeServer(page, { tables: { clinics_admin: [NEXT], players: [ANN, BEA], registrations_admin: [reg(71, NEXT, ANN), reg(72, NEXT, BEA, "held")] } });
+    await open(page);
+    await expect(card(page, NEXT)).toContainText("Bea Baker");
+    await expect(card(page, NEXT).locator(".chip", { hasText: "held" })).toBeVisible();
+  });
+
   test("a failed read of the payment switches keeps Charge on the page, and says so", async ({ page }) => {
     const c = ended(), r = reg(71, c, ANN);
     const server = await fakeServer(page, { tables: { clinics_admin: [c], players: [ANN], registrations_admin: [r] },
@@ -334,6 +341,20 @@ test("a note half typed survives another change on the Players tab", async ({ pa
   await expect(page.locator(`[data-rating="${BEA.id}"]`)).toBeEnabled();
   await expect(note).toHaveValue("Prefers the ad side");
   await expect(note).toBeVisible();
+});
+
+test("children's waivers that did not load are said, never shown as nothing to say", async ({ page }) => {
+  const kid = player(9, "Cam", "Able", { kind: "junior", age: 9 });
+  const server = await fakeServer(page, { tables: { clinics_admin: [NEXT], players: [ANN, kid] },
+    rpc: { search_players: [ANN, kid], admin_child_waivers: down() } });
+  await open(page);
+  await page.getByRole("tab", { name: "Players" }).click();
+  await expect(page.locator("#p-results")).toContainText("Cam");
+  await expect(page.locator("#players-msg")).toHaveText("Couldn't load everything.");
+  server.rpc.admin_child_waivers = [{ player_id: kid.id, status: "needed" }];
+  await page.getByLabel("Search players by name").fill("Able");
+  await expect(page.locator("#p-results")).toContainText("Waiver not signed");
+  await expect(page.locator("#players-msg")).toHaveText("");
 });
 
 test.describe("signing in", () => {

@@ -172,7 +172,7 @@ if runs "$PUSH"; then
     esac
   fi
   if [ -n "$root" ] && [ -f "$root/scripts/check-doc-status.sh" ]; then
-    for s in check-doc-claims check-doc-status check-doc-paths check-doc-registry check-launch-checklist; do
+    for s in check-doc-claims check-doc-status check-doc-paths check-doc-registry check-launch-checklist check-bug-log; do
       # DOC_DATES=warn as CI does: a passed date is doc-dates.yml's to say. Strict
       # here, it would have refused every push from 2026-12-29, fixes included.
       if ! out=$(cd "$root" && DOC_DATES=warn bash "scripts/$s.sh" 2>&1); then
@@ -182,6 +182,22 @@ if runs "$PUSH"; then
       fi
     done
   fi
+fi
+
+# The checks that read the app and the database in seconds, before the 35 minutes
+# on the simulator and before a push. 2026-12-28: a run was green, and then two
+# of these, which GitHub would have refused, meant editing the app and running
+# all of it again.
+if runs "$PUSH" || runs 'bash[[:space:]]+[^;&|[:space:]]*run-ui-tests\.sh'; then
+  root=$(cmd_root 'run-ui-tests.sh'); runs "$PUSH" && root=$(cmd_root 'git push')
+  for s in check-quiet-errors check-rpc-callers check-refusal-codes check-migration-versions check-copy; do
+    [ -n "$root" ] && [ -f "$root/scripts/$s.sh" ] || continue
+    if ! out=$(cd "$root" && bash "scripts/$s.sh" 2>&1); then
+      echo "gate: scripts/$s.sh fails, so GitHub would refuse this. Fix it first, then run the iPhone tests:" >&2
+      printf '%s\n' "$out" | grep -vE '^(OK|Every)' | head -8 >&2
+      exit 2
+    fi
+  done
 fi
 
 #   4. `supabase db push` while a local migration is not on origin/main.

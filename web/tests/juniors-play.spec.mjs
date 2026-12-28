@@ -468,6 +468,7 @@ test.describe("drop-ins", () => {
     await expect(c).toContainText("Drop-ins are only when there is space.");
     await expect(c).not.toContainText("Tara will confirm each date.");
     await expect(c.getByRole("button", { name: "Request Drop-In" })).toHaveCount(0);
+    await c.locator("[data-show-dropins]").click();
     await c.locator(`[data-dropin-date="${d1}"]`).click();
     await c.getByRole("button", { name: "Drop In", exact: true }).click();
     await expect(c.locator(`[data-dropin-row="${d1}"]`)).toContainText("Approved");
@@ -493,6 +494,7 @@ test.describe("drop-ins", () => {
     await openChild(page, kid);
     const c = card(page, s);
     await expect(c).not.toContainText("Tara will confirm each date.");
+    await c.locator("[data-show-dropins]").click();
     await c.locator(`[data-dropin-date="${d1}"]`).click();
     await c.getByRole("button", { name: "Drop In", exact: true }).click();
     await expect(c.locator(`[data-dropin-row="${d1}"]`)).toContainText("Requested");
@@ -530,6 +532,7 @@ test.describe("drop-ins", () => {
     await expect(c.getByRole("button", { name: "Drop In", exact: true })).toHaveCount(0);
     // The day off is not a date to ask for.
     await expect(c.locator(`[data-dropin-date="${off}"]`)).toHaveCount(0);
+    await c.locator("[data-show-dropins]").click();
     await c.locator(`[data-dropin-date="${d1}"]`).click();
     await c.locator(`[data-dropin-date="${d3}"]`).click();
     await c.getByRole("button", { name: "Request Drop-In" }).click();
@@ -573,6 +576,7 @@ test.describe("Text Tara for Faster Approval (spec 02, John's B1 of 2026-12-11)"
     await signInPlay(page, DANA);
     await openChild(page, kid);
     const c = card(page, s);
+    await c.locator("[data-show-dropins]").click();
     await c.locator(`[data-dropin-date="${d1}"]`).click();
     await c.locator(`[data-dropin-date="${d3}"]`).click();
     await c.getByRole("button", { name: "Request Drop-In" }).click();
@@ -668,6 +672,8 @@ test.describe("no saved card", () => {
     // Close goes back to the child, not to a clinic.
     await page.getByRole("link", { name: "Close" }).click();
     await expect(page.locator("h2.display")).toHaveText("Specava Specfamily");
+
+    await card(page, s).locator("[data-show-dropins]").click();
 
     await card(page, s).locator(`[data-dropin-date="${s.first_date}"]`).click();
     await card(page, s).getByRole("button", { name: "Drop In" }).click();

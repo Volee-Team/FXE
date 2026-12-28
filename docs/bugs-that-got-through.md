@@ -66,3 +66,7 @@ the months before it are not a full count. From 2026-12-27 on, every one goes in
 | 2026-12-27 | audit | tooling | 0 | Two checks built that morning could not catch the bugs they were built for, because their tests were written from the check and not from the bug | `tests/scripts-selftest.sh`, on the real old lines |
 | 2026-12-27 | audit | time | 0 | From 12-29 our own push check would have refused every push over a date in a document | `tests/hooks-selftest.sh` |
 | 2026-12-27 | team | claim | 4 | "Every quarter hour" and "every hour" watches really ran every 5.5 hours; Alex asked how it works and the times were looked up for the first time | Nothing yet |
+| 2026-12-28 | audit | silent | ? | Tara's Players list asked the server once per child for its waiver, 128 requests at the club's size, on every search | `scripts/size-check.sh` |
+| 2026-12-28 | luck | tooling | 5 | The status script could not read the list of live migrations and said "(could not read)" | Nothing yet: it reads the ledger itself now |
+| 2026-12-28 | review | silent | 0 | A failed read of the children's waivers showed Tara nothing at all, as if there were nothing to say | `web/tests/faults-week.spec.mjs` |
+| 2026-12-28 | review | logic | 0 | A database function copied from its December 3 version dropped a line added on the 26th | `tests/sql/junior_sessions.sql` |

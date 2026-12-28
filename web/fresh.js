@@ -32,7 +32,7 @@ async function settled() {
 // The import's own address, asked past every cache.
 async function liveVersion() {
   try {
-    const r = await fetch(new URL("./version.js", import.meta.url), { cache: "no-store", signal: AbortSignal.timeout(10_000) });
+    const r = await fetch(new URL("./version.js", import.meta.url), { cache: "no-store", signal: AbortSignal.timeout?.(10_000) });
     return r.ok ? (/VERSION = "([^"]+)"/.exec(await r.text())?.[1] ?? null) : null;
   } catch { return null; }   // offline: ask again later
 }
@@ -68,7 +68,8 @@ export function keepFresh({ busy }) {
     const from = asked = Date.now();
     const live = await liveVersion();
     asking = false;
-    if (!live || live === VERSION) return;
+    if (!live) return;
+    if (live === VERSION) { newer = null; document.getElementById("new-version")?.remove(); return; }   // a deploy taken back
     newer = live;
     // Nobody is looking at a hidden page, and someone just coming back has not
     // started anything, unless their first tap is already on its way (the tap

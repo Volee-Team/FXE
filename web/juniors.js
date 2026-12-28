@@ -99,7 +99,7 @@ export function wireJuniors(sb, { $, note, reloadWeek, reloadPlayers }) {
     const shown = programs.filter(g => showArchived || g.active);
     $("jr-programs").innerHTML = shown.length ? shown.map(g => `<div class="row" data-program-row="${esc(g.id)}">
         <span class="grow"><span class="name">${esc(g.name)}</span>${g.active ? "" : ' <span class="muted">(archived)</span>'}<br>
-          <span class="muted">${g.age_guidance ? esc(g.age_guidance) : "No ages yet"}${g.needs_approval ? ", needs your approval" : ""}</span>
+          <span class="muted">${g.age_guidance ? esc(g.age_guidance) : "No ages yet"}${g.shown_ages ? `, parents see “${esc(g.shown_ages)}”` : ""}${g.needs_approval ? ", needs your approval" : ""}</span>
           ${g.description ? `<br><span class="muted" style="white-space:pre-wrap">${esc(g.description)}</span>` : `<br><span class="muted">No description yet</span>`}</span>
         <button class="small" data-progedit="${esc(g.id)}">Edit</button>
         ${g.active
@@ -161,6 +161,7 @@ export function wireJuniors(sb, { $, note, reloadWeek, reloadPlayers }) {
     $("pg-title").textContent = g ? "Edit program" : "New program";
     $("pg-name").value = g ? g.name : "";
     $("pg-ages").value = g ? g.age_guidance : "";
+    $("pg-shown").value = g?.shown_ages || "";
     $("pg-desc").value = g ? g.description : "";
     $("pg-order").value = g ? g.sort_order : (programs.reduce((n, x) => Math.max(n, x.sort_order), 0) + 1);
     $("pg-approval").checked = g ? g.needs_approval : false;
@@ -185,11 +186,19 @@ export function wireJuniors(sb, { $, note, reloadWeek, reloadPlayers }) {
     const g = editing, still = opened($("program"));
     $("pg-save").disabled = true;
     try {
-      const { error } = await sb.rpc("admin_save_junior_program", {
+      const { data: saved, error } = await sb.rpc("admin_save_junior_program", {
         p_id: g ? g.id : null, p_name: name, p_description: $("pg-desc").value, p_age_guidance: $("pg-ages").value,
         p_needs_approval: $("pg-approval").checked, p_sort_order: Number($("pg-order").value) || 0,
         p_active: g ? g.active : true });
       if (error) throw error;
+      // What parents read is its own save, so a page from before it existed
+      // cannot wipe it. Only when it changed.
+      const shown = $("pg-shown").value.trim();
+      if (shown !== (g?.shown_ages || "")) {
+        const r = await sb.rpc("admin_set_program_shown_ages", { p_id: saved?.id || g?.id, p_shown_ages: shown });
+        // Saved already: Save again must not make a second program.
+        if (r.error) { if (still()) editing = saved || g; throw r.error; }
+      }
       if (still()) $("program").close();
       await load();
     } catch (err) { note(still() ? $("program-msg") : $("jr-msg"), programLine(err)); }

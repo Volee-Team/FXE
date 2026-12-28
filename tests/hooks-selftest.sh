@@ -214,6 +214,14 @@ ok push_refused_while_unsaved 2 "$(gate 'git push' a)"
 ok push_with_dash_C_refused_too 2 "$(gate "git -C $T/r push origin x" a "$T/other")"
 ok push_allowed_for_another_chat 0 "$(gate 'git push' b)"
 ok push_of_another_repo_allowed 0 "$(gate "cd $T/other && git push" a)"
+# A quick check that fails stops the long iPhone run, and the push (2026-12-28).
+mkdir -p "$T/quick/scripts"; git init -q -b main "$T/quick"; echo 'echo "FAIL: x"; exit 1' > "$T/quick/scripts/check-quiet-errors.sh"
+git -C "$T/quick" add -A; git -C "$T/quick" -c user.name=t -c user.email=t@example.com commit -q -m one
+ok a_failing_quick_check_stops_the_iphone_run 2 "$(gate "cd $T/quick && bash scripts/run-ui-tests.sh > log" b)"
+ok a_failing_quick_check_stops_a_push 2 "$(gate "cd $T/quick && git push" b)"
+ok reading_the_runner_is_not_a_run 0 "$(gate "cd $T/quick && sed -n 1,9p scripts/run-ui-tests.sh" b)"
+echo 'exit 0' > "$T/quick/scripts/check-quiet-errors.sh"
+ok a_passing_quick_check_lets_the_run_go 0 "$(gate "cd $T/quick && bash scripts/run-ui-tests.sh" b)"
 ok push_inside_quotes_is_text 0 "$(gate 'echo "first; git push"' a)"
 ok push_inside_a_heredoc_is_text 0 "$(gate "cat > n <<'E'
 don't
@@ -364,6 +372,8 @@ ok unseen_branch_is_named "2 1" "$(edit "$T/r/.claude/worktrees/w/docs/new.md") 
 ok unseen_branch_is_named_once 0 "$(edit "$T/r/.claude/worktrees/w/docs/new2.md")"
 fresh; printf 'me\t12\tWorking on: new\tBranch: unseen\n' > "$GH_ISSUES"
 ok an_issue_naming_the_branch_is_enough 0 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
+fresh; printf 'me\t12\tWorking on: new\tBranch: unseen. It fixes two things.\n' > "$GH_ISSUES"
+ok a_full_stop_after_the_branch_is_not_part_of_it 0 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
 fresh; printf 'me\t12\tWorking on: new\tBranch: unseen-2\n' > "$GH_ISSUES"
 ok a_longer_branch_name_is_another_branch 2 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
 fresh; printf 'john\t13\tWorking on: courts\tBranch: courts-9\n' > "$GH_ISSUES"
