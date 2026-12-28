@@ -3,7 +3,7 @@
 //  FXETennisTests
 //
 //  The rule, written first: an answer that cannot be read fails exactly as it
-//  did, and is reported once with the place where reading stopped. Nothing
+//  did, and is reported once per build with the place where reading stopped. Nothing
 //  from the answer itself is in the report. An answer that reads, and a refusal
 //  the library could not read, report nothing.
 //
@@ -19,7 +19,10 @@ final class AnswerDecoderTests: XCTestCase {
     private final class Told: @unchecked Sendable { var all: [AnyJSON] = [] }
 
     private let told = Told()
-    private lazy var decoder = AnswerDecoder { [told] in told.all.append($0) }
+    private let store = UserDefaults(suiteName: "AnswerDecoderTests")!
+    private lazy var decoder = AnswerDecoder(store: store) { [told] in told.all.append($0) }
+
+    override func setUp() { store.removePersistentDomain(forName: "AnswerDecoderTests") }
 
     private func read(_ json: String) throws -> [Row] { try decoder.decode([Row].self, from: Data(json.utf8)) }
     private func row(_ status: String = "in", at: String = "starts_at") -> String {
@@ -44,6 +47,39 @@ final class AnswerDecoderTests: XCTestCase {
     func testTheSameFaultInAnyRowIsOneReport() {
         for json in ["[\(row("new"))]", "[\(row()),\(row("newer"))]", "[\(row("new"))]"] { XCTAssertThrowsError(try read(json)) }
         XCTAssertEqual(told.all.count, 1)
+    }
+
+    func testTheNextLaunchDoesNotReportItAgain() {
+        XCTAssertThrowsError(try read("[\(row("new"))]"))
+        decoder = AnswerDecoder(store: store) { [told] in told.all.append($0) }
+        XCTAssertThrowsError(try read("[\(row("new"))]"))
+        XCTAssertEqual(told.all.count, 1)
+    }
+
+    func testAPhoneSendsAFewAndLeavesRoomForACrash() {
+        struct Wide: Decodable { init(from decoder: Decoder) throws {
+            throw DecodingError.dataCorrupted(.init(codingPath: [Field(stringValue: "f\(Self.n)")!], debugDescription: "")) }
+            static var n = 0 }
+        struct Field: CodingKey { var stringValue: String; var intValue: Int? { nil }
+            init?(stringValue: String) { self.stringValue = stringValue }; init?(intValue: Int) { nil } }
+        for n in 0..<30 { Wide.n = n; XCTAssertThrowsError(try decoder.decode(Wide.self, from: Data("{}".utf8))) }
+        XCTAssertEqual(told.all.count, AnswerDecoder.most)
+        XCTAssertLessThan(AnswerDecoder.most, PendingDiagnostics.maxKept / 2)
+    }
+
+    func testAKeyFromTheAnswerIsNeverInTheReport() {
+        XCTAssertThrowsError(try decoder.decode([String: Row].self, from: Data(#"{"maria@example.com":{"id":1}}"#.utf8)))
+        XCTAssertEqual(told.all, [.object(["reading": "Dictionary<String, Row>", "problem": "keyNotFound", "at": "{}.starts_at"])])
+    }
+
+    func testItIsFiledWithTheCrashReports() async throws {
+        let pending = PendingDiagnostics(directory: FileManager.default.temporaryDirectory.appendingPathComponent("Answers-\(UUID().uuidString)", isDirectory: true))
+        defer { try? FileManager.default.removeItem(at: pending.directory) }
+        await AnswerDecoder.file(.object(["at": "x"]), in: DiagnosticsOutbox(store: pending, isSignedIn: { false }, send: { _ in }))
+        let row = try XCTUnwrap(pending.load().first)
+        XCTAssertEqual(row.kind, .unreadable)
+        XCTAssertEqual(row.payload, .object(["at": "x"]))
+        XCTAssertNotNil(row.build)
     }
 
     func testARefusalThatIsNotTheDatabasesIsNotReported() {

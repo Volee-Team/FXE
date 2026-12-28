@@ -82,8 +82,8 @@ enum PaymentsRepository {
     /// the card section only then. Tara, round two (decision 0016), against
     /// "Cards aren't set up yet.": "Let's only do if stripe is connected".
     static func paymentsEnabled() async throws -> Bool {
-        struct Row: Decodable { let value: String }
-        let rows: [Row] = try await supabase.from("app_settings").select("value")
+        struct PaymentsSwitchRow: Decodable { let value: String }
+        let rows: [PaymentsSwitchRow] = try await supabase.from("app_settings").select("value")
             .eq("key", value: "payments_enabled").execute().value
         return rows.first?.value == "true"
     }
@@ -92,8 +92,8 @@ enum PaymentsRepository {
     /// requires a card (both app_settings, readable by any signed-in user).
     /// The same two switches register_for_clinic reads.
     static func cardStepRequired() async throws -> Bool {
-        struct Row: Decodable { let key: String; let value: String }
-        let rows: [Row] = try await supabase.from("app_settings").select("key, value")
+        struct CardSwitchRow: Decodable { let key: String; let value: String }
+        let rows: [CardSwitchRow] = try await supabase.from("app_settings").select("key, value")
             .in("key", values: ["payments_enabled", "card_required"]).execute().value
         let on = Dictionary(uniqueKeysWithValues: rows.map { ($0.key, $0.value == "true") })
         return (on["payments_enabled"] ?? false) && (on["card_required"] ?? false)

@@ -222,8 +222,8 @@ enum RegistrationRepository {
             let p_player: UUID
             let p_message: String?
         }
-        struct Row: Decodable { let id: UUID }
-        let row: Row = try await supabase
+        struct LateRequestRow: Decodable { let id: UUID }
+        let row: LateRequestRow = try await supabase
             .rpc("request_late_spot", params: P(p_clinic: clinicId, p_player: playerId, p_message: message))
             .single()
             .execute()
@@ -288,8 +288,8 @@ enum ProfileRepository {
     /// The lowest app version allowed in (app_settings.min_app_version,
     /// 20261130000005), or nil when the row is missing.
     static func minAppVersion() async throws -> String? {
-        struct Row: Decodable { let value: String }
-        let rows: [Row] = try await supabase.from("app_settings").select("value")
+        struct MinVersionRow: Decodable { let value: String }
+        let rows: [MinVersionRow] = try await supabase.from("app_settings").select("value")
             .eq("key", value: "min_app_version").execute().value
         return rows.first?.value
     }
