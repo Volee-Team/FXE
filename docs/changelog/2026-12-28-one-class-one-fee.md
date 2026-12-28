@@ -44,3 +44,11 @@ was taken out once and seen red.
 Questions 227 to 232 for Tara come from the same night. Two backlog rows
 pointed at a fix that would have closed the only way to bill a child who came
 while waiting; they now wait for question 227.
+
+Three things CI said that this Mac could not. The roster drew itself again only
+after sending a queued fee, and a Charge tap sent twice: where nothing answers
+for Stripe, "Charge $20" stayed on her screen for both waits. It draws first
+now, and one tap is one send. `tara_request_notifications` had Monday Jan 4
+written by hand and dates counted from today, and the two met this week, which
+turned `main` red. And the smoke test's "the PR run passes" now prints what was
+odd when it does not.

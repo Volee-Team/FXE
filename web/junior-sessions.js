@@ -186,14 +186,6 @@ export function wireJuniorSessions(sb, d) {
     if (gen !== seq) return;
     const err = days.error || roster.error || drops.error || asked.error;
     if (err) { box.classList.remove("hide"); box.innerHTML = `<div class="err">${esc(sessionLine(err))}</div>`; return; }
-    // A fee queued but not sent (Stripe was unreachable at the tap) has no
-    // button of its own, so opening the session sends it. Sending again is
-    // safe: one payment, one idempotency key.
-    if (sendQueued && paymentsOn() && [...(roster.data || []), ...(drops.data || [])].some(r => r.fee_state === "processing")) {
-      sendQueued = false;
-      try { await settleLedger(); } catch { /* quiet: the row still says Processing, and the next Open or Charge sends it */ }
-      return gen === seq ? drawDetail(gen) : undefined;
-    }
     const live = s.status !== "canceled";
     const now = Date.now();
 
@@ -265,6 +257,16 @@ export function wireJuniorSessions(sb, d) {
       </div><div id="js-child-results" style="margin-top:6px"></div>` : ""}
       <p class="name" style="margin:14px 0 4px">Drop-ins</p>${dropRows}`;
     $("js-child-query")?.addEventListener("input", () => { clearTimeout(childTimer); childTimer = setTimeout(searchChildren, 250); });
+
+    // A fee queued but not sent (Stripe was unreachable at the tap) has no
+    // button of its own, so opening the session sends it. Sending again is
+    // safe: one payment, one idempotency key. After the drawing, never before:
+    // a slow Stripe must not leave an old Charge button on her screen.
+    const queued = [...(roster.data || []), ...(drops.data || [])].some(r => r.fee_state === "processing");
+    if (!sendQueued || !paymentsOn() || !queued) return;
+    sendQueued = false;
+    try { await settleLedger(); } catch { /* quiet: the row still says Processing, and the next Open or Charge sends it */ }
+    if (gen === seq) await drawDetail(gen);
   }
 
   async function load() {
@@ -518,6 +520,7 @@ export function wireJuniorSessions(sb, d) {
         r = ds.jscharge
           ? await sb.rpc("admin_charge_junior_signup", { p_signup: ds.jscharge })
           : await sb.rpc("admin_charge_junior_dropin", { p_dropin: ds.dropcharge });
+        sendQueued = false;   // this tap sends it, and anything queued with it
         if (!r.error) try { await settleLedger(); } catch (err) { said = sessionLine(err); }
       }
       else if (ds.jsrefund) {
