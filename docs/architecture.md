@@ -1163,8 +1163,8 @@ so and Remove child archives them), and 5 juniors session flows (`JuniorSessions
 decision 0063: Register for Session showing the price and never the cap, drop-ins asked
 on Junior Elite with Tara's confirm line, approved and canceled, a Red Dot Drop In
 approved at once with no confirm line (decision 0070), Can't Attend, and no card opening the card step with Tara's junior
-sentence). They wait through `appears(within:)` (`Waiting.swift`), which looks at once
-where Apple's looks after a second. The UI tests run against the
+sentence). Four of the six files wait through `appears(within:)` (`Waiting.swift`), which looks at
+once where Apple's looks after a second. The UI tests run against the
 local stack and are order-dependent on a fresh seed. In CI they run against
 the `fxe-ci` Supabase project (`scripts/ci-ui-tests.sh`, `docs/launch-checklist.md`
 §F); on a Mac, through `scripts/run-ui-tests.sh`. Every pull request runs iOS 27; iOS 26 runs every night and on version tags
@@ -1293,8 +1293,8 @@ branch's old workflow cannot make a skipped check under the required name;
 `scripts/check-required-checks.sh`, in "Docs are consistent", fails when a
 name in `.github/required-checks.txt` is made by no job or by a job a push run
 skips), `ios-26` in `ios-26.yml` (the same suite on iOS 26, the iPhone SE, since
-2026-12-27: every night on main and on every version tag, not on pull requests; code that
-already passed is not run again; `scripts/ios26-issue.sh` keeps one issue open while it is
+2026-12-27: every night on main and on every version tag, on a pull request only when it changes how
+these tests run, and then without recording a pass; code that already passed is not run again; `scripts/ios26-issue.sh` keeps one issue open while it is
 red, and `scripts/check-ios26-tested.sh` says whether a tag passed, asked before every
 App Store upload), and `doc-paths` ("Docs are consistent": `scripts/check-doc-paths.sh`,
 every backtick-quoted repo path named in a Markdown file must exist, added

@@ -18,7 +18,7 @@ on:
   push:
     tags: ["v*"]
   workflow_dispatch:
-  # Only a change to how these tests run.
+  # Only a change to how these tests run. It never writes the record below.
   pull_request:
     paths:
       - .github/workflows/ios-26.yml
@@ -72,6 +72,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - id: code
+        name: Which code this is
+        run: |
+          fp=$(bash scripts/app-fingerprint.sh)
+          echo "$fp" > "$RUNNER_TEMP/ios26-green.txt"
+          echo "fp=$fp" >> "$GITHUB_OUTPUT"
+
       - name: Install Supabase CLI
         uses: supabase/setup-cli@689adcfb80d947100a1eab127289b97d1fb07b13 # v3.2.0
         with:
@@ -89,14 +96,11 @@ jobs:
           FXE_SERVICE_KEY: ${{ secrets.CI_SUPABASE_SERVICE_KEY }}
         run: bash scripts/ci-ui-tests.sh 26 "iPhone SE (3rd generation)"
 
-      - id: code
-        name: Which code passed
-        run: |
-          fp=$(bash scripts/app-fingerprint.sh)
-          echo "$fp" > "$RUNNER_TEMP/ios26-green.txt"
-          echo "fp=$fp" >> "$GITHUB_OUTPUT"
-
+      # Only main and version tags: a pull request or a branch can change how the
+      # tests run without changing the app, and its green would then speak for
+      # main's code (review, 2026-12-27).
       - name: Record that it passed
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: actions/upload-artifact@v7
         with:
           name: ios26-green-${{ steps.code.outputs.fp }}

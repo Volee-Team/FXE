@@ -36,5 +36,5 @@ if [ -n "$runs" ]; then
 fi
 echo "NO: the iPhone tests have not passed on iOS 26 for $ref ($fp). Do not upload it."
 echo "Runs and results: https://github.com/$repo/actions/workflows/ios-26.yml"
-echo "Start one (about an hour): gh workflow run ios-26.yml --ref <tag or branch>"
+echo "Start one (about an hour): gh workflow run ios-26.yml --ref ${1:-main}"
 exit 1

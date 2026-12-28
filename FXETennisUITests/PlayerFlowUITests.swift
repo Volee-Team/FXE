@@ -298,7 +298,7 @@ final class PlayerFlowUITests: XCTestCase {
         // Not now (John, 2026-12-10): into the app unsigned. Signing out and
         // in again asks again, and the rest of this test signs it.
         let notNow = app.buttons["waiver.notNow"]
-        XCTAssertTrue(notNow.appears(within: SavePasswordSheet.wait(5)), "No Not now on the waiver")
+        XCTAssertTrue(notNow.appears(within: 5), "No Not now on the waiver")
         if !notNow.isHittable { app.swipeUp() }
         notNow.tap()
         XCTAssertTrue(app.staticTexts["home.greeting"].appears(within: 20), "Not now did not open the app")

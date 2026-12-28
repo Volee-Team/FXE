@@ -28,7 +28,7 @@ They need the CI database, so only a pull request can time them. Before: iOS 26
 | Where the time went | Seconds | Change |
 |---|---|---|
 | Looking for and closing "Save Password?" | 510 | Password saving is off on the test phone, so it never comes up |
-| Apple's wait looks after a second even when the thing is there | 494 | `appears(within:)` looks at once |
+| Apple's wait looks after a second even when the thing is there | 494 | `appears(within:)` looks at once (578 s over every file, 494 in the four changed) |
 
 So about 17 of those 49 minutes, per iOS version, is the most these two can
 save. That is a sum from a recording, not a measured result. The phone also starts during

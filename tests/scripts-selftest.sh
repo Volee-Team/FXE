@@ -180,6 +180,10 @@ echo 'let a = 2' > "$I/FXETennis/a.swift"
 ok a_change_since_is_a_no "1 NO" "$(tested GREEN="ios26-green-$fp" bash "$C")"
 ok the_tag_is_read_not_the_folder "0 YES" "$(tested GREEN="ios26-green-$fp" bash "$C" v1.0.0-1)"
 
+# A pull request may change the test script itself, so its green is no record.
+ok only_main_and_tags_write_the_record "github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')" \
+  "$(sed -n '/name: Record that it passed/{n;s/^ *if: //p;}' "$ROOT/.github/workflows/ios-26.yml")"
+
 cat > "$T/ibin/gh" <<'SH'
 #!/bin/bash
 [ "$2" = list ] && { echo "$OPEN"; exit 0; }

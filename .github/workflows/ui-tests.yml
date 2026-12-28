@@ -6,13 +6,13 @@ name: ui-tests
 # were "skipped", and GitHub counts a skipped check as passing. Once the
 # iOS 27 check waited on iOS 26, the push run's skipped copies were the only
 # checks by those names for the whole iOS 26 run, and a PR could merge with
-# no UI run at all. iOS 26 runs nightly and on version tags since 2026-12-27
-# (ios-26.yml). Pull requests only here, so a missing check reads
+# no UI run at all. Pull requests only here, so a missing check reads
 # "Expected" and blocks the merge. The two required jobs were renamed the same
 # day ("iOS UI tests on a CI project" and "UI tests passed on this exact
 # code" before): a branch cut before this file still carries the old
 # probes.yml, whose push run makes skipped checks under the old names, and
 # those no longer count. scripts/check-required-checks.sh keeps it that way.
+# iOS 26 left this file on 2026-12-27: ios-26.yml, nightly and on version tags.
 
 on:
   pull_request:

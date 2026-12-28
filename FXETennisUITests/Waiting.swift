@@ -3,6 +3,7 @@
 //  FXETennisUITests
 //
 //  How the UI tests wait. Nothing here changes what a test checks.
+//  JuniorsFlowUITests and AccessibilityAuditUITests still use Apple's wait.
 //
 
 import XCTest
