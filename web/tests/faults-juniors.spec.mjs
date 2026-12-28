@@ -215,18 +215,14 @@ const ask = (n, over = {}) => ({ signup_id: id(n), session_id: TEN.id, program_n
   first_date: TEN.first_date, last_date: TEN.last_date, child_id: id(n + 5000), child_first_name: `Ask${n}`, child_last_name: "Able", age: 9,
   parent_account_id: id(9), ...parent, status: "requested", requested_at: iso(Date.now() - DAY), decided_at: null, signed_up: 1, capacity: 10, ...over });
 
-// The laptop page can go out minutes before its migration does.
-test("before the sign-up functions exist, the roster, Charge and drop-ins still work", async ({ page }) => {
+// A renamed or missing function is a failure like any other. For the minutes
+// before 20261226000002 was live it read as an empty list; now that would hide
+// every child waiting for her.
+test("a missing sign-up function is a failure, and never reads as nobody waiting", async ({ page }) => {
   const missing = Object.assign(new Error("Could not find the function public.admin_junior_signup_requests"), { code: "PGRST202", status: 404 });
-  const server = await juniors(page, { admin_junior_signup_requests: () => missing,
-    admin_junior_session_roster: [signup(20, "Kit")], admin_junior_dropins: [dropin(21, "Dee")] });
-  await expect(page.locator("#js-waiting")).toHaveText("No sign-ups waiting.");
-  await openIt(page, TEN);
-  await expect(page.locator(`[data-dropin="${id(21)}"]`)).toContainText("Dee");
-  await page.locator(`[data-signup="${id(20)}"]`).getByRole("button", { name: "Charge $200" }).click();
-  await expect.poll(() => server.count("admin_charge_junior_signup")).toBe(1);
-  await page.getByRole("tab", { name: "This week" }).click();
-  await expect(page.locator("#action-msg")).toBeEmpty();
+  await juniors(page, { admin_junior_signup_requests: () => missing, admin_junior_session_roster: [signup(20, "Kit")] });
+  await expect(page.locator("#js-waiting .err")).toBeVisible();
+  await expect(page.locator("#js-waiting")).not.toContainText("No sign-ups waiting.");
 });
 
 test("a failed read of the sign-ups says so, and never that none are waiting", async ({ page }) => {

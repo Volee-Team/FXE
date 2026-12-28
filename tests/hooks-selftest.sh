@@ -48,6 +48,8 @@ echo '{"last_assistant_message":"the fixed list","stop_hook_active":true}' | bas
 ok a_corrected_reply_is_logged_too 1 "$(logged 'the fixed list')"
 ok and_marked_as_corrected 1 "$(logged '(corrected)')"
 ok a_lost_reply_is_said_next_turn 1 "$(payload 'next one' | bash .claude/hooks/log-prompt.sh | grep -c 'last reply was not saved')"
+ok a_picture_with_no_words_is_logged_quietly "" "$(payload '' | bash .claude/hooks/log-prompt.sh)"
+ok a_payload_with_no_prompt_is_said 1 "$(echo '{}' | bash .claude/hooks/log-prompt.sh | grep -c 'PROMPT LOG BROKEN')"
 ok a_working_logger_says_nothing "" "$(payload 'quiet' | bash .claude/hooks/log-prompt.sh)"
 echo "{\"last_assistant_message\":\"the reply, key ${K}abcdefghijklmnopqrstuvwx\"}" | bash .claude/hooks/log-response.sh
 ok reply_is_logged 1 "$(logged 'the reply, key')"

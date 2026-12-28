@@ -18,8 +18,8 @@ Source spec: the FXE Tennis Version 1 Developer Guide. Engineering decisions der
 
 ## Who is who, and what matters to them
 
-**Tara** — FXE tennis pro. She is the client, the sole administrator, and the
-only person whose opinion settles a product argument. She currently runs the
+**Tara** — FXE tennis pro. She is the client, the administrator (John has an
+admin login too), and the only person whose opinion settles a product argument. She currently runs the
 program from texts, a spreadsheet, and a handwritten court sheet. She is not
 technical and should never be asked a technical question; translate first.
 
@@ -55,7 +55,7 @@ docker exec -i supabase_db_FXE-Tennis psql -U postgres -d postgres -f - < tests/
 | Remote | `github.com/Volee-Team/FXE`, branch `main`, public |
 | CI | `.github/workflows/probes.yml`, on every push and PR |
 
-`.env.local` sits at the repo root and is gitignored. A claim in a doc is not a
+`.env.local`, on a machine that needs one, sits at the repo root and is gitignored. A claim in a doc is not a
 control: if a doc says something is protected, check the mechanism exists.
 
 **Hosted is written by `supabase db push` and by nothing else**, from `main`,
@@ -292,6 +292,7 @@ Tests check `has_function_privilege(...)` instead of calling. Not a schema bug.
 * Player-facing polish first; Tara-side asks go into `docs/roadmap.md`, not straight into code, unless Alex says otherwise (2026-10-02).
 * The model merges its own PRs once every check is green, keeping the guardrails (2026-09-01).
 * Run a full error audit unprompted before a big merge (independent reviewers with narrow briefs, as on 2026-10-04), not only when asked (2026-10-12).
+* Write the pull request's "Done means" list before the code (`.github/pull_request_template.md`), and stop at four review rounds (`REVIEW.md`, Rounds) (2026-12-26).
 * Warn Alex before starting a UI test run: it disconnects the Claude simulator panel he may be watching (2026-10-12).
 * **A status is re-derived, never recalled** (2026-10-16). Before any "Still open" list or any "X is/isn't done", run `scripts/live-status.sh` (hosted switches, money, cards, secrets, migrations, PRs, tags, plus `docs/live-facts.md` for what no script can see) and build the list from its output. When Alex says he did something, move it to done in the same turn and verify it (browser, read-only, if it lives in a dashboard); write a dashboard fact into `docs/live-facts.md` with its date. Earned when the list told Alex to link Tara's bank and make the first charge, both done earlier that session: the open-items memory was stale and was repeated instead of checked.
 * **Two people, two Claudes, one repo** (2026-12-05). Neither Claude can read the other's chat, so the repo and the open PRs are the only shared state. The mechanisms: the session start lists the teammate's open PRs and the files they touch; `overlap-check.sh` warns the moment an edit lands on one of those files (fix: keep it small, never renumber shared lists, tell the other person); `gate.sh` refuses `supabase db push` while a migration is not on `origin/main` (`FXE_PUSH_BEFORE_MERGE=1` for a real emergency, merged the same day). Since 2026-12-27 `teammate_news.py` tells every running chat what the other person posts on GitHub, so nobody carries links; what is found and could bear on their work goes into an issue the same hour. Question and decision numbers: take the next free one on `origin/main` right before committing, not when you start. A merge conflict in CLAUDE.md's Changelog: take `main`'s CLAUDE.md, run `python3 scripts/split-changelog.py`, then re-apply your branch's other CLAUDE.md edits.

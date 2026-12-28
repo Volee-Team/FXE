@@ -781,6 +781,99 @@ final class AdminFlowUITests: XCTestCase {
         keepScreenshot("3 the session on her phone")
     }
 
+    /// Decision 0073: two children signed up for a Junior Elite session with
+    /// one place. The alert opens Action Needed; Approve puts the first in;
+    /// Decline asks once more before the second is told no.
+    func testAdminK3_AnswersSignupsFromThePhone() throws {
+        guard let key = ProcessInfo.processInfo.environment["FXE_SUPABASE_SERVICE_KEY"], !key.isEmpty else {
+            throw XCTSkip("Needs the local stack's service key (TEST_RUNNER_FXE_SUPABASE_SERVICE_KEY)")
+        }
+        let stack = ServiceRest(base: ProcessInfo.processInfo.environment["FXE_SUPABASE_URL"] ?? "http://localhost:54321", key: key)
+        let dana = "66666666-6666-6666-6666-666666666666"
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "America/New_York")!
+        let f = DateFormatter()
+        f.calendar = cal; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
+        let day = f.string(from: cal.date(byAdding: .day, value: 14, to: Date())!)
+        let born = "\(cal.component(.year, from: Date()) - 10)-01-01"
+        let clean: () -> Void = {
+            for s in (try? stack.ids("junior_sessions?title=eq.UI%20signup%20session")) ?? [] {
+                try? stack.delete("junior_session_signups?session_id=eq.\(s)")
+            }
+            try? stack.delete("junior_sessions?title=eq.UI%20signup%20session")
+            for k in (try? stack.ids("players?account_id=eq.\(dana)&last_name=eq.Uisignup")) ?? [] {
+                try? stack.delete("notifications?entity_id=eq.\(k)")
+                try? stack.delete("players?id=eq.\(k)")
+            }
+            try? stack.patch("accounts?id=eq.\(dana)", ["account_type": "adult"])
+        }
+        clean()
+        addTeardownBlock(clean)
+        let program = try XCTUnwrap(try stack.ids("junior_programs?name=eq.Junior%20Elite").first, "No Junior Elite program")
+        let session = try stack.insert("junior_sessions", [
+            "program_id": program, "title": "UI signup session", "first_date": day, "last_date": day,
+            "start_time": "16:00", "end_time": "17:00", "capacity": 1,
+            "member_price_cents": 16000, "nonmember_price_cents": 18000,
+            "dropin_member_price_cents": 2000, "dropin_nonmember_price_cents": 2500,
+            "member_opens_at": "2026-01-01T13:00:00Z", "public_opens_at": "2026-01-02T17:00:00Z",
+            "status": "published", "published_at": "2026-01-01T13:00:00Z"])
+        try stack.patch("accounts?id=eq.\(dana)", ["account_type": "both"])
+        var kids: [String] = []
+        for (first, at) in [("Ann", "2026-12-01T12:00:00Z"), ("Bea", "2026-12-01T12:05:00Z")] {
+            let kid = try stack.insert("players", ["account_id": dana, "kind": "junior", "first_name": first,
+                                                   "last_name": "Uisignup", "date_of_birth": born])
+            _ = try stack.insert("junior_session_signups", ["session_id": session, "player_id": kid, "account_id": dana,
+                                                            "status": "requested", "source": "parent", "was_member": true,
+                                                            "price_cents": 16000, "never_in": true, "signed_up_at": at])
+            kids.append(kid)
+        }
+        let tara = try XCTUnwrap(try stack.ids("accounts?email=eq.\(admin)").first, "No admin account")
+        _ = try stack.insert("notifications", ["account_id": tara, "type": "signup_request", "entity_type": "player",
+                                               "entity_id": kids[0], "body": "Dana Okonkwo asked to sign up Ann for Junior Elite."])
+
+        app.launch()
+        signIn(as: admin)
+        let bell = app.buttons["home.bell"]
+        XCTAssertTrue(bell.waitForExistence(timeout: 20), "Home bell never appeared")
+        bell.tap()
+        let alert = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
+                                                     "notifications.row", "asked to sign up Ann")).firstMatch
+        XCTAssertTrue(alert.waitForExistence(timeout: 20), "The sign-up is not in Tara's bell")
+        alert.tap()
+        let approve = app.buttons.matching(identifier: "admin.signup.approve")
+        XCTAssertTrue(approve.firstMatch.waitForExistence(timeout: 20), "The alert did not open Action Needed")
+        keepScreenshot("1 two sign-ups waiting")
+        XCTAssertEqual(approve.count, 2)
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@ AND label CONTAINS %@",
+                      "Ann Uisignup (", ") signed up for Junior Elite")).firstMatch.exists, "The row does not name the child and program")
+
+        // Room for one: in at one tap.
+        XCTAssertTrue(scrollUntilHittable(approve.firstMatch)); approve.firstMatch.tap()
+        XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "Ann Uisignup (")).firstMatch
+            .waitForNonExistence(timeout: 15), "Ann stayed after Approve")
+        XCTAssertEqual(try stack.count("junior_session_signups?player_id=eq.\(kids[0])&status=eq.in"), 1)
+
+        // Now it is full: Approve asks first, and answers nothing by itself.
+        XCTAssertTrue(scrollUntilHittable(approve.firstMatch)); approve.firstMatch.tap()
+        XCTAssertTrue(app.buttons["admin.signup.confirmApprove"].firstMatch.waitForExistence(timeout: 10),
+                      "A full session did not ask before Approve")
+        keepScreenshot("2 full, asked first")
+        XCTAssertEqual(try stack.count("junior_session_signups?player_id=eq.\(kids[1])&status=eq.requested"), 1)
+        // Outside the bubble and outside the bar, which a tap would open instead.
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.9)).tap()
+        XCTAssertTrue(app.buttons["admin.signup.confirmApprove"].firstMatch.waitForNonExistence(timeout: 10),
+                      "The question did not close")
+
+        let decline = app.buttons["admin.signup.decline"].firstMatch
+        XCTAssertTrue(scrollUntilHittable(decline)); decline.tap()
+        let really = app.buttons["admin.signup.confirmDecline"].firstMatch
+        XCTAssertTrue(really.waitForExistence(timeout: 10), "Decline did not ask once more")
+        keepScreenshot("3 decline, asked once more")
+        really.tap()
+        XCTAssertTrue(decline.waitForNonExistence(timeout: 15), "Bea stayed after Decline")
+        XCTAssertEqual(try stack.count("junior_session_signups?player_id=eq.\(kids[1])&status=eq.declined"), 1)
+    }
+
     // MARK: - L. private clinics (decision 0062)
 
     /// Tara, 2026-11-23: "private events/clinics and allow me to privately

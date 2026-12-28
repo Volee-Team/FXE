@@ -7,10 +7,12 @@ reasoning is in commit dd55e36 and stands until the surface outgrows it), with
 supabase-js vendored in `web/vendor/` at an exact pinned version since
 2026-09-27 (it came from esm.sh at a floating `@2` until then;
 `scripts/vendor-supabase-js.sh`); the
-folder is `web/`, not `web-admin/`; the host is Vercel, not Cloudflare Pages,
-deployed only with `bash scripts/deploy-web.sh` (it deploys, then compares
-every live page, script and stylesheet with the working tree byte for byte)
-and deliberately not connected to the repo (`web/README.md`); there is no
+folder is `web/`, not `web-admin/`; the host is Vercel, not Cloudflare Pages.
+Every merge to `main` that touches `web/` deploys itself
+(`.github/workflows/deploy-web.yml`, D16); `bash scripts/deploy-web.sh` is the
+manual fallback. Both compare every live page, script and stylesheet with the
+working tree byte for byte. Vercel itself is not connected to the repo
+(`web/README.md`); there is no
 `_headers` file and no CSP; there is no generated `db.types.ts` and no
 `dist/` for CI to grep. The architecture arguments below (static SPA, no
 server, RPC-only authority) all still hold and are what the shipped page does.

@@ -71,6 +71,9 @@ With whole-session sign-up off and no date open yet, the card says "Drop-in
 only" with a price and no reason. The line that would say when dates open is
 Tara's to word (question 221).
 
+Superseded 2026-12-26 by decision 0072, point 11: she worded it, and the card
+shows it.
+
 ## How we would know we were wrong
 
 A parent says an Elite date was missing after noon on a Friday, or Tara gets an

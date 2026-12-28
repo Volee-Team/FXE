@@ -370,6 +370,14 @@ final class AccessibilityAuditUITests: XCTestCase {
         app.buttons["auth.submit"].tap()
         XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20))
 
+        // iOS offers to save the password a moment after sign-in, over the whole
+        // app, and both taps below landed on that sheet (red 2026-12-27, once on
+        // GitHub and once here).
+        for source in [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
+            let notNow = source.buttons["Not Now"]
+            if notNow.waitForExistence(timeout: 3) { notNow.tap(); break }
+        }
+
         // Same second-tap retry as Manage below.
         let today = app.tabBars.buttons["Manage"]
         XCTAssertTrue(today.waitForExistence(timeout: 20))

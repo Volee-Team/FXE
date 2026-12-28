@@ -55,7 +55,7 @@ begin
   select body into t from public.notifications
    where account_id = MARIA and type = 'clinic_canceled' and entity_id = withmsg.id;
   insert into _probe_result values ('her_message_follows_the_notice',
-    'Probe Rained Out has been canceled. Courts are flooded. See you Thursday!', coalesce(t, 'NONE'));
+    'Probe Rained Out (' || to_char(withmsg.starts_at at time zone 'America/New_York', 'Dy Mon FMDD, FMHH12:MI AM') || ') has been canceled. Courts are flooded. See you Thursday!', coalesce(t, 'NONE'));
 
   select count(*) into n from public.notifications
    where account_id = ROB and type = 'clinic_canceled' and entity_id = withmsg.id;
@@ -72,7 +72,7 @@ begin
   select body into t from public.notifications
    where account_id = MARIA and type = 'clinic_canceled' and entity_id = plain.id;
   insert into _probe_result values ('blank_message_reads_as_before',
-    'Probe Canceled Plain has been canceled.', coalesce(t, 'NONE'));
+    'Probe Canceled Plain (' || to_char(plain.starts_at at time zone 'America/New_York', 'Dy Mon FMDD, FMHH12:MI AM') || ') has been canceled.', coalesce(t, 'NONE'));
 
   select count(*) into n from public.clinic_messages where clinic_id = plain.id;
   insert into _probe_result values ('blank_message_posts_nothing', '0', n::text);

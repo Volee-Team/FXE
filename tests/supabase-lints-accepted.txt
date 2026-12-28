@@ -1,0 +1,32 @@
+# Findings of Supabase's linter we have looked at and keep, one key per line.
+# Read by tests/supabase_lints.py. A new finding is fixed, or added here with
+# its reason; a line that is no longer found fails too, so this never rots.
+# First list: 2026-12-26, equal on hosted and a fresh build.
+
+# Views that read as their owner. Clients have no SELECT on the locked tables,
+# so these views are how a player sees anything at all, and security_invoker
+# would break the app (CLAUDE.md, hard rule 11).
+security_definer_view_public_clinics_admin
+security_definer_view_public_clinics_public
+security_definer_view_public_my_clinic_messages
+security_definer_view_public_my_news
+security_definer_view_public_my_past_clinics
+security_definer_view_public_my_registrations
+security_definer_view_public_payments_ledger
+security_definer_view_public_registrations_admin
+security_definer_view_public_revenue_by_clinic
+security_definer_view_public_revenue_by_segment
+security_definer_view_public_templates_admin
+
+# Small functions with no search_path of their own. None runs as its owner, so
+# a caller can only fool itself; called from one of ours, they get that one's
+# path. The number at the end is made from the arguments.
+function_search_path_mutable_public_apply_default_clinic_pricing_d2bdf7331dcb3f3bf547bc7c99d97682
+function_search_path_mutable_public_default_price_cents_64a6f634f7097936dfb8b6c84029e54f
+function_search_path_mutable_public_member_opens_at_acab9eaf970ce97ef094f26dd859aa00
+function_search_path_mutable_public_payment_instructions_22e8c9560195e40156cdf7837e4a36e1
+function_search_path_mutable_public_player_age_44d451d89a9efe34c6c4d61cad445834
+function_search_path_mutable_public_public_opens_at_dcb4eba669d582d48305fbac03098637
+function_search_path_mutable_public_require_admin_8feb2406fbb7aaf177806702e1550a49
+function_search_path_mutable_public_review_responses_touch_815fd294aa9abdde7b602ba33ca27416
+function_search_path_mutable_public_service_week_start_ac1b4bc7f788f59aad15d57f37e95b80

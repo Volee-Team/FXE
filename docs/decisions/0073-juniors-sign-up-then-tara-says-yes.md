@@ -19,7 +19,8 @@ this one.
 
 Alex texted back three defaults the same day (question 226): children already
 approved go straight in; the Monday and Wednesday mini camps change too; after
-a no the parent reads "[name]'s spot in [clinic] wasn't approved."
+a no the parent reads "[name]'s spot in [clinic] wasn't approved." She answered
+the first two at 15:07, "Yes to all"; the third was not in that text.
 
 ## Decision
 

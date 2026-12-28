@@ -32,6 +32,15 @@ should not:
 - A time shown or compared: New York, daylight saving, Sunday-start week.
 - A script or hook that exits 0 on failure without saying so.
 
+## Rounds
+
+Read the pull request's "Done means" list first: check each line, then the diff.
+A pull request gets at most four review rounds. From the second on, report only
+what the last fixes broke or left. After the fourth, whatever is still not
+Important goes to `docs/backlog.md`; if something Important is left, the plan was
+wrong, so stop fixing and write down what to decide. (2026-12-26, after Cockroach
+Labs, where a one-line fix took eleven rounds.)
+
 ## Leave out
 
 Style, naming, formatting, missing comments, and anything CI already checks:

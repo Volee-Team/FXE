@@ -620,7 +620,7 @@ every snapshot line against the three docs. The first three speak for Tara
 |---|---|---|---|
 | ☒ | ~~**Smart. Simple. Built for Tennis.**~~ | Sign-in | **Replaced 2026-09-21 by Tara: "Let's Play." (decision 0013, question 55)** |
 | ☒ | ~~**Almost there**~~ | Profile setup | **Replaced 2026-09-21 by Tara: "Almost there!"** |
-| ☒ | ~~**Tara uses this to build her clinic lists.**~~ | Profile setup | **Replaced 2026-09-21 by Tara: "Members get 24-hour early access to all clinics"** |
+| ☒ | ~~**Tara uses this to build her clinic lists.**~~ | Profile setup | **Replaced 2026-09-21 by Tara, and again 2026-12-26: "Members get early access to all clinics"** |
 | ☒ | ~~**Optional. Tara can set this for you later.**~~ | Profile setup | **Removed 2026-09-16 (rating required)** |
 | ☒ | ~~Add your name and answer the membership question to continue.~~ | Profile setup | **Replaced 2026-09-21 by Tara's wording, see docs/copy.md** |
 | ☒ | ~~Signs you out. Your account is kept, and you can finish this later.~~ | Profile setup | **Replaced 2026-09-21 by Tara: "Signs you out, you can finish later if needed"** |
@@ -1638,16 +1638,27 @@ Tara only. Most words are her laptop's Juniors tab's own ("6 signed up, 2 drop-i
 | ☐ | Fee: {Paid} / Fee: Declined ({Card expired}) | under a child; the word after "Fee:" is the laptop's |
 | ☐ | Member price / Non-member price, Days off: {Jan 18} | a session's page, under a child and under the dates; the laptop's words |
 
+## Tara's answers of 2026-12-26 (decision 0072)
+
+| ☐ | Words | Where |
+|---|---|---|
+| ☑ | Members get early access to all clinics | **Tara**: under the membership question at sign-up, app and members' site |
+| ☑ | Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else. | **Tara**: a session's card, app and members' site, while its drop-ins open week by week and none is open yet to that child |
+| ☑ | {Ladies 105} (Tue Jan 12, 9:00 AM) has been canceled. | **Tara**: the notice when she cancels a clinic; her message still follows |
+| ☑ | A spot opened in {Ladies 105} (Tue Jan 12, 9:00 AM). Accept or decline. | **Tara**: the notice when she invites someone |
+| ☐ | Are you sure you want to add {name}? Your clinic is full ({n}/{cap}). / Add / Cancel | Put them in on a full clinic, Tara's laptop and phone: Add guest's question and buttons, reused |
+| ☐ | Deleted Player canceled {clinic} on {Weekday, Mon D} at {time}. | Tara's notice when an account is deleted: her cancel notice, with the name a deleted person already has |
+| ☐ | {Child} canceled {program} on {Weekday, Mon D} at {time}. | Tara's notice when a parent cancels an approved drop-in: her cancel notice's words |
 ## Sign up first, Tara answers after (2026-12-27, decision 0073)
 
 Tara's own: "Tara will confirm your spot in the clinic momentarily." Alex's, texted to her: "{Ava}'s spot in {Junior Elite} wasn't approved." Approved 2026-12-10 and reused on a yes: "{Ava} is in {Junior Elite}, {Mondays} at {5:00 PM}, starting {Jan 4}." New, and Alex OK'd every line on 2026-12-27 ("wording look good"):
 
 | ☑ | Words | Where |
 |---|---|---|
-| ☑ | Cancel {Ava}'s sign-up for {Junior Elite}? / Yes, cancel / Keep it | members' site, taking back a sign-up that waits; the buttons are the drop-in's own |
+| ☑ | Cancel {Ava}'s sign-up for {Junior Elite}? / Yes, cancel / Keep it | members' site and the app, taking back a sign-up that waits; the buttons are the drop-in's own |
 | ☑ | {Dana} {Cole} asked to sign up {Ava} for {Junior Elite}. | the notification to Tara and the other admins |
 | ☑ | Sign-ups to approve ({2}) / No sign-ups waiting. / {2} to approve | Tara's laptop: the heading on Juniors, on Action Needed and in an open session; the empty list; the count on a session's row |
-| ☑ | {Ava Cole} (age {9}) signed up for {Junior Elite} / {Mondays} at {5:00 PM}, starting {Jan 4}. {6} of {8} signed up. / Parent: {Dana Cole}, {phone}, signed up {Dec 27, 1:05 PM} | Tara's laptop, a sign-up waiting |
-| ☑ | Are you sure you want to approve {Ava Cole}? This session is full ({8}/{8}). | Tara's laptop, Approve on a full session; the clinic question's shape |
-| ☑ | Really decline? | Tara's laptop, Decline's second click; the shape of "Really remove?" |
-| ☑ | That session is over. | Tara's laptop, an answer after the last class |
+| ☑ | {Ava Cole} (age {9}) signed up for {Junior Elite} / {Mondays} at {5:00 PM}, starting {Jan 4}. {6} of {8} signed up. / Parent: {Dana Cole}, {phone}, signed up {Dec 27, 1:05 PM} | Tara's laptop and phone, a sign-up waiting (the phone writes the age as "(9)", as its drop-in rows do, and leaves out the phone number and the time) |
+| ☑ | Are you sure you want to approve {Ava Cole}? This session is full ({8}/{8}). | Tara's laptop and phone, Approve on a full session; the clinic question's shape |
+| ☑ | Really decline? | Tara's laptop and phone, Decline's second click; the shape of "Really remove?" |
+| ☑ | That session is over. | Tara's laptop and phone, an answer after the last class |

@@ -46,11 +46,13 @@ Approve
 Approve a child
 Approve for
 Approved
+Approved to attend: \(label)
 Approved.
 Are you currently a Foxcroft East Racquet & Swim Club member?
 Are you currently a Foxcroft East Racquet &amp; Swim Club member?
 Are you sure you want to ${what}? Your clinic is full (${n}/${c.internal_capacity}).
 Are you sure you want to \(what)? Your clinic is full (\(inCount)/\(capacity)).
+Are you sure you want to add ${b.dataset.who}? Your clinic is full (${err.hint}).
 Are you sure you want to approve ${r.child_first_name} ${r.child_last_name}? This session is full (${r.signed_up}/${r.capacity}).
 Ask Tara for approval first.
 At least 6 characters.
@@ -74,11 +76,13 @@ Call \(PersonName.full(parent.0, parent.1) ?? child.0)
 Came
 Can book while courts are off (TestFlight)
 Can't Attend
+Can't Attend:
 Cancel
 Cancel ${btn.dataset.name}'s booking (${btn.dataset.when})? The app tells them it was canceled.
 Cancel ${k.first_name}'s sign-up for ${s.program_name}?
 Cancel Invite
 Cancel Registration
+Cancel \(child)'s sign-up for \(program)?
 Cancel \(clinic.name)?
 Cancel booking
 Cancel clinic
@@ -86,6 +90,7 @@ Cancel invite
 Cancel my spot
 Cancel session
 Cancel the drop-in on ${classDay(b.dataset.date)}?
+Cancel the drop-in on \(classDay(ymd))?
 Cancel the invitation to \(entry.displayName)
 Canceled
 Canceled \(at.formatted(Self.canceledFormat))
@@ -199,6 +204,7 @@ Date
 Date &amp; time
 Decline
 Declined
+Declined:
 Delete my account
 Delete your account? Your name, phone, email and card are removed and you are signed out. This can't be undone.
 Description (players see this under the “?”)
@@ -217,6 +223,7 @@ Drop In
 Drop-in only
 Drop-in requests
 Drop-ins are only when there is space.
+Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else.
 Edit
 Edit Child
 Edit details
@@ -327,7 +334,7 @@ Member price
 Member session price
 Members attended
 Members can book courts.
-Members get 24-hour early access to all clinics
+Members get early access to all clinics
 Members on this list can book from the TestFlight app before court booking is on for everyone. Added and removed right away.
 Members open
 Members open ${opensAt(list[0].member_opens_at)}. Everyone else opens ${opensAt(list[0].public_opens_at)}.
@@ -512,11 +519,13 @@ Refresh
 Refunded
 Register
 Register ${k.first_name} for ${s.program_name}?
+Register \(child) for \(program)?
 Register for Session
 Registration has closed for this clinic.
 Registration has closed for this session.
 Registration isn't open yet.
 Registration open
+Registration opens
 Registration opens \(openMoment.formatted(.dateTime.month(.abbreviated).day()))
 Registration opens \(openMoment.formatted(.dateTime.weekday(.abbreviated).month(.abbreviated).day().hour().minute()))
 Remind me
@@ -542,6 +551,7 @@ Replace what you typed?
 Reply to Tara
 Request Approval
 Request Approval for \(c.programName)
+Request Approval for \(label)
 Request Approval for \(program.name)
 Request Approval for \(s.programName)
 Request Drop-In
@@ -774,6 +784,7 @@ Yes, leave the waitlist
 You can add up to 10 children.
 You can still ask Tara to fit you in.
 You're In!
+You're currently rated \(number(rating)). You can request approval from Tara to attend \(label) clinics. Once approved, you can sign up without requesting again.
 You're not registered for any clinics this week
 Your answer
 Your answers as text
@@ -786,6 +797,10 @@ Your next FXE Tennis clinic and your status in it.
 Your profile didn't save.
 Your tennis rating
 Your texting number
+\(child) can't attend \(classDay(ymd))?
+\(child)'s spot in \(program) wasn't approved.
+\(gone.displayName) left the clinic.
+\(unpaidCount) unpaid.
 asking to get in
 please put me on court with my friend Jane
 rated \(LevelGate.number(rating))
