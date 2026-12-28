@@ -76,7 +76,7 @@ How this file works, so it can be trusted:
   and Wednesdays entered by Tara, who canceled two mini camps on 2026-12-27 (`scripts/hosted-read.sh`). The double-105 rule and the
   level check are both off (J3).
 - **Tests:** 99 SQL probes plus 40 shell probes, 603 unit tests, 48
-  XCUITests, 261 browser tests, 146 migrations (`scripts/check-doc-claims.sh`,
+  XCUITests, 262 browser tests, 146 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-23 with #221 and #223 in the tree; `main` alone, without
   those two, was green on its last run: 2715 checks in its SQL probes, run
   51227192269). The UI suite runs on GitHub against `fxe-ci` on every PR that touches
@@ -200,7 +200,7 @@ observer.
 | SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 99 probes plus 40 shell probes (the races, the 200-request rush, the grants list and Supabase's own linter); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 138 checks plus the Deno error-rule tests (main CI, 2026-12-23) | no junior fee case (backlog). Real Stripe is live since 2026-10-14 (A10): 1033 charges succeeded, 3 failed, 3 refunds by 2026-12-23 |
 | Push pipeline against a mock APNs | every PR | 57 checks (main CI, 2026-12-23) | real APNs delivering since 2026-11-05 (C3) |
-| Web admin browser tests (Playwright, real sign-in) | every PR | 261 | a cold-start flake after a local reset (backlog) |
+| Web admin browser tests (Playwright, real sign-in) | every PR | 262 | a cold-start flake after a local reset (backlog) |
 | Swift unit tests (pure logic) | every PR | 603 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 294 targets, 0 open (hosted watch, 2026-12-23), including a browser preflight to each function the web admin calls | only the signed-out side |
 | XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 48 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 and 26 (`scripts/check-ui-test-record.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
