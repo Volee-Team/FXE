@@ -27,6 +27,11 @@
           {
             "type": "command",
             "command": "cd \"$CLAUDE_PROJECT_DIR\" && python3 scripts/lessons.py capture"
+          },
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/teammate_news.py\"; [ ! -f \"$f\" ] || python3 \"$f\"",
+            "timeout": 15
           }
         ]
       }
@@ -75,6 +80,15 @@
           {
             "type": "command",
             "command": "$CLAUDE_PROJECT_DIR/.claude/hooks/overlap-check.sh"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "f=\"$CLAUDE_PROJECT_DIR/.claude/hooks/teammate_news.py\"; [ ! -f \"$f\" ] || python3 \"$f\"",
+            "timeout": 15
           }
         ]
       }
