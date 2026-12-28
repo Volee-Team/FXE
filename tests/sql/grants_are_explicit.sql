@@ -314,6 +314,7 @@ where p.prokind = 'f'
 --    from family_is_member on, 20261203000002, are juniors phase 2's
 --    membership, class-date, fee and own-child checks, and
 --    junior_signup_covers_dropins, 20261203000003, decision 0063;
+--    junior_one_class_fee_taken, 20261228000006, is whether one class was paid;
 --    junior_dropin_approved_text, 20261203000004, the words of an approved
 --    drop-in; everyone_recipients, 20261130000006, is who Message everyone
 --    tells, read by admin_message_everyone and admin_everyone_count;
@@ -354,7 +355,7 @@ select unnest(array[
   'follow_junior_membership', 'junior_class_starts_at', 'junior_class_ends_at',
   'junior_is_class_date', 'junior_session_dates', 'junior_has_live_fee',
   'junior_fee_state', 'junior_own_child', 'junior_require_waiver',
-  'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_opens_at', 'junior_dropin_approved_text',
+  'junior_require_card', 'junior_signup_covers_dropins', 'junior_one_class_fee_taken', 'junior_dropin_opens_at', 'junior_dropin_approved_text',
   'everyone_recipients', 'pro_board_messages', 'expired_clinic_photos',
   'junior_age_range', 'junior_age_fits', 'junior_program_approved',
   'junior_program_rank', 'junior_program_day', 'pro_junior_class_locked',

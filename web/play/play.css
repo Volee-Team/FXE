@@ -143,3 +143,6 @@ dialog .quiet { background: var(--fxe-surface-raised); color: var(--fxe-navy); b
   display: flex; align-items: center; justify-content: center; margin-top: 6px; }
 .program-details summary::-webkit-details-marker { display: none; }
 .program-details[open] summary { background: #0A1B3D; color: #FFFFFF; }
+
+/* The new-version bar (tokens.css) sits above the tabs. */
+#new-version { bottom: calc(88px + env(safe-area-inset-bottom)); }

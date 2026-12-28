@@ -1662,3 +1662,9 @@ Tara's own: "Tara will confirm your spot in the clinic momentarily." Alex's, tex
 | ☑ | Are you sure you want to approve {Ava Cole}? This session is full ({8}/{8}). | Tara's laptop and phone, Approve on a full session; the clinic question's shape |
 | ☑ | Really decline? | Tara's laptop and phone, Decline's second click; the shape of "Really remove?" |
 | ☑ | That session is over. | Tara's laptop and phone, an answer after the last class |
+
+Alex, 2026-12-27, on a page left open since before an update: "we could even show a new version is available and refresh. Honestly, I would love that."
+
+| ☑ | Words | Where |
+|---|---|---|
+| ☑ | A new version is available. / Refresh | Tara's laptop and the members' site, a bar, only when the page cannot reload by itself without losing something |
