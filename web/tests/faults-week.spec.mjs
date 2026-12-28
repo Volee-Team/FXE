@@ -343,6 +343,20 @@ test("a note half typed survives another change on the Players tab", async ({ pa
   await expect(note).toBeVisible();
 });
 
+test("children's waivers that did not load are said, never shown as nothing to say", async ({ page }) => {
+  const kid = player(9, "Cam", "Able", { kind: "junior", age: 9 });
+  const server = await fakeServer(page, { tables: { clinics_admin: [NEXT], players: [ANN, kid] },
+    rpc: { search_players: [ANN, kid], admin_child_waivers: down() } });
+  await open(page);
+  await page.getByRole("tab", { name: "Players" }).click();
+  await expect(page.locator("#p-results")).toContainText("Cam");
+  await expect(page.locator("#players-msg")).toHaveText("Couldn't load everything.");
+  server.rpc.admin_child_waivers = [{ player_id: kid.id, status: "needed" }];
+  await page.getByLabel("Search players by name").fill("Able");
+  await expect(page.locator("#p-results")).toContainText("Waiver not signed");
+  await expect(page.locator("#players-msg")).toHaveText("");
+});
+
 test.describe("signing in", () => {
   test("a failed account read never signs her out", async ({ page }) => {
     const server = await fakeServer(page, { tables: { clinics_admin: [NEXT], accounts: down() } });

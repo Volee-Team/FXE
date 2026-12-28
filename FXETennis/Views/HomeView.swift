@@ -72,7 +72,7 @@ struct HomeView: View {
     /// Clinics, the children's list and the bell. A failed read of the
     /// children's list keeps the one on screen: it is extra to this page.
     private func reload() async {
-        async let books = try? JuniorsRepository.myBookings()
+        async let books = try? JuniorsRepository.myBookings()  // quiet: the list on screen stays, and the child's own page says what failed
         await model.load()
         if let books = await books { children = books }
         await refreshUnread()

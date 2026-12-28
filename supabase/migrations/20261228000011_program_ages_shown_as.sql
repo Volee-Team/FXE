@@ -9,7 +9,8 @@
 -- list_junior_programs and junior_programs_for_child, the two reads that show
 -- a program's ages to a parent, answer in the same column (age_guidance), so
 -- every app version already on a phone gets it. Their bodies are the ones on
--- main with only the lines marked 1228 changed.
+-- main with only the lines marked 1228 changed. The versions carried over:
+-- 20261207000002 (list_junior_programs) and 20261226000002 (the other).
 --
 -- A second function rather than a parameter on admin_save_junior_program: a
 -- page opened before this sends the old call, and it must not wipe the words.

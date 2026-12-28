@@ -19,3 +19,9 @@ In) button. Drop-in only sessions, and ones not open yet, are as before.
 It never dropped a session that was over and called a one-day camp "Mondays":
 `my_junior_bookings` now says a session's first and last day (20261228000012), and
 both lists read them.
+
+**After the independent review.** It found nothing that blocks a merge. One fix:
+a failed read of the children's waivers now says "Couldn't load everything."
+instead of nothing. The checks GitHub runs in seconds had not been run before the
+35 minutes on the simulator, and two of them would have refused the branch; the
+gate now runs them first (`.claude/hooks/gate.sh`).
