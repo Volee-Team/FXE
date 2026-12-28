@@ -542,17 +542,19 @@ export function wireJuniorSessions(sb, d) {
   // declined, disputed, a refund held or failed, paid on a canceled session). Read leniently, like the
   // other Action Needed cards: an error shows nothing rather than a blank week.
   async function readAction() {
-    const [drops, fees, walkins, signups] = await Promise.all([
+    const [drops, fees, notCharged, walkins, signups] = await Promise.all([
       readAll(() => sb.rpc("admin_junior_dropins").order("class_date").order("child_last_name").order("child_first_name").order("dropin_id")),
       sb.rpc("admin_junior_fees_to_follow_up"),
+      sb.rpc("admin_junior_fees_not_charged"),
       sb.rpc("admin_junior_walkins"),
       readSignupRequests()]);
     return {
       signups: (signups.data || []).filter(r => r.status === "requested"),
       asks: (drops.data || []).filter(r => r.status === "requested"),
       fees: fees.data || [],
+      notCharged: notCharged.data || [],
       walkins: walkins.data || [],
-      error: drops.error || fees.error || walkins.error || signups.error,
+      error: drops.error || fees.error || notCharged.error || walkins.error || signups.error,
     };
   }
 
@@ -600,6 +602,15 @@ export function wireJuniorSessions(sb, d) {
     </div>`;
   }
 
+  // A class that is over with fees she has not charged, as an adult clinic says
+  // it. Open is where each child's Charge button is.
+  const notChargedRow = (r) => `<div class="row" data-junior-uncharged="${esc(r.session_id)}">
+      <span class="grow"><span class="name">${esc(r.name)}</span><span class="muted"> on ${esc(dateWords(r.class_date))}</span><br>
+        <span class="muted">Not charged yet: ${r.children}</span></span>
+      <span class="name">${money(r.amount_cents)}</span>
+      <button class="small" data-jsopen="${esc(r.session_id)}">Open</button>
+    </div>`;
+
   // A child a pro added courtside who is not in the app yet (spec 05:
   // "Payment follow-up needed"). Link to child, once the parent has signed
   // up and added them, makes it that child's drop-in (question 194).
@@ -633,17 +644,17 @@ export function wireJuniorSessions(sb, d) {
   }
 
   // Draws the four cards; says whether any has anything in it.
-  function drawAction({ asks, fees, walkins = [], signups = [] }) {
+  function drawAction({ asks, fees, notCharged = [], walkins = [], signups = [] }) {
     weekAsks = signups;
     drawSignupAsks();
     const a = $("dropin-asks"), f = $("junior-fees"), w = $("junior-walkins");
     a.innerHTML = asks.length ? `<div class="name">Drop-in requests</div>` + asks.map(askRow).join("") : "";
-    f.innerHTML = fees.length ? `<div class="name">Junior fees</div>` + fees.map(feeRow).join("") : "";
+    f.innerHTML = fees.length + notCharged.length ? `<div class="name">Junior fees</div>` + fees.map(feeRow).join("") + notCharged.map(notChargedRow).join("") : "";
     w.innerHTML = walkins.length ? `<div class="name">Walk-ins: payment follow-up needed</div>` + walkins.map(walkinRow).join("") : "";
     a.classList.toggle("hide", !asks.length);
-    f.classList.toggle("hide", !fees.length);
+    f.classList.toggle("hide", !(fees.length + notCharged.length));
     w.classList.toggle("hide", !walkins.length);
-    return signups.length + asks.length + fees.length + walkins.length > 0;
+    return signups.length + asks.length + fees.length + notCharged.length + walkins.length > 0;
   }
 
   // Link to child: her search over children, in the walk-in's own row.

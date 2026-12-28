@@ -973,22 +973,22 @@ Her change of 2026-12-27 (sign up first, you answer after).
 Found overnight on 2026-12-27, walking the camps and the winter sessions through the app.
 
 **227. A child comes to a camp while their sign-up still waits for your yes. Can you still approve it after the camp, so you can charge it? Today you can't once the last class ends.**
-*Default: yes, for 7 days after the last class. Until you say, nothing changes. Status: open.*
+*Default: yes, for 7 days after the last class. Until you say, nothing changes. Example: a parent signs up Sunday night, you never see it, and the child plays Monday at 11. On Tuesday you say yes and charge $40. Status: open.*
 
 **228. For a one-day camp, a parent taps "Can't Attend" before it starts. Do they still pay?**
-*Default: no. Today it only marks the child away and the fee stays, as in a long session. Status: open.*
+*Default: no. Today it only marks the child away and the fee stays, as in a long session. Example: at 9 in the morning a parent taps Can't Attend for the 11:00 camp, and you do not charge the $40. Status: open.*
 
 **229. When Elite or Junior Elite is full, should a new sign-up still come to you to say yes or no? Today the parent is told it is full and you never see it.**
-*Default: yes, it still comes to you. Status: open.*
+*Default: yes, it still comes to you. Example: Junior Elite has 30 of 30, a new parent taps Register, and the child shows under Sign-ups to approve. Status: open.*
 
 **230. Two siblings ask to drop in to the same Red Dot class and there is room. Do both get in right away? Today the first is in and the second waits for you.**
-*Default: yes, both. Status: open.*
+*Default: yes, both. Example: a 4 and a 5 year old both ask for Monday Red Dot with 6 spots left, and both are in. Status: open.*
 
 **231. Winter prices and dates: Monday Red Dot and Monday Junior Elite are priced for 7 classes and Saturday Red Dot for 5, but the calendar shows 8 dates for each. Which days are off (January 18? February 15?), and is Monday Elite 7 classes or 8?**
-*Default: none; only you know. You add the days off on the laptop. Status: open.*
+*Default: none; only you know. You add the days off on the laptop. Example: with January 18 off, Monday Red Dot has 7 classes, which matches its price. Status: open.*
 
 **232. Monday's mini camp (December 28): non-members pay $40 to sign up and $35 to drop in. Wednesday's is $40 for both. Should Monday's drop-in be $40 too?**
-*Default: leave Monday as it is; nothing is charged yet. Status: open.*
+*Default: leave Monday as it is; nothing is charged yet. Example: a non-member's child who comes to Monday's camp without signing up pays $35, not $40. Status: open.*
 
 ### How 52 to 57 are being sent
 

@@ -66,6 +66,24 @@ test("every junior fee to follow up has a row in words, and an unknown state sti
   await expect.poll(() => server.last("admin_refund_payment")).toEqual({ p_payment: paidId });
 });
 
+test("a class that is over with fees not charged is in Action Needed until they are", async ({ page }) => {
+  let owed = [{ session_id: TEN.id, name: "Red Dot Camp", class_date: "2026-12-28", children: 1, amount_cents: 7500 }];
+  await fakeServer(page, { rpc: { admin_junior_sessions: [TEN], admin_junior_programs: [PROGRAM], admin_junior_fees_not_charged: () => owed,
+    admin_junior_session_roster: () => [signup(20, "Kit", { price_cents: 7500, fee_state: owed.length ? "not_charged" : "paid" })],
+    admin_charge_junior_signup: () => { owed = []; return {}; } } });
+  await open(page);
+  const row = page.locator(`[data-junior-uncharged="${TEN.id}"]`);
+  await expect(row).toContainText("Red Dot Camp on Mon, Dec 28");
+  await expect(row).toContainText("Not charged yet: 1");
+  await expect(row).toContainText("$75");
+  await row.getByRole("button", { name: "Open" }).click();
+  await page.locator("[data-jscharge]").click();
+  await expect(page.locator("[data-jscharge]")).toHaveCount(0);
+  await page.getByRole("tab", { name: "This week" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.locator("#junior-fees")).toBeHidden();
+});
+
 test("a refunded fee takes a new price, and Charge waits for the price to change", async ({ page }) => {
   // The server's rule (20261223000001): the same price leaves it Refunded.
   let kit = { price_cents: 20000, fee_state: "refunded", payment_id: id(30) }, dee = { price_cents: 2500, fee_state: "refunded", payment_id: id(31) };
