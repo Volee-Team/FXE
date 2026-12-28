@@ -6,7 +6,7 @@
 --   * a signed-in member's report lands under HER account (auth.uid(), never
 --     a parameter); signed out is refused (not_authenticated); a deleted
 --     account is refused (account_not_found) and nothing lands;
---   * kind is one of crash, hang, cpu, disk, launch; anything else is refused;
+--   * kind is one of crash, hang, cpu, disk, launch, unreadable; anything else is refused;
 --   * the payload is at most 64 KB of its text form, in BYTES (65536): 65536
 --     lands, 65537 is refused (payload_too_large), by the RPC and by the
 --     table itself, for multibyte text as for ASCII;
@@ -146,6 +146,13 @@ begin
     insert into _probe_result values ('multibyte_65538_bytes_refused', 'payload_too_large', 'CALL SUCCEEDED');
   exception when others then
     insert into _probe_result values ('multibyte_65538_bytes_refused', 'payload_too_large', sqlerrm);
+  end;
+
+  begin
+    perform public.report_app_diagnostic('unreadable', '1.1.5', null, null, null, '{"at": "[].starts_at"}');
+    insert into _probe_result values ('unreadable_answer_lands', 'landed', 'landed');
+  exception when others then
+    insert into _probe_result values ('unreadable_answer_lands', 'landed', sqlerrm);
   end;
 
   begin
