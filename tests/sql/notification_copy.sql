@@ -281,14 +281,13 @@ begin
   update public.clinics set starts_at = now() + ((((now() at time zone 'America/New_York')::date + 1)::timestamp at time zone 'America/New_York') - now()) / 2, ends_at = now() + ((((now() at time zone 'America/New_York')::date + 1)::timestamp at time zone 'America/New_York') - now()) / 2 + interval '1 hour'
    where id in (pool_c, fri);
 
-  -- 8. Tara invites Rob. #2 is not rewired here (contradiction (a) waits on
-  --    her), so this row keeps our words; pinned so this change is seen not
-  --    to have touched it.
+  -- 8. Tara invites Rob. #2 keeps our words (contradiction (a)), with the day
+  --    and time since decision 0072 (tara_answers_1226.sql has the literal).
   perform set_config('role', 'authenticated', true);
   perform public.invite_from_pool(reg_rob_pool);
   perform set_config('role', 'postgres', true);
-  insert into _probe_result values ('invitation_body_untouched',
-    'rob:invitation_received:registration=ref:A spot opened in Probe Copy Pool. Accept or decline.',
+  insert into _probe_result values ('invitation_says_the_day_and_time',
+    'rob:invitation_received:registration=ref:A spot opened in Probe Copy Pool (' || to_char((select c.starts_at from public.clinics c join public.registrations g on g.clinic_id = c.id where g.id = reg_rob_pool) at time zone 'America/New_York', 'Dy Mon FMDD, FMHH12:MI AM') || '). Accept or decline.',
     pg_temp.delta(reg_rob_pool));
 
   -- 9. Rob accepts: #3 to him, #13 to Tara, and no #1 (finding (e)).

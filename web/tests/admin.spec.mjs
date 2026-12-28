@@ -12,6 +12,12 @@ const MARIA = { email: "maria@fxe.test", password: "password" };
 // The seeded pro (decision 0025): made a pro by admin_set_pro in the seed.
 const PRO = { email: "pro@fxe.test", password: "password" };
 
+// "Tue Jan 12, 9:00 AM", as the notices write it (decision 0072).
+const inNewYork = (iso) => {
+  const f = (o) => new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", ...o }).format(new Date(iso));
+  return `${f({ weekday: "short" })} ${f({ month: "short", day: "numeric" })}, ${f({ hour: "numeric", minute: "2-digit" }).replace(/\s/g, " ")}`;
+};
+
 async function signIn(page, who) {
   await page.goto("/index.html");
   await page.getByLabel("Email").fill(who.email);
@@ -1184,12 +1190,40 @@ test.describe("Tara's next update (2026-11-06)", () => {
       const [rob] = await db.get(`registrations?clinic_id=eq.${clinic.id}&player_id=eq.${ROB_P}&select=id,status,source`);
       expect(rob).toMatchObject({ status: "response_needed", source: "invite" });
       expect(await db.get(`notifications?entity_id=eq.${rob.id}&select=account_id,body`))
-        .toEqual([{ account_id: ROB_ACCT, body: "A spot opened in Browser Invite Clinic. Accept or decline." }]);
+        .toEqual([{ account_id: ROB_ACCT, body: `A spot opened in Browser Invite Clinic (${inNewYork(clinic.starts_at)}). Accept or decline.` }]);
       // And now he is marked too.
       await card.getByRole("button", { name: "Invite player" }).click();
       await dialog.getByLabel("Search by name").fill("Rob");
       await expect(dialog.locator("[data-invite-row]", { hasText: "Rob Delgado" })).toContainText("Already on this clinic");
     } finally {
+      await cleanup(db, clinic);
+    }
+  });
+
+  test("a late request on a full clinic goes in on her yes (decision 0072)", async ({ page, request }) => {
+    const db = service(request);
+    const clinic = await db.insert("clinics", futureClinic("Browser Full Late", 1));
+    const asked = [];
+    let yes = false;
+    page.on("dialog", (d) => { asked.push(d.message()); return yes ? d.accept() : d.dismiss(); });
+    const statusOf = async () => (await db.get(`late_requests?clinic_id=eq.${clinic.id}&select=status`))[0].status;
+    try {
+      await put(db, clinic, KEN_P, "in");
+      await db.insert("late_requests", { clinic_id: clinic.id, player_id: ROB_P });
+      await signIn(page, TARA);
+      const row = page.locator("#late .row", { hasText: "Browser Full Late" });
+      const button = row.getByRole("button", { name: "Put them in" });
+      await button.click();
+      await expect.poll(() => asked).toEqual(["Are you sure you want to add Rob Delgado? Your clinic is full (1/1)."]);
+      await expect(button).toBeEnabled({ timeout: 15_000 });
+      expect(await statusOf()).toBe("pending");
+      yes = true;
+      await button.click();
+      await expect(row).toHaveCount(0, { timeout: 15_000 });
+      expect(await statusOf()).toBe("approved");
+      expect(await db.get(`registrations?clinic_id=eq.${clinic.id}&player_id=eq.${ROB_P}&select=status`)).toEqual([{ status: "in" }]);
+    } finally {
+      await db.del(`late_requests?clinic_id=eq.${clinic.id}`);
       await cleanup(db, clinic);
     }
   });

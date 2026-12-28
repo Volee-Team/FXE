@@ -47,15 +47,15 @@ How this file works, so it can be trusted:
 
 ---
 
-## State today (re-derived 2026-12-23)
+## State today (re-derived 2026-12-27)
 
-- **Code:** `main` is `abc2bf2` (2026-12-26, PR #221: drop-ins without
-  Tara's approval, courts switched off, John an admin, audit batch 1). Merged
-  since 2026-12-06: #181, #182, #185, #187 to #201, #204 to #210 and #221 to
-  #224 and #226. Open: #225 (the blind audits' fixes, app 1.1.3), #215 and
-  #148 (drafts, both already in main through #221), #213 and #214 (Dependabot),
-  #147 (the grants only hosted had) and #149 (draft, dead code); #147, #148,
-  #149 and #215 conflict with `main` (`gh pr list`, 2026-12-23).
+- **Code:** `main` is `36890f7` (2026-12-27, PR #228: a child who needs Tara's
+  approval signs up first and she answers after, decision 0073). Merged since
+  2026-12-23 too: #225 (app 1.1.3), #229 (say what you are on) and #233 (the
+  hourly production watch). Open: this branch (#227's grants, decision 0072
+  and app 1.1.4 as one), #235 (draft, faster checks), #213 and #214
+  (Dependabot), #147 (closed by this branch) and #149 (draft, dead code)
+  (`gh pr list`, 2026-12-27).
 - **At Apple:** FXE Tennis is on **Volee LLC's** account (team `FBJXDTHTN4`)
   since 2026-11-11 (C12). **1.1.2** (build 25, tag `v1.1.2-25`) released
   2026-12-17, after 1.1.1 on 2026-12-09 and 1.1 on 2026-12-05
@@ -63,28 +63,28 @@ How this file works, so it can be trusted:
   accounts that have reported a version are on 1.1.2. The listing's
   description still says "Player Pool" (backlog).
 - **Hosted:** every migration on `main` applied and paired, newest
-  `20261221000001` (`supabase migration list --linked`, 2026-12-26). #221's
+  `20261226000002` (`supabase migration list --linked`, 2026-12-27 19:27). #221's
   four went out that day: courts (`courts_live` is false), John an admin,
   drop-ins (decision 0070) and one account per push token (452 device rows
   became 449, no token on two accounts). **Payments live** since 2026-10-14: 1033 charges
-  succeeded, 3 refunds, 3 failed, none stuck at Processing; 494 member
-  accounts, 358 with a saved card. Push: 3139 of 3405 delivered in 14 days
-  (266 failed, all no device), 448 devices (`scripts/live-status.sh`). 14
+  succeeded, 3 refunds, 3 failed, none stuck at Processing; 503 member
+  accounts, 368 with a saved card. Push: 2246 of 2450 delivered in 14 days
+  (204 failed, all no device), 454 devices (`scripts/live-status.sh`). 14
   clinics published 2026-12-27 to 2027-01-01, 8 drafts. **Juniors are open:**
-  14 sessions published, first class 2026-12-28, 25 sign-ups, 24 drop-ins (15
-  approved, 9 declined), 111 active children; no junior fee charged yet and no
-  Elite day entered (`scripts/hosted-read.sh`). The double-105 rule and the
+  14 sessions published, first class 2026-12-28, 26 children in, none waiting, 27
+  drop-ins (18 approved, 9 declined); no junior fee charged yet; Elite Mondays
+  and Wednesdays entered by Tara, who canceled two mini camps on 2026-12-27 (`scripts/hosted-read.sh`). The double-105 rule and the
   level check are both off (J3).
-- **Tests:** 98 SQL probes plus 37 shell probes, 591 unit tests, 46
-  XCUITests, 258 browser tests, 141 migrations (`scripts/check-doc-claims.sh`,
+- **Tests:** 99 SQL probes plus 40 shell probes, 603 unit tests, 48
+  XCUITests, 261 browser tests, 146 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-23 with #221 and #223 in the tree; `main` alone, without
   those two, was green on its last run: 2715 checks in its SQL probes, run
   51227192269). The UI suite runs on GitHub against `fxe-ci` on every PR that touches
   the app (section F).
 - **Waiting on others:** Tara: the open questions in
   `docs/questions-for-tara.md` (adult ones from 101 to 172; juniors 168 to
-  170, 173, 177 to 179, 184, 187, 195, 196, 208; courts 197 to 207; 209 to 217
-  from the 2026-12-23 audit), and the first Elite day (J10). Alex: his backup
+  170, 173, 177 to 179, 184, 187, 195, 196, 208; courts 197 to 207; 210 from the
+  2026-12-23 audit), and the first Elite day (J10). Alex: his backup
   key for the restore drill (D4). Alex and Tara: the terms behind courts and
   the pool (J6).
 
@@ -197,13 +197,13 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-12-23 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 98 probes plus 37 shell probes (the races and the 200-request rush); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 99 probes plus 40 shell probes (the races, the 200-request rush, the grants list and Supabase's own linter); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 138 checks plus the Deno error-rule tests (main CI, 2026-12-23) | no junior fee case (backlog). Real Stripe is live since 2026-10-14 (A10): 1033 charges succeeded, 3 failed, 3 refunds by 2026-12-23 |
 | Push pipeline against a mock APNs | every PR | 57 checks (main CI, 2026-12-23) | real APNs delivering since 2026-11-05 (C3) |
-| Web admin browser tests (Playwright, real sign-in) | every PR | 258 | a cold-start flake after a local reset (backlog) |
-| Swift unit tests (pure logic) | every PR | 591 | fine |
+| Web admin browser tests (Playwright, real sign-in) | every PR | 261 | a cold-start flake after a local reset (backlog) |
+| Swift unit tests (pure logic) | every PR | 603 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 294 targets, 0 open (hosted watch, 2026-12-23), including a browser preflight to each function the web admin calls | only the signed-out side |
-| XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 46 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 and 26 (`scripts/check-ui-test-record.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
+| XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 48 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 and 26 (`scripts/check-ui-test-record.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
 | Copy gate, secret scan (now Stripe keys too), migration immutability, icon gate, doc checks | every PR | – | none |
 | Nightly backup and consent purge | nightly | – | restored by hand monthly (D4, last 2026-12-27, next due 2027-01-27) |
 | Calendar feed, clinic photos, reset link harnesses | every PR | each prints its own pass line ("all checks passed", "PASS: clinic photos") | none known |
@@ -288,7 +288,8 @@ each checked by an independent reviewer or the sql-auditor, then merged on
 | J10 | Pros on Elite days: a child on a juniors clinic shown in `pro_week` and `pro_today`, with the court, rounds and Came / No-show a pro has for adults (decision 0068 left them hidden: five guards, pinned by `pro_role` r10) | [me] | **OPEN**: merged 2026-12-11 (#199, in tag `v1.1.2-25`, on the App Store since 2026-12-17) and on hosted (`20261211000001`, read 2026-12-23): it moves all five guards at once; `pro_role` r10 now pins that a pro sees, seats, courts and marks the child (8 rows red before the migration). Left: seeing it with a real child. No Elite day is on hosted yet (0 juniors clinics, 2026-12-23), and Elite starts the week of 2027-01-04, so members' sign-up would open Thursday 2026-12-31 |
 | J11 | Tara sees the pros' session no-shows: her session roster (`admin_junior_session_roster`, laptop and phone) lists Can't Attend but not a pro's Came / No-show on a session child (decision 0068 §5) | [me] | **OPEN**: the laptop half merged 2026-12-11 (#199, in tag `v1.1.2-25`): `20261211000002` (on hosted, read 2026-12-23) adds `no_shows` to her roster and the laptop shows "No-show: Jan 11." (`pros_juniors_week` w7, the web test red without the line). Left: her phone has no session roster yet |
 | J12 | Courts for members on screens: the app's Book a Court and My Courts for TestFlight testers (`courts_available_for_me`, `court_day`, `book_court`, `cancel_court_booking`, `my_court_bookings`; decision 0058, `docs/courts/plan.md` step 3), then the members' site once `courts_live` is on | [me] | **OPEN**: server and Tara's laptop in PR #221 (`20261211000005`, not on hosted, 2026-12-23); no app or members' site screen calls the five functions yet (`scripts/rpc-without-caller.txt`); the app screens come in the TestFlight build after 1.1.2 (John, 2026-12-11) |
-| J14 | Sign up first, Tara answers after, in the app (decision 0073; J13 is on another branch): the parent's card and Bookings show her waiting line with Cancel and no second Register, and the line after a no; Tara's phone lists the sign-ups waiting, with Approve and Decline, and a `signup_request` notice opens it; the six changes are listed in 0073's known limits | [me] | **OPEN**: the server, the laptop and the members' site are built (`20261226000002`, this PR); the app is 1.1.4. Until then a parent on 1.1.2 or 1.1.3 reads Tara's line only in the notification, and Tara answers on her laptop |
+| J13 | Tara's answers of 2026-12-26 (decision 0072, points 6 to 11): late request on a full clinic, two notices for her, day and time in two notices, walk-in details after the season, two lines of copy | [me] | **OPEN**: approved by her 2026-12-26 16:32; built the same day on branch `tara-1226` (`20261228000001` to `20261228000005`, `tests/sql/tara_answers_1226.sql`). Point 9 (walk-in details) is held on branch `walkin-details-1226` until she answers question 225: as built it would erase a one-day camp's walk-in the next night. Left: its pull request, the push to hosted, and an app release for the phone's half (the late request question and the two lines) |
+| J14 | Sign up first, Tara answers after, in the app (decision 0073): the parent's card and Bookings show her waiting line with Cancel and no second Register, and the line after a no; Tara's phone lists the sign-ups waiting, with Approve and Decline, and a `signup_request` notice opens it; the six changes are listed in 0073's known limits | [me] | **OPEN**: the server, the laptop and the members' site are built (`20261226000002`); the app's half is built as 1.1.4 build 27 and waits for its upload. The database goes first: against the old one, Tara's phone says "Couldn't load everything." Until 1.1.4 is out a parent on 1.1.2 or 1.1.3 reads Tara's line only in the notification, and Tara answers on her laptop |
 
 **What the 2026-12-23 pass could not read.** These rows keep their word on the
 evidence already in them, because it sits in a dashboard, on a phone or with a
@@ -305,10 +306,10 @@ they describe was not run again.
 
 **DONE 2026-11-21 (John): the `fxe-ci` project exists** in the Volee organization, on the Pro plan option 1 describes (about $10/month on top). Its three secrets and the variable are set, its auth settings match `supabase/config.toml` (pushed from a scratch copy linked to it, never from a checkout linked to production), and it holds seed data only. `ios-ui-tests` now runs the whole suite on iOS 26 and iOS 18 (iOS 27 and 26 since 2026-12-12) on every pull request that touches the app, its tests, the migrations or the seed (`scripts/ci-ui-tests.sh`), and a pass is that PR's UI test record (`scripts/check-ui-test-record.sh`). A Mac run recorded in `docs/ui-test-runs.log` still counts. The decision below is kept as history.
 
-**Decided 2026-09-18: option 3.** Alex: *"nahh unless we really need it no more money for now."* No CI project, no Pro plan. The 46 XCUITests run on a laptop before every TestFlight build and the run is pasted into the changelog entry for that build; the `ios-ui-tests` job stays green with its notice until the three settings exist, so switching later is a dashboard visit and two secrets, nothing in the repo. Revisit when the first paying member exists (D3 wants point-in-time recovery then anyway). The rest of this section is kept as the record of why.
+**Decided 2026-09-18: option 3.** Alex: *"nahh unless we really need it no more money for now."* No CI project, no Pro plan. The 48 XCUITests run on a laptop before every TestFlight build and the run is pasted into the changelog entry for that build; the `ios-ui-tests` job stays green with its notice until the three settings exist, so switching later is a dashboard visit and two secrets, nothing in the repo. Revisit when the first paying member exists (D3 wants point-in-time recovery then anyway). The rest of this section is kept as the record of why.
 
 
-Alex gave the go-ahead on 2026-09-13 ("exact steps for me or can you do it all?"); the create was attempted the same day and refused, see below. Would it help a lot? Yes: it is the only way to run the 46 XCUITests on every PR, which is the layer that walks the app like a member does. The macOS runner has no Docker, so it cannot host the local stack; a small hosted project it can reset to the seed is the practical answer. Everything on our side is built and waiting (2026-09-13): the Debug app accepts `FXE_SUPABASE_URL` / `FXE_SUPABASE_ANON_KEY`, the UI tests forward them, and the `ios-ui-tests` job resets the project with `supabase db reset --db-url` and runs the suite with one retry. The job stays green with a notice until the secrets exist.
+Alex gave the go-ahead on 2026-09-13 ("exact steps for me or can you do it all?"); the create was attempted the same day and refused, see below. Would it help a lot? Yes: it is the only way to run the 48 XCUITests on every PR, which is the layer that walks the app like a member does. The macOS runner has no Docker, so it cannot host the local stack; a small hosted project it can reset to the seed is the practical answer. Everything on our side is built and waiting (2026-09-13): the Debug app accepts `FXE_SUPABASE_URL` / `FXE_SUPABASE_ANON_KEY`, the UI tests forward them, and the `ios-ui-tests` job resets the project with `supabase db reset --db-url` and runs the suite with one retry. The job stays green with a notice until the secrets exist.
 
 **Does it use the Volee slot? Yes, and Alex was right.** The 2026-09-12 version of this section said the free plan is two projects per organization. It is two active free projects per *user* across every org they own: `supabase projects create fxe-ci` on 2026-09-13 was refused with "Alex-Epstein (2 project limit)", because Volee and `fxe-tennis` already fill it. Three ways out, cheapest first:
 

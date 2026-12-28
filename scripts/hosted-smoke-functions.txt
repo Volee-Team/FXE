@@ -121,6 +121,7 @@ clinic_price_for	{"p_clinic":"x","p_no_show":false,"p_status":"x","p_was_member"
 clinic_round_people	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 clinic_rounds	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
 clinic_taken	{"p_clinic":"00000000-0000-0000-0000-000000000000"}
+clinic_with_time	{"p_name":"x","p_starts":"2026-01-01T00:00:00Z"}
 court_day	{"p_day":"2026-01-01"}
 court_day_opens	{"p_day":"2026-01-01"}
 court_require_booker	{}
@@ -207,6 +208,7 @@ payments_paid_by_another	{"p_payment":"00000000-0000-0000-0000-000000000000"}
 payments_price_changed	{"p_dropin":"00000000-0000-0000-0000-000000000000","p_price_cents":1,"p_registration":"00000000-0000-0000-0000-000000000000","p_signup":"00000000-0000-0000-0000-000000000000"}
 place_player	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000","p_status":"x"}
 player_age	{"p_dob":"2026-01-01"}
+player_canceled_text	{"p_starts":"2026-01-01T00:00:00Z","p_what":"x","p_who":"x"}
 player_has_live_fee	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_player":"00000000-0000-0000-0000-000000000000"}
 pro_add_walkin	{"p_child":"00000000-0000-0000-0000-000000000000","p_child_first":"x","p_child_last":"x","p_date":"2026-01-01","p_note":"x","p_parent_name":"x","p_parent_phone":"x","p_session":"00000000-0000-0000-0000-000000000000"}
 pro_assign_court	{"p_court":1,"p_registration":"00000000-0000-0000-0000-000000000000"}
@@ -244,7 +246,7 @@ require_admin	{}
 require_pro	{}
 require_pro_today	{"p_registration":"00000000-0000-0000-0000-000000000000"}
 reset_my_calendar_feed	{}
-resolve_late_request	{"p_approve":false,"p_request":"00000000-0000-0000-0000-000000000000"}
+resolve_late_request	{"p_approve":false,"p_even_if_full":false,"p_request":"00000000-0000-0000-0000-000000000000"}
 respond_to_invitation	{"p_accept":false,"p_registration":"00000000-0000-0000-0000-000000000000"}
 revenue_summary	{"p_from":"2026-01-01T00:00:00Z","p_to":"2026-01-01T00:00:00Z"}
 search_players	{"p_include_inactive":false,"p_query":"x"}

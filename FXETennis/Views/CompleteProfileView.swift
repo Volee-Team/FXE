@@ -119,7 +119,7 @@ struct CompleteProfileView: View {
             Text("Almost there!")
                 .brandFont(.display)
                 .foregroundStyle(Brand.textPrimary)
-            Text("Members get 24-hour early access to all clinics")
+            Text("Members get early access to all clinics")
                 .brandFont(.subheadline)
                 .foregroundStyle(Brand.textSecondary)
         }

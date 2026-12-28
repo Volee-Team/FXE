@@ -282,11 +282,18 @@ private struct BookingRow: View {
                     .brandFont(.subheadline)
                     .foregroundStyle(Brand.textSecondary)
                     .multilineTextAlignment(.leading)
+                // Not in until Tara says so (decision 0073).
+                if booking.isWaitingSignup {
+                    Text(JuniorSessionCopy.signupWaitingLine)
+                        .brandFont(.caption)
+                        .foregroundStyle(Brand.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
             }
             Spacer(minLength: Brand.Spacing.sm)
             if let status = booking.dropinStatus {
                 DropinChip(status: status)
-            } else {
+            } else if !booking.isWaitingSignup {
                 StatusChip(.youreIn)
             }
         }

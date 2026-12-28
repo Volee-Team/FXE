@@ -135,7 +135,8 @@ begin
   perform set_config('role', 'postgres', true);
   select count(*)::text || ' ' || min(entity_type) || ' ' || min(body) into got from public.notifications
    where account_id = ROB and type = 'invitation_received' and entity_id = r_rob;
-  insert into _probe_result values ('the_invite_is_her_words', '1 registration A spot opened in Probe Next Week. Accept or decline.', got);
+  insert into _probe_result values ('the_invite_is_her_words', 
+    '1 registration A spot opened in Probe Next Week (' || to_char((select c.starts_at from public.clinics c where c.id = c_week) at time zone 'America/New_York', 'Dy Mon FMDD, FMHH12:MI AM') || '). Accept or decline.', got);
   perform set_config('role', 'authenticated', true);
 
   -- Capacity never stops Tara: the full clinic still invites.

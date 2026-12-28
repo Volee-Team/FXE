@@ -94,6 +94,11 @@ SWIFT = [
     # with a capital, which leaves out keys, symbol names and log formats.
     r'\?\s*' + LABEL + r'(?=\s*:\s*"[A-Z])',
     r'\?\s*' + LABEL.replace("(", "(?:", 1) + r'\s*:\s*' + LABEL,
+    # A sentence a one-line function returns: static func registerQuestion(...)
+    # -> String { "Register \\(child) for \\(program)?" }. Invisible until
+    # 2026-12-27, when a review found two of decision 0073's sentences outside
+    # the snapshot. It may start with a name, so any first character counts.
+    r'static func [^\n{]*-> String\??\s*\{\s*(?:return\s+)?"((?:[^"\\\n]|\\\((?:[^"()\n]|\([^"()\n]*\))*\))+)"',
 ]
 
 # Swift members that hold sentences nobody reads in the app. Each is cut out,
@@ -146,7 +151,9 @@ WEB = [
 NOISE = re.compile(
     r'^(clinic|home|auth|profile|admin|tab|status)\.'
     r'|^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$'
-    r'|^\\\('
+    r'|^\\\((?!.*[A-Za-z]{3}.*[.!?]$)'       # starts with a name and is no sentence
+    r'|^\\\(.*\s\?$'                        # cut off inside \(x ? "a" : "b")
+    r'|^answer-$'                             # an accessibility identifier
     r'|^[^A-Za-z]*\\\([^)]*\)[^A-Za-z]*$'   # only an interpolation, e.g. “\(m)”
     r'|^[%$#]'
     r'|^[A-Z_]+$'

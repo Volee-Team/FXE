@@ -353,7 +353,7 @@ function renderCompleteProfile() {
   let member = null, rating = null, gender = null, notPlaying = false;
   view.innerHTML = `
     <h2 class="display">Almost there!</h2>
-    <p class="muted" style="margin:0 0 20px">Members get 24-hour early access to all clinics</p>
+    <p class="muted" style="margin:0 0 20px">Members get early access to all clinics</p>
     <div class="stack">
       <label class="field">First Name<input type="text" id="first" autocomplete="given-name"></label>
       <label class="field">Last Name<input type="text" id="last" autocomplete="family-name"></label>
@@ -1598,9 +1598,13 @@ function sessionCard(s, k, bookings, notice) {
         ${["requested", "approved"].includes(x.status) && !classStarted(x.class_date, s.start_time)
           ? `<button class="link danger" data-cancel-dropin="${esc(x.id)}" data-date="${esc(x.class_date)}">Cancel</button>` : ""}
       </div>`).join("");
-    if (pickable.length || rows) dropins = `<div class="stack" style="gap:8px;margin-top:16px" data-dropins="${sid}">
-        <p style="margin:0">Drop-ins are only when there is space.</p>
-        ${s.needs_approval || drops.some((x) => x.status === "requested")
+    // Before a week's drop-ins open (decision 0072, Tara's words): the server
+    // says so, because the closed dates are not in class_dates.
+    const later = s.dropins_open_later === true;
+    if (pickable.length || rows || later) dropins = `<div class="stack" style="gap:8px;margin-top:16px" data-dropins="${sid}">
+        ${later ? `<p style="margin:0" data-dropins-later>Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else.</p>` : ""}
+        ${pickable.length || rows ? `<p style="margin:0">Drop-ins are only when there is space.</p>` : ""}
+        ${!pickable.length && !rows ? "" : s.needs_approval || drops.some((x) => x.status === "requested")
           ? `<p class="caption" style="margin:0" data-dropin-confirm>Tara will confirm each date.</p>` : ""}
         ${pickable.length ? `<div class="pills">${pickable.map((d) =>
           `<button type="button" class="pill" data-dropin-date="${esc(d)}" aria-pressed="false">${esc(classDay(d))}</button>`).join("")}</div>
