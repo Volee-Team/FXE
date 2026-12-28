@@ -70,3 +70,5 @@ the months before it are not a full count. From 2026-12-27 on, every one goes in
 | 2026-12-28 | luck | tooling | 5 | The status script could not read the list of live migrations and said "(could not read)" | Nothing yet: it reads the ledger itself now |
 | 2026-12-28 | review | silent | 0 | A failed read of the children's waivers showed Tara nothing at all, as if there were nothing to say | `web/tests/faults-week.spec.mjs` |
 | 2026-12-28 | review | logic | 0 | A database function copied from its December 3 version dropped a line added on the 26th | `tests/sql/junior_sessions.sql` |
+| 2026-12-28 | audit | requirement | 40 | A parent was told only Tara can change a signed child's name or birthday, and Tara had no way to do it | `tests/sql/tara_fixes_a_child.sql`, `web/tests/faults-week.spec.mjs` |
+| 2026-12-28 | audit | logic | 40 | A birthday in the year 17 was saved for a child (a year typed with two numbers on the website) | `tests/sql/tara_fixes_a_child.sql` |

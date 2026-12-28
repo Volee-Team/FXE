@@ -2648,6 +2648,21 @@ document.addEventListener("click", async (e) => {
     return saveDialog("inviteany", [b], () => call("admin_invite_player", { p_clinic: clinic, p_player: b.dataset.inviteplayer }),
       { said: "", words: (err) => inviteError(err, b.dataset.name) });
   }
+  if (b.dataset.editkid) { $("kid-" + b.dataset.editkid).classList.toggle("hide"); return; }
+  if (b.dataset.savekid) {
+    const id = b.dataset.savekid, box = $("kid-" + id), of = (k) => box.querySelector(`[data-kid${k}]`).value.trim();
+    b.disabled = true;
+    try {
+      if (!of("born")) { note($("players-msg"), "Check the year of the birthday."); return; }
+      const { error } = await sb.rpc("admin_update_child", { p_child: id, p_first_name: of("first"), p_last_name: of("last"), p_date_of_birth: of("born") });
+      if (error) throw error;
+      box.classList.add("hide");   // saved: the redraw keeps only open ones
+      note($("players-msg"), "Saved.", true);
+      await searchPlayers();
+    } catch (err) { note($("players-msg"), kidError(err)); }
+    finally { b.disabled = false; }
+    return;
+  }
   if (b.dataset.member || b.dataset.active || b.dataset.savenote || b.dataset.notes) {
     b.disabled = true;
     try {
@@ -3044,13 +3059,36 @@ const noteBlock = (pl) => `<div class="hide" id="note-${pl.id}" style="margin:0 
 // A child (decision 0061), under the parent's row when the parent is on the
 // list too. None of the adult controls: a child has no membership, gender,
 // rating, level, Pro box, messages of its own or sign-in to reset. The
-// parent adds, edits and removes the child; Tara keeps her note.
+// parent adds, edits and removes the child; Tara corrects one whose waiver
+// is signed, and keeps her note.
 const juniorRow = (pl, who, waiver, programs, underParent) => `<div class="row" data-player-row="${pl.id}" data-junior="${pl.id}"${underParent ? ' style="margin-left:28px"' : ""}>
   <span class="grow"><span class="name">${esc(pl.first_name)} ${esc(pl.last_name)}</span> <span class="muted">(junior)</span>${pl.has_notes ? ' <span class="muted" title="Has a note">✎</span>' : ""}<br>
     <span class="muted">Age ${esc(pl.age)}${pl.is_active ? "" : ", Removed"}${waiver === "signed" ? ", Waiver signed" : waiver === "needed" ? ", Waiver not signed" : ""}</span>${phoneHtml(pl, who)}${programs.length ? `<br><span class="muted" data-junior-programs="${pl.id}">${programs.join(". ")}</span>` : ""}</span>
+  ${pl.is_active && who?.born ? `<button class="small" data-editkid="${pl.id}">Edit</button>` : ""}
   <button class="small" data-notes="${pl.id}">Note</button>
 </div>
+${pl.is_active && who?.born ? kidBlock(pl, who.born) : ""}
 ${noteBlock(pl)}`;
+// Her correction of a child's name or birthday (admin_update_child): once
+// the waiver is signed the parent cannot, and is told Tara can.
+const kidBlock = (pl, born) => `<div class="hide" id="kid-${pl.id}" style="margin:0 0 10px 0">
+  <div class="row" style="flex-wrap:wrap">
+    <input aria-label="First name" data-kidfirst="${pl.id}" maxlength="60" value="${esc(pl.first_name)}" style="width:auto;margin:0">
+    <input aria-label="Last name" data-kidlast="${pl.id}" maxlength="60" value="${esc(pl.last_name)}" style="width:auto;margin:0">
+    <input type="date" aria-label="Birthday" data-kidborn="${pl.id}" value="${esc(born)}" style="width:auto;margin:0">
+    <button class="small primary" data-savekid="${pl.id}">Save child</button>
+  </div>
+</div>`;
+// The one place her words for a refused correction are; everything else is
+// friendly()'s, which would read name_required as a clinic's.
+const kidError = (err) => {
+  const m = String(err?.message || err);
+  if (says(m, "invalid_birthday")) return "Check the year of the birthday.";
+  if (says(m, "name_required")) return "Check the first and last name.";
+  if (says(m, "child_exists")) return "That child is already on this account.";
+  if (says(m, "child_not_found")) return "Couldn't find that child.";
+  return friendly(err);
+};
 
 let playerSeq = 0;
 async function searchPlayers() {
@@ -3090,6 +3128,8 @@ async function searchPlayers() {
   // A note she is typing, and a reset link on screen, stay through the redraw.
   const notes = [...document.querySelectorAll("#p-results div[id^='note-']:not(.hide) textarea")].map(t => [t.dataset.notebody, t.value,
     t === document.activeElement ? t.selectionStart : null, document.querySelector(`[data-noteedited="${t.dataset.notebody}"]`).textContent]);
+  const editing = [...document.querySelectorAll("#p-results div[id^='kid-']:not(.hide)")].map(box => [box.id,
+    [...box.querySelectorAll("input")].map(i => i.value), [...box.querySelectorAll("input")].indexOf(document.activeElement)]);
   const links = [...document.querySelectorAll("#p-results div[id^='reset-']:not(.hide) [data-resetvalue]")].map(c => [c.dataset.resetvalue, c.textContent]);
   $("p-results").innerHTML = (data || []).length
     ? data.map(pl => {
@@ -3108,6 +3148,12 @@ async function searchPlayers() {
     document.querySelector(`[data-noteedited="${id}"]`).textContent = edited;
     if (at !== null) { area.focus({ preventScroll: true }); area.setSelectionRange(at, at); }
   }
+  for (const [id, values, at] of editing) {
+    const box = $(id); if (!box) continue;
+    const inputs = [...box.querySelectorAll("input")];
+    box.classList.remove("hide"); inputs.forEach((i, n) => { i.value = values[n]; });
+    if (at >= 0) inputs[at].focus({ preventScroll: true });
+  }
   for (const [id, link] of links) {
     if (!$("reset-" + id)) continue;
     document.querySelector(`[data-resetvalue="${id}"]`).textContent = link;
@@ -3124,9 +3170,9 @@ async function playerRoles(ids) {
   if (!ids.length) return out;
   // In chunks (read.js): 700 ids in one URL is past what the gateway takes,
   // and a refusal hid the Pro box for everyone (review, 2026-10-04).
-  const { data, error } = await readByIds(ids, (part) => sb.from("players").select("id,account_id,accounts(role,deleted_at,first_name,last_name,phone)").in("id", part).order("id"));
+  const { data, error } = await readByIds(ids, (part) => sb.from("players").select("id,account_id,kind,date_of_birth,accounts(role,deleted_at,first_name,last_name,phone)").in("id", part).order("id"));
   if (error) { out.failed = true; return out; }
-  for (const r of data || []) out.set(r.id, { account: r.account_id, role: r.accounts?.role, deleted: !!r.accounts?.deleted_at,
+  for (const r of data || []) out.set(r.id, { account: r.account_id, born: r.kind === "junior" ? r.date_of_birth : null, role: r.accounts?.role, deleted: !!r.accounts?.deleted_at,
     holderFirst: r.accounts?.first_name, holderLast: r.accounts?.last_name, phone: r.accounts?.phone });
   return out;
 }

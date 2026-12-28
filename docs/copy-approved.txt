@@ -112,6 +112,7 @@ Charged
 Check the box to continue
 Check the dates, times and prices.
 Check the first and last name.
+Check the year of the birthday.
 Check these bookings
 Check this charge in Stripe.
 Check your email for a reset link. It can take a few minutes.
@@ -232,7 +233,6 @@ Edit details
 Edited ${fmtDate(data)}.
 Email
 Enter a 10-digit phone number.
-Enter a birthday that isn't in the future.
 Enter a first and last name.
 Enter a price above $0.
 Enter a price of $0 or more.
@@ -645,6 +645,7 @@ That account was deleted.
 That block is already removed.
 That booking is already canceled.
 That charge is no longer held.
+That child is already on this account.
 That child is already on this class.
 That child is already on your account.
 That child is already signed up.
