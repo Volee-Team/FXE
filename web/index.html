@@ -1787,7 +1787,8 @@ async function loadPaymentsSwitch(stale) {
   const byKey = Object.fromEntries((data || []).map(r => [r.key, r.value]));
   paymentsOn = byKey.payments_enabled === "true";
   zelleOn = byKey.zelle_allowed === "true";
-  cutoffHours = parseInt(byKey.cancel_cutoff_hours ?? 3, 10);
+  const hours = parseInt(byKey.cancel_cutoff_hours, 10);
+  if (hours >= 0) cutoffHours = hours;   // an empty setting made every button say Invite
   return {};
 }
 

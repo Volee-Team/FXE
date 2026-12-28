@@ -433,7 +433,7 @@ struct ClinicDetailView: View {
             if model.registration != nil { noteDraft = saved ?? "" }
         }
         .task {
-            cutoffHours = (try? await RegistrationRepository.cancelCutoffHours()) ?? 3
+            if let hours = try? await RegistrationRepository.cancelCutoffHours() { cutoffHours = hours }   // quiet: read again before any cancel (CancelPolicy.cancel)
         }
         .sheet(isPresented: $addingToCalendar) {
             AddToCalendarSheet(clinic: clinic) { addingToCalendar = false }
@@ -654,14 +654,13 @@ struct ClinicDetailView: View {
                     .disabled(model.working)
                 } else {
                     destructiveButton("Cancel Registration", confirm: "Yes, cancel my spot") {
-                        // The clock again at the confirm: the cutoff can pass
-                        // between the tap and "Yes, cancel my spot". Late now
-                        // means the late sheet, never a silent fee.
-                        if CancelPolicy.isInsideCutoff(startsAt: clinic.startsAt, cutoffHours: cutoffHours) {
+                        // Late by now means the late sheet, never a silent fee.
+                        try await CancelPolicy.cancel(startsAt: clinic.startsAt, hours: RegistrationRepository.cancelCutoffHours) {
+                            cutoffHours = $0
                             lateCancel = reg
-                            return
+                        } cancel: {
+                            try await RegistrationRepository.cancelRegistration(registrationId: reg.id)
                         }
-                        try await RegistrationRepository.cancelRegistration(registrationId: reg.id)
                     }
                 }
             case .pool:

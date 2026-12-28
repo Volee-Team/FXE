@@ -16,4 +16,15 @@ enum CancelPolicy {
     static func isInsideCutoff(startsAt: Date, cutoffHours: Int, now: Date = Date()) -> Bool {
         startsAt.timeIntervalSince(now) < TimeInterval(cutoffHours) * 3600
     }
+
+    /// "Yes, cancel my spot": the setting and the clock are read again here,
+    /// not taken from when the page opened. Late now means `late` (her
+    /// sentence and the note), and a setting that cannot be read stops the
+    /// cancel. Until 2026-12-28 it was then taken to be 3, so with a longer
+    /// cutoff a late cancel would have been charged with no word of it.
+    static func cancel(startsAt: Date, hours: () async throws -> Int,
+                       late: (Int) -> Void, cancel: () async throws -> Void) async throws {
+        let cutoff = try await hours()
+        if isInsideCutoff(startsAt: startsAt, cutoffHours: cutoff) { late(cutoff) } else { try await cancel() }
+    }
 }

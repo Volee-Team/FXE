@@ -26,4 +26,32 @@ final class CancelPolicyTests: XCTestCase {
         XCTAssertTrue(CancelPolicy.isInsideCutoff(startsAt: now.addingTimeInterval(10 * 3600), cutoffHours: 24, now: now))
         XCTAssertFalse(CancelPolicy.isInsideCutoff(startsAt: now.addingTimeInterval(10 * 3600), cutoffHours: 4, now: now))
     }
+
+    // The setting is read again at "Yes, cancel my spot" (2026-12-28).
+
+    private enum Step: Equatable { case late(Int), canceled }
+    private func tap(startsIn hours: Double, setting: Result<Int, Error>) async -> (steps: [Step], failed: Bool) {
+        var steps: [Step] = []
+        do {
+            try await CancelPolicy.cancel(startsAt: Date().addingTimeInterval(hours * 3600), hours: { try setting.get() },
+                                          late: { steps.append(.late($0)) }, cancel: { steps.append(.canceled) })
+            return (steps, false)
+        } catch { return (steps, true) }
+    }
+
+    func testACancelInsideALongerCutoffShowsTheFeeFirst() async {
+        let r = await tap(startsIn: 4, setting: .success(5))
+        XCTAssertEqual(r.steps, [.late(5)])
+    }
+
+    func testACancelInTimeGoesThrough() async {
+        let r = await tap(startsIn: 4, setting: .success(3))
+        XCTAssertEqual(r.steps, [.canceled])
+    }
+
+    func testACutoffThatCannotBeReadCancelsNothing() async {
+        let r = await tap(startsIn: 4, setting: .failure(URLError(.timedOut)))
+        XCTAssertEqual(r.steps, [])
+        XCTAssertTrue(r.failed)
+    }
 }

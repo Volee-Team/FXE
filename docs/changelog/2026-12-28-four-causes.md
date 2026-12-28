@@ -40,3 +40,12 @@ lesson: a fix for a cause is done when a search for its shape comes back empty.
 
 Rejected: one shared table of sentences for the phone and the site. It would
 need a build step on a site that has none, to save a check that takes a second.
+
+**A second review, the same night.** The phone still took a cutoff it could not
+read to be 3, so with a longer one a late cancel would have been charged with no
+word of it. "Yes, cancel my spot" now reads the setting and the clock again, for
+a member and for a parent, and cancels nothing without an answer
+(`CancelPolicy.cancel`, three unit tests). The review also got ten more shapes of
+the same two mistakes past the two checks; each is now a self-test. What they
+still cannot see: an `x.error` read in a neighbouring function, and a code that
+only appears in a log line.

@@ -237,7 +237,7 @@ enum CardSavePoll {
         hasCard: () async throws -> Bool
     ) async -> Bool {
         for _ in 0..<attempts {
-            do { try await sleep(interval) } catch { return false }
+            do { try await sleep(interval) } catch { return false }   // quiet: only a cancelled wait throws
             if (try? await hasCard()) == true { return true }
         }
         return false

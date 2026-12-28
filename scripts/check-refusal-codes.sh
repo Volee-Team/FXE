@@ -74,9 +74,11 @@ for s, text in surfaces.items():
     if text and not used[s]: sys.exit(f"FAIL: {s} calls no function of ours; the pattern no longer matches its code")
 alone = {f"{s}:{c}" for s, text in surfaces.items() for c in now if c not in silent and not word(c, text) and now[c] & used[s]}
 # "name_required" is inside "legal_name_required": match whole words with says().
+code_rx = r"[a-z0-9]+(?:_[a-z0-9]+)+"
+loose = re.compile(rf"\.(?:includes|contains|indexOf)\([\"']{code_rx}[\"']\)|/{code_rx}/\w*\.test\("
+                   r"|(?:\b(?:m|raw|text|message|msg|e|s|err|error|body)|\(describing: \w+\))\.(?:includes|contains)\((?:code|c|x|\$0)\)")
 parts = [f"{f}:{i}" for p in ("FXETennis/**/*.swift", "web/*.js", "web/index.html", "web/play/*.js") for f in glob.glob(p, recursive=True)
-         for i, l in enumerate(open(f), 1) if not l.lstrip().startswith("//") and re.search(r"\.(?:includes|contains)\((?:code|x|[\"'][a-z0-9]+(?:_[a-z0-9]+)+[\"'])\)", l)
-         and re.search(r"\b(?:m|raw|text|message|msg|e|s)\w*(?:\([^)]*\))?\.(?:includes|contains)", l)]
+         for i, l in enumerate(open(f), 1) if not l.lstrip().startswith("//") and loose.search(l)]
 early = {c for c in now if c not in then and not word(c, released) and now[c] & met}
 why = dict(re.match(r"(\S+)\s*(.*)", l).groups() for l in open(LIST) if l.strip() and not l.startswith("#"))
 bad = 0
