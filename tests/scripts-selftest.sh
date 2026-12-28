@@ -254,6 +254,12 @@ ok a_comment_is_not_words 1 "$(ref | grep -c "^FAIL: the members' site can be re
 ok a_refusal_from_inside_another_function_counts 1 "$(ref | grep -c "^FAIL: the members' site can be refused with not_in_line (leave_it)")"
 echo 'rpc("leave_it"); if (m.includes("not_in_line")) say("Gone.")' > "$R/web/play/play.js"
 ok matching_part_of_a_word_fails 1 "$(ref | grep -c '^FAIL: matched as part of a word.*web/play/play.js:1')"
+# The shapes a reviewer slipped past it on 2026-12-28.
+for line in 'body.contains("not_in_line")' 'String(describing: error).contains("not_in_line")' 'CODES.some((c) => m.includes(c)); "not_in_line"' 'm.indexOf("not_in_line") >= 0' '/not_in_line/.test(m)' '["not_in_line"].contains(where: { m.contains($0) })'; do
+  echo "rpc(\"leave_it\"); if ($line) say(\"Gone.\")" > "$R/web/play/play.js"
+  ok "so_does: ${line:0:44}" 1 "$(ref | grep -c '^FAIL: matched as part of a word.*web/play/play.js:1')"; done
+echo 'rpc("leave_it"); if (says(m, "not_in_line") || ["PGRST000"].includes(code) || taken.contains($0)) say("Gone.")' > "$R/web/play/play.js"
+ok a_list_asked_for_a_whole_code_passes 1 "$(ref | grep -c '^OK')"
 
 # ── check-quiet-errors.sh ──
 Q="$T/quiet"; git init -q -b main "$Q"; mkdir -p "$Q"/{scripts,web,FXETennis}; cp "$ROOT/scripts/check-quiet-errors.sh" "$Q/scripts/"
@@ -266,7 +272,7 @@ echo 'x().catch(() => {});' > "$Q/web/a.js"
 ok a_new_swallowed_error_fails 1 "$(quiet | grep -c '^FAIL: web/a.js has 1')"
 echo 'try { y() } catch (e) {}' > "$Q/web/a.js"
 ok an_empty_catch_fails 1 "$(quiet | grep -c '^FAIL: web/a.js has 1')"
-for line in 'const { data: hours } = await sb.rpc("x");' 'return error ? [] : data || [];' 'const { count } = await sb.from("n").select();'; do echo "$line" > "$Q/web/a.js"
+for line in 'return r.data ?? [];' 'if (error) return [];' 'q.then(({ data }) => data)' 'n = typeof r.data === "number" ? 1 : 3; r.data === null ? 0 : 3;' 'return error ? false : data;' 'const { data: hours } = await sb.rpc("x");' 'return error ? [] : data || [];' 'const { count } = await sb.from("n").select();'; do echo "$line" > "$Q/web/a.js"
   ok "an_answer_without_its_error_fails: ${line:0:24}" 1 "$(quiet | grep -c '^FAIL: web/a.js has 1')"; done
 echo 'const [a, b] = await Promise.all([one(), two()]); if (a.error) throw a.error; show(a.data || [], b.data || []);' > "$Q/web/a.js"
 ok one_of_two_answers_without_its_error_fails 1 "$(quiet | grep -c '^FAIL: web/a.js has 1')"
@@ -283,6 +289,8 @@ done <<'LINES'
 let soon = clinics.filter { $0.endsAt >= .now }.prefix(12)
 note = (try? await AdminRepository.playerNote(player.id)) ?? ""
 do { items = try await load() } catch { items = [] }
+do { return try await load() } catch { return [] }
+do { n = try await load() } catch { n = 3 }
 const { data: c } = await sb.from("clinics_admin").select("*").eq("id", id).single();
 LINES
 rm -f "$Q/FXETennis/b.swift" "$Q/web/b.js"

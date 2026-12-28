@@ -145,7 +145,7 @@ export function wireJuniorSessions(sb, d) {
   // class dates alone she could not tell Elite had them (2026-12-27).
   const maxAndPrices = (s) => `Max ${esc(s.capacity)}. Session ${money(s.member_price_cents)} member / ${money(s.nonmember_price_cents)} non-member. Drop-in ${money(s.dropin_member_price_cents)} member / ${money(s.dropin_nonmember_price_cents)} non-member.`;
   function sessionRow(s) {
-    const [label, cls] = STATUS[s.status];
+    const [label, cls] = STATUS[s.status] || [esc(s.status), "done"];   // one new status never empties her list
     const offs = (s.days_off || []).map(x => dateWords(x, false)).join(", ");
     const asks = waiting.filter(r => r.session_id === s.id).length;
     return `<div class="row" data-session-row="${esc(s.id)}">
