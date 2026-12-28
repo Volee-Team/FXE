@@ -582,7 +582,9 @@ test.describe("a keyboard and a screen reader (WCAG 2.2 AA)", () => {
     await serve(page);
     await signedIn(page);
     await page.goto("/play/#/home");
-    await page.locator("#tabs").getByText("Clinics").press("Enter");
+    await expect(page.locator("a.card")).toBeVisible();
+    await page.locator("#tabs [data-tab=clinics]").press("Enter");
+    await expect(page.locator("#bar-title")).toHaveText("Clinics");
     await expect(page.locator("a.card")).toBeVisible();
     await expect.poll(() => focused(page)).toBe("bar-title");
   });
