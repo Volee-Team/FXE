@@ -25,3 +25,18 @@ thing you can do to learn from your mistakes and be proactive in the future."*
 
 **Rejected:** another written rule; an AI tapping through the live app (no
 fixtures in hosted); a full mutation-testing tool. What is left is in the backlog.
+
+**Found by a question.** Alex asked whether the hourly crash watch meant we know
+before people notice. The runs were looked up: GitHub had started the
+"every 15 minutes" watch every 5.5 hours on average. The notes now say so, and
+the backlog has the fix. A schedule is a request; check when it really ran.
+
+The first six cases for testing the reviewer on our own bugs are in
+`.claude/code-review/eval/` (three that shipped a bug, three with none known).
+
+**The review of this change found two faults in the new alert itself.** Main
+watch's runs cancel each other, so it would have reported itself red and refused
+every merge until its next run; it now leaves itself out, and a run cancelled
+before any job began counts for nothing. And a run that got no Mac was not
+started again when a "did the tests pass" job failed after it. Eighteen fixes
+and filters were taken out one at a time; each now turns a test red.

@@ -9,11 +9,11 @@
 set -euo pipefail
 problems=$1 label=${2:-production} script=${3:-check-production-health.sh}
 case "$label" in
-  production) says="Something went wrong for real users" ;;
-  *) says="A check is failing on main" ;;
+  production) says="Something went wrong for real users"; how="Read the rows with \`scripts/hosted-read.sh\`; this issue is public, so keep names and ids out of it." ;;
+  *) says="A check is failing on main"; how="Open the run and read the failed job. No merge goes through until this is closed (\`.claude/hooks/gate.sh\`)." ;;
 esac
 gh label create "$label" --color B3261E --description "$says" --force >/dev/null
-known=$(gh issue list --state all --label "$label" --limit 200 --json number,state,title,body -q '.[] | "\(.number)|\(.state)|\([.body|scan("^[0-9]+")][0] // "0")|\(.title)"')
+known=$(gh issue list --state all --label "$label" --limit 1000 --json number,state,title,body -q '.[] | "\(.number)|\(.state)|\([.body|scan("^[0-9]+")][0] // "0")|\(.title)"')
 now=$(cut -d'|' -f2 "$problems")
 while IFS='|' read -r key title detail; do
   [ -n "$key" ] || continue
@@ -30,7 +30,7 @@ while IFS='|' read -r key title detail; do
   fi
   gh issue create --label "$label" --assignee Alex-Epstein --title "$title" --body "$detail.
 
-What to look at: \`scripts/$script\` says what \`$key\` means. Read the rows with \`scripts/hosted-read.sh\`; this issue is public, so keep names and ids out of it.
+What to look at: \`scripts/$script\` says what \`$key\` means. $how
 
 This job closes the issue once the problem is gone. Close it yourself and it stays quiet until the problem has gone and come back."
 done < "$problems"

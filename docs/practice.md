@@ -139,7 +139,7 @@ sentence in a document is not one of them.
 
 And before a mistake: a rule of Tara's is said back to her as a case she can
 picture (`scripts/check-guesses.sh`), someone who did not write the change
-reviews it, and the hourly watches look at what real people met.
+reviews it, and the scheduled watches look at what real people met.
 
 ## Where hard rule 12 came from
 

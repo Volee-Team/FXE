@@ -1362,7 +1362,8 @@ and `CLAUDE.md` (the working rules; the diary is `docs/changelog/`).
 `scripts/check-refusal-codes.sh` (the App Store version has words for each new
 refusal) and `scripts/check-quiet-errors.sh` (no new line throws an error away).
 
-**Production watch** (`production-watch.yml`, 2026-12-27): every hour
+**Production watch** (`production-watch.yml`, 2026-12-27): asked for every hour,
+and started by GitHub every 3 to 8 hours in practice,
 `scripts/check-production-health.sh` asks hosted whether the app crashed or
 froze on a phone, whether a charge has waited over two hours, and whether
 notifications fail to reach phones. `scripts/production-issues.sh` keeps one

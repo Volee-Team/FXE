@@ -179,7 +179,7 @@ if [ -s "$NET/prod" ] || [ -s "$NET/red" ]; then
 fi
 
 # Rules that are live on our own guess (scripts/check-guesses.sh).
-GUESSES=$(bash "$HERE/scripts/check-guesses.sh" 2>/dev/null | head -6)
+GUESSES=$(bash "$(git -C "$HERE" rev-parse --show-toplevel)/scripts/check-guesses.sh" 2>/dev/null | head -6)
 if [ -n "$GUESSES" ]; then
   echo ""
   echo "Live on our own guess, never confirmed by Tara. Touching one? Get her answer first:"

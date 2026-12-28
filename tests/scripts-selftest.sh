@@ -81,9 +81,9 @@ mkdir -p "$T/prod/bin"
 cat > "$T/prod/bin/gh" <<'SH'
 #!/bin/bash
 case "$1 $2" in
-  "issue list") cat "$GH_KNOWN" ;;
+  "issue list") echo "$*" >> "$GH_KNOWN.asked"; cat "$GH_KNOWN" ;;
   "label create") ;;
-  "issue create") while [ "$1" != --title ]; do shift; done; echo "create:$2" ;;
+  "issue create") echo "$*" >> "$GH_KNOWN.asked"; while [ "$1" != --title ]; do shift; done; echo "create:$2" ;;
   "issue edit") [ "$4" = --body ] && echo "now:$3" || echo "rename:$3:$5" ;;
   "issue comment") echo "comment:$3" ;;
   "issue reopen") echo "reopen:$3" ;;
@@ -92,8 +92,8 @@ case "$1 $2" in
 esac
 SH
 chmod +x "$T/prod/bin/gh"
-prod() { printf '%s' "$1" > "$T/prod/known"; printf '%s' "$2" > "$T/prod/problems"
-  GH_KNOWN="$T/prod/known" PATH="$T/prod/bin:$PATH" bash "$ROOT/scripts/production-issues.sh" "$T/prod/problems" 2>&1 | paste -sd' ' -; }
+prod() { local known=$1 found=$2; shift 2; printf '%s' "$known" > "$T/prod/known"; printf '%s' "$found" > "$T/prod/problems"; : > "$T/prod/known.asked"
+  GH_KNOWN="$T/prod/known" PATH="$T/prod/bin:$PATH" bash "$ROOT/scripts/production-issues.sh" "$T/prod/problems" "$@" 2>&1 | paste -sd' ' -; }
 stuck=$'stuck-charges|Card charges that never finished|1 charge(s)\n'
 ok a_quiet_day_says_nothing "" "$(prod '' '')"
 ok a_new_problem_opens_an_issue "create:Card charges that never finished" "$(prod '' "$stuck")"
@@ -105,30 +105,61 @@ ok and_opens_a_closed_one_again now:7\ comment:7\ reopen:7 "$(prod $'7|CLOSED|0|
 ok a_problem_that_is_gone_is_closed "rename:7:Card charges that never finished (settled) close:7" "$(prod $'7|OPEN|1|Card charges that never finished\n' '')"
 ok one_a_person_closed_can_be_told_again "rename:7:Card charges that never finished (settled)" "$(prod $'7|CLOSED|1|Card charges that never finished\n' '')"
 ok a_problem_that_returns_is_told_again "create:Card charges that never finished" "$(prod $'7|CLOSED|1|Card charges that never finished (settled)\n' "$stuck")"
+# With another label it reads and opens only that label's: main-watch must never
+# close a problem production-watch opened, nor the other way round.
+prod '' "$stuck" main-red check-main-runs.sh >/dev/null
+ok it_reads_only_its_own_label 1 "$(grep '^issue list' "$T/prod/known.asked" | grep -c -- '--label main-red ')"
+ok it_opens_under_its_own_label 1 "$(grep '^issue create' "$T/prod/known.asked" | grep -c -- '--label main-red ')"
+ok a_red_check_is_not_read_in_the_database 0 "$(grep -c hosted-read "$T/prod/known.asked")"
+prod '' "$stuck" >/dev/null
+ok with_no_label_it_is_production 2 "$(grep -c -- '--label production ' "$T/prod/known.asked")"
 
 # ── check-main-runs.sh: what is red on main now, and only that ──
 M="$T/mainruns"; mkdir -p "$M/bin"
+# Answers GitHub's own shape through the script's own filter (-q), so a filter
+# that lets the wrong runs or jobs in is seen. jobs-9 is run 9's own answer.
 cat > "$M/bin/gh" <<'SH'
 #!/bin/bash
-case "$*" in
-  "run rerun"*) echo "$*" >> "$MAIN/reran" ;;
-  *actions/workflows\?*) cat "$MAIN/list" ;;
-  *actions/workflows/*/runs*) cat "$MAIN/runs" ;;
-  *actions/runs/*/jobs*) cat "$MAIN/jobs" ;;
-  *) echo "unexpected: $*" >&2; exit 1 ;;
+all="$*"; while [ $# -gt 0 ] && [ "$1" != -q ]; do shift; done
+case "$all" in
+  "run rerun"*) [ ! -f "$MAIN/refuse" ] || exit 1; echo "$all" >> "$MAIN/reran"; exit ;;
+  *actions/workflows\?*) f=list ;;
+  *actions/workflows/*/runs*) f=runs ;;
+  *actions/runs/*/jobs*) f=${all#*actions/runs/}; f=jobs-${f%%/*}; [ -f "$MAIN/$f" ] || f=jobs ;;
+  *) echo "unexpected: $all" >&2; exit 1 ;;
 esac
+jq -r "$2" "$MAIN/$f"
 SH
-chmod +x "$M/bin/gh"; printf 'probes.yml\tprobes\n' > "$M/list"
-mainruns() { printf "$1" > "$M/runs"; printf "$2" > "$M/jobs"; rm -f "$M/reran"; MAIN="$M" GH_REPO=o/r PATH="$M/bin:$PATH" bash "$ROOT/scripts/check-main-runs.sh" 2>/dev/null; }
-said=$(mainruns '9\tfailure\t1\n8\tfailure\t1\n7\tsuccess\t1\n6\tfailure\t1\n' '5\tHosted is closed\n0\tBuild\n')
+chmod +x "$M/bin/gh"
+wf() { jq -Rn '{workflows: [inputs | split("\t") | {path: (".github/workflows/" + .[0]), name: .[1], state: (.[2] // "active")}]}' > "$M/list"; }
+printf 'probes.yml\tprobes\nold.yml\told\tdisabled_manually\n' | wf
+# runs: id, conclusion, attempt, event, status. jobs: runner, name, conclusion, started, completed.
+runs() { printf "$1" | jq -Rn '{workflow_runs: [inputs | split("\t") | {id: (.[0]|tonumber), conclusion: .[1], run_attempt: (.[2]|tonumber), event: (.[3] // "push"), status: (.[4] // "completed")}]}'; }
+jobs() { printf "$1" | jq -Rn '{jobs: [inputs | split("\t") | {runner_id: (.[0]|tonumber), name: .[1], conclusion: (.[2] // "failure"), started_at: (.[3] // "10:00"), completed_at: (.[4] // "10:30")}]}'; }
+mainruns() { runs "$1" > "$M/runs"; jobs "$2" > "$M/jobs"; rm -f "$M/reran"; MAIN="$M" GH_REPO=o/r PATH="$M/bin:$PATH" bash "$ROOT/scripts/check-main-runs.sh" 2>/dev/null; }
+reran() { [ -f "$M/reran" ] && echo yes || echo no; }
+said=$(mainruns '9\tfailure\t1\n8\tfailure\t1\n7\tsuccess\t1\n6\tfailure\t1\n' '5\tHosted is closed\n0\tBuild\tcancelled\n4\tLint\tsuccess\n4\tUpload\tskipped\n')
 ok a_red_main_is_told "probes.yml|main is red: probes|2 run(s) in a row on main did not pass. Newest failed: Hosted is closed, Build. https://github.com/o/r/actions/runs/9" "$said"
-ok a_real_failure_is_not_run_again no "$([ -f "$M/reran" ] && echo yes || echo no)"
+ok a_real_failure_is_not_run_again no "$(reran)"
 ok a_green_after_a_red_says_nothing "" "$(mainruns '9\tsuccess\t1\n8\tfailure\t1\n' '')"
-ok no_machine_says_nothing_yet "" "$(mainruns '9\tfailure\t1\n' '0\tBuild\n')"
+ok only_finished_runs_of_main_count "" "$(mainruns '9\tfailure\t1\tpull_request\n8\tnull\t1\tpush\tin_progress\n7\tskipped\t1\n6\tneutral\t1\n5\tsuccess\t1\n' '5\tHosted is closed\n')"
+ok no_machine_says_nothing_yet "" "$(mainruns '9\tfailure\t1\n' '0\tBuild\n4\tLint\tsuccess\n')"
 ok no_machine_is_started_again "run rerun 9 -R o/r --failed" "$(cat "$M/reran")"
-ok no_machine_four_times_is_told 1 "$(mainruns '9\tfailure\t4\n' '0\tBuild\n' | grep -c 'gave no machine 4 times')"
-ok and_is_left_alone no "$([ -f "$M/reran" ] && echo yes || echo no)"
-: > "$M/list"; ok an_empty_answer_is_a_failure 1 "$(mainruns '' '' >/dev/null; echo $?)"
+# Run 52192770054: no Mac, and then the job that says "the tests did not pass".
+ok a_job_that_failed_after_it_says_nothing_yet "" "$(mainruns '9\tcancelled\t1\n' '0\tiOS 27\tcancelled\t00:09\t00:41\n7\tUI tests passed\tfailure\t00:42\t00:43\n')"
+ok and_is_started_again_too yes "$(reran)"
+ok no_machine_four_times_is_told 1 "$(mainruns '9\tfailure\t4\n' '0\tBuild\n' | grep -c 'gave no machine 4 time(s), so nothing was tested\.')"
+ok and_is_left_alone no "$(reran)"
+# Runs 52014982185 and two more: a newer run took its place, no job at all.
+ok a_run_that_never_began_says_nothing "" "$(mainruns '9\tcancelled\t1\n8\tsuccess\t1\n' '')"
+jobs '' > "$M/jobs-9"
+ok and_the_red_before_it_stays_red 1 "$(mainruns '9\tcancelled\t1\n8\tfailure\t1\n' '5\tHosted is closed\n' | grep -c '^probes.yml|.*|1 run(s) .*Hosted is closed\. .*runs/8$')"
+rm "$M/jobs-9"
+touch "$M/refuse"; printf 'a.yml\tA\nb.yml\tB\n' | wf
+ok a_refused_restart_is_told_and_the_rest_are_read 2 "$(mainruns '9\tfailure\t1\n' '0\tBuild\n' | grep -c 'could not be started again')"
+rm "$M/refuse"; printf 'main-watch.yml\tMain watch\n' | wf
+ok main_watch_never_reports_itself "" "$(mainruns '9\tfailure\t1\n' '5\tHosted is closed\n')"
+printf '' | wf; ok an_empty_answer_is_a_failure 1 "$(mainruns '' '' >/dev/null; echo $?)"
 # main-watch.yml hears only the workflows it names.
 unheard=$(cd "$ROOT/.github/workflows" && for f in *.yml; do case "$f" in (main-watch.yml|ui-tests.yml) continue ;; esac
   n=$(sed -n 's/^name: //p' "$f" | head -1); grep -qxF "      - $n" main-watch.yml || echo "$n"; done)
@@ -147,6 +178,8 @@ echo '| ✅ | **It broke** | 2026-12-02 | fixed |' >> "$B/docs/backlog.md"
 ok a_fix_with_no_row_fails 1 "$(bugs | grep -c '^FAIL: 1 bug(s) newly Fixed')"
 echo "$row" >> "$B/docs/bugs-that-got-through.md"
 ok a_fix_with_its_row_passes 1 "$(bugs | grep -c '^OK: 2 rows')"
+git -C "$B" add -A; git -C "$B" commit -qm two; sed -i.bak 's/| fixed |/| fixed, and how |/' "$B/docs/backlog.md"
+ok rewording_an_old_fix_needs_no_row 1 "$(bugs | grep -c '^OK: 2 rows')"
 echo '| ✅ | A tidy-up (not a bug) | 2026-12-02 | done |' >> "$B/docs/backlog.md"
 ok a_chore_needs_no_row 1 "$(bugs | grep -c '^OK: 2 rows')"
 for wrong in 'yesterday | user | silent | 3 | x | y' '2026-12-01 | nobody | silent | 3 | x | y' '2026-12-01 | user | odd | 3 | x | y' '2026-12-01 | user | silent | a week | x | y' '2026-12-01 | user | silent | 3 | x |'; do
@@ -197,6 +230,11 @@ echo "create or replace function public.check_it() returns void language plpgsql
 create or replace function public.sign_up(p uuid) returns void language plpgsql as \$\$ begin perform check_it(); raise exception 'is_full'; end \$\$;" > "$R/supabase/migrations/2.sql"
 echo 'words = ["is_full": "Full.", "too_late": "Too late."]; rpc("sign_up")' > "$R/FXETennis/a.swift"
 ok a_new_refusal_two_calls_down_fails 1 "$(ref | grep -c '^FAIL: too_late is new since v1.0.0-1')"
+# A trigger's name reused later for a plain function no app calls: not met.
+echo "create or replace function public.guard() returns trigger language plpgsql as \$\$ begin raise exception 'is_full'; end \$\$;" > "$R/supabase/migrations/2.sql"
+{ fn sign_up is_full; fn guard too_late; } > "$R/supabase/migrations/3.sql"
+ok a_trigger_no_more_is_not_met 1 "$(ref | grep -c '^OK')"
+rm "$R/supabase/migrations/3.sql"
 echo 'not_today the switch is off' > "$R/scripts/refusals-without-words.txt"
 fn sign_up is_full > "$R/supabase/migrations/2.sql"
 ok a_reason_no_longer_needed_is_said 1 "$(ref | grep -c '^note: .*lists not_today')"

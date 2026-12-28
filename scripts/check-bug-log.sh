@@ -21,8 +21,9 @@ done <<< "$rows"
 # Each bug newly moved to Fixed needs a row here.
 if git rev-parse -q --verify "$SINCE" >/dev/null; then
   base=$(git merge-base "$SINCE" HEAD)
-  fixed=$(git diff -U0 "$base" -- docs/backlog.md | grep -E '^\+\| ✅' | grep -vc '(not a bug)')
-  added=$(git diff -U0 "$base" -- "$LOG" | grep -cE '^\+\| 20')
+  # New rows less removed ones, so rewording an old row is not a new fix.
+  grew() { git diff -U0 "$base" -- "$1" | grep -E "^[+-]\| $2" | grep -v '(not a bug)' | awk '/^[+]/ { n++ } /^-/ { n-- } END { print n + 0 }'; }
+  fixed=$(grew docs/backlog.md ✅) added=$(grew "$LOG" 20)
   if [ "$fixed" -gt "$added" ]; then
     echo "FAIL: $fixed bug(s) newly Fixed in docs/backlog.md and $added new row(s) in $LOG. Add who noticed each, or write \"(not a bug)\" in a chore's row."; bad=1
   fi

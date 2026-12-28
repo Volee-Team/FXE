@@ -14,7 +14,7 @@ scripts/check-bug-log.sh` prints the count for each month.
 
 - **Noticed by:** `user` (Tara or a member), `team` (Alex, John, Kat), `luck`
   (someone was looking for something else), `audit`, `review`, `ci`, `test`
-  (one that was already there), `watch` (an hourly or daily job).
+  (one that was already there), `watch` (a scheduled job).
 - **Kind:** `silent` (failed and told nobody), `requirement` (we guessed, or a
   decision was never built), `tooling` (a test or a script was wrong), `claim`
   (Claude said something untrue), `privacy`, `version` (old app, new server),
@@ -60,8 +60,9 @@ the months before it are not a full count. From 2026-12-27 on, every one goes in
 | 2026-12-27 | review | logic | 0 | Two waiting migrations were written from old copies and would have undone parts of the juniors change | `scripts/check-migration-versions.sh` |
 | 2026-12-27 | review | silent | ? | `stripe-charge` ignored a failed look at whether a clinic was canceled, and charged anyway | Its charge test |
 | 2026-12-27 | review | logic | 0 | A yes to a child after the last class would have made a fee for nothing | Its probe |
-| 2026-12-27 | review | tooling | ? | The copy check missed a sentence returned by a one-line function | `tests/extract-copy-selftest.sh` |
-| 2026-12-27 | ci | tooling | 0 | The rule for Junior Elite changed in one branch and its iPhone test in another; GitHub took 68 minutes to say so | `.claude/hooks/gate.sh` |
+| 2026-12-27 | review | tooling | ? | The copy check missed a sentence returned by a one-line function | Nothing yet: `scripts/extract-copy.py` is fixed in pull request 236, with no test |
+| 2026-12-27 | ci | tooling | 0 | The rule for Junior Elite changed, and the same branch's iPhone test still expected the old one; GitHub took 68 minutes to say so | `.claude/hooks/gate.sh` |
 | 2026-12-27 | luck | silent | 1 | Tests on `main` were red after four merges in a row and nobody read GitHub's notice | `main-watch.yml` |
 | 2026-12-27 | audit | tooling | 0 | Two checks built that morning could not catch the bugs they were built for, because their tests were written from the check and not from the bug | `tests/scripts-selftest.sh`, on the real old lines |
-| 2026-12-27 | audit | time | 0 | From 12-29 our own push check would have refused every push over a date in a document | `doc-dates.yml`, once a day; the push check only warns |
+| 2026-12-27 | audit | time | 0 | From 12-29 our own push check would have refused every push over a date in a document | `tests/hooks-selftest.sh` |
+| 2026-12-27 | team | claim | 4 | "Every quarter hour" and "every hour" watches really ran every 5.5 hours; Alex asked how it works and the times were looked up for the first time | Nothing yet |

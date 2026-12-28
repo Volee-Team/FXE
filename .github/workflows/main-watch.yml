@@ -8,8 +8,8 @@ name: Main watch
 #
 # GitHub starts this from main's copy of the file only, and only for the
 # workflows named here; tests/scripts-selftest.sh fails when one is missing.
-# Production watch is on the list and runs every hour, so a missed signal is
-# picked up within the hour.
+# Production watch and Sign-up times watch are on the list and run several times
+# a day, so a missed signal is picked up within hours.
 on:
   workflow_run:
     workflows:

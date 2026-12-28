@@ -209,6 +209,12 @@ ok a_very_long_command_is_quick yes "$([ $(( $(date +%s) - A )) -lt 6 ] && echo 
 mkdir -p web
 ok push_after_a_relative_cd 2 "$(gate 'cd .. && git push' a "$T/r/web")"
 ok push_of_a_repo_under_home 0 "$(HOME=$T gate 'cd ~/other && git push' a)"
+# The doc checks run as CI runs them: a passed date is only a warning (from
+# 2026-12-29 it would have refused every push), a real failure still refuses.
+docs_that() { for s in $(sed -n 's/^ *for s in \(check-doc.*\); do$/\1/p' .claude/hooks/gate.sh); do echo "$1" > "scripts/$s.sh"; done; }
+docs_that '[ "${DOC_DATES:-}" = warn ]'; ok push_past_a_passed_date 0 "$(gate 'git push' b)"
+docs_that 'exit 1'; ok push_past_a_doc_failure 2 "$(gate 'git push' b)"
+rm scripts/check-*.sh
 ok no_python_refuses_a_push 2 "$(mkdir -p "$T/nopy"; ln -s "$(command -v bash)" "$T/nopy/bash"; ln -s "$(command -v cat)" "$T/nopy/cat"; echo '{"tool_input":{"command":"git push"}}' | PATH="$T/nopy" bash .claude/hooks/gate.sh >/dev/null 2>&1; echo $?)"
 
 # ── the same commands in the forms a review got through (2026-12-27) ──
@@ -344,6 +350,9 @@ redstart() { mkdir -p "$T/gh5"; printf '%s\n' '#!/bin/bash' "case \"\$*\" in *\"
   echo '{"source":"compact"}' | PATH="$T/gh5:$PATH" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c "$2"; }
 ok start_says_main_is_red 1 "$(redstart '  - #9 main is red: probes' '#9 main is red: probes')"
 ok start_is_quiet_when_nothing_is_broken 0 "$(redstart '' 'BROKEN RIGHT NOW')"
+printf '**7. May a guest pay?**\n*Default: yes. Built that way. Status: open.*\n' > docs/questions-for-tara.md; cp "$ROOT/scripts/check-guesses.sh" scripts/
+ok start_names_a_live_guess_from_a_subfolder 1 "$(echo "{\"source\":\"compact\",\"cwd\":\"$T/r/web\"}" | PATH="$T/gh5:$PATH" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c 'question 7. May a guest pay?')"
+rm docs/questions-for-tara.md scripts/check-guesses.sh
 ok start_says_gh_is_missing 1 "$(echo '{"source":"startup"}' | PATH="$T/nogh" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c 'gh is not installed')"
 ok start_survives_a_hung_gh yes "$([ "$B" -lt 20 ] && echo yes || echo "$B seconds")"
 ok start_says_github_was_not_read 1 "$(grep -c 'GITHUB NOT READ' "$T/start")"
