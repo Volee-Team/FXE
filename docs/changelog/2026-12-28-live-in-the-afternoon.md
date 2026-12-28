@@ -16,3 +16,10 @@ of `main` late because it only counted runs started by a clock, and that watcher
 starts after other runs (`scripts/live-status.sh`). GitHub's iPhone jobs on 255
 "failed" in nine seconds: no Mac was free for 18 minutes and the job was
 abandoned, so no test had run.
+
+**Live at 5:37 PM, pull request 255:** 000010 to 000012, pushed 18 seconds after
+the merge, so the check of `main` stayed green. Read back: all three in the
+ledger, 351 signed-out calls refused. The two Yellow programs show "Ages 10+"
+and still accept 8 and up, set on Tara's own screen. The first iPhone run on
+GitHub failed when its Mac froze for 90 seconds; the same test passed 6 of 6 on
+Alex's Mac, and the second run was green.
