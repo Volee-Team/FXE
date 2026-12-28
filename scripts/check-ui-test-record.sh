@@ -8,8 +8,7 @@
 # database changed since the suite last passed on them.
 #
 # REQUIRED_IOS lists the iOS majors that must each have a green run of this
-# exact code: the newest (27) and the smallest current screen on the one
-# before it (26, the iPhone SE). On 2026-10-01 the first runs on 18 and 17 found five things no
+# exact code: the newest, 27. On 2026-10-01 the first runs on 18 and 17 found five things no
 # iOS 26 run could: a prompt cutting its own sentence off, navy page titles on
 # the navy banner, a dark search box, a clipped card title, and a tap landing
 # under the home bar.
@@ -22,15 +21,20 @@
 #
 # iOS 18 was required until 2026-12-12 (John): of the people signed in to the
 # app that day, about 73% were on iOS 27, 26% on 26 and 1% on 18 or 17, and
-# nothing ran on 27. The app still supports 17.0 and up. REQUIRED_IOS="27 26 18" restores it.
+# nothing ran on 27. The app still supports 17.0 and up. REQUIRED_IOS="27 18" restores it.
+#
+# iOS 26 was required until 2026-12-27 (John): the two versions took over two
+# hours per change, and both passed on every pull request where both finished.
+# It runs every night and on every version tag (ios-26.yml), and
+# check-ios26-tested.sh must say YES before an App Store upload.
 set -euo pipefail
 cd "$(dirname "$0")/.."
-REQUIRED_IOS="${REQUIRED_IOS:-27 26}"
+REQUIRED_IOS="${REQUIRED_IOS:-27}"
 fp=$(bash scripts/app-fingerprint.sh)
 # Since 2026-11-21 the suite also runs on GitHub (scripts/ci-ui-tests.sh,
 # against the fxe-ci project). Its pass on this commit is the record.
 if [ "${CI_PASSED:-}" = "true" ]; then
-  echo "UI tests green on iOS 27 and 26 for this code ($fp): the CI project run on this commit."
+  echo "UI tests green on iOS 27 for this code ($fp): the CI project run on this commit."
   exit 0
 fi
 # Code the UI tests exercise is unchanged from the base branch, which was

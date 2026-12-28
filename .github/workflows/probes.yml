@@ -539,8 +539,8 @@ jobs:
   # references to 15 files that had been renamed or never existed, one of them
   # in an agent definition that told the model to read a folder that is not
   # there. Cheapest rot to detect, most expensive to obey.
-  # The UI tests (iOS 26 and 27) and their record check are in ui-tests.yml,
-  # which runs on pull requests only (2026-12-12).
+  # The UI tests (iOS 27) and their record check are in ui-tests.yml, which
+  # runs on pull requests only (2026-12-12); iOS 26 is in ios-26.yml.
   doc-paths:
     name: Docs are consistent
     runs-on: ubuntu-latest

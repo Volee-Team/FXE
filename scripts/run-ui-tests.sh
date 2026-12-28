@@ -16,10 +16,10 @@
 #     no green line, because UI tests cannot run in CI (no CI database,
 #     launch checklist F) and "I ran them" is otherwise only a claim.
 #
-# CI requires a green record on iOS 27 and 26 for the same code
-# (check-ui-test-record.sh, which says why 18 and 17 were dropped), so a
-# change to the app means both:
+# CI requires a green record on iOS 27 (check-ui-test-record.sh, which says
+# why 26, 18 and 17 are not asked for on every change):
 #   bash scripts/run-ui-tests.sh                                       # iOS 27
+# iOS 26 runs on GitHub every night (ios-26.yml); here, when a fix needs it:
 #   RUNTIME=26 DEVICE="iPhone SE (3rd generation)" bash scripts/run-ui-tests.sh
 #
 #   bash scripts/run-ui-tests.sh                      # everything, iPhone 17 Pro

@@ -15,5 +15,14 @@ John: speed it up, and nothing may break, people are using it.
   see what is already there. The phone starts while the app builds. GitHub has not
   timed it yet. `JuniorsFlowUITests` keeps Apple's wait until #228 is in, because
   that pull request edits the same lines.
+- **iOS 26 is off pull requests.** John asked why both versions run on every
+  change. The five pull requests where both finished since 2026-12-12 passed on
+  both, and the app treats 26 and 27 alike. Pull requests run iOS 27; `ios-26.yml`
+  runs iOS 26 every night and on every version tag, and
+  `scripts/check-ios26-tested.sh` must say YES before an App Store upload. What
+  it costs: a bug only iOS 26 has can sit on `main` until that night. Nothing
+  can stop a person uploading from Xcode, so the YES is a step in
+  `docs/testflight.md`. To go back: `REQUIRED_IOS="27 26"` in
+  `scripts/check-ui-test-record.sh` and the old job from this file's commit.
 
 Numbers and commands: `perf/log.md`, `perf/baseline.md`.

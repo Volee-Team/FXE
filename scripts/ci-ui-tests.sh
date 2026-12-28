@@ -1,10 +1,9 @@
 #!/usr/bin/env bash
 # ci-ui-tests.sh (CI): the whole unit and UI suite on GitHub's Mac, against the
-# throwaway fxe-ci Supabase project, on the two iOS versions
-# check-ui-test-record.sh requires, one per call: iOS 27 on an iPhone 17 Pro
-# and iOS 26 on the iPhone SE (3rd generation), the same pair run-ui-tests.sh
-# runs on a Mac. Two jobs, one after the other, because both reset the one
-# project.
+# throwaway fxe-ci Supabase project, one iOS version per call: iOS 27 on an
+# iPhone 17 Pro for every pull request (ui-tests.yml), and iOS 26 on the
+# iPhone SE (3rd generation) every night and on version tags (ios-26.yml).
+# One run at a time, because each resets the one project.
 #   bash scripts/ci-ui-tests.sh 26 "iPhone SE (3rd generation)"
 #
 # Same rules as run-ui-tests.sh: a fresh database before each run (reset to

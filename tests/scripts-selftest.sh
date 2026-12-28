@@ -153,5 +153,46 @@ ok no_answer_is_not_a_pass 1 "$(dep '' | grep -c 'could not read')"
 echo 2 > "$D/supabase/functions/_shared/x.ts"; GIT_COMMITTER_DATE='2026-02-02T00:00:00Z' git -C "$D" commit -qam two
 ok a_newer_shared_file_is_said 1 "$(dep '[{"slug":"one","updated_at":1767484800000}]' | grep -c 'maybe old: one (x.ts')"
 
+# ── check-ios26-tested.sh and ios26-issue.sh: iOS 26 is off pull requests ──
+I="$T/ios26"; git init -q -b main "$I"; mkdir -p "$I/scripts" "$I/FXETennis" "$T/ibin"
+git -C "$I" config user.email t@example.com; git -C "$I" config user.name t
+cp "$ROOT"/scripts/{check-ios26-tested,app-fingerprint}.sh "$I/scripts/"
+echo 'let a = 1' > "$I/FXETennis/a.swift"; echo 'name: x' > "$I/project.yml"
+git -C "$I" add -A; git -C "$I" commit -qm one; git -C "$I" tag v1.0.0-1
+fp=$(bash "$I/scripts/app-fingerprint.sh")
+# Answers like GitHub: one stored artifact, filtered by the name asked for.
+cat > "$T/ibin/gh" <<'SH'
+#!/bin/bash
+[ -n "$GH_DOWN" ] && exit 1
+case "$2" in *"name=$GREEN&"*) ;; *) exit 0 ;; esac
+printf '{"artifacts":[{"expired":%s,"workflow_run":{"id":7,"repository_id":1,"head_repository_id":%s}}]}' "${EXPIRED:-false}" "${FROM:-1}" | jq -r "$4"
+SH
+chmod +x "$T/ibin/gh"
+tested() { local out; out=$(env PATH="$T/ibin:$PATH" "$@" 2>&1); echo "$? ${out%%:*}"; }
+C="$I/scripts/check-ios26-tested.sh"
+ok a_green_run_of_this_code_is_a_yes "0 YES" "$(tested GREEN="ios26-green-$fp" bash "$C" v1.0.0-1)"
+ok a_green_run_of_other_code_is_a_no "1 NO" "$(tested GREEN=ios26-green-0123456789abcdef bash "$C" v1.0.0-1)"
+ok a_forks_green_run_does_not_count "1 NO" "$(tested GREEN="ios26-green-$fp" FROM=2 bash "$C" v1.0.0-1)"
+ok an_expired_one_does_not_count "1 NO" "$(tested GREEN="ios26-green-$fp" EXPIRED=true bash "$C" v1.0.0-1)"
+ok github_not_answering_is_not_a_yes 2 "$(tested GH_DOWN=1 bash "$C" v1.0.0-1 | cut -d' ' -f1)"
+ok an_unknown_tag_is_not_a_yes 2 "$(tested GREEN="ios26-green-$fp" bash "$C" v9 | cut -d' ' -f1)"
+echo 'let a = 2' > "$I/FXETennis/a.swift"
+ok a_change_since_is_a_no "1 NO" "$(tested GREEN="ios26-green-$fp" bash "$C")"
+ok the_tag_is_read_not_the_folder "0 YES" "$(tested GREEN="ios26-green-$fp" bash "$C" v1.0.0-1)"
+
+cat > "$T/ibin/gh" <<'SH'
+#!/bin/bash
+[ "$2" = list ] && { echo "$OPEN"; exit 0; }
+echo "gh-$2"
+SH
+told() { env PATH="$T/ibin:$PATH" WHAT="${W:-main}" RUN_URL=u FIRST_TRY="$1" ASKED="$2" TESTS="$3" OPEN="$4" bash "$ROOT/scripts/ios26-issue.sh" | head -1; }
+ok a_red_night_opens_an_issue gh-create "$(told true success failure '')"
+ok a_second_red_night_comments gh-comment "$(told true success failure 5)"
+ok a_green_night_closes_it gh-close "$(told true success success 5)"
+ok a_green_tag_leaves_mains_issue "Green on iOS 26." "$(W=v1.0.0-1 told false success success 5)"
+ok no_mac_waits_for_the_second_try "No result (most likely no free Mac). The second run tonight tries again." "$(told true success cancelled '')"
+ok no_mac_twice_is_said gh-create "$(told false success cancelled '')"
+ok tests_skipped_for_want_of_an_answer_are_said gh-create "$(told true failure skipped '')"
+
 if [ "$FAIL" = 0 ]; then echo "scripts: all pass"; else echo "scripts: FAILURES"; fi
 exit $FAIL

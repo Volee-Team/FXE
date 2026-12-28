@@ -203,14 +203,14 @@ observer.
 | Web admin browser tests (Playwright, real sign-in) | every PR | 244 | a cold-start flake after a local reset (backlog) |
 | Swift unit tests (pure logic) | every PR | 591 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 294 targets, 0 open (hosted watch, 2026-12-23), including a browser preflight to each function the web admin calls | only the signed-out side |
-| XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 46 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 and 26 (`scripts/check-ui-test-record.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
+| XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 46 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 (`scripts/check-ui-test-record.sh`), and iOS 26 every night and on version tags (`scripts/check-ios26-tested.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
 | Copy gate, secret scan (now Stripe keys too), migration immutability, icon gate, doc checks | every PR | – | none |
 | Nightly backup and consent purge | nightly | – | restored by hand monthly (D4, last 2026-11-03, next due 2026-12-28) |
 | Calendar feed, clinic photos, reset link harnesses | every PR | each prints its own pass line ("all checks passed", "PASS: clinic photos") | none known |
 
 Missing kinds of testing, in the order they matter:
 
-1. **UI tests in CI**: done 2026-11-21 (section F). The whole suite runs on iOS 27 and 26 against `fxe-ci` on every PR that touches the app, its tests, the migrations or the seed.
+1. **UI tests in CI**: done 2026-11-21 (section F). The whole suite runs on iOS 27 against `fxe-ci` on every PR that touches the app, its tests, the migrations or the seed, and on iOS 26 every night.
 2. **Real-device pass** (C9).
 3. **Accessibility pass**: Apple's accessibility audit runs as a UI test on the player's, Tara's and the pro's main screens (decision 0023); still missing, VoiceOver walked by a person on every screen and Larger Text at the largest size on a real phone.
 4. **Offline and bad network**: airplane mode on every action; the app should say "Couldn't…" and keep state. Build: a UI test with a stubbed network is expensive; a manual checklist first.
