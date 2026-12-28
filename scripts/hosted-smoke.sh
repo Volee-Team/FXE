@@ -61,6 +61,11 @@ if [ -n "${SMOKE_BASE_REF:-}" ]; then
   echo "pending (new in this PR): ${PENDING# }"
 fi
 
+# No answer (a dropped line, a 429, a gateway's 5xx) is asked again, three times;
+# an answer never is. About 350 single requests a run turned two pull requests
+# red on 2026-12-28 for one of them.
+curl() { command curl --retry 3 --retry-delay 1 --retry-all-errors --max-time 30 "$@"; }
+
 bad=0; n=0
 check() {  # kind name code
   n=$((n+1))

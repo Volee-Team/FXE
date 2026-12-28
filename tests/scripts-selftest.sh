@@ -281,6 +281,33 @@ ok no_answer_is_not_a_pass 1 "$(dep '' | grep -c 'could not read')"
 echo 2 > "$D/supabase/functions/_shared/x.ts"; GIT_COMMITTER_DATE='2026-02-02T00:00:00Z' git -C "$D" commit -qam two
 ok a_newer_shared_file_is_said 1 "$(dep '[{"slug":"one","updated_at":1767484800000}]' | grep -c 'maybe old: one (x.ts')"
 
+# ── hosted-smoke.sh: no answer is asked again, a wrong answer is not ──
+cat > "$T/hosted.py" <<'PY'
+import http.server, sys
+odd, times = sys.argv[1], int(sys.argv[2]); left = [times]
+class H(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def go(self):
+        self.rfile.read(int(self.headers.get("content-length") or 0)); p = self.path; code, body = 401, b"{}"
+        if "Profile" in str(self.headers): code = 406
+        if p.endswith("/stripe-webhook"): code, body = 400, b"bad_signature"
+        if "/calendar-feed" in p: code, body = 404, b""
+        if p.endswith("/app-visit"): code, body = 405, b""
+        if self.command == "OPTIONS": code = 200
+        if odd.split(":")[0] in p and left[0]: left[0] -= 1; code = int(odd.split(":")[1])
+        self.send_response(code); self.send_header("access-control-allow-origin", "*"); self.send_header("content-length", str(len(body))); self.end_headers(); self.wfile.write(body)
+    do_GET = do_POST = do_OPTIONS = go
+s = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H); print(s.server_port, flush=True); s.serve_forever()
+PY
+printf 'accept_waiver\t{}\n' > "$T/one.txt"
+smoke() { # path:code, how many times it answers so
+  python3 "$T/hosted.py" "$1" "$2" > "$T/port" & local srv=$!; until [ -s "$T/port" ]; do sleep 0.1; done
+  SUPABASE_URL="http://127.0.0.1:$(cat "$T/port")" SMOKE_RELATIONS=clinics SMOKE_FUNCTIONS="$T/one.txt" bash "$ROOT/scripts/hosted-smoke.sh" 2>/dev/null | grep -vE '^(closed|cors) ' | tr -s ' ' | cut -d' ' -f1-4
+  kill "$srv"; wait "$srv" 2>/dev/null; rm "$T/port"; }
+ok one_dropped_answer_is_asked_again checked "$(smoke rpc/accept_waiver:503 1 | cut -d" " -f1)"
+ok one_that_never_answers_fails 1 "$(smoke rpc/accept_waiver:503 99 | grep -c '^ODD rpc accept_waiver 503')"
+ok an_open_door_is_not_asked_again 1 "$(smoke /clinics:200 1 | grep -c '^OPEN relation clinics 200')"
+
 # ── check-hosted-grants.sh: a grant on production that no migration wrote ──
 G="$T/grants"; mkdir -p "$G/scripts" "$G/tests"; cp "$ROOT/scripts/check-hosted-grants.sh" "$ROOT/scripts/grants-snapshot.sql" "$G/scripts/"
 printf 'func a() authenticated EXECUTE\ntable news authenticated SELECT\n' > "$G/tests/grants-baseline.txt"
