@@ -970,6 +970,26 @@ Her change of 2026-12-27 (sign up first, you answer after).
 **226. Three things about it: do kids you already approved go straight in, do the Monday and Wednesday mini camps change too, and after a no does the parent read "[name]'s spot in [clinic] wasn't approved."?**
 *Default: yes to all three (Alex texted her these on 2026-12-27). Built that way, decision 0073. Status: answered 2026-12-27 for the first two, "Yes to all": kids already approved go straight in, and both mini camps change too (decision 0073). The words after a no were not in that text; they stay as Alex approved them.*
 
+Found overnight on 2026-12-27, walking the camps and the winter sessions through the app.
+
+**227. A child comes to a camp while their sign-up still waits for your yes. Can you still approve it after the camp, so you can charge it? Today you can't once the last class ends.**
+*Default: yes, for 7 days after the last class. Until you say, nothing changes. Status: open.*
+
+**228. For a one-day camp, a parent taps "Can't Attend" before it starts. Do they still pay?**
+*Default: no. Today it only marks the child away and the fee stays, as in a long session. Status: open.*
+
+**229. When Elite or Junior Elite is full, should a new sign-up still come to you to say yes or no? Today the parent is told it is full and you never see it.**
+*Default: yes, it still comes to you. Status: open.*
+
+**230. Two siblings ask to drop in to the same Red Dot class and there is room. Do both get in right away? Today the first is in and the second waits for you.**
+*Default: yes, both. Status: open.*
+
+**231. Winter prices and dates: Monday Red Dot and Monday Junior Elite are priced for 7 classes and Saturday Red Dot for 5, but the calendar shows 8 dates for each. Which days are off (January 18? February 15?), and is Monday Elite 7 classes or 8?**
+*Default: none; only you know. You add the days off on the laptop. Status: open.*
+
+**232. Monday's mini camp (December 28): non-members pay $40 to sign up and $35 to drop in. Wednesday's is $40 for both. Should Monday's drop-in be $40 too?**
+*Default: leave Monday as it is; nothing is charged yet. Status: open.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her
