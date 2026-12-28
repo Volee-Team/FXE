@@ -33,6 +33,8 @@ struct HomeView: View {
     @State private var model = ClinicsViewModel()
     @State private var showNotifications = false
     @State private var unread = 0
+    /// This account's children's sessions and drop-ins; empty for most.
+    @State private var children: [JuniorBooking] = []
 
     private var isMember: Bool { session.activePlayer?.isMember ?? false }
 
@@ -67,6 +69,15 @@ struct HomeView: View {
         if session.phase == .signedIn { PushRegistrar.shared.setBadge(count) }
     }
 
+    /// Clinics, the children's list and the bell. A failed read of the
+    /// children's list keeps the one on screen: it is extra to this page.
+    private func reload() async {
+        async let books = try? JuniorsRepository.myBookings()  // quiet: the list on screen stays, and the child's own page says what failed
+        await model.load()
+        if let books = await books { children = books }
+        await refreshUnread()
+    }
+
     var body: some View {
         NavigationStack {
             GeometryReader { geo in
@@ -80,7 +91,7 @@ struct HomeView: View {
                                 Spacer()
                                 BellButton(unread: unread) { showNotifications = true }
                                     // A push landed while open, or was tapped (NotificationRouter).
-                                    .onChange(of: NotificationRouter.shared.reloads) { Task { await model.load(); await refreshUnread() } }
+                                    .onChange(of: NotificationRouter.shared.reloads) { Task { await reload() } }
                             }
                             .padding(.horizontal, Brand.Spacing.pageMargin)
                             .padding(.top, geo.safeAreaInsets.top + 4)
@@ -125,6 +136,15 @@ struct HomeView: View {
                                     .accessibilityIdentifier("home.myClinics")
                                 }
 
+                                // Tara, 2026-12-28: "Parents that play and have
+                                // kids under their home screen, I'd like them to
+                                // see a list of what their kids are doing".
+                                FamilyBookings(title: "My Children", bookings: children) {
+                                    // A cancel or a sign-up there shows here on the way back.
+                                    OwnChildPage(childId: $0)
+                                        .onDisappear { NotificationRouter.shared.requestReload() }
+                                }
+
                                 if !model.hasLoaded {
                                     // The first load is still out: nothing
                                     // below would be true yet.
@@ -158,13 +178,13 @@ struct HomeView: View {
             // hidden; its colour scheme is what sets the status bar). See
             // lightStatusBar() in BrandHeader.swift.
             .toolbarColorScheme(.dark, for: .navigationBar)
-            .task { await model.load(); await refreshUnread() }
+            .task { await reload() }
             // A "Remind me" moves or goes with what this list says (RegistrationReminders).
             .reconcilesReminders(clinics: model.clinics, registered: Set(model.myRegistrationsByClinic.keys),
                                  isMember: isMember)
-            .refreshable { await model.load(); await refreshUnread() }
+            .refreshable { await reload() }
             // Someone with notifications off learns of an invitation here.
-            .reloadOnForeground { await model.load(); await refreshUnread() }
+            .reloadOnForeground { await reload() }
             .sheet(isPresented: $showNotifications, onDismiss: { Task { await refreshUnread() } }) {
                 NotificationsView { Task { await refreshUnread() } }
             }

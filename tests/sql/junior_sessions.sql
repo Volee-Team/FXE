@@ -331,6 +331,12 @@ begin
   -- ------------------------------------------------------------ s15 hiding
   select count(*) into n from public.my_junior_bookings() b where b.child_id not in (ava, bea, eli);
   insert into _probe_result values ('s15a_bookings_only_own_children', '0', n::text);
+  -- 20261228000012: Home drops a session once it is over.
+  select count(*) into n from public.my_junior_bookings() b join public.junior_sessions j on j.id = b.session_id
+   where (b.first_date, b.last_date) is distinct from (j.first_date, j.last_date);
+  insert into _probe_result values ('s15a2_each_with_its_sessions_own_dates', '0', n::text);
+  select (count(*) > 0)::text into v from public.my_junior_bookings();
+  insert into _probe_result values ('s15a3_and_there_were_some_to_check', 'true', v);
   perform pg_temp.as_user(ROB);
   select count(*) into n from public.my_junior_bookings() b where b.child_id <> cal;
   insert into _probe_result values ('s15b_rob_sees_only_cal', '0', n::text);

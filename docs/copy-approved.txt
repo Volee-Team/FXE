@@ -31,6 +31,7 @@ Admin sign-in.
 Age \(age)
 Age \(age),
 Ages 6-10
+Ages parents see (empty: the same)
 Agree and sign
 Alex sees your answers as they save. Copy them here if you want to text them as well.
 Almost there!
@@ -70,7 +71,6 @@ Book a court
 Book up to (days ahead)
 Booked for ${who.name}.
 Booking canceled.
-Bookings
 Bookings a day, per person
 Call
 Call \(PersonName.full(parent.0, parent.1) ?? child.0)
@@ -118,6 +118,7 @@ Check your email for a reset link. It can take a few minutes.
 Checking your reset link…
 Child's first name
 Child's last name
+Children these ages can sign up.
 Children's privacy
 Choose ${esc(name)}
 Choose a date and time.

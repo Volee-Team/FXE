@@ -591,6 +591,9 @@ table.signups th { font-weight: 600; color: #6E6552; }
   <input id="pg-name" maxlength="60">
   <label for="pg-ages">Ages</label>
   <input id="pg-ages" maxlength="120" placeholder="Ages 6-10">
+  <p class="muted">Children these ages can sign up.</p>
+  <label for="pg-shown">Ages parents see (empty: the same)</label>
+  <input id="pg-shown" maxlength="120">
   <label for="pg-desc">Description</label>
   <textarea id="pg-desc" rows="5" maxlength="2000"></textarea>
   <div class="grid">
@@ -1953,7 +1956,7 @@ async function loadClinics() {
       const extraRows = s === "in" ? guests.length : 0;
       if (!rows.length && !extraRows) return "";
       return `<div style="margin-top:12px">
-        <span class="chip ${STATUS[s].cls}">${STATUS[s].label}</span>
+        <span class="chip ${STATUS[s]?.cls ?? ""}">${STATUS[s]?.label ?? esc(s)}</span>
         <span class="muted"> ${rows.length + extraRows}</span>
         ${rows.map((r, i) => {
           const p = byPlayer[r.player_id];
@@ -2008,6 +2011,7 @@ async function loadClinics() {
             ? `<span class="muted" data-fee-waived="${r.id}">Fee waived</span><button class="small" data-unwaive="${r.id}">Undo</button>`
             : `${r.courtesy_used ? "" : chargeOne(r)}${!r.courtesy_used && !liveCharge(r) ? `<button class="small" data-waive="${r.id}">Waive</button>` : ""}`}`
         : "")}
+      ${[...new Set(mine.map(r => r.status))].filter(s => !STATUS[s]).map(s => section(s, () => "")).join("")}
     </div>`;
   };
 
@@ -3073,10 +3077,10 @@ async function searchPlayers() {
   // parent is on the list.
   const kids = (data || []).filter(pl => pl.kind === "junior");
   const [kidWaivers, kidPrograms] = await Promise.all([
-    Promise.all(kids.map(k => sb.rpc("child_waiver_status", { p_child: k.id }).then(r => [k.id, r.error ? null : r.data]))),  // quiet: null says nothing about the waiver
+    kids.length ? readAll(() => sb.rpc("admin_child_waivers").order("player_id")) : {},
     kids.length ? juniors.readApprovals() : { rows: [] }]);
   if (seq !== playerSeq) return;
-  const waiverOf = Object.fromEntries(kidWaivers);
+  const waiverOf = Object.fromEntries((kidWaivers.data || []).map(w => [w.player_id, w.status]));  // quiet: said below, with everything else missed
   const programsOf = {};
   for (const r of kidPrograms.rows || []) (programsOf[r.player_id] ||= []).push(r);
   const adultOn = new Set((data || []).filter(pl => pl.kind !== "junior").map(pl => roles.get(pl.id)?.account).filter(Boolean));
@@ -3109,7 +3113,7 @@ async function searchPlayers() {
     document.querySelector(`[data-resetvalue="${id}"]`).textContent = link;
     $("reset-" + id).classList.remove("hide");
   }
-  const missed = levels.error || roles.failed || kidPrograms.error, line = $("players-msg");
+  const missed = levels.error || roles.failed || kidPrograms.error || kidWaivers.error, line = $("players-msg");
   if (missed || line.textContent === "Couldn't load everything.") note(line, missed ? "Couldn't load everything." : "");
 }
 // Each player's account and its role, for the Pro box (decision 0025). Tara

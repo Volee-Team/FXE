@@ -159,6 +159,10 @@ struct JuniorBooking: Decodable, Identifiable, Hashable, Sendable {
     let status: String
     /// A sign-up's Can't Attend dates.
     let cantAttend: [String]
+    /// The session's first and last class; nil from a server before
+    /// 20261228000012.
+    let firstDate: String?
+    let lastDate: String?
 
     /// A sign-up Tara has not answered (decision 0073).
     var isWaitingSignup: Bool { kind == .session && status == "requested" }
@@ -173,6 +177,8 @@ struct JuniorBooking: Decodable, Identifiable, Hashable, Sendable {
         case classDate = "class_date"
         case startTime = "start_time"
         case cantAttend = "cant_attend"
+        case firstDate = "first_date"
+        case lastDate = "last_date"
     }
 
     init(from decoder: Decoder) throws {
@@ -192,6 +198,8 @@ struct JuniorBooking: Decodable, Identifiable, Hashable, Sendable {
         startTime = try c.decodeIfPresent(String.self, forKey: .startTime) ?? ""
         status = try c.decodeIfPresent(String.self, forKey: .status) ?? ""
         cantAttend = try c.decodeIfPresent([String].self, forKey: .cantAttend) ?? []
+        firstDate = try c.decodeIfPresent(String.self, forKey: .firstDate)
+        lastDate = try c.decodeIfPresent(String.self, forKey: .lastDate)
     }
 }
 
@@ -283,6 +291,10 @@ enum JuniorSessionPlan {
         if s.needsApproval && s.approvalStatus != "approved" { return .askApproval }
         return .register
     }
+
+    /// The drop-in days wait behind their button while the whole session can
+    /// be registered for (Tara, 2026-12-28: the days were pressed by mistake).
+    static func hidesDropinDays(_ s: JuniorSession, now: Date) -> Bool { action(s, now: now) == .register }
 
     /// When the card changes on its own: the opening, and each class's start
     /// (a date leaves the drop-ins, the last one closes the session).
@@ -377,12 +389,15 @@ enum JuniorSessionPlan {
         }
     }
 
-    /// My Children's Bookings: each child's sessions and each drop-in still
-    /// to come, in the server's order. Nothing about anyone else's.
+    /// The family's bookings, on Home and My Children: each child's sessions
+    /// and drop-ins still to come, in the server's order. Nothing about anyone else's.
     static func familyBookings(_ rows: [JuniorBooking], now: Date) -> [JuniorBooking] {
         rows.filter { b in
             switch b.kind {
-            case .session: return b.status == "in" || b.isWaitingSignup
+            case .session:
+                guard b.status == "in" || b.isWaitingSignup else { return false }
+                // The last class has started: it is over, as a drop-in is.
+                return b.lastDate.map { !JuniorClock.hasStarted(date: $0, time: b.startTime, now: now) } ?? true
             case .dropin:
                 guard b.dropinStatus?.isLive == true, let date = b.classDate else { return false }
                 return !JuniorClock.hasStarted(date: date, time: b.startTime, now: now)
@@ -521,9 +536,11 @@ enum JuniorSessionWords {
     /// "Ava, Red Dot".
     static func bookingTitle(_ b: JuniorBooking) -> String { "\(b.childFirstName), \(b.programName)" }
 
-    /// "Mondays at 4:00 PM" for a session, "Mon, Jan 11 at 4:00 PM" for a drop-in.
+    /// "Mondays at 4:00 PM" for a session, "Mon, Jan 11 at 4:00 PM" for a
+    /// drop-in or a session of one day.
     static func bookingWhen(_ b: JuniorBooking) -> String {
         if b.kind == .dropin, let date = b.classDate { return "\(classDay(date)) at \(wallTime(b.startTime))" }
+        if let only = b.firstDate, only == b.lastDate { return "\(classDay(only)) at \(wallTime(b.startTime))" }
         return "\(weekdayPlural(b.weekday)) at \(wallTime(b.startTime))"
     }
 }

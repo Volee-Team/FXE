@@ -83,12 +83,29 @@ struct PushTap: Equatable, Sendable {
     let target: NotificationTarget?
     /// The notification's type, which picks the spot on her page.
     let type: String?
+    /// What Tara wrote, all of it, for the kinds that can be longer than a
+    /// lock screen shows. The page a tap opens does not always have them: a
+    /// pro's clinic page and a child's page show no messages (one of her
+    /// pros, 2026-12-28: "I miss like half the message").
+    let words: String?
 
     init(userInfo: [AnyHashable: Any]) {
         func uuid(_ key: String) -> UUID? { (userInfo[key] as? String).flatMap(UUID.init(uuidString:)) }
         notificationId = uuid("notification_id")
         type = userInfo["type"] as? String
+        words = Self.wordsAreTheMessage(type) ? Self.alertBody(userInfo) : nil
         target = NotificationTarget(entityType: userInfo["entity_type"] as? String, entityId: uuid("entity_id"))
+    }
+
+    private static func wordsAreTheMessage(_ type: String?) -> Bool {
+        type == "clinic_message" || type == "clinic_canceled"
+    }
+
+    /// `aps.alert.body`, or `aps.alert` where it is only text.
+    private static func alertBody(_ userInfo: [AnyHashable: Any]) -> String? {
+        let alert = (userInfo["aps"] as? [AnyHashable: Any])?["alert"]
+        let body = (alert as? [AnyHashable: Any])?["body"] as? String ?? alert as? String
+        return body.flatMap { $0.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ? nil : $0 }
     }
 }
 
@@ -383,13 +400,51 @@ struct NotificationDestinationView: View {
 }
 
 /// A child's page opened on its own, not from My Children.
-private struct OwnChildPage: View {
+struct OwnChildPage: View {
     let childId: UUID
     @State private var model = JuniorsModel()
 
     var body: some View {
         ChildDetailView(model: model, childId: childId)
             .task { if !model.loaded { await model.load() } }
+    }
+}
+
+/// A tapped push's screen, with the words that were tapped. One value, so the
+/// sheet never opens with the last tap's words.
+private struct TappedScreen: Identifiable {
+    let destination: NotificationDestination
+    let words: String?
+    var id: UUID { destination.id }
+}
+
+/// The whole of a tapped message, above the page it opened: as tall as its
+/// words up to `tallest`, and scrolling past that, so at the largest text
+/// sizes the page below is still reachable.
+struct TappedWords: View {
+    static let tallest: CGFloat = 260
+    let words: String
+    @State private var height: CGFloat = 44
+
+    var body: some View {
+        ScrollView {
+            text.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(height, Self.tallest))
+        .background(Brand.surfaceRaised)
+        .overlay(alignment: .bottom) { Divider().background(Brand.hairline) }
+    }
+
+    private var text: some View {
+        Text(words)
+            .brandFont(.body)
+            .foregroundStyle(Brand.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.horizontal, Brand.Spacing.pageMargin)
+            .padding(.vertical, Brand.Spacing.sm)
+            .accessibilityIdentifier("push.words")
     }
 }
 
@@ -403,7 +458,7 @@ private struct OwnChildPage: View {
 /// the sheet's content appears.
 private struct PushTapRouting: ViewModifier {
     @Environment(SessionStore.self) private var session
-    @State private var destination: NotificationDestination?
+    @State private var destination: TappedScreen?
     /// The tap whose screen `destination` holds, until that screen appears.
     @State private var showing: PushTap?
     /// Nothing to open for this tap: the bell's list, which takes the tap.
@@ -453,7 +508,7 @@ private struct PushTapRouting: ViewModifier {
                     case .present:
                         if destination == nil {
                             showing = tap
-                            destination = screen
+                            destination = screen.map { TappedScreen(destination: $0, words: tap.words) }
                         } else {
                             // An earlier attempt iOS refused: clear it, then
                             // present again on the next look.
@@ -467,7 +522,10 @@ private struct PushTapRouting: ViewModifier {
             }
             .sheet(item: $destination) { shown in
                 NavigationStack {
-                    NotificationDestinationView(destination: shown)
+                    NotificationDestinationView(destination: shown.destination)
+                        .safeAreaInset(edge: .top, spacing: 0) {
+                            if let words = shown.words { TappedWords(words: words) }
+                        }
                         .onPreferenceChange(UnsavedKey.self) { unsaved = $0 }
                         .toolbar {
                             // While a note is unsaved the page shows its own

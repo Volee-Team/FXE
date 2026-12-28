@@ -437,7 +437,7 @@ test.describe("Tara's programs", () => {
       await dialog.getByRole("button", { name: "Save" }).click();
       await expect(dialog.locator("#program-msg")).toHaveText("A program needs a name.");
       await dialog.getByLabel("Name").fill("Spec Program");
-      await dialog.getByLabel("Ages").fill("Ages 8-12");
+      await dialog.getByLabel("Ages", { exact: true }).fill("Ages 8-12");
       await dialog.getByLabel("Needs your approval").check();
       await dialog.getByRole("button", { name: "Save" }).click();
       await expect(dialog).toBeHidden();

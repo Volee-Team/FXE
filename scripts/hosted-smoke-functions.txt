@@ -23,6 +23,7 @@ admin_charge_junior_dropin	{"p_dropin":"00000000-0000-0000-0000-000000000000"}
 admin_charge_junior_signup	{"p_signup":"00000000-0000-0000-0000-000000000000"}
 admin_charge_player	{"p_registration":"00000000-0000-0000-0000-000000000000"}
 admin_charge_registration	{"p_amount_cents":1,"p_kind":"x","p_registration":"00000000-0000-0000-0000-000000000000"}
+admin_child_waivers	{}
 admin_clinic_guests	{"p_clinics":[]}
 admin_copy_week	{"p_week_start":"2026-01-01"}
 admin_court_day	{"p_day":"2026-01-01"}
@@ -93,6 +94,7 @@ admin_set_player_gender	{"p_gender":"x","p_player":"00000000-0000-0000-0000-0000
 admin_set_player_note	{"p_body":"x","p_player":"00000000-0000-0000-0000-000000000000"}
 admin_set_player_rating	{"p_player":"00000000-0000-0000-0000-000000000000","p_rating":1}
 admin_set_pro	{"p_account":"00000000-0000-0000-0000-000000000000","p_pro":false}
+admin_set_program_shown_ages	{"p_id":"00000000-0000-0000-0000-000000000000","p_shown_ages":"x"}
 admin_set_rain_half	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_on":false}
 admin_set_registration_price	{"p_cents":1,"p_registration":"00000000-0000-0000-0000-000000000000"}
 admin_set_round_court	{"p_clinic":"00000000-0000-0000-0000-000000000000","p_court":1,"p_people":[],"p_round":1}

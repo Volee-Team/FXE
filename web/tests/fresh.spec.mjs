@@ -128,6 +128,19 @@ test.describe("Tara's page", () => {
     await expect(page.locator("#tab-players")).toBeVisible();
   });
 
+  test("an update taken back takes the offer with it", async ({ page }) => {
+    const s = await ready(page);
+    s.live = "two";
+    await page.clock.fastForward(5 * MIN + 1000);
+    await expect(bar(page)).toBeVisible();
+    s.live = "one";
+    await page.clock.fastForward(5 * MIN + 1000);
+    await expect(bar(page)).toHaveCount(0);
+    await page.getByRole("tab", { name: "Players" }).click();
+    await expect(page.locator("#tab-players")).toBeVisible();
+    expect(s.loads).toBe(1);
+  });
+
   test("a cache that has not caught up never makes it reload in a loop", async ({ page }) => {
     const s = await ready(page);
     s.stale = "one";

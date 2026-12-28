@@ -681,7 +681,7 @@ test.describe("level approval (decision 0048)", () => {
       await expect(player.getByRole("button", { name: "Register" })).toBeVisible();
       await db.del(`level_approvals?player_id=eq.${P.priya}`);
       await player.getByRole("button", { name: "Register" }).click();
-      await expect(player.getByText("Ask Tara for approval first.", { exact: true })).toBeVisible();
+      await expect(player.locator("#view .notice")).toHaveText("Ask Tara for approval first.");
       await expect(player.getByRole("button", { name: "Request Approval for Ladies 3.0+", exact: true })).toBeVisible();
       expect(await db.get(`registrations?clinic_id=eq.${TUESDAY.id}&player_id=eq.${P.priya}&select=id`)).toEqual([]);
     } finally {
@@ -727,9 +727,9 @@ test.describe("on a phone", () => {
     // returns, so "#view not empty" alone measured Edit twice when that fetch
     // was slow (shown 2026-10-31 by delaying it 2 s).
     const pages = [
-      ["#/home", "", page.locator("#home-body")],
+      ["#/home", "FXE Tennis", page.locator("#home-body")],
       ["#/clinics", "Clinics", page.locator("#view a.card").first()],
-      ["#/clinic/d0000000-0000-0000-0000-000000000002", "", page.locator("#view h2.display", { hasText: "Thursday Morning Cardio" })],
+      ["#/clinic/d0000000-0000-0000-0000-000000000002", "FXE Tennis", page.locator("#view h2.display", { hasText: "Thursday Morning Cardio" })],
       ["#/my-clinics", "My Clinics", page.locator("#view")],
       ["#/profile", "Profile", page.locator("#view h2.display", { hasText: "Maria Alvarez" })],
       ["#/edit", "Edit details", page.locator("#e-first")],
