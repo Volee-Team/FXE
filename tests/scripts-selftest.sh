@@ -281,5 +281,19 @@ ok no_answer_is_not_a_pass 1 "$(dep '' | grep -c 'could not read')"
 echo 2 > "$D/supabase/functions/_shared/x.ts"; GIT_COMMITTER_DATE='2026-02-02T00:00:00Z' git -C "$D" commit -qam two
 ok a_newer_shared_file_is_said 1 "$(dep '[{"slug":"one","updated_at":1767484800000}]' | grep -c 'maybe old: one (x.ts')"
 
+# ── check-hosted-grants.sh: a grant on production that no migration wrote ──
+G="$T/grants"; mkdir -p "$G/scripts" "$G/tests"; cp "$ROOT/scripts/check-hosted-grants.sh" "$ROOT/scripts/grants-snapshot.sql" "$G/scripts/"
+printf 'func a() authenticated EXECUTE\ntable news authenticated SELECT\n' > "$G/tests/grants-baseline.txt"
+echo 'cat "$ROWS"; exit "${READ:-0}"' > "$G/scripts/hosted-read.sh"
+grants() { printf '%s\n' "$@" | sed 's/.*/{"line": "&"}/' > "$G/rows"; ROWS="$G/rows" bash "$G/scripts/check-hosted-grants.sh" > "$G/out" 2>&1; echo $?; }
+SAME=("table news authenticated SELECT" "func a() authenticated EXECUTE")
+ok the_same_grants_pass 0 "$(grants "${SAME[@]}")"
+# The one found on 2026-11-14: a write on news_reads that nobody had written.
+ok a_grant_only_production_has_fails 1 "$(grants "${SAME[@]}" "table news_reads authenticated DELETE")"
+ok and_it_is_named 1 "$(grep -c '+ table news_reads authenticated DELETE' "$G/out")"
+ok a_grant_not_pushed_yet_is_said "0 1" "$(grants "${SAME[0]}") $(grep -c -- '- func a() authenticated EXECUTE' "$G/out")"
+: > "$G/rows"; ROWS="$G/rows" bash "$G/scripts/check-hosted-grants.sh" >/dev/null 2>&1; ok an_empty_answer_is_not_a_pass 2 $?
+printf '{"line": "%s"}\n' "${SAME[@]}" > "$G/rows"; READ=1 ROWS="$G/rows" bash "$G/scripts/check-hosted-grants.sh" >/dev/null 2>&1; ok a_failed_read_is_not_a_pass 2 $?
+
 if [ "$FAIL" = 0 ]; then echo "scripts: all pass"; else echo "scripts: FAILURES"; fi
 exit $FAIL
