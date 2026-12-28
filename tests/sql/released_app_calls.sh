@@ -1,7 +1,8 @@
 #!/bin/bash
 # Every call the apps on people's phones make still works on this database: the
 # function is there, takes the arguments they send, and has a default for the
-# ones they leave out; the columns they name are there.
+# ones they leave out, and is the only one that fits; the columns they read or
+# write are open to them.
 #
 #   bash tests/sql/released_app_calls.sh
 #   bash tests/sql/released_app_calls.sh --write    # after a release: rewrite the
@@ -9,7 +10,8 @@
 #
 # A phone keeps its old app for weeks after an update. Nine times by 2026-12-27
 # the server and the app were each right and did not fit each other, the worst on
-# launch day (2026-11-06). Not covered: what a call answers, and refusal codes
+# launch day (2026-11-06). Not covered: what an answer holds (a column gone from
+# one that is read whole), calls made signed out, edge functions, refusal codes
 # (scripts/check-refusal-codes.sh, which also says when the App Store has a
 # version this list lacks).
 set -uo pipefail
@@ -23,11 +25,13 @@ fi
 have=$(docker exec -i "$DB" psql -U postgres -d "${FXE_DB_NAME:-postgres}" -Atq -v ON_ERROR_STOP=1 <<'SQL'
 select 'rpc ' || proname || ' ' || pronargdefaults || ' ' || coalesce(array_to_string(proargnames[1:pronargs], ' '), '')
 from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('authenticated', oid, 'execute');
-select 'read ' || c.relname || ' 0 ' || string_agg(a.attname, ' ')
-from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped
+select k || ' ' || c.relname || ' 0 ' || string_agg(a.attname, ' ') filter (where ok)
+       || case when k = 'read' and bool_and(ok) then ' *' else '' end
+from pg_class c join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdropped,
+     (values ('read', 'select'), ('write', 'update')) v(k, privilege),
+     lateral (select has_column_privilege('authenticated', c.oid, a.attnum, privilege) as ok) p
 where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'v', 'm')
-  and has_column_privilege('authenticated', c.oid, a.attnum, 'select')
-group by c.relname;
+group by k, c.relname having bool_or(ok);
 SQL
 ) && [ -n "$have" ] || { echo "FAIL could not read the database"; exit 1; }
 HAVE="$have" python3 - "$LIST" <<'PY'
@@ -42,10 +46,11 @@ bad = 0
 for call, where in calls:
     kind, name, *args = call.split()
     sent, maybe = {a for a in args if a[-1] != "?"}, {a[:-1] for a in args if a[-1] == "?"}
-    def fits(defaults, names):
+    def fits(given, defaults, names):
         needed = set(names[:len(names) - defaults]) if kind == "rpc" else set()
-        return sent | maybe <= set(names) and needed <= sent
-    if any(fits(*h) for h in have[kind, name]): continue
+        return needed <= given <= set(names)
+    # Two that fit is as bad as none: the server cannot tell which was meant.
+    if all(sum(fits(x, *h) for h in have[kind, name]) == 1 for x in (sent, sent | maybe)): continue
     bad += 1
     now = " or ".join(f"({', '.join(n + ('?' if kind == 'rpc' and i >= len(names) - d else '') for i, n in enumerate(names))})" for d, names in have[kind, name]) or "gone, or closed to a signed-in person"
     print(f"FAIL {call}\n     sent by {where}\n     here: {now[:300]}")
