@@ -100,6 +100,16 @@ if [ "$BEHIND" -gt 0 ]; then
   fi
 fi
 
+# Is this Claude Code new enough for the guards here? An older one ignores
+# onFailure "block", REVIEW.md and the Interrupt hook without a word: a laptop
+# sat on 2.1.335 for weeks (2026-12-23). Raise FLOOR when a guard needs more.
+FLOOR=2.1.348
+V=$(limit 5 claude --version 2>/dev/null | grep -oE '^[0-9]+(\.[0-9]+)+')
+if [ -n "$V" ] && [ "$(printf '%s\n' "$FLOOR" "$V" | sort -V | head -1)" != "$FLOOR" ]; then
+  echo ""
+  echo "OLD CLAUDE CODE: this machine has $V and the guards in this repo need $FLOOR or newer, or some of them silently do nothing. Update it (claude update), then start a new chat."
+fi
+
 # Every lesson, for both Claudes (scripts/lessons.py): read from origin/main
 # and from pushed lesson/* branches, so neither an old folder nor an unmerged
 # PR hides one.

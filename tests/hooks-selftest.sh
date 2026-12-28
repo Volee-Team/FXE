@@ -396,6 +396,12 @@ B=$(( $(date +%s) - A ))
 echo "{\"source\":\"compact\",\"cwd\":\"$T/r\",\"transcript_path\":\"$T/t.jsonl\"}" | PATH="$T/bin:/usr/bin:/bin" bash .claude/hooks/session-start.sh > "$T/again" 2>&1
 ok compaction_puts_the_words_back 1 "$(grep -cx 'a message the hook never wrote' "$T/again")"
 mkdir "$T/nogh"; for b in bash git python3 perl sed grep awk cat date mktemp rm cp mkdir head sort tr wc ls dirname touch; do ln -s "$(command -v $b)" "$T/nogh/$b" 2>/dev/null; done
+# An old Claude Code ignores newer guards without a word.
+mkdir -p "$T/oldcc" "$T/newcc"
+printf '#!/bin/bash\necho "2.1.99 (Claude Code)"\n' > "$T/oldcc/claude"; printf '#!/bin/bash\necho "2.2.0 (Claude Code)"\n' > "$T/newcc/claude"; chmod +x "$T/oldcc/claude" "$T/newcc/claude"
+for v in old new; do echo '{"source":"startup"}' | PATH="$T/${v}cc:$T/nogh" bash .claude/hooks/session-start.sh > "$T/$v" 2>/dev/null; done
+ok start_says_claude_is_old 1 "$(grep -c 'OLD CLAUDE CODE: this machine has 2.1.99' "$T/old")"
+ok start_is_quiet_when_new 0 "$(grep -c 'OLD CLAUDE CODE' "$T/new")"
 ok start_says_gh_is_missing 1 "$(echo '{"source":"startup"}' | PATH="$T/nogh" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c 'gh is not installed')"
 ok start_survives_a_hung_gh yes "$([ "$B" -lt 20 ] && echo yes || echo "$B seconds")"
 ok start_says_github_was_not_read 1 "$(grep -c 'GITHUB NOT READ' "$T/start")"
