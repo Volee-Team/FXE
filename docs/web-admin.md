@@ -23,7 +23,7 @@ server, RPC-only authority) all still hold and are what the shipped page does.
 card) and `web/app/index.html` with `web/app/target.js` (the one link the QR
 code says, forwarding to the install link); `play/` (the members' site,
 decision 0043); `vercel.json` (redirects); the modules `config.js`, `week.js`,
-`read.js`, `saved-messages.js`, `juniors.js`, `junior-sessions.js`, `tokens.css` and `vendor/supabase-js.js`;
+`read.js`, `saved-messages.js`, `juniors.js`, `junior-sessions.js`, `fresh.js`, `version.js`, `tokens.css` and `vendor/supabase-js.js`;
 the images `gator.png`, `gator-tile.png`, `app-qr.svg`, `app-qr.png`; and the
 Playwright tooling (`package.json`, `playwright.config.mjs`, `tests/` with
 `admin`, `juniors`, `juniors-play`, `juniors-sessions`, `pages`, `play`, `saved-messages`, `tools` and `week` specs), which
@@ -51,7 +51,7 @@ approved, I have the option to just minimize"); and since 2026-12-02 the tab's *
 decision 0063): her school-year sessions grouped by program, made and edited
 in a dialog (times and openings on Charlotte's clock whatever the laptop's
 zone; a tick makes its drop-ins open week by week, members Thursday 8 AM and
-everyone else Friday noon, decision 0071), published, canceled on a second click, with days off; an open session
+everyone else Friday noon, decision 0071), published, canceled on a second click, with days off; an open session (its prices at the top, 2026-12-27)
 shows each class against her cap (signed up, can't attend, drop-ins, asking),
 the children signed up (Add from a search, Set price, Charge with her tap
 while payments are on, Remove on a second click) and the drop-ins (Approve,

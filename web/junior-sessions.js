@@ -141,6 +141,9 @@ export function wireJuniorSessions(sb, d) {
   }
 
   // ---------------------------------------------------------------- the list
+  // Her four prices, in the list and again on the session she opens: from the
+  // class dates alone she could not tell Elite had them (2026-12-27).
+  const maxAndPrices = (s) => `Max ${esc(s.capacity)}. Session ${money(s.member_price_cents)} member / ${money(s.nonmember_price_cents)} non-member. Drop-in ${money(s.dropin_member_price_cents)} member / ${money(s.dropin_nonmember_price_cents)} non-member.`;
   function sessionRow(s) {
     const [label, cls] = STATUS[s.status];
     const offs = (s.days_off || []).map(x => dateWords(x, false)).join(", ");
@@ -148,7 +151,7 @@ export function wireJuniorSessions(sb, d) {
     return `<div class="row" data-session-row="${esc(s.id)}">
       <span class="grow"><span class="name">${esc(s.title || s.program_name)}</span> <span class="chip ${cls}">${label}</span>${asks ? ` <span class="chip pool" data-to-approve>${asks} to approve</span>` : ""}<br>
         <span class="muted">${WEEKDAYS[s.weekday]}, ${timeWords(s.start_time)} to ${timeWords(s.end_time)}, ${dateWords(s.first_date, false)} to ${dateWords(s.last_date, false)}</span><br>
-        <span class="muted">Max ${esc(s.capacity)}. Session ${money(s.member_price_cents)} member / ${money(s.nonmember_price_cents)} non-member. Drop-in ${money(s.dropin_member_price_cents)} member / ${money(s.dropin_nonmember_price_cents)} non-member.</span><br>
+        <span class="muted">${maxAndPrices(s)}</span><br>
         <span class="muted">${s.signup_open ? "Sign-up open" : "Drop-in only"}. ${s.dropins_by_week ? "Drop-ins open week by week. " : ""}${s.signed_up} signed up, ${s.dropins_requested} drop-ins waiting.${offs ? ` Days off: ${esc(offs)}.` : ""}</span></span>
       <button class="small" data-jsopen="${esc(s.id)}">Open</button>
       ${s.status !== "canceled" ? `<button class="small" data-jsedit="${esc(s.id)}">Edit</button>` : ""}
@@ -253,6 +256,7 @@ export function wireJuniorSessions(sb, d) {
     box.innerHTML = `<div class="row"><span class="grow name" id="js-detail-title">${esc(s.title || s.program_name)}</span>
         ${s.status === "published" ? `<button class="small" data-jsmessage="${esc(s.id)}" data-title="${esc(s.title || s.program_name)}">Message the group</button>` : ""}
         <button class="small" data-jsclose="1">Close</button></div>
+      <p class="muted" style="margin:4px 0 0" id="js-detail-prices">${maxAndPrices(s)}</p>
       <p class="name" style="margin:14px 0 4px">Classes</p>${dayRows}${offRows}
       ${askRows ? `<p class="name" style="margin:14px 0 4px">Sign-ups to approve</p>${askRows}` : ""}
       <p class="name" style="margin:14px 0 4px">Signed up</p>${signupRows}

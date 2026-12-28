@@ -15,6 +15,7 @@
 import { createClient } from "../vendor/supabase-js.js";
 import { CONFIG, ENV } from "../config.js";
 import { serviceWeekStart, weekLabel } from "../week.js";
+import { keepFresh, typedWords, countedFetch } from "../fresh.js";
 
 // implicit flow, like the admin: a reset emailed from here finishes on
 // ../reset.html, and a reset started in the app finishes there too.
@@ -22,7 +23,7 @@ import { serviceWeekStart, weekLabel } from "../week.js";
 // default key one sign-in served both, so a browser signed in to the admin
 // as Tara opened this page as Tara, and signing out of one signed out of the
 // other (2026-10-25, tests/play.spec.mjs "Tara signed in on the admin site").
-const sb = createClient(CONFIG.url, CONFIG.key, { auth: { flowType: "implicit", storageKey: "fxe-play-auth" } });
+const sb = createClient(CONFIG.url, CONFIG.key, { auth: { flowType: "implicit", storageKey: "fxe-play-auth" }, global: { fetch: countedFetch } });
 const view = document.getElementById("view");
 const TZ = "America/New_York";
 const HORIZON_DAYS = 35;                       // ClinicRepository.upcoming
@@ -348,6 +349,7 @@ function renderAuth(mode = "signIn", message = "", isError = true) {
 // CompleteProfileView
 function renderCompleteProfile() {
   chrome({});
+  S.form = true;   // the answers tapped here live nowhere else yet
   // notPlaying: a parent who does not play answers this instead of a rating
   // (Tara, 2026-12-07); it saves no rating.
   let member = null, rating = null, gender = null, notPlaying = false;
@@ -1821,7 +1823,8 @@ async function route() {
     default: return renderHome();
   }
 }
-window.addEventListener("hashchange", route);
+// A newer site is live: this move loads it, at the address just picked.
+window.addEventListener("hashchange", () => { if (!toNewVersion()) route(); });
 // Coming back to the tab shows what changed meanwhile (reloadOnForeground).
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && !halfDone()) route();
@@ -1833,6 +1836,7 @@ function halfDone() {
     || !!view.querySelector("#late-cancel > *, [data-ask]:not([hidden]), [data-dropin-date][aria-pressed=true]")
     || [...view.querySelectorAll("input, textarea")].some((f) => f.value !== f.defaultValue || f.checked !== f.defaultChecked);
 }
+const toNewVersion = keepFresh({ busy: () => halfDone() || typedWords() });
 
 async function boot() {
   view.innerHTML = `<div class="center" style="padding:48px"><span class="spinner"></span></div>`;
