@@ -1369,6 +1369,16 @@ notifications fail to reach phones. `scripts/production-issues.sh` keeps one
 `production` issue per problem, with no names in it, and closes it when the
 problem is gone.
 
+**Main watch** (`main-watch.yml`, 2026-12-27): after every run on `main`,
+`scripts/check-main-runs.sh` says which workflow is red there now. A run that
+only lacked a machine is started again; anything else is one `main-red` issue,
+printed first in every new chat, and `gate.sh` refuses a merge while it is open.
+
+**Bug log** (`scripts/check-bug-log.sh`, in `app-promises.yml`): a bug moved to
+Fixed needs its row in `docs/bugs-that-got-through.md`, which it counts by month. **Guesses**
+(`scripts/check-guesses.sh`): a new question for Tara needs an example, and each
+new chat lists the rules live on our own default.
+
 **Sign-up times watch** (`sign-up-times-watch.yml`, 2026-12-23): every quarter
 hour on GitHub's machines, `scripts/check-week-opens-together.sh` asks hosted
 whether each week's published adult clinics open for sign-up together, and keeps

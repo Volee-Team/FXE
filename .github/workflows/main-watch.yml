@@ -1,0 +1,51 @@
+name: Main watch
+
+# After every run on main: is a check red there now? One issue per workflow,
+# assigned to Alex, closed by this job when main is green again. Every new chat
+# prints it first (session-start.sh) and gate.sh refuses a merge while one is
+# open. A run that only lacked a machine is started again instead.
+# scripts/check-main-runs.sh says why (2026-12-27: four red merges, unread).
+#
+# GitHub starts this from main's copy of the file only, and only for the
+# workflows named here; tests/scripts-selftest.sh fails when one is missing.
+# Production watch is on the list and runs every hour, so a missed signal is
+# picked up within the hour.
+on:
+  workflow_run:
+    workflows:
+      - app-promises
+      - nightly backup
+      - Deploy website
+      - doc dates
+      - docs audit (monthly, opt-in)
+      - hosted watch
+      - probes
+      - Production watch
+      - Tara's review answers
+      - Sign-up times watch
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+  actions: write   # to start a run again
+
+concurrency:
+  group: main-watch
+
+jobs:
+  main-watch:
+    name: Nothing is red on main unseen
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Which workflows are red on main
+        run: bash scripts/check-main-runs.sh > red.txt; echo "$(wc -l < red.txt | tr -d ' ') red"
+      - name: One issue each, closed when it is green
+        run: bash scripts/production-issues.sh red.txt main-red check-main-runs.sh

@@ -106,6 +106,69 @@ ok a_problem_that_is_gone_is_closed "rename:7:Card charges that never finished (
 ok one_a_person_closed_can_be_told_again "rename:7:Card charges that never finished (settled)" "$(prod $'7|CLOSED|1|Card charges that never finished\n' '')"
 ok a_problem_that_returns_is_told_again "create:Card charges that never finished" "$(prod $'7|CLOSED|1|Card charges that never finished (settled)\n' "$stuck")"
 
+# ── check-main-runs.sh: what is red on main now, and only that ──
+M="$T/mainruns"; mkdir -p "$M/bin"
+cat > "$M/bin/gh" <<'SH'
+#!/bin/bash
+case "$*" in
+  "run rerun"*) echo "$*" >> "$MAIN/reran" ;;
+  *actions/workflows\?*) cat "$MAIN/list" ;;
+  *actions/workflows/*/runs*) cat "$MAIN/runs" ;;
+  *actions/runs/*/jobs*) cat "$MAIN/jobs" ;;
+  *) echo "unexpected: $*" >&2; exit 1 ;;
+esac
+SH
+chmod +x "$M/bin/gh"; printf 'probes.yml\tprobes\n' > "$M/list"
+mainruns() { printf "$1" > "$M/runs"; printf "$2" > "$M/jobs"; rm -f "$M/reran"; MAIN="$M" GH_REPO=o/r PATH="$M/bin:$PATH" bash "$ROOT/scripts/check-main-runs.sh" 2>/dev/null; }
+said=$(mainruns '9\tfailure\t1\n8\tfailure\t1\n7\tsuccess\t1\n6\tfailure\t1\n' '5\tHosted is closed\n0\tBuild\n')
+ok a_red_main_is_told "probes.yml|main is red: probes|2 run(s) in a row on main did not pass. Newest failed: Hosted is closed, Build. https://github.com/o/r/actions/runs/9" "$said"
+ok a_real_failure_is_not_run_again no "$([ -f "$M/reran" ] && echo yes || echo no)"
+ok a_green_after_a_red_says_nothing "" "$(mainruns '9\tsuccess\t1\n8\tfailure\t1\n' '')"
+ok no_machine_says_nothing_yet "" "$(mainruns '9\tfailure\t1\n' '0\tBuild\n')"
+ok no_machine_is_started_again "run rerun 9 -R o/r --failed" "$(cat "$M/reran")"
+ok no_machine_four_times_is_told 1 "$(mainruns '9\tfailure\t4\n' '0\tBuild\n' | grep -c 'gave no machine 4 times')"
+ok and_is_left_alone no "$([ -f "$M/reran" ] && echo yes || echo no)"
+: > "$M/list"; ok an_empty_answer_is_a_failure 1 "$(mainruns '' '' >/dev/null; echo $?)"
+# main-watch.yml hears only the workflows it names.
+unheard=$(cd "$ROOT/.github/workflows" && for f in *.yml; do case "$f" in (main-watch.yml|ui-tests.yml) continue ;; esac
+  n=$(sed -n 's/^name: //p' "$f" | head -1); grep -qxF "      - $n" main-watch.yml || echo "$n"; done)
+ok main_watch_hears_every_workflow "" "$unheard"
+
+# ── check-bug-log.sh ──
+B="$T/buglog"; git init -q -b main "$B"; mkdir -p "$B"/{scripts,docs}; cp "$ROOT/scripts/check-bug-log.sh" "$B/scripts/"
+git -C "$B" config user.email t@example.com; git -C "$B" config user.name t
+row='| 2026-12-01 | user | silent | 3 | It broke | Nothing yet |'
+echo "$row" > "$B/docs/bugs-that-got-through.md"; echo '## Fixed' > "$B/docs/backlog.md"
+git -C "$B" add -A; git -C "$B" commit -qm one
+bugs() { SINCE=main~0 bash "$B/scripts/check-bug-log.sh" 2>&1; }
+ok a_good_log_passes 1 "$(bugs | grep -c '^OK: 1 rows')"
+ok the_month_is_counted "2026-12 1 0 1 0 1" "$(bugs | grep '^2026-12' | xargs)"
+echo '| ✅ | **It broke** | 2026-12-02 | fixed |' >> "$B/docs/backlog.md"
+ok a_fix_with_no_row_fails 1 "$(bugs | grep -c '^FAIL: 1 bug(s) newly Fixed')"
+echo "$row" >> "$B/docs/bugs-that-got-through.md"
+ok a_fix_with_its_row_passes 1 "$(bugs | grep -c '^OK: 2 rows')"
+echo '| ✅ | A tidy-up (not a bug) | 2026-12-02 | done |' >> "$B/docs/backlog.md"
+ok a_chore_needs_no_row 1 "$(bugs | grep -c '^OK: 2 rows')"
+for wrong in 'yesterday | user | silent | 3 | x | y' '2026-12-01 | nobody | silent | 3 | x | y' '2026-12-01 | user | odd | 3 | x | y' '2026-12-01 | user | silent | a week | x | y' '2026-12-01 | user | silent | 3 | x |'; do
+  printf '%s\n| %s |\n' "$row" "${wrong/yesterday/2026-13-45x}" > "$B/docs/bugs-that-got-through.md"
+  bugs >/dev/null; ok "a_bad_row_fails: ${wrong:0:42}" 1 "$?"
+done
+
+# ── check-guesses.sh ──
+G="$T/guess"; git init -q -b main "$G"; mkdir -p "$G"/{scripts,docs}; cp "$ROOT/scripts/check-guesses.sh" "$G/scripts/"
+git -C "$G" config user.email t@example.com; git -C "$G" config user.name t
+GQ="$G/docs/questions-for-tara.md"
+printf '**1. Old?**\n*Default: yes. Status: open.*\n\n**2. Live?**\n*Default: yes. Built that way. Status: open.*\n\n**3. Done?**\n*Default: yes. Built.*\n*ANSWERED 2026-12-01.*\n' > "$GQ"
+git -C "$G" add -A; git -C "$G" commit -qm one
+guess() { SINCE=main bash "$G/scripts/check-guesses.sh" "$@" 2>&1; }
+ok only_a_live_unanswered_guess_is_listed "  - question 2. Live?" "$(guess)"
+printf '\n**4. New?**\n*Default: no. Status: open.*\n' >> "$GQ"
+ok a_new_question_needs_an_example 1 "$(guess --check | grep -c '^FAIL: question 4 ')"
+printf '\n**5. Next?**\n*Default: no. Example: a 2.0 player gets in. Status: open.*\n' >> "$GQ"
+ok each_question_needs_its_own 1 "$(guess --check | grep -c '^FAIL: question 4 in')"
+sed -i.bak 's/Default: no. Status/Default: no. Example: a child of 6. Status/' "$GQ"
+ok with_examples_it_passes 1 "$(guess --check | grep -c '^OK')"
+
 # ── check-refusal-codes.sh: a new refusal the released app cannot explain ──
 R="$T/ref"; git init -q -b main "$R"; mkdir -p "$R"/{scripts,web,FXETennis,supabase/migrations}
 git -C "$R" config user.email t@example.com; git -C "$R" config user.name t
@@ -122,6 +185,19 @@ echo 'words = ["is_full": "Full.", "not_today": "Not today."]; rpc("sign_up")' >
 ok words_only_in_the_next_app_fail 1 "$(ref | grep -c '^FAIL: not_today is new since v1.0.0-1')"
 echo 'not_today the switch is off' > "$R/scripts/refusals-without-words.txt"
 ok a_reason_passes 1 "$(ref | grep -c '^OK')"
+# The bug this check was made for: both refusals of 2026-11-06 came from a
+# trigger, which no app names. Copied from 20261105000002, cut short.
+: > "$R/scripts/refusals-without-words.txt"
+echo "create or replace function public.guard_clinic_level()
+returns trigger language plpgsql security definer as \$\$ begin raise exception 'level_approval_required'; end \$\$;" > "$R/supabase/migrations/2.sql"
+echo 'words = ["is_full": "Full.", "level_approval_required": "Ask Tara."]; rpc("sign_up")' > "$R/FXETennis/a.swift"
+ok a_new_refusal_from_a_trigger_fails 1 "$(ref | grep -c '^FAIL: level_approval_required is new since v1.0.0-1')"
+# And one raised two calls down: the app names sign_up, which calls check_it.
+echo "create or replace function public.check_it() returns void language plpgsql as \$\$ begin raise exception 'too_late'; end \$\$;
+create or replace function public.sign_up(p uuid) returns void language plpgsql as \$\$ begin perform check_it(); raise exception 'is_full'; end \$\$;" > "$R/supabase/migrations/2.sql"
+echo 'words = ["is_full": "Full.", "too_late": "Too late."]; rpc("sign_up")' > "$R/FXETennis/a.swift"
+ok a_new_refusal_two_calls_down_fails 1 "$(ref | grep -c '^FAIL: too_late is new since v1.0.0-1')"
+echo 'not_today the switch is off' > "$R/scripts/refusals-without-words.txt"
 fn sign_up is_full > "$R/supabase/migrations/2.sql"
 ok a_reason_no_longer_needed_is_said 1 "$(ref | grep -c '^note: .*lists not_today')"
 
@@ -138,6 +214,18 @@ echo 'try { y() } catch (e) {}' > "$Q/web/a.js"
 ok an_empty_catch_fails 1 "$(quiet | grep -c '^FAIL: web/a.js has 1')"
 rm "$Q/web/a.js"; echo 'q.limit(12)' > "$Q/FXETennis/b.swift"
 ok a_fixed_cut_fails 1 "$(quiet | grep -c '^FAIL: FXETennis/b.swift has 1')"
+# The bugs themselves, copied from the lines their fixes took out: the twelve
+# clinics (1bb8e64), the wiped note (8a59356), the wiped rounds (c6fc327).
+while IFS= read -r line; do rm -f "$Q/FXETennis/b.swift" "$Q/web/b.js"
+  case "$line" in *const*) f=web/b.js ;; *) f=FXETennis/b.swift ;; esac; printf '%s\n' "$line" > "$Q/$f"
+  ok "a_real_one_fails: ${line:0:40}" 1 "$(quiet | grep -c "^FAIL: $f has 1")"
+done <<'LINES'
+let soon = clinics.filter { $0.endsAt >= .now }.prefix(12)
+note = (try? await AdminRepository.playerNote(player.id)) ?? ""
+do { items = try await load() } catch { items = [] }
+const { data: c } = await sb.from("clinics_admin").select("*").eq("id", id).single();
+LINES
+rm -f "$Q/FXETennis/b.swift" "$Q/web/b.js"
 
 # ── check-functions-deployed.sh: a merged function nobody deployed ──
 D="$T/dep"; git init -q -b main "$D"; mkdir -p "$D/scripts" "$D"/supabase/functions/{one,_shared}
