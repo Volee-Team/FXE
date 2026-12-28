@@ -15,6 +15,10 @@
 --   o8  her Add on a child who is waiting covers it too
 --   o9  the pro's walk-in no longer hangs on the canceled drop-in
 --   o10 with no saved card, neither fee can be queued; with one, both can
+--   o11 the drop-in's card is declined after her yes: whichever she charges
+--       next, the other is refused, in both orders
+--   o12 after a full refund of one, the other can be charged
+--   o13 in a longer session both are still owed
 --   o4  a two-class session: today's drop-in stays, next week's goes
 begin;
 create temporary table _probe_result (check_name text, expected text, actual text) on commit drop;
@@ -124,6 +128,45 @@ begin
   v := v || ',' || pg_temp.charge(g) || ',' || pg_temp.charge(k, true);
   insert into _probe_result values ('o10_no_card_no_queued_fee',
     'no_card_on_file,no_card_on_file,no_card_on_file,no_card_on_file,ok,ok', v);
+
+  -- The state a declined card leaves after her yes: an In sign-up and an
+  -- approved drop-in for one class, neither paid. Kid A and Kid C, on another
+  -- finished day.
+  select id into s_past from public.admin_save_junior_session(null, orange, 'Declined', today - 14, today - 14, '10:00', '11:00',
+      8, 3500, 4000, 3500, 4000, now() - interval '30 days', now() - interval '29 days', true);
+  perform public.admin_publish_junior_session(s_past);
+  insert into public.junior_session_signups (session_id, player_id, account_id, status, source, was_member, price_cents)
+  select s_past, c, MARIA, 'in', 'parent', true, 3500 from unnest(array[kid[1], kid[3]]) c;
+  insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents)
+  select s_past, c, MARIA, today - 14, 'approved', true, 3500 from unnest(array[kid[1], kid[3]]) c;
+  insert into public.payments (junior_dropin_id, account_id, kind, amount_cents, status, failure_reason)
+  select d.id, MARIA, 'dropin_fee', 3500, 'failed', 'card_declined' from public.junior_dropins d where d.session_id = s_past;
+  select pg_temp.charge(x.id) into v from public.junior_session_signups x where x.session_id = s_past and x.player_id = kid[1];
+  v := v || ',' || (select pg_temp.charge(d.id, true) from public.junior_dropins d where d.session_id = s_past and d.player_id = kid[1]);
+  v := v || ',' || (select pg_temp.charge(d.id, true) from public.junior_dropins d where d.session_id = s_past and d.player_id = kid[3]);
+  v := v || ',' || (select pg_temp.charge(x.id) from public.junior_session_signups x where x.session_id = s_past and x.player_id = kid[3]);
+  insert into _probe_result values ('o11_declined_then_only_one_is_taken', 'ok,already_charged,ok,already_charged', v);
+
+  -- Kid A's sign-up fee goes through and is refunded in full.
+  update public.payments p set status = 'succeeded' from public.junior_session_signups x
+   where x.id = p.junior_signup_id and x.session_id = s_past and x.player_id = kid[1];
+  insert into public.payments (junior_signup_id, account_id, kind, amount_cents, status, refunds_payment_id)
+  select p.junior_signup_id, MARIA, 'refund', 3500, 'processing', p.id from public.payments p
+    join public.junior_session_signups x on x.id = p.junior_signup_id
+   where x.session_id = s_past and x.player_id = kid[1] and p.kind = 'session_fee';
+  -- As Stripe answers: processing, then succeeded, which is what clears Paid.
+  update public.payments set status = 'succeeded' where kind = 'refund' and status = 'processing' and account_id = MARIA;
+  select pg_temp.charge(d.id, true) into v from public.junior_dropins d where d.session_id = s_past and d.player_id = kid[1];
+  insert into _probe_result values ('o12_refunded_in_full_frees_the_other', 'ok', v);
+
+  select id into s_past from public.admin_save_junior_session(null, orange, 'LongerPast', today - 21, today - 14, '10:00', '11:00',
+      8, 7000, 8000, 3500, 4000, now() - interval '30 days', now() - interval '29 days', true);
+  perform public.admin_publish_junior_session(s_past);
+  insert into public.junior_session_signups (session_id, player_id, account_id, status, source, was_member, price_cents)
+  values (s_past, kid[1], MARIA, 'in', 'parent', true, 7000) returning id into g;
+  insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents)
+  values (s_past, kid[1], MARIA, today - 21, 'approved', true, 3500) returning id into k;
+  insert into _probe_result values ('o13_longer_session_owes_both', 'ok,ok', pg_temp.charge(g) || ',' || pg_temp.charge(k, true));
 end $$;
 
 select check_name, expected, actual, case when actual = expected then 'PASS' else 'FAIL' end as result

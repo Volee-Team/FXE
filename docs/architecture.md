@@ -64,7 +64,7 @@ most important thing to understand here, and it is section 5.
 | Postgres schema, RLS, narrow views, RPCs | 147 migrations (`ls supabase/migrations`), the newest `20261228000005_say_when_dropins_open.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 100 SQL probes and 40 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
+| Probe suite: 100 SQL probes and 41 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -1015,7 +1015,7 @@ revealing the same summary text the page's Copy my answers produces.
 ## 9. Testing and CI
 
 **SQL probes** in `tests/sql/`, 100 SQL probes, each printing PASS/FAIL rows,
-plus 40 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
+plus 41 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
 FAIL or ERROR row in output bigger than a pipe buffer.
@@ -1155,6 +1155,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `calendar_feed_race.sh` | Two first calls of `my_calendar_feed_token` at once (one held open three seconds) get the same token and leave one row (red without the re-read after the insert, and with a plain INSERT, 2026-09-28) |
 | `refund_price_race.sh` | 20261223000001, each way round: Tara's new price and her Charge on a refunded fee, and a refund that fails against stripe-charge's claim of the new fee. One fee stands after each, and a fee that could still be stopped is not sent. Red without the price change's locks, without the trigger, and with a trigger that ignores the claim (2026-12-23) |
 | `deletion_backfill.sh` | The last statement of 20261223000006, read out of the migration and run over a member deleted earlier: their words go, their waiting late request closes, nobody is told, another member is untouched (red with either half removed, 2026-12-23) |
+| `junior_one_class_fee_race.sh` | A child's sign-up and drop-in for the only class of a session, charged at the same instant from two tabs: exactly one live fee (the session lock in both charge functions) |
 | `one_fee_race.sh` | Two concurrent charges of different kinds for one player in one clinic (the unique index cannot see them): exactly one live fee survives (the per player-and-clinic lock in `admin_charge_registration`, 20260927100001; red without it, 2026-09-27: both went through) |
 | `copy_week_race.sh` | Two simultaneous Copy to next week calls for one week (`admin_copy_week`, 20260928800002): the first holds its transaction open, the second waits on the advisory lock, then creates nothing; one draft per clinic (red without the lock, 2026-09-28: six drafts of a three-clinic week, one clinic copied twice) |
 | `message_template_race.sh` | Two saves of one text at the same moment (decision 0030), the first held open: one live row and both get its id. Red with a check-then-insert and no unique index (two rows) and with the index but no ON CONFLICT (a unique violation), 2026-09-28 |
