@@ -83,13 +83,15 @@ final class NotificationRoutingTests: XCTestCase {
             func find(_ v: UIView) -> UIScrollView? { v as? UIScrollView ?? v.subviews.lazy.compactMap(find).first }
             return try XCTUnwrap(find(host.view))
         }
+        // The scroll view also runs up behind the status bar: not that part.
+        func seen(_ s: UIScrollView) -> CGFloat { s.bounds.inset(by: s.adjustedContentInset).height }
         let short = try shown("Courts are wet.", .large)
-        XCTAssertLessThan(short.frame.height, 80)
-        XCTAssertEqual(short.frame.height, short.contentSize.height, accuracy: 1, "All of a short message shows")
+        XCTAssertLessThan(seen(short), 80)
+        XCTAssertEqual(seen(short), short.contentSize.height, accuracy: 1, "All of a short message shows")
         for size in [DynamicTypeSize.large, .accessibility5] {
             let long = try shown(String(repeating: "Courts are wet, we start late. ", count: 40), size)
-            XCTAssertEqual(long.frame.height, TappedWords.tallest, accuracy: 1, "\(size)")
-            XCTAssertGreaterThan(long.contentSize.height, long.frame.height, "\(size): the rest is a scroll away")
+            XCTAssertEqual(seen(long), TappedWords.tallest, accuracy: 1, "\(size)")
+            XCTAssertGreaterThan(long.contentSize.height, seen(long), "\(size): the rest is a scroll away")
         }
     }
 
