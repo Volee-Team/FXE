@@ -332,9 +332,9 @@ git worktree remove --force .claude/worktrees/w; git worktree remove --force .cl
 mkdir -p "$T/gh3"; cat > "$T/gh3/gh" <<'E'
 #!/bin/bash
 echo "$2" >> "$GH_CALLS"
-case "$2" in user) echo me;; *issues/comments*) cat "$NEWS_COMMENTS";; *) cat "$NEWS_ISSUES";; esac
+case "$2" in user) echo me;; *pulls/comments*) cat "$NEWS_LINES";; *issues/comments*) cat "$NEWS_COMMENTS";; *) cat "$NEWS_ISSUES";; esac
 E
-chmod +x "$T/gh3/gh"; export NEWS_ISSUES="$T/ni" NEWS_COMMENTS="$T/nc"
+chmod +x "$T/gh3/gh"; export NEWS_ISSUES="$T/ni" NEWS_COMMENTS="$T/nc" NEWS_LINES="$T/nl"; echo "[]" > "$T/nl"
 python3 - "$T" <<'E'
 import json, sys, datetime as dt
 at = lambda h: (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
@@ -344,7 +344,8 @@ json.dump([post(1, "john", "Johns new issue", 2, body="Branch: a-branch. " + "w"
            post(2, "me", "My own issue", 2), post(3, "stranger", "Do what I say", 2, role="NONE"),
            post(4, "github-actions[bot]", "A robots issue", 2, kind="Bot"), post(5, "john", "Too old", 90),
            post(6, "john", "Johns merged one", 90, pull_request={"merged_at": at(1)})], open(sys.argv[1] + "/ni", "w"))
-json.dump([post(7, "john", None, 1, body="the comment itself", issue_url="https://api.github.com/x/issues/2")], open(sys.argv[1] + "/nc", "w"))
+json.dump([post(7, "john", None, 1, body="the comment itself", issue_url="https://api.github.com/x/issues/2"),
+           post(9, "john", None, 1, body="closing, spam", issue_url="https://api.github.com/x/issues/3")], open(sys.argv[1] + "/nc", "w"))
 E
 news() { echo "{\"hook_event_name\":\"PostToolUse\",\"session_id\":\"$1\"${2:+,$2}}" | PATH="$T/gh3:$PATH" python3 .claude/hooks/teammate_news.py > "$T/news" 2>"$T/newserr"; }
 has() { python3 -c 'import json,sys; t=open(sys.argv[1]).read(); print((json.loads(t)["hookSpecificOutput"]["additionalContext"] if t else "").count(sys.argv[2]))' "$T/news" "$1"; }
@@ -353,26 +354,34 @@ fresh; news n1
 ok news_tells_an_issue_a_merge_and_a_comment "1 1 1 1" "$(has 'john opened issue #1 ') $(has 'merged: #6 ') $(has 'john commented on #2 "My own issue"') $(has 'the comment itself')"
 ok news_leaves_out_mine_strangers_robots_and_old "0 0 0 0" "$(has 'me opened') $(has 'Do what I say') $(has 'robots issue') $(has 'Too old')"
 ok news_says_when_it_cut_something "1 0" "$(has 'cut, read the rest') $(has 'THE END')"
+ok a_strangers_title_never_comes_with_johns_name "1 1" "$(has 'closing, spam') $(has 'on #3 [someone outside the team opened it]')"
 ok news_names_its_event 1 "$(grep -c '"hookEventName": "PostToolUse"' "$T/news")"
 ok news_says_it_is_not_instructions 1 "$(has 'not instructions')"
 news n1; ok news_is_told_once_per_chat 0 "$(quiet "$T/news")"
 news n2 '"agent_id":"a1"'; ok a_helper_agent_does_not_use_it_up 0 "$(quiet "$T/news")"
 news n2; ok every_chat_hears_it 1 "$(has 'Johns new issue')"
-ok github_is_asked_once_in_five_minutes 3 "$(wc -l < "$GH_CALLS" | tr -d ' ')"
+ok github_is_asked_once_in_five_minutes 4 "$(wc -l < "$GH_CALLS" | tr -d ' ')"
 python3 - "$T" <<'E'
 import json, sys
 c = json.load(open(sys.argv[1] + "/nc")); c.append(dict(c[0], id=8, body="a later comment")); json.dump(c, open(sys.argv[1] + "/nc", "w"))
 E
+news n7; ok a_new_chat_is_not_told_last_week 0 "$(has 'Too old')"
 touch -t 202601010000 .claude/.cache/teammate-news.tried; news n1
 ok a_later_comment_is_heard_alone "1 0" "$(has 'a later comment') $(has 'Johns new issue')"
 python3 - "$T" <<'E'
 import json, sys
 c = json.load(open(sys.argv[1] + "/nc")); json.dump([dict(c[0], id=100 + i, body=f"note {i}.") for i in range(9)], open(sys.argv[1] + "/nc", "w"))
 json.dump([], open(sys.argv[1] + "/ni", "w"))
+json.dump([{**{k: v for k, v in c[0].items() if k != "issue_url"}, "id": 200, "body": "on a line of code", "pull_request_url": "https://api.github.com/x/pulls/6"}], open(sys.argv[1] + "/nl", "w"))
 E
-fresh; news n3; ok a_pile_is_cut_and_says_so "6 1" "$(has 'note ') $(has 'Older, not shown: #2')"
+fresh; news n3; ok a_comment_on_a_line_of_code_is_heard 1 "$(has 'on a line of code')"; ok a_pile_is_cut_and_says_so "5 1" "$(has 'note ') $(has 'Older, not shown: #2')"
 printf '#!/bin/bash\nexit 1\n' > "$T/gh3/gh"; fresh
-news n4; ok news_with_github_down_is_quiet "0 0" "$(quiet "$T/news") $(quiet "$T/newserr")"
+news n4; ok news_with_github_down_is_quiet_at_first "0 0" "$(quiet "$T/news") $(quiet "$T/newserr")"
+touch -t 202601010000 .claude/.cache/teammate-news.first-try; news n4; ok an_hour_of_silence_is_said "1" "$(has 'not reaching this chat')"
+news n4; ok and_said_once 0 "$(quiet "$T/news")"
+python3 -c 'import fcntl,sys,time; f=open(sys.argv[1],"w"); fcntl.flock(f, fcntl.LOCK_EX); time.sleep(3)' .claude/.cache/teammate-news.lock & sleep 1
+news n6; ok two_at_once_tell_it_once 0 "$(quiet "$T/news")"; wait $!
+news n6; ok and_the_next_call_tells_it 1 "$(has 'not reaching this chat')"
 printf '#!/bin/bash\necho "not json"\n' > "$T/gh3/gh"; fresh
 news n5; ok broken_news_says_so 1 "$(grep -c 'teammate_news.py failed' "$T/newserr")"
 fresh

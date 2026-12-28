@@ -18,4 +18,4 @@ Rejected: sharing the chats themselves (they hold members' names and phone
 numbers, and the repo is public), and a schedule that polls (it would run with
 nobody working, and still not reach an open chat).
 
-13 checks in `tests/hooks-selftest.sh`, each rule taken out once and seen red.
+20 checks in `tests/hooks-selftest.sh`, each rule taken out once and seen red.
