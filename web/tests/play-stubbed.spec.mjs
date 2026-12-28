@@ -505,6 +505,17 @@ test.describe("a failed read decides nothing (2026-12-28)", () => {
     expect(s.calls.filter((c) => c.path === "rpc/cancel_registration")).toEqual([]);
   });
 
+  test("a child's cancel whose cutoff cannot be read stops too", async ({ page }) => {
+    const s = await serve(page, { "rpc/my_children": [kid], "rpc/cancel_cutoff_hours": "offline",
+      "rpc/junior_clinics_for_child": [eliteDay({ starts_at: at(2 * H), ends_at: at(3 * H) })] });
+    await signedIn(page);
+    await page.goto(`/play/#/child/${KID}`);
+    await page.getByRole("button", { name: "Cancel Registration" }).click();
+    await expect(page.locator("#view").getByText(NO_SIGNAL)).toBeVisible();
+    await expect(page.locator("#confirm-title")).toBeHidden();
+    expect(s.sent("rpc/cancel_registration")).toEqual([]);
+  });
+
   test("the bell's dot stays when the count cannot be read", async ({ page }) => {
     let answer = { status: 206, body: [], headers: { "content-range": "*/2" } };
     await serve(page, { notifications: () => answer });

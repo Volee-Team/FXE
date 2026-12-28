@@ -1953,7 +1953,7 @@ async function loadClinics() {
       const extraRows = s === "in" ? guests.length : 0;
       if (!rows.length && !extraRows) return "";
       return `<div style="margin-top:12px">
-        <span class="chip ${STATUS[s].cls}">${STATUS[s].label}</span>
+        <span class="chip ${STATUS[s]?.cls ?? ""}">${STATUS[s]?.label ?? esc(s)}</span>
         <span class="muted"> ${rows.length + extraRows}</span>
         ${rows.map((r, i) => {
           const p = byPlayer[r.player_id];
@@ -2008,6 +2008,7 @@ async function loadClinics() {
             ? `<span class="muted" data-fee-waived="${r.id}">Fee waived</span><button class="small" data-unwaive="${r.id}">Undo</button>`
             : `${r.courtesy_used ? "" : chargeOne(r)}${!r.courtesy_used && !liveCharge(r) ? `<button class="small" data-waive="${r.id}">Waive</button>` : ""}`}`
         : "")}
+      ${[...new Set(mine.map(r => r.status))].filter(s => !STATUS[s]).map(s => section(s, () => "")).join("")}
     </div>`;
   };
 

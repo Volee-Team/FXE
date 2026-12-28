@@ -45,6 +45,13 @@ test.describe("money", () => {
     await expect.poll(() => server.count("admin_charge_player")).toBe(1);
   });
 
+  test("a player whose status this page does not know is still on the clinic", async ({ page }) => {
+    await fakeServer(page, { tables: { clinics_admin: [NEXT], players: [ANN, BEA], registrations_admin: [reg(71, NEXT, ANN), reg(72, NEXT, BEA, "held")] } });
+    await open(page);
+    await expect(card(page, NEXT)).toContainText("Bea Baker");
+    await expect(card(page, NEXT).locator(".chip", { hasText: "held" })).toBeVisible();
+  });
+
   test("a failed read of the payment switches keeps Charge on the page, and says so", async ({ page }) => {
     const c = ended(), r = reg(71, c, ANN);
     const server = await fakeServer(page, { tables: { clinics_admin: [c], players: [ANN], registrations_admin: [r] },
