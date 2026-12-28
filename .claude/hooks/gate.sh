@@ -66,6 +66,14 @@ if runs "$MERGE"; then
     echo "gate: PR #$pr has $bad check(s) not green (pending or failing). Merge only when every check passes." >&2; exit 2
   fi
   done
+  # Stop the line (2026-12-27): four merges went onto a red main, each hiding
+  # the next one's failure. The merge that repairs main says so.
+  case "$bare" in *FXE_MAIN_RED_OK=1*) ;; *)
+    red=$(gh issue list ${repo:+-R "$repo"} --label main-red --state open --json title -q '.[].title' 2>/dev/null)
+    if [ -n "$red" ]; then
+      echo "gate: $red. Read the open main-red issue and fix that first. If this merge is the fix, or the cause is known and harmless, put FXE_MAIN_RED_OK=1 in the command." >&2; exit 2
+    fi ;;
+  esac
 fi
 
 #   3. `git push` while the doc checks CI runs would fail. 2026-10-12: the
@@ -165,7 +173,9 @@ if runs "$PUSH"; then
   fi
   if [ -n "$root" ] && [ -f "$root/scripts/check-doc-status.sh" ]; then
     for s in check-doc-claims check-doc-status check-doc-paths check-doc-registry check-launch-checklist; do
-      if ! out=$(cd "$root" && bash "scripts/$s.sh" 2>&1); then
+      # DOC_DATES=warn as CI does: a passed date is doc-dates.yml's to say. Strict
+      # here, it would have refused every push from 2026-12-29, fixes included.
+      if ! out=$(cd "$root" && DOC_DATES=warn bash "scripts/$s.sh" 2>&1); then
         echo "gate: scripts/$s.sh fails, so CI's doc job would too. Fix it before pushing:" >&2
         printf '%s\n' "$out" | grep -E 'FAIL|MISSING|:[0-9]+  ' | head -5 >&2   # check-doc-paths says MISSING, and names file:line
         exit 2

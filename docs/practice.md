@@ -108,6 +108,8 @@ world; most misses were where the model and the world had come apart.
 | What no test sees | What covers it now |
 |---|---|
 | Production going wrong with nobody looking | `production-watch.yml`, `hosted-watch.yml`, `sign-up-times-watch.yml` |
+| A check red on `main` with nobody reading the mail | `main-watch.yml`, then `session-start.sh` and `gate.sh` |
+| Whether we are getting better | `docs/bugs-that-got-through.md`, counted by `scripts/check-bug-log.sh` |
 | The app people hold meeting a newer server | `scripts/check-refusal-codes.sh`, which asks the App Store for the version |
 | A failed read drawn as empty, a list cut short | `scripts/check-quiet-errors.sh` |
 | Merged code that was never deployed | `scripts/check-functions-deployed.sh`, in `scripts/live-status.sh` |
@@ -116,6 +118,28 @@ world; most misses were where the model and the world had come apart.
 
 The questions to ask before calling a change done are in team memory:
 `questions-before-calling-it-done`. What is still uncovered is in the backlog.
+
+## What happens after a mistake
+
+Alex, 2026-12-27: *"what's every single possible thing you can do to learn from
+your mistakes and be proactive in the future."* Five steps, in this order. A
+sentence in a document is not one of them.
+
+1. **Log it**, near misses too: `docs/bugs-that-got-through.md`, with who
+   noticed first. `app-promises.yml` fails a fix without its row.
+2. **Copy the line that broke into a test**, from the fix's own diff, and see
+   the test fail. Not a line like it: on 2026-12-27 two checks passed tests
+   written from the check, and neither caught the bug it was made for.
+3. **Stop the kind, not the case.** A check that would refuse the next one. Every
+   check has a test or a reason in `scripts/checks-without-a-test.txt`.
+4. **Make sure somebody hears it.** One issue, printed first in every chat, that
+   blocks the next merge. An alert among fifty others is no alert.
+5. **Count.** Each month: how many did our checks notice first, how many did
+   people? A check that never fires and has no old bug behind it goes.
+
+And before a mistake: a rule of Tara's is said back to her as a case she can
+picture (`scripts/check-guesses.sh`), someone who did not write the change
+reviews it, and the scheduled watches look at what real people met.
 
 ## Where hard rule 12 came from
 
