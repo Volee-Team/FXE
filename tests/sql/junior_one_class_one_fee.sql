@@ -9,12 +9,23 @@
 --   o2  the same by Tara's Add
 --   o3  the drop-in was paid already: it stays
 --   o5  the drop-in was charged by card already: it stays
+--   o6  with the drop-in paid or charged, charging the sign-up is refused
+--   o7  otherwise the sign-up can be charged, also in a longer session with a
+--       drop-in already paid
+--   o8  her Add on a child who is waiting covers it too
+--   o9  the pro's walk-in no longer hangs on the canceled drop-in
 --   o4  a two-class session: today's drop-in stays, next week's goes
 begin;
 create temporary table _probe_result (check_name text, expected text, actual text) on commit drop;
 create function pg_temp.as_user(u uuid) returns void language sql as $f$
   select set_config('request.jwt.claims', case when u is null then '' else json_build_object('sub', u)::text end, true);
 $f$;
+create function pg_temp.charge(g uuid) returns text language plpgsql as $f$
+begin
+  perform public.admin_charge_junior_signup(g);
+  return 'ok';
+exception when others then return sqlerrm;
+end $f$;
 
 do $$
 declare
@@ -34,7 +45,7 @@ begin
   update public.accounts set stripe_customer_id = 'cus_probe_one', card_last4 = '4242' where id = MARIA;
 
   perform pg_temp.as_user(MARIA);
-  for i in 1..5 loop
+  for i in 1..6 loop
     select id into k from public.add_my_child('Kid' || chr(64 + i), 'Oneclass', dob);
     perform public.accept_child_waiver(k, 'one-class', 'Maria Probe');
     kid := kid || k;
@@ -52,33 +63,47 @@ begin
   perform pg_temp.as_user(null);
   insert into public.junior_session_signups (session_id, player_id, account_id, status, source, was_member, price_cents)
   select s, c, MARIA, 'requested', 'parent', true, 3500
-    from (values (s_one, kid[1]), (s_one, kid[3]), (s_two, kid[4])) x(s, c);
+    from (values (s_one, kid[1]), (s_one, kid[3]), (s_one, kid[6]), (s_two, kid[4])) x(s, c);
 
   perform pg_temp.as_user(CASEY);
-  perform public.pro_add_walkin(s_one, today, c) from unnest(kid[1:3] || kid[5]) c;
+  perform public.pro_add_walkin(s_one, today, c) from unnest(kid[1:3] || kid[5:6]) c;
   perform public.pro_add_walkin(s_two, today, kid[4]);
 
   perform pg_temp.as_user(null);
-  update public.junior_dropins set paid_at = now() where player_id = kid[3];
+  -- Kid D's too, in the longer session: there it is a class of its own.
+  update public.junior_dropins set paid_at = now() where player_id in (kid[3], kid[4]);
   insert into public.payments (junior_dropin_id, account_id, kind, amount_cents, status)
   select d.id, MARIA, 'dropin_fee', 3500, 'succeeded' from public.junior_dropins d where d.player_id = kid[5];
   insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents)
   values (s_two, kid[4], MARIA, today + 7, 'approved', true, 3500);
 
   perform pg_temp.as_user(TARA);
+  perform public.admin_add_to_session(s_one, kid[6]);   -- waiting: the other way to say yes
   for g in select id from public.junior_session_signups where status = 'requested' and session_id in (s_one, s_two) loop
     perform public.admin_decide_signup(g, true);
   end loop;
   perform public.admin_add_to_session(s_one, kid[2]);
   perform public.admin_add_to_session(s_one, kid[5]);
 
-  for i in 1..5 loop
+  for i in 1..6 loop
     select (select string_agg(x.status, ',') from public.junior_session_signups x where x.player_id = kid[i]) || '|' ||
            (select string_agg(d.status, ',' order by d.class_date) from public.junior_dropins d where d.player_id = kid[i]) into v;
     insert into _probe_result values
-      ((array['o1_gate_then_yes_owes_once', 'o2_taras_add_owes_once', 'o3_paid_dropin_is_not_hidden', 'o4_longer_session_unchanged', 'o5_charged_dropin_is_not_hidden'])[i],
-       (array['in|canceled', 'in|canceled', 'in|approved', 'in|approved,canceled', 'in|approved'])[i], v);
+      ((array['o1_gate_then_yes_owes_once', 'o2_taras_add_owes_once', 'o3_paid_dropin_is_not_hidden', 'o4_longer_session_unchanged', 'o5_charged_dropin_is_not_hidden', 'o8_add_on_a_waiting_child'])[i],
+       (array['in|canceled', 'in|canceled', 'in|approved', 'in|approved,canceled', 'in|approved', 'in|canceled'])[i], v);
   end loop;
+
+  insert into public.app_settings (key, value) values ('payments_enabled', 'true')
+  on conflict (key) do update set value = 'true';
+  select string_agg(pg_temp.charge(x.id), ',' order by array_position(kid, x.player_id)) into v
+    from public.junior_session_signups x where x.player_id in (kid[3], kid[5]);
+  insert into _probe_result values ('o6_paid_once_is_never_charged_again', 'already_charged,already_charged', v);
+  select string_agg(pg_temp.charge(x.id), ',') into v
+    from public.junior_session_signups x where x.player_id in (kid[1], kid[4]);
+  insert into _probe_result values ('o7_everything_else_can_be_charged', 'ok,ok', v);
+  select string_agg((w.dropin_id is null)::text, ',' order by array_position(kid, w.player_id)) into v
+    from public.junior_walkins w where w.player_id in (kid[1], kid[3]);
+  insert into _probe_result values ('o9_walkin_lets_go_of_a_canceled_dropin', 'true,false', v);
 end $$;
 
 select check_name, expected, actual, case when actual = expected then 'PASS' else 'FAIL' end as result

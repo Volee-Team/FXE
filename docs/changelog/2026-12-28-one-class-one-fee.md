@@ -11,6 +11,14 @@ has only one class (20261228000006). A longer session is unchanged, and a
 drop-in already charged or marked paid is never canceled. Live data that night:
 no child was waiting or double-booked, so nobody was affected.
 
+An independent SQL review then found the way around it: charge the drop-in
+first, then Add the waiting child, and the sign-up could be charged as well. The
+block moved to where the money leaves: `admin_charge_junior_signup` refuses
+`already_charged` when that one class is paid for.
+
+Left as it is: after a yes and then Remove, the child owes nothing for a class
+played. Remove is Tara's own tap, and she can add the drop-in again.
+
 The probe, `tests/sql/junior_one_class_one_fee.sql`, was red on the old
 function first (two rows, `in|approved`), then green; each of the three rules
 was taken out once and seen red.
