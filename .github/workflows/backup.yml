@@ -52,6 +52,10 @@ name: nightly backup
 #   age -d -i fxe-backup-key.txt fxe-*.sql.gz.age | gunzip -c \
 #     | psql "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
 # against the LOCAL stack, never against hosted. Repeat monthly.
+# Into a throwaway supabase/postgres container (--network none) instead: first
+# `drop schema auth cascade; create extension btree_gist schema extensions`, and
+# run psql as supabase_admin. The one expected error is `schema "public"
+# already exists` (drill of 2026-12-27).
 
 on:
   schedule:

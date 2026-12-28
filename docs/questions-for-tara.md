@@ -950,6 +950,11 @@ Three from her Elite change of 2026-12-26 (her words are in `docs/roadmap.md`).
 **221. Before a week's Elite drop-ins open, what should parents read there?**
 *Default: "Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else." Until you say, no dates show and nothing says why. Status: open.*
 
+Her change of 2026-12-27 (sign up first, you answer after). 222 to 225 are on another branch.
+
+**226. Three things about it: do kids you already approved go straight in, do the Monday and Wednesday mini camps change too, and after a no does the parent read "[name]'s spot in [clinic] wasn't approved."?**
+*Default: yes to all three (Alex texted her these on 2026-12-27). Built that way, decision 0073. Status: open.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her

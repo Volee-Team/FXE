@@ -54,7 +54,12 @@ shows each class against her cap (signed up, can't attend, drop-ins, asking),
 the children signed up (Add from a search, Set price, Charge with her tap
 while payments are on, Remove on a second click) and the drop-ins (Approve,
 Decline, Came or No-show once the class starts, Set price, Charge once it
-ends); and two Action Needed cards on This week, Drop-in requests (Approve,
+ends); and first on the tab, Sign-ups to approve (decision 0073: child, age,
+program, day, parent and phone; Approve, asking first when the session is full;
+Decline on a second click), with how many wait in the heading, on each
+session's row and in the open session; and
+three Action Needed cards on This week, the same sign-ups (the first five, then
+Show more), Drop-in requests (Approve,
 Decline) and Junior fees (held, declined, disputed or a refund held or failed,
 with Resolved or Went through / Did not go through and Open). Every
 "click twice" button (Cancel clinic, Refund, Went through / Did not go

@@ -7,6 +7,10 @@ approval" now holds only for a program that needs approval (Elite, Junior
 Elite). In any other program a drop-in date with space is approved when
 asked; a full date still waits for her.
 
+**Changed by 0073 (2026-12-27, forward note):** a parent no longer needs
+Tara's approval before signing a child up for a session. The sign-up waits and
+she says yes or no.
+
 **Status:** accepted by John, 2026-11-30. Built in
 `supabase/migrations/20261203000001_juniors_payment_kinds.sql`,
 `20261203000002_juniors_sessions.sql` and the review fixes
