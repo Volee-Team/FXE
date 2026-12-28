@@ -16,11 +16,20 @@ first, then Add the waiting child, and the sign-up could be charged as well. The
 block moved to where the money leaves: `admin_charge_junior_signup` refuses
 `already_charged` when that one class is paid for.
 
+A review of the whole junior charge, before the first real one, found two more:
+
+- A family with no saved card got "card was declined". Both junior charges now
+  refuse `no_card_on_file` first, as the adult one always has.
+- A fee queued while Stripe was unreachable said Processing with nothing on the
+  page to send it. Opening the session now sends it, once per opening
+  (`web/junior-sessions.js`). Sending twice is safe: one payment row, one Stripe
+  idempotency key.
+
 Left as it is: after a yes and then Remove, the child owes nothing for a class
 played. Remove is Tara's own tap, and she can add the drop-in again.
 
 The probe, `tests/sql/junior_one_class_one_fee.sql`, was red on the old
-function first (two rows, `in|approved`), then green; each of the three rules
+function first (two rows, `in|approved`), then green; each of the nine rules
 was taken out once and seen red.
 
 Questions 227 to 232 for Tara come from the same night. Two backlog rows

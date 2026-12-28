@@ -14,15 +14,16 @@
 --       drop-in already paid
 --   o8  her Add on a child who is waiting covers it too
 --   o9  the pro's walk-in no longer hangs on the canceled drop-in
+--   o10 with no saved card, neither fee can be queued; with one, both can
 --   o4  a two-class session: today's drop-in stays, next week's goes
 begin;
 create temporary table _probe_result (check_name text, expected text, actual text) on commit drop;
 create function pg_temp.as_user(u uuid) returns void language sql as $f$
   select set_config('request.jwt.claims', case when u is null then '' else json_build_object('sub', u)::text end, true);
 $f$;
-create function pg_temp.charge(g uuid) returns text language plpgsql as $f$
+create function pg_temp.charge(g uuid, dropin boolean default false) returns text language plpgsql as $f$
 begin
-  perform public.admin_charge_junior_signup(g);
+  if dropin then perform public.admin_charge_junior_dropin(g); else perform public.admin_charge_junior_signup(g); end if;
   return 'ok';
 exception when others then return sqlerrm;
 end $f$;
@@ -32,7 +33,7 @@ declare
   TARA  constant uuid := '11111111-1111-1111-1111-111111111111';
   MARIA constant uuid := '22222222-2222-2222-2222-222222222222';
   CASEY constant uuid := '77777777-7777-7777-7777-777777777777';
-  orange uuid; today date; dob date; s_one uuid; s_two uuid;
+  orange uuid; today date; dob date; s_one uuid; s_two uuid; s_past uuid;
   kid uuid[]; k uuid; g uuid; v text;
 begin
   today := (now() at time zone 'America/New_York')::date;
@@ -104,6 +105,25 @@ begin
   select string_agg((w.dropin_id is null)::text, ',' order by array_position(kid, w.player_id)) into v
     from public.junior_walkins w where w.player_id in (kid[1], kid[3]);
   insert into _probe_result values ('o9_walkin_lets_go_of_a_canceled_dropin', 'true,false', v);
+
+  -- Last week's class, as the drop-in stood (a request is refused after class).
+  select id into s_past from public.admin_save_junior_session(null, orange, 'PastClass', today - 7, today - 7, '10:00', '11:00',
+      8, 3500, 4000, 3500, 4000, now() - interval '20 days', now() - interval '19 days', true);
+  perform public.admin_publish_junior_session(s_past);
+  insert into public.junior_dropins (session_id, player_id, account_id, class_date, status, was_member, price_cents)
+  values (s_past, kid[1], MARIA, today - 7, 'approved', true, 3500) returning id into k;
+  select x.id into g from public.junior_session_signups x where x.player_id = kid[2];
+  -- Somebody else's card is no help: only the family's own counts.
+  update public.accounts set stripe_customer_id = 'cus_probe_other', card_last4 = '1111'
+   where id = '44444444-4444-4444-4444-444444444444';
+  update public.accounts set card_last4 = null where id = MARIA;
+  v := pg_temp.charge(g) || ',' || pg_temp.charge(k, true);
+  update public.accounts set card_last4 = '4242', stripe_customer_id = null where id = MARIA;
+  v := v || ',' || pg_temp.charge(g) || ',' || pg_temp.charge(k, true);
+  update public.accounts set stripe_customer_id = 'cus_probe_one' where id = MARIA;
+  v := v || ',' || pg_temp.charge(g) || ',' || pg_temp.charge(k, true);
+  insert into _probe_result values ('o10_no_card_no_queued_fee',
+    'no_card_on_file,no_card_on_file,no_card_on_file,no_card_on_file,ok,ok', v);
 end $$;
 
 select check_name, expected, actual, case when actual = expected then 'PASS' else 'FAIL' end as result

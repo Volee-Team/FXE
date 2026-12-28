@@ -80,6 +80,7 @@ export function wireJuniorSessions(sb, d) {
   let sessions = [], programs = [];
   let waiting = [];       // sign-ups waiting for her yes or no (decision 0073)
   let openId = null;
+  let sendQueued = false; // set by Open: a queued fee is sent once per opening
   let editing = null;
   let wasByWeek = false;  // the drop-ins switch as the server has it; null after a failed save, so unknown
   let pricing = null;     // { kind: "signup" | "dropin", id }
@@ -182,6 +183,14 @@ export function wireJuniorSessions(sb, d) {
     if (gen !== seq) return;
     const err = days.error || roster.error || drops.error || asked.error;
     if (err) { box.classList.remove("hide"); box.innerHTML = `<div class="err">${esc(sessionLine(err))}</div>`; return; }
+    // A fee queued but not sent (Stripe was unreachable at the tap) has no
+    // button of its own, so opening the session sends it. Sending again is
+    // safe: one payment, one idempotency key.
+    if (sendQueued && paymentsOn() && [...(roster.data || []), ...(drops.data || [])].some(r => r.fee_state === "processing")) {
+      sendQueued = false;
+      try { await settleLedger(); } catch { /* quiet: the row still says Processing, and the next Open or Charge sends it */ }
+      return gen === seq ? drawDetail(gen) : undefined;
+    }
     const live = s.status !== "canceled";
     const now = Date.now();
 
@@ -403,6 +412,7 @@ export function wireJuniorSessions(sb, d) {
     if (!MINE.some(k => ds[k])) return;
     if (ds.jsopen) {
       openId = ds.jsopen;
+      sendQueued = true;
       if (b.closest("#action")) showJuniors();
       await load();
       $("js-detail").scrollIntoView({ block: "start" });

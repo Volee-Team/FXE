@@ -135,3 +135,21 @@ test("Cancel session says families are told, unless it was never published", asy
     await expect(listed(page, s).locator("[data-jscancel]")).toHaveText(words);
   }
 });
+
+test("a fee queued but not sent goes out when the session is opened, once", async ({ page }) => {
+  // The first answer still says Processing: opening must not ask forever.
+  const server = await juniors(page, { admin_junior_session_roster: () => [signup(20, "Kit", { fee_state: "processing", payment_id: id(30) })] });
+  await expect(page.locator(`[data-signup="${id(20)}"]`)).toContainText("Processing");
+  await expect.poll(() => server.count("stripe-charge")).toBe(1);
+  // Reading the session again does not send it again; opening it again does.
+  await page.locator("#js-detail").getByRole("button", { name: "Close" }).click();
+  expect(server.count("stripe-charge")).toBe(1);
+  await listed(page, TEN).getByRole("button", { name: "Open" }).click();
+  await expect.poll(() => server.count("stripe-charge")).toBe(2);
+});
+
+test("a session with nothing queued sends nothing to Stripe when opened", async ({ page }) => {
+  const server = await juniors(page, { admin_junior_session_roster: () => [signup(20, "Kit"), signup(21, "Dee", { fee_state: "paid", payment_id: id(31) })] });
+  await expect(page.locator(`[data-signup="${id(21)}"]`)).toContainText("Paid");
+  expect(server.count("stripe-charge")).toBe(0);
+});
