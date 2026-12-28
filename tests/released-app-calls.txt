@@ -1,19 +1,20 @@
-read accounts id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read accounts * id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read accounts first_name last_name phone | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 read app_settings key value | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read clinics_admin * ends_at starts_at | v1.1.4-27
+read clinics_admin * id | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read clinics_admin * starts_at | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
 read clinics_admin audience category ends_at id internal_capacity member_price_cents name nonmember_price_cents rain_half starts_at status | v1.0.3-18 v1.0.4-19
 read clinics_admin audience category ends_at id internal_capacity member_price_cents name nonmember_price_cents starts_at status | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
-read clinics_admin ends_at starts_at | v1.1.4-27
-read clinics_admin id | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
-read clinics_admin starts_at | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
-read clinics_public id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
-read clinics_public id starts_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
-read clinics_public starts_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
-read late_requests clinic_id created_at status | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read clinics_public * id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read clinics_public * id starts_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+read clinics_public * starts_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read late_requests * clinic_id created_at status | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 read level_approvals level player_id status | v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
-read my_clinic_messages clinic_id sent_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
-read my_news published_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
-read my_past_clinics starts_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
-read my_registrations | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read my_clinic_messages * clinic_id sent_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read my_news * published_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+read my_past_clinics * starts_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read my_registrations * | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 read my_registrations clinic_id id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 read notifications body created_at entity_id entity_type id read_at type | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 read notifications body created_at id read_at type | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
@@ -23,11 +24,12 @@ read notifications id read_at | v1.1.4-27
 read notifications read_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
 read payments_ledger amount_cents clinic_name clinic_starts_at created_at failure_reason first_name id last_name status | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 read payments_ledger clinic_id failure_code first_name id kind last_name | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
-read players account_id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
-read players id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read players * account_id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read players * id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read players id | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read registrations_admin * clinic_id registered_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 read registrations_admin clinic_id id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 read registrations_admin clinic_id id paid status | v1.1.4-27
-read registrations_admin clinic_id registered_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 rpc accept_child_waiver p_app_version p_child p_legal_name p_version | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 rpc accept_waiver p_app_version p_legal_name p_version | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 rpc add_my_child p_date_of_birth p_first_name p_last_name | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
@@ -141,3 +143,6 @@ rpc tara_text_phone | v1.1.2-25 v1.1.4-27
 rpc unregister_device p_token | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 rpc update_my_child p_child p_date_of_birth p_first_name p_last_name | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
 rpc zelle_allowed | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+write accounts first_name last_name phone | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+write notifications read_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+write players adult_rating first_name last_name level_note | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27

@@ -69,7 +69,7 @@ final class AnswerDecoderTests: XCTestCase {
 
     func testAKeyFromTheAnswerIsNeverInTheReport() {
         XCTAssertThrowsError(try decoder.decode([String: Row].self, from: Data(#"{"maria@example.com":{"id":1}}"#.utf8)))
-        XCTAssertEqual(told.all, [.object(["reading": "Dictionary<String, Row>", "problem": "keyNotFound", "at": "{}.starts_at"])])
+        XCTAssertEqual(told.all, [.object(["reading": "Dictionary<String, Row>", "problem": "keyNotFound", "at": "{}.status"])])
     }
 
     func testItIsFiledWithTheCrashReports() async throws {
