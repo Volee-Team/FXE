@@ -60,7 +60,7 @@ insert into _fn values
   ('pro_junior_week', true), ('pro_set_junior_no_show', true), ('pro_junior_class_locked', false);
 
 insert into _probe_result
-select 'g0_every_listed_function_exists', '58',
+select 'g0_every_listed_function_exists', '59',
        count(*)::text from _fn f
  where exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname = f.name);
 

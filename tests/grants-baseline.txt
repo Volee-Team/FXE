@@ -131,6 +131,7 @@ fn admin_set_player_gender(p_player uuid, p_gender player_gender) authenticated 
 fn admin_set_player_note(p_player uuid, p_body text) authenticated EXECUTE
 fn admin_set_player_rating(p_player uuid, p_rating numeric) authenticated EXECUTE
 fn admin_set_pro(p_account uuid, p_pro boolean) authenticated EXECUTE
+fn admin_set_program_shown_ages(p_id uuid, p_shown_ages text) authenticated EXECUTE
 fn admin_set_rain_half(p_clinic uuid, p_on boolean) authenticated EXECUTE
 fn admin_set_registration_price(p_registration uuid, p_cents integer) authenticated EXECUTE
 fn admin_set_round_court(p_clinic uuid, p_round integer, p_court integer, p_people uuid[]) authenticated EXECUTE
