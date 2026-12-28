@@ -52,7 +52,7 @@ export function keepFresh({ busy }) {
   };
 
   const reload = (live) => {
-    try { sessionStorage.setItem(TOLD, live); } catch {}
+    try { sessionStorage.setItem(TOLD, live); } catch {}   // quiet: with no storage, triedAlready says yes and it only ever offers the bar
     location.reload();
   };
 
