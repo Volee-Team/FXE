@@ -1,0 +1,148 @@
+read accounts * id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read accounts first_name last_name phone | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read app_settings key value | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read clinics_admin * ends_at starts_at | v1.1.4-27
+read clinics_admin * id | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read clinics_admin * starts_at | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+read clinics_admin audience category ends_at id internal_capacity member_price_cents name nonmember_price_cents rain_half starts_at status | v1.0.3-18 v1.0.4-19
+read clinics_admin audience category ends_at id internal_capacity member_price_cents name nonmember_price_cents starts_at status | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+read clinics_public * id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read clinics_public * id starts_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+read clinics_public * starts_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read late_requests * clinic_id created_at status | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read level_approvals level player_id status | v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read my_clinic_messages * clinic_id sent_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read my_news * published_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+read my_past_clinics * starts_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read my_registrations * | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read my_registrations clinic_id id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read notifications body created_at entity_id entity_type id read_at type | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read notifications body created_at id read_at type | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read notifications created_at read_at | v1.1.4-27
+read notifications id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read notifications id read_at | v1.1.4-27
+read notifications read_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+read payments_ledger amount_cents clinic_name clinic_starts_at created_at failure_reason first_name id last_name status | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read payments_ledger clinic_id failure_code first_name id kind last_name | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+read players * account_id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read players * id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read players id | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read registrations_admin * clinic_id registered_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read registrations_admin clinic_id id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+read registrations_admin clinic_id id paid status | v1.1.4-27
+rpc accept_child_waiver p_app_version p_child p_legal_name p_version | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc accept_waiver p_app_version p_legal_name p_version | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc add_my_child p_date_of_birth p_first_name p_last_name | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_add_guest p_clinic p_first p_last | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_archive_message_template p_id | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_charge_clinic p_clinic | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+rpc admin_charge_player p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_clinic_guests p_clinics | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_decide_dropin p_approve p_dropin | v1.1.2-25 v1.1.4-27
+rpc admin_decide_program_approval p_approve p_child p_program | v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_decide_signup p_approve p_signup | v1.1.4-27
+rpc admin_everyone_count p_audience | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_fees_due p_clinic | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_invite_player p_clinic p_player | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_junior_dropins | v1.1.2-25 v1.1.4-27
+rpc admin_junior_dropins p_session | v1.1.4-27
+rpc admin_junior_session_days p_session | v1.1.4-27
+rpc admin_junior_session_roster p_session | v1.1.4-27
+rpc admin_junior_sessions | v1.1.4-27
+rpc admin_junior_signup_requests | v1.1.4-27
+rpc admin_junior_walkins | v1.1.4-27
+rpc admin_level_approvals | v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_mark_late_cancel p_note p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_message_everyone p_audience p_body | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_message_player p_body p_clinic p_player | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_message_templates | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_money_clinics | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_money_declined | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_money_disputes | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_player_history p_player | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_player_note p_player | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_program_approvals | v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_remove_guest p_guest | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_resolve_decline p_payment | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_resolve_held_payment p_outcome p_payment | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_save_message_template p_body | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_clinic_prices p_clinic p_member_cents p_nonmember_cents | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_clinic_private p_clinic p_private | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_fee_waived p_registration p_waived | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_guest_court p_court p_guest | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_level_approval p_approved p_level p_player | v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_membership p_is_member p_player | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_no_show p_no_show p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_player_note p_body p_player | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_player_rating p_player p_rating | v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+rpc admin_set_rain_half p_clinic p_on | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_registration_price p_cents p_registration | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc admin_set_round_court p_clinic p_court p_people p_round | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc assign_court p_court p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc cancel_clinic p_clinic | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19
+rpc cancel_clinic p_clinic p_message? | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc cancel_cutoff_hours | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc cancel_invitation p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc cancel_registration p_note? p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc clinic_round_people p_clinic | v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc clinic_rounds p_clinic | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc create_my_account p_adult_rating? p_first_name p_is_member p_last_name p_level_note? p_phone? | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc current_junior_waiver | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc current_waiver | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc invite_from_pool p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc junior_cancel_dropin p_dropin | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc junior_cancel_signup p_signup | v1.1.4-27
+rpc junior_cant_attend p_date p_signup | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc junior_clinics_for_child p_child | v1.1.2-25 v1.1.4-27
+rpc junior_programs_for_child p_child | v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc junior_request_dropins p_child p_dates p_session | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc junior_sessions_for_child p_child | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc junior_sign_up p_child p_session | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc leave_pool p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc list_junior_programs | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc mark_news_read p_news | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+rpc my_calendar_feed_token | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc my_card_consent | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc my_children | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc my_courtesy_available p_player | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+rpc my_junior_bookings | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc my_program_approvals | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc my_waiver_accepted | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc payment_instructions | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc payments_enabled | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+rpc place_player p_clinic p_player p_status | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc pro_add_walkin p_child p_child_first p_child_last p_date p_note p_parent_name p_parent_phone p_session | v1.1.2-25 v1.1.4-27
+rpc pro_assign_court p_court p_registration | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc pro_junior_week | v1.1.2-25 v1.1.4-27
+rpc pro_mark_late_cancel p_note p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc pro_set_junior_no_show p_date p_dropin p_no_show p_signup | v1.1.2-25 v1.1.4-27
+rpc pro_set_no_show p_no_show p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc pro_today | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+rpc pro_walkin_children p_query | v1.1.2-25 v1.1.4-27
+rpc pro_week | v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc record_card_consent p_app_version | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc register_device p_platform p_token | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc register_for_clinic p_clinic p_note? p_player | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc remove_my_child p_child | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc report_app_diagnostic p_app_version p_build p_device p_kind p_os_version p_payload | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc report_app_version p_build p_version | v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc request_late_spot p_clinic p_message? p_player | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc request_level_approval p_level p_player | v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc request_program_approval p_child p_note p_program | v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc request_program_approval p_child p_program | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc resolve_late_request p_approve p_even_if_full? p_request | v1.1.4-27
+rpc resolve_late_request p_approve p_request | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25
+rpc respond_to_invitation p_accept p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc search_players p_include_inactive p_query | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc send_clinic_message p_audience p_body p_clinic | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc set_my_gender p_gender p_player | v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc set_my_registration_note p_note p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc set_paid p_paid p_registration | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc set_player_active p_active p_player | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc tara_text_phone | v1.1.2-25 v1.1.4-27
+rpc unregister_device p_token | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc update_my_child p_child p_date_of_birth p_first_name p_last_name | v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+rpc zelle_allowed | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+write accounts first_name last_name phone | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+write notifications read_at | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
+write players adult_rating first_name last_name level_note | v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27
