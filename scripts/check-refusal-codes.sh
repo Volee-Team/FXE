@@ -37,6 +37,8 @@ if [ -z "$tag" ]; then
   fi
 fi
 [ -n "$tag" ] || { echo "FAIL: no v* tag found, so the released app cannot be read"; exit 1; }
+calls=tests/released-app-calls.txt
+[ ! -f "$calls" ] || grep -q -- "$tag" "$calls" || echo "::warning::$tag is out and $calls does not have its calls: add it to RELEASED in tests/sql/released_app_calls.sh and run it with --write"
 TAG="$tag" python3 - <<'PY'
 import glob, os, re, subprocess, sys
 tag, LIST = os.environ["TAG"], "scripts/refusals-without-words.txt"
