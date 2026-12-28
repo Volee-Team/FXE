@@ -17,7 +17,7 @@ Moved out of `CLAUDE.md` on 2026-12-23, word for word.
 | Anyone who has not signed the current waiver | Rejected by `register_for_clinic` (`waiver_required`), admins exempt (decision 0013 §4) |
 | Anyone without a saved card, while payments are on | Rejected (`card_required`); a saved card is `card_last4`, not a Stripe customer id (decision 0015 §5), admins exempt |
 | A man and a Ladies clinic, or a woman and a Men clinic (by the clinic's Audience, never its name) | Not listed in `clinics_public` and rejected (`audience_mismatch`, a trigger on `registrations` and `late_requests`); unanswered players and Tara exempt (decision 0044) |
-| Non-member already holding a spot in a 105 that New York day, taking a second 105 | Rejected (`back_to_back_105`) until 48 hours before the earlier start; members and Tara exempt (decision 0015 §13) |
+| Non-member already holding a spot in a 105 that New York day, taking a second 105 | Rejected (`back_to_back_105`) until 48 hours before the earlier start; members and Tara exempt (decision 0015 §13). Only while `app_settings.double_105_rule_enabled` is true; false on hosted since 2026-11-25 (`20261125000001`, Tara: she decides who does both), so not enforced in production |
 | Member, inside priority window, room available | You're In! |
 | Member, inside priority window, clinic full | Waitlist (question 132; default: the cap holds for members too) |
 | Member, after public opening (Friday noon), room or not | Waitlist (decision 0050, Tara 2026-11-06: "members signing up after Friday noon should be on waitlist like rest of nonmembers. Automatically in between Thur 8am-Friday noon"); Tara puts anyone in by hand (Move In, decision 0047) |
