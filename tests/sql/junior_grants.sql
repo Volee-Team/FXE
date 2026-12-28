@@ -53,7 +53,7 @@ insert into _fn values
   -- Sign up first, Tara answers after (decision 0073, 20261226000002).
   ('admin_decide_signup', true), ('admin_junior_signup_requests', true), ('junior_cancel_signup', true), ('junior_no_stands', false),
   -- Every child's waiver in one read (20261228000010).
-  ('admin_child_waivers', true),
+  ('admin_child_waivers', true), ('admin_set_program_shown_ages', true),
   -- One class, one fee (20261228000006).
   ('junior_one_class_fee_taken', false),
   -- The pros' juniors week (decision 0068, 20261210000001).
