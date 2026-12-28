@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """open_list_check.py: a Stop hook. A reply's "Still open" list may not name a
-pull request or issue that is already merged or closed.
+pull request or issue that is already merged or closed, and a list of two or
+more items may not be written without looking: scripts/live-status.sh has to
+have run since the person's last message. Seventeen times by 2026-12-27 a
+status was said from memory and was wrong; push was dead through launch week
+while the list said it was someone else's.
 
 A status is re-derived, never recalled (2026-10-16, when the list told Alex to
 link a bank he had linked that day). live-status.sh is how; it still relied on
@@ -18,6 +22,48 @@ if d.get("stop_hook_active") or not starts:
     sys.exit(0)
 section = re.sub(r"```.*?```", "", text[starts[-1]:], flags=re.S)
 section = re.split(r"\n#{1,6} ", section, maxsplit=1)[0]
+def typed(e, content, blocks):
+    """A person's own words: not a finished job, a command's answer or a summary."""
+    if e.get("isMeta") or e.get("isCompactSummary") or (e.get("origin") or {}).get("kind", "human") != "human":
+        return False
+    if any(b.get("type") == "tool_result" for b in blocks if isinstance(b, dict)):
+        return False
+    text = content if isinstance(content, str) else " ".join(b.get("text", "") for b in blocks if isinstance(b, dict))
+    return bool(e.get("origin")) or not re.match(r"\s*(<|This session is being continued)", text)
+
+
+def looked(path):
+    """Did live-status.sh run since the person last typed? None: cannot tell."""
+    ran = None
+    with open(path) as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if e.get("isSidechain"):
+                continue
+            content = (e.get("message") or {}).get("content")
+            blocks = content if isinstance(content, list) else []
+            if e.get("type") == "user" and typed(e, content, blocks):
+                ran = False
+            elif e.get("type") == "assistant":
+                for b in blocks:
+                    if b.get("type") == "tool_use" and "live-status.sh" in str((b.get("input") or {}).get("command")):
+                        ran = True
+    return ran
+
+
+items = [l for l in section.splitlines()[1:] if re.match(r"\s*(?:[-*]|\d+\.)\s+\S", l)]
+try:
+    blind = len(items) >= 2 and looked(d["transcript_path"]) is False
+except (KeyError, OSError, AttributeError):
+    blind = False
+if blind:
+    print("This \"Still open\" list was written without looking: scripts/live-status.sh has not run since the last "
+          "message. Run it, check each line against it, and send only the corrected list, not the whole reply "
+          "again.", file=sys.stderr)
+    sys.exit(2)
 # Questions, decisions, builds and Waitlist places are numbered too, so a bare
 # #64 counts only when the words before it say pull request or issue.
 REF = re.compile(r"(?i)(?:\b(?:PRs?|pull requests?|issues?|merge|close|Volee-Team/FXE)[\s(]*(?:#\d+(?:,| and|,? or)?\s*)*)#(\d{1,5})\b"

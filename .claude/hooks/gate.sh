@@ -167,7 +167,7 @@ if runs "$PUSH"; then
     for s in check-doc-claims check-doc-status check-doc-paths check-doc-registry check-launch-checklist; do
       if ! out=$(cd "$root" && bash "scripts/$s.sh" 2>&1); then
         echo "gate: scripts/$s.sh fails, so CI's doc job would too. Fix it before pushing:" >&2
-        printf '%s\n' "$out" | grep -E 'FAIL' | head -5 >&2
+        printf '%s\n' "$out" | grep -E 'FAIL|MISSING|:[0-9]+  ' | head -5 >&2   # check-doc-paths says MISSING, and names file:line
         exit 2
       fi
     done
