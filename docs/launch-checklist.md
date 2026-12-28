@@ -47,15 +47,15 @@ How this file works, so it can be trusted:
 
 ---
 
-## State today (re-derived 2026-12-23)
+## State today (re-derived 2026-12-27)
 
-- **Code:** `main` is `abc2bf2` (2026-12-26, PR #221: drop-ins without
-  Tara's approval, courts switched off, John an admin, audit batch 1). Merged
-  since 2026-12-06: #181, #182, #185, #187 to #201, #204 to #210 and #221 to
-  #224 and #226. Open: #225 (the blind audits' fixes, app 1.1.3), #215 and
-  #148 (drafts, both already in main through #221), #213 and #214 (Dependabot),
-  #147 (the grants only hosted had) and #149 (draft, dead code); #147, #148,
-  #149 and #215 conflict with `main` (`gh pr list`, 2026-12-23).
+- **Code:** `main` is `36890f7` (2026-12-27, PR #228: a child who needs Tara's
+  approval signs up first and she answers after, decision 0073). Merged since
+  2026-12-23 too: #225 (app 1.1.3), #229 (say what you are on) and #233 (the
+  hourly production watch). Open: this branch (#227's grants, decision 0072
+  and app 1.1.4 as one), #235 (draft, faster checks), #213 and #214
+  (Dependabot), #147 (closed by this branch) and #149 (draft, dead code)
+  (`gh pr list`, 2026-12-27).
 - **At Apple:** FXE Tennis is on **Volee LLC's** account (team `FBJXDTHTN4`)
   since 2026-11-11 (C12). **1.1.2** (build 25, tag `v1.1.2-25`) released
   2026-12-17, after 1.1.1 on 2026-12-09 and 1.1 on 2026-12-05
@@ -63,17 +63,17 @@ How this file works, so it can be trusted:
   accounts that have reported a version are on 1.1.2. The listing's
   description still says "Player Pool" (backlog).
 - **Hosted:** every migration on `main` applied and paired, newest
-  `20261221000001` (`supabase migration list --linked`, 2026-12-26). #221's
+  `20261226000002` (`supabase migration list --linked`, 2026-12-27 19:27). #221's
   four went out that day: courts (`courts_live` is false), John an admin,
   drop-ins (decision 0070) and one account per push token (452 device rows
   became 449, no token on two accounts). **Payments live** since 2026-10-14: 1033 charges
-  succeeded, 3 refunds, 3 failed, none stuck at Processing; 494 member
-  accounts, 358 with a saved card. Push: 3139 of 3405 delivered in 14 days
-  (266 failed, all no device), 448 devices (`scripts/live-status.sh`). 14
+  succeeded, 3 refunds, 3 failed, none stuck at Processing; 503 member
+  accounts, 368 with a saved card. Push: 2246 of 2450 delivered in 14 days
+  (204 failed, all no device), 454 devices (`scripts/live-status.sh`). 14
   clinics published 2026-12-27 to 2027-01-01, 8 drafts. **Juniors are open:**
-  14 sessions published, first class 2026-12-28, 25 sign-ups, 24 drop-ins (15
-  approved, 9 declined), 111 active children; no junior fee charged yet and no
-  Elite day entered (`scripts/hosted-read.sh`). The double-105 rule and the
+  14 sessions published, first class 2026-12-28, 26 children in, none waiting, 27
+  drop-ins (18 approved, 9 declined); no junior fee charged yet; Elite Mondays
+  and Wednesdays entered by Tara, who canceled two mini camps on 2026-12-27 (`scripts/hosted-read.sh`). The double-105 rule and the
   level check are both off (J3).
 - **Tests:** 99 SQL probes plus 40 shell probes, 603 unit tests, 48
   XCUITests, 261 browser tests, 146 migrations (`scripts/check-doc-claims.sh`,

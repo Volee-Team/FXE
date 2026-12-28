@@ -23,3 +23,7 @@ in the order John gave: 227, Tara's, then his speed-up.
 - The database tests for 227 alone and for all of it ran on two throwaway
   stacks of their own (another `project_id`, other ports), beside an iPhone run
   on the main one.
+- **Decision 0073 is live** (PR #228 merged 19:26, `20261226000002` on hosted
+  19:27): 26 children in before and after, no charge and no message sent by the
+  update, every live web file the same as `main`. The laptop's fallback for the
+  minutes before it is removed here.

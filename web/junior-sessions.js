@@ -107,13 +107,9 @@ export function wireJuniorSessions(sb, d) {
   // A child whose parent signed them up for a program that needs her approval
   // (decision 0073): not in, not counted and not charged until she says yes.
   // Requests first, oldest first, a page at a time (read.js).
-  // Until 20261226000002 is live the function does not exist (PGRST202), and
-  // nothing can be waiting: an empty list, so the rest of the tab still works.
-  const readSignupRequests = async (session = null) => {
-    const r = await readAll(() => sb.rpc("admin_junior_signup_requests", { p_session: session })
+  const readSignupRequests = (session = null) =>
+    readAll(() => sb.rpc("admin_junior_signup_requests", { p_session: session })
       .order("status", { ascending: false }).order("requested_at").order("signup_id"));
-    return r.error?.code === "PGRST202" ? { data: [] } : r;
-  };
 
   const drawnAsks = new Map();   // each one as last drawn, on either tab
   function signupAskRow(r) {
