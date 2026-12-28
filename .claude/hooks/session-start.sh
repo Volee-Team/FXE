@@ -65,6 +65,8 @@ NET=$(mktemp -d)
 if command -v gh >/dev/null 2>&1; then
   limit 8 gh issue list --label tara-answers --state open --json title -q '.[].title' > "$NET/tara" 2>/dev/null &
   limit 8 gh issue list --label sign-up-times --state open --json title -q '.[].title' > "$NET/times" 2>/dev/null &
+  limit 8 gh issue list --label main-red --state open --json number,title -q '.[] | "  - #\(.number) \(.title)"' > "$NET/red" 2>/dev/null &
+  limit 8 gh issue list --label production --state open --json number,title -q '.[] | "  - #\(.number) \(.title)"' > "$NET/prod" 2>/dev/null &
   limit 8 gh api user --jq .login > "$NET/me" 2>/dev/null &
   limit 8 gh pr list --state open --limit 30 \
     --json number,title,author,headRefName,files \
@@ -76,7 +78,7 @@ if command -v gh >/dev/null 2>&1; then
     -q '.[] | "  - #\(.number) \(.title): \(((now - (.createdAt|fromdate)) / 86400)|floor) days\(if .mergeable == "CONFLICTING" then ", CONFLICTS with main" else "" end)\(if .isDraft then ", draft" else "" end)"' > "$NET/mine" 2>/dev/null &
   # Claimed issues: #211 was built twice on 2026-12-13, half an hour apart.
   limit 8 gh issue list --state open --limit 50 --json number,title,assignees,labels \
-    -q '.[] | select((.assignees|length>0) and ([.labels[].name]|index("sign-up-times")|not)) | "  - #\(.number) \(.title): \([.assignees[].login]|join(", "))"' > "$NET/claimed" 2>/dev/null &
+    -q '.[] | select((.assignees|length>0) and ([.labels[].name]|any(. == "sign-up-times" or . == "main-red" or . == "production")|not)) | "  - #\(.number) \(.title): \([.assignees[].login]|join(", "))"' > "$NET/claimed" 2>/dev/null &
 fi
 limit 8 git fetch -q origin 2>/dev/null &
 wait
@@ -166,6 +168,22 @@ if [ -s "$NET/times" ]; then
   echo ""
   echo "MEMBERS MAY BE LOCKED OUT (sign-up-times-watch.yml). Check Tara's laptop admin now:"
   sed 's/^/  - /' "$NET/times"
+fi
+
+# Broken now, for users or on main (production-watch.yml, main-watch.yml).
+# 2026-12-27: main was red after four merges and nobody had read GitHub's mail.
+if [ -s "$NET/prod" ] || [ -s "$NET/red" ]; then
+  echo ""
+  echo "BROKEN RIGHT NOW. Find out why before any new work, and tell the person you work with:"
+  cat "$NET/prod" "$NET/red" 2>/dev/null
+fi
+
+# Rules that are live on our own guess (scripts/check-guesses.sh).
+GUESSES=$(bash "$(git -C "$HERE" rev-parse --show-toplevel)/scripts/check-guesses.sh" 2>/dev/null | head -6)
+if [ -n "$GUESSES" ]; then
+  echo ""
+  echo "Live on our own guess, never confirmed by Tara. Touching one? Get her answer first:"
+  echo "$GUESSES"
 fi
 
 # Who else is working, and on which files (2026-12-05). Two people each with

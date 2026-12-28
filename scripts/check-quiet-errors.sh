@@ -8,8 +8,9 @@
 # looked like none (12-26); a rating that never saved and said it had, for four
 # weeks (11-06).
 #
-# Counts, per file, the lines with try?, an empty catch, or a fixed .limit(N),
-# and compares with scripts/quiet-errors.txt. A line with "quiet:" and a reason
+# Counts, per file, the lines with try?, an empty catch, a catch that only
+# empties the list, a fixed .limit(N) or .prefix(N), and on the web a read that
+# takes data and drops error; and compares with scripts/quiet-errors.txt. A line with "quiet:" and a reason
 # is not counted. Fewer than listed also fails, so the list only shrinks:
 #   bash scripts/check-quiet-errors.sh --update   (after removing some)
 set -uo pipefail
@@ -17,8 +18,8 @@ cd "$(dirname "$0")/.." || exit 2
 python3 - "${1:-}" <<'PY'
 import collections, re, subprocess, sys
 LIST = "scripts/quiet-errors.txt"
-QUIET = {"swift": re.compile(r"\btry\?|\bcatch\s*\{\s*\}|\.limit\(\d+\)"),
-         "web": re.compile(r"\bcatch\s*(?:\(\w*\)\s*)?\{\s*(?:/\*.*?\*/\s*)?\}|\.catch\(\s*\(?\w*\)?\s*=>\s*(?:\{\s*\}|null|undefined)\s*\)|\.limit\(\d+\)")}
+QUIET = {"swift": re.compile(r"\btry\?|\bcatch\s*\{\s*\}|\.(?:limit|prefix)\(\d+\)|\bcatch\s*\{\s*\w+\s*=\s*(?:\[\]|nil|\"\")\s*\}"),
+         "web": re.compile(r"\bcatch\s*(?:\(\w*\)\s*)?\{\s*(?:/\*.*?\*/\s*)?\}|\.catch\(\s*\(?\w*\)?\s*=>\s*(?:\{\s*\}|null|undefined)\s*\)|\.limit\(\d+\)|\{\s*data(?:\s*:\s*\w+)?\s*\}\s*=\s*await")}
 files = subprocess.run(["git", "ls-files", "-co", "--exclude-standard", "FXETennis/*.swift", "web/*.js", "web/*.html",
                         ":!web/tests", ":!web/vendor", ":!web/review.html"], capture_output=True, text=True).stdout.split("\n")
 found = collections.defaultdict(list)

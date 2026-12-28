@@ -1,0 +1,12 @@
+# Checks no self-test covers: name, then why. tests/ci-gates-selftest.sh fails
+# on a new one, and on a line whose check has a test now, so it only shrinks.
+check-copy its parser has one, tests/extract-copy-selftest.sh; the wrapper only compares
+check-doc-inventory still to write; it needs a database
+check-doc-paths still to write
+check-doc-registry still to write
+check-doc-status still to write
+check-no-dots still to write
+check-production-health proves its own thresholds inside itself on every run
+check-title-edge still to write
+check-ui-test-record still to write
+check-week-opens-together still to write; it reads hosted

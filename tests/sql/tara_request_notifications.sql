@@ -76,7 +76,7 @@ declare
   PRIYA constant uuid := '55555555-5555-5555-5555-555555555555';
   LENA  constant uuid := '88888888-8888-8888-8888-888888888888';
   s38 uuid; kid uuid; pk uuid; dp uuid; i int;
-  first date; dob date; both_told text; v text; n int;
+  first date; dob date; both_told text; v text; n int; was int;
 begin
   dob := (public.new_york_date(now()) - interval '9 years')::date;
   first := public.new_york_date(now()) + 7;
@@ -236,13 +236,18 @@ begin
   values (dot, 'Req Probe 2038', date '2038-01-04', date '2038-02-01', '16:00', '17:00', 8, 16000, 18000, 2000, 2500,
           now() - interval '2 days', now() - interval '1 day', 'published', now() - interval '2 days')
   returning id into s38;
+  -- Counted from here: in the week before a Monday Jan 4 the dates
+  -- asked for above read the same (2026-12-28 turned main red).
+  select count(*) into was from public.notifications nt
+   where nt.type = 'dropin_request' and nt.entity_id = cal
+     and nt.body = 'Rob Delgado asked to drop Cal into Req Probe Dot on Mon Jan 4 and Mon Jan 11.';
   perform pg_temp.as_user(ROB);
   perform public.junior_request_dropins(s38, cal, array[date '2038-01-11', date '2038-01-04']);
   perform pg_temp.as_user(null);
   select count(*) into n from public.notifications nt
    where nt.type = 'dropin_request' and nt.entity_id = cal
      and nt.body = 'Rob Delgado asked to drop Cal into Req Probe Dot on Mon Jan 4 and Mon Jan 11.';
-  insert into _probe_result values ('d3a_fixed_dates_no_leading_zero', '2', n::text);
+  insert into _probe_result values ('d3a_fixed_dates_no_leading_zero', '2', (n - was)::text);
 
   -- ---------------------------------------------------------------- c1
   -- Ken: add a child, ask, remove it, twelve times.
