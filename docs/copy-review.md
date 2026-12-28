@@ -1670,3 +1670,4 @@ Alex, 2026-12-27, on a page left open since before an update: "we could even sho
 | ☑ | A new version is available. / Refresh | Tara's laptop and the members' site, a bar, only when the page cannot reload by itself without losing something |
 | ☐ | Ages parents see (empty: the same) | Tara's laptop, Edit program, the second ages box |
 | ☐ | Children these ages can sign up. | Tara's laptop, Edit program, under Ages |
+| ☐ | My Children | A parent's Home, over the list of the children's sessions and drop-ins (the app and the members' site) |

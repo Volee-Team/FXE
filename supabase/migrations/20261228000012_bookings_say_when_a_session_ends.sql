@@ -3,8 +3,8 @@
 -- my_junior_bookings had no dates for a session, so a finished one stayed in
 -- the family's list for good and a one-day camp read "Mondays". first_date and
 -- last_date are added at the end; the app and the site already out there read
--- columns by name and do not see them. Nothing else changes: the body is the
--- one on main. Dropped first because the columns of a function's table cannot
+-- columns by name and do not see them. Nothing else changes: the body is
+-- 20261226000002's. Dropped first because the columns of a function's table cannot
 -- be changed in place; both happen in this one transaction.
 
 drop function public.my_junior_bookings();
@@ -30,6 +30,7 @@ begin
       join public.junior_sessions j on j.id = s.session_id
       join public.junior_programs g on g.id = j.program_id
      where p.account_id = auth.uid() and p.kind = 'junior' and p.is_active
+       and (s.status <> 'requested' or now() < public.junior_class_ends_at(j.id, j.last_date))   -- 0073
     union all
     select 'dropin'::text, d.id, p.id, p.first_name, j.id, g.name, j.title, j.weekday,
            d.class_date, j.start_time, j.end_time, d.status, d.price_cents, d.paid_at is not null,

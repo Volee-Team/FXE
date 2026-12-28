@@ -264,6 +264,15 @@ final class JuniorSessionsUITests: XCTestCase {
         yes.tap()
         XCTAssertTrue(waitForLabel(chips.element(boundBy: 1), contains: "Canceled", timeout: 30), "The second date was not canceled")
         XCTAssertEqual(try fx.stack.ids("junior_dropins?session_id=eq.\(fx.session)&status=eq.canceled").count, 1)
+
+        // Home, left before any of this, lists the one still on.
+        let home = app.tabBars.buttons["Home"].exists ? app.tabBars.buttons["Home"] : app.buttons["Home"].firstMatch
+        home.tap()
+        let listed = app.buttons.matching(identifier: "bookings.row")
+            .matching(NSPredicate(format: "label CONTAINS %@", "Junior Elite"))
+        let one = waitForCount(listed, 1, timeout: 15)
+        snap("Home after the cancel")
+        XCTAssertTrue(one, "Home lists \(listed.count) Junior Elite drop-ins, not the one still on")
     }
 
     /// Decision 0070 (Tara, 2026-12-13): Red Dot needs no approval. The

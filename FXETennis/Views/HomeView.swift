@@ -139,7 +139,11 @@ struct HomeView: View {
                                 // Tara, 2026-12-28: "Parents that play and have
                                 // kids under their home screen, I'd like them to
                                 // see a list of what their kids are doing".
-                                FamilyBookings(title: "My Children", bookings: children) { OwnChildPage(childId: $0) }
+                                FamilyBookings(title: "My Children", bookings: children) {
+                                    // A cancel or a sign-up there shows here on the way back.
+                                    OwnChildPage(childId: $0)
+                                        .onDisappear { NotificationRouter.shared.requestReload() }
+                                }
 
                                 if !model.hasLoaded {
                                     // The first load is still out: nothing

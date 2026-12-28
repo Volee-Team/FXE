@@ -418,18 +418,20 @@ private struct TappedScreen: Identifiable {
     var id: UUID { destination.id }
 }
 
-/// The whole of a tapped message, above the page it opened. Long ones scroll,
-/// so at the largest text sizes the page below is still reachable.
+/// The whole of a tapped message, above the page it opened: as tall as its
+/// words up to `tallest`, and scrolling past that, so at the largest text
+/// sizes the page below is still reachable.
 struct TappedWords: View {
+    static let tallest: CGFloat = 260
     let words: String
+    @State private var height: CGFloat = 44
 
     var body: some View {
-        ViewThatFits(in: .vertical) {
-            text
-            ScrollView { text }
+        ScrollView {
+            text.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { height = $0 }
         }
-        .frame(maxHeight: 260)
-        .fixedSize(horizontal: false, vertical: true)
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(height, Self.tallest))
         .background(Brand.surfaceRaised)
         .overlay(alignment: .bottom) { Divider().background(Brand.hairline) }
     }
