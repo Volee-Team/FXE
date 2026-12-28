@@ -15,6 +15,9 @@
 #     failed by itself is told at once.
 # Main watch itself is left out: its own runs cancel each other, and an issue
 # about them would refuse every merge until the next one ran.
+# doc-dates.yml too: it is red by design once a date has passed and keeps an
+# issue of its own. Here it would refuse every merge over a date, the freeze
+# the push gate was freed from (independent review, 2026-12-28).
 # RETRY=0 only looks. Needs gh, with actions:write to start a run again.
 set -euo pipefail
 R=${GH_REPO:-Volee-Team/FXE}
@@ -23,7 +26,7 @@ files=$(gh api "repos/$R/actions/workflows?per_page=100" \
   -q '.workflows[] | select(.state == "active" and (.path | startswith(".github/workflows/"))) | [(.path | split("/") | last), .name] | @tsv')
 [ -n "$files" ] || { echo "check-main-runs: GitHub listed no workflows" >&2; exit 1; }
 while IFS=$'\t' read -r file name; do
-  [ "$file" != main-watch.yml ] || continue
+  case "$file" in main-watch.yml|doc-dates.yml) continue ;; esac
   # On main only, newest first. A pull request's run is that branch's business.
   runs=$(gh api "repos/$R/actions/workflows/$file/runs?branch=main&per_page=20" \
     -q '.workflow_runs[] | select(.event != "pull_request" and .status == "completed" and .conclusion != "skipped" and .conclusion != "neutral") | [.id, .conclusion, .run_attempt] | @tsv')

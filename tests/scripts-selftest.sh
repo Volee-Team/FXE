@@ -159,9 +159,11 @@ touch "$M/refuse"; printf 'a.yml\tA\nb.yml\tB\n' | wf
 ok a_refused_restart_is_told_and_the_rest_are_read 2 "$(mainruns '9\tfailure\t1\n' '0\tBuild\n' | grep -c 'could not be started again')"
 rm "$M/refuse"; printf 'main-watch.yml\tMain watch\n' | wf
 ok main_watch_never_reports_itself "" "$(mainruns '9\tfailure\t1\n' '5\tHosted is closed\n')"
+printf 'doc-dates.yml\tdoc dates\n' | wf
+ok a_passed_date_does_not_stop_the_line "" "$(mainruns '9\tfailure\t1\n' '5\tStrict verdict\n')"
 printf '' | wf; ok an_empty_answer_is_a_failure 1 "$(mainruns '' '' >/dev/null; echo $?)"
 # main-watch.yml hears only the workflows it names.
-unheard=$(cd "$ROOT/.github/workflows" && for f in *.yml; do case "$f" in (main-watch.yml|ui-tests.yml) continue ;; esac
+unheard=$(cd "$ROOT/.github/workflows" && for f in *.yml; do case "$f" in (main-watch.yml|doc-dates.yml|ui-tests.yml) continue ;; esac
   n=$(sed -n 's/^name: //p' "$f" | head -1); grep -qxF "      - $n" main-watch.yml || echo "$n"; done)
 ok main_watch_hears_every_workflow "" "$unheard"
 

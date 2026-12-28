@@ -16,7 +16,6 @@ on:
       - app-promises
       - nightly backup
       - Deploy website
-      - doc dates
       - docs audit (monthly, opt-in)
       - hosted watch
       - probes
