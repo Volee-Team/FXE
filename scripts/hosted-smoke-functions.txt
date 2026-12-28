@@ -23,6 +23,7 @@ admin_charge_junior_dropin	{"p_dropin":"00000000-0000-0000-0000-000000000000"}
 admin_charge_junior_signup	{"p_signup":"00000000-0000-0000-0000-000000000000"}
 admin_charge_player	{"p_registration":"00000000-0000-0000-0000-000000000000"}
 admin_charge_registration	{"p_amount_cents":1,"p_kind":"x","p_registration":"00000000-0000-0000-0000-000000000000"}
+admin_child_waivers	{}
 admin_clinic_guests	{"p_clinics":[]}
 admin_copy_week	{"p_week_start":"2026-01-01"}
 admin_court_day	{"p_day":"2026-01-01"}

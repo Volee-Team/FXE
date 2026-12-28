@@ -60,6 +60,7 @@ fn admin_charge_junior_dropin(p_dropin uuid) authenticated EXECUTE
 fn admin_charge_junior_signup(p_signup uuid) authenticated EXECUTE
 fn admin_charge_player(p_registration uuid) authenticated EXECUTE
 fn admin_charge_registration(p_registration uuid, p_kind payment_kind, p_amount_cents integer) authenticated EXECUTE
+fn admin_child_waivers() authenticated EXECUTE
 fn admin_clinic_guests(p_clinics uuid[]) authenticated EXECUTE
 fn admin_copy_week(p_week_start date) authenticated EXECUTE
 fn admin_court_day(p_day date) authenticated EXECUTE

@@ -255,6 +255,24 @@ begin
   insert into _probe_result values ('w13_a_pro_cannot_read_the_childs_status', 'not_your_child', err);
   perform set_config('request.jwt.claims', json_build_object('sub', TARA)::text, true);
   insert into _probe_result values ('w14_tara_reads_any_childs_status', 'needed', public.child_waiver_status(lily));
+  -- All of them in one read (20261228000010): the same answer for every child,
+  -- and nobody but Tara gets the list.
+  select string_agg(w.status, ',' order by w.status desc) into v from public.admin_child_waivers() w where w.player_id in (sam, lily);
+  insert into _probe_result values ('w15a_one_read_says_signed_and_needed', 'signed,needed', v);
+  select count(*) into n from public.players p left join public.admin_child_waivers() w on w.player_id = p.id
+   where p.kind = 'junior' and w.status is distinct from public.child_waiver_status(p.id);
+  insert into _probe_result values ('w15b_no_child_missing_or_answered_differently', '0', n::text);
+  select count(*) into n from public.admin_child_waivers() w join public.players p on p.id = w.player_id where p.kind <> 'junior';
+  insert into _probe_result values ('w15c_children_only', '0', n::text);
+  foreach v in array array[MARIA::text, CASEY::text] loop
+    perform set_config('request.jwt.claims', json_build_object('sub', v)::text, true);
+    begin
+      select count(*) into n from public.admin_child_waivers();
+      err := n || ' rows';
+    exception when others then err := sqlerrm;
+    end;
+    insert into _probe_result values ('w15d_not_for_' || case v when MARIA::text then 'a_parent' else 'a_pro' end, 'not_authorized', err);
+  end loop;
 
   perform set_config('request.jwt.claims', '', true);
   begin
