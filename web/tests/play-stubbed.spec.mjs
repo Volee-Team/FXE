@@ -537,7 +537,7 @@ test.describe("a refusal says its own words", () => {
     await page.goto(`/play/#/clinic/${CLINIC}`);
     await page.locator("#a-leave").click();
     await page.getByRole("button", { name: "Yes, leave the waitlist" }).click();
-    await expect(page.getByText("That just changed. Here's the latest.")).toBeVisible();
+    await expect(page.locator("#view .notice")).toHaveText("That just changed. Here's the latest.");
     await expect(page.getByText("beat you to the punch")).toHaveCount(0);
   });
 
