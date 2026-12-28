@@ -52,7 +52,7 @@ export const says = (text, code) => new RegExp(`(^|[^a-z0-9_])${code}($|[^a-z0-9
 const CHANGED = ["nothing_owed", "not_in_clinic", "already_in_round", "decline_not_open", "not_owed", "not_waivable",
   "account_changed", "invitation_already_answered", "invitation_no_longer_available", "not_in_pool", "not_draft",
   "registration_not_found", "clinic_not_found", "template_not_found", "payment_not_found", "guest_not_found",
-  "message_template_not_found", "session_not_draft"];
+  "message_template_not_found", "session_not_draft", "try_again"];
 const changed = (m) => CHANGED.some(code => says(m, code));
 // No answer at all, in Chrome's, Safari's and Firefox's words.
 export const offline = (e) => /failed to fetch|load failed|networkerror when attempting/i.test(e?.message || String(e));

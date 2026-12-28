@@ -45,10 +45,14 @@ def codes(texts):
         for m in re.finditer(r"create\s+(?:or\s+replace\s+)?function\s+(?:public\.)?\"?(\w+)\"?\s*\(.*?\bas\s+(\$\w*\$)(.*?)\2", s, re.S | re.I):
             live[m[1].lower()] = m[3]
     raised = {}
+    # a function also refuses with what the functions it calls refuse with
+    called = {fn: {g for g in re.findall(r"(\w+)\s*\(", body.lower()) if g in live and g != fn} for fn, body in live.items()}
     for fn, body in live.items():
+        body += "".join(live[g] for g in called[fn])
         for c in re.findall(r"raise\s+exception\s+'([a-z][a-z0-9]*(?:_[a-z0-9]+)+)'", body, re.I): raised.setdefault(c, set()).add(fn)
     return raised
-read = lambda pats: "".join(open(f).read() for p in pats for f in sorted(glob.glob(p, recursive=True)) if "/tests/" not in f and "/vendor/" not in f)
+bare = lambda text: re.sub(r"(?m)^\s*(?://|\*|/\*).*$|\s//\s.*$", "", text)   # a comment is not words
+read = lambda pats: "".join(bare(open(f).read()) for p in pats for f in sorted(glob.glob(p, recursive=True)) if "/tests/" not in f and "/vendor/" not in f)
 now = codes(open(f).read() for f in sorted(glob.glob("supabase/migrations/*.sql")))
 if not now: sys.exit("FAIL: found no refusals; the pattern no longer matches the migrations")
 old_files = [f for f in git("ls-tree", "-r", "--name-only", tag, "supabase/migrations").split() if f.endswith(".sql")]
@@ -61,9 +65,14 @@ silent = {c for c in now if not any(word(c, text) for text in surfaces.values())
 alone = {f"{s}:{c}" for s, text in surfaces.items() for c in now if c not in silent and not word(c, text) and any(calls(text, fn) for fn in now[c])}
 for s, text in surfaces.items():
     if text and not any(calls(text, fn) for fns in now.values() for fn in fns): sys.exit(f"FAIL: {s} calls no function that refuses; the pattern no longer matches its code")
+# "name_required" is inside "legal_name_required": match whole words with says().
+parts = [f"{f}:{i}" for p in ("FXETennis/**/*.swift", "web/*.js", "web/index.html", "web/play/*.js") for f in glob.glob(p, recursive=True)
+         for i, l in enumerate(open(f), 1) if not l.lstrip().startswith("//") and re.search(r"\.(?:includes|contains)\((?:code|x|[\"'][a-z0-9]+(?:_[a-z0-9]+)+[\"'])\)", l)
+         and re.search(r"\b(?:m|raw|text|message|msg|e|s)\w*(?:\([^)]*\))?\.(?:includes|contains)", l)]
 early = {c for c in now if c not in then and not word(c, released) and any(word(fn, released) for fn in now[c])}
 why = dict(re.match(r"(\S+)\s*(.*)", l).groups() for l in open(LIST) if l.strip() and not l.startswith("#"))
 bad = 0
+if parts: bad = 1; print(f"FAIL: matched as part of a word, so a longer code can answer for it; use says(): {', '.join(parts)}")
 for c in sorted(silent | early | alone):
     if why.get(c) or c in alone and why.get(c.split(":")[1]): continue
     bad = 1

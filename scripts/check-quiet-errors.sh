@@ -10,7 +10,8 @@
 #
 # Counts, per file, the lines with try?, an empty catch, a fixed .limit(N), or
 # on the site an answer read without its error (`const { data } = await`,
-# `error ? [] :`; one of those asked an approved member to ask again),
+# `error ? [] :`, `x.data || []` with x.error nowhere near; one of those asked an
+# approved member to ask again),
 # and compares with scripts/quiet-errors.txt. A line with "quiet:" and a reason
 # is not counted. Fewer than listed also fails, so the list only shrinks:
 #   bash scripts/check-quiet-errors.sh --update   (after removing some)
@@ -33,7 +34,11 @@ for f in filter(None, files):
     for i, line in enumerate(lines, 1):
         code = line.strip()
         if code.startswith(("//", "*", "/*")) or re.search(r"quiet:\s*\w", line): continue
-        if rx.search(line): found[f].append((i, code[:110]))
+        near = "\n".join(lines[max(0, i - 60):i + 25])
+        unread = f.endswith((".js", ".html")) and any(
+            not re.search(rf"\b{x}\.error\b", near) and not re.search(r"\.(?:some|find)\(\(?(\w+)\)? => \1\??\.error\)", near)
+            for x in re.findall(r"\b(\w+)\.data \|\| (?:\[\]|\{\}|0)", line))
+        if rx.search(line) or unread: found[f].append((i, code[:110]))
 if not found: sys.exit("FAIL: found none at all; the patterns no longer match the code")
 if sys.argv[1] == "--update":
     open(LIST, "w").write("# Lines per file that throw an error away or read a fixed number of rows\n# (scripts/check-quiet-errors.sh). It only shrinks.\n"

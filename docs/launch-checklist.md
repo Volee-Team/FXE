@@ -97,8 +97,9 @@ next work unblocks in. Each item is a row; this list adds nothing of its
 own. Re-derived 2026-12-23.
 
 1. **The first junior classes** (J5): 2026-12-28. The first junior fee will
-   be the first of its kind on hosted, and the Stripe harness has no junior
-   case (backlog). [John]
+   be the first of its kind on hosted. The Stripe harness charges and refunds
+   junior sign-ups and drop-ins since 2026-12-23; what no test can show is
+   the first real card. [John]
 2. **Elite days** (J10): the week of 2027-01-04, so members' sign-up would
    open Thursday 2026-12-31. None is entered on hosted. [Tara]
 3. **The restore drill** (D4): done 2026-12-27, next due 2027-01-27. [me]

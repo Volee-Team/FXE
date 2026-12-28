@@ -666,6 +666,7 @@ async function renderClinic(id, notice = "") {
     ]);
     if (one.error) throw one.error;
     if (regs.error) throw regs.error;
+    if (msgs.error) throw msgs.error;   // "no messages" would hide what Tara wrote
     c = one.data; S.regs = regs.data || []; messages = msgs.data || []; approvals = levels;
   } catch (e) {
     if (gen === renderGen) view.innerHTML = `<p class="error">${esc(failureLine(e) || "Couldn't load this clinic.")}</p>`;
@@ -771,13 +772,14 @@ async function renderClinic(id, notice = "") {
       run(() => sb.rpc("leave_pool", { p_registration: reg.id }));
   });
   on("a-cancel", async () => {
-    const { data: hours } = await sb.rpc("cancel_cutoff_hours");
-    const cutoff = typeof hours === "number" ? hours : 3;
+    const { data: cutoff, error } = await sb.rpc("cancel_cutoff_hours");
+    // Not known is not 3: a late cancel is charged, and has to say so first.
+    if (error) { run(() => ({ error })); return; }
     const inside = () => t(c.starts_at) - now() < cutoff * 3600 * 1000;
-    if (inside()) { lateCancelPanel(); return; }
+    if (inside()) { lateCancelPanel(cutoff); return; }
     if (!(await confirmDialog("Cancel Registration", "Yes, cancel my spot", "Keep my spot"))) return;
     // The clock again at the confirm: late now means the note, never a silent fee.
-    if (inside()) { lateCancelPanel(); return; }
+    if (inside()) { lateCancelPanel(cutoff); return; }
     run(() => sb.rpc("cancel_registration", { p_registration: reg.id, p_note: null }));
   });
   on("a-late", async () => {
@@ -805,11 +807,11 @@ async function renderClinic(id, notice = "") {
   on("note-save", () => run(() => sb.rpc("set_my_registration_note", { p_registration: reg.id, p_note: noteValue() || "" })));
 
   // LateCancelSheet: Tara's sentence, verbatim, and an optional note.
-  function lateCancelPanel() {
+  function lateCancelPanel(hours) {
     const box = document.getElementById("late-cancel");
     box.innerHTML = `<div class="card stack" style="margin-top:16px">
         <p class="emph" style="margin:0">Cancel Registration</p>
-        <p style="margin:0">This cancellation is within 3 hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.</p>
+        <p style="margin:0">This cancellation is within ${hours} hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.</p>
         <textarea id="lc-note" placeholder="Note for Tara (optional)" aria-label="Note for Tara (optional)"></textarea>
         <button class="btn solid-danger" id="lc-go">Cancel my spot</button>
         <button class="btn quiet" id="lc-keep">Keep my spot</button>
@@ -1735,7 +1737,7 @@ function juniorClinicCard(c, notice) {
 // A juniors refusal in the juniors words; anything else as an adult clinic's.
 function juniorClinicOutcome(e) {
   const m = raw(e);
-  if (["card_", "junior_waiver", "program_approval_required", "age_out_of_range"].some((x) => m.includes(x))) return sessionOutcome(e);
+  if (["card_required", "card_declined", "junior_waiver_required", "junior_waiver_not_available", "program_approval_required", "age_out_of_range"].some((x) => says(m, x))) return sessionOutcome(e);
   return actionOutcome(e);
 }
 
@@ -1763,12 +1765,12 @@ function wireJuniorClinics(id, k, days, gen) {
   // The adult cancel's rule and Tara's sentence (decision 0013): inside the
   // cutoff the full fee applies, and the parent is told before, never after.
   each("data-jc-cancel", async (c) => {
-    const { data: hours } = await sb.rpc("cancel_cutoff_hours");
-    const cutoff = typeof hours === "number" ? hours : 3;
+    const { data: cutoff, error } = await sb.rpc("cancel_cutoff_hours");
+    if (error) { run(c.clinic_id, () => ({ error })); return; }
     const inside = () => t(c.starts_at) - now() < cutoff * 3600 * 1000;
     if (!inside() && !(await confirmDialog("Cancel Registration", "Yes, cancel my spot", "Keep my spot"))) return;
     // The clock again after that yes: late now means the fee's own question.
-    if (inside() && !(await confirmDialog("This cancellation is within 3 hours of clinic and the full clinic fee will apply.", "Cancel my spot", "Keep my spot"))) return;
+    if (inside() && !(await confirmDialog(`This cancellation is within ${cutoff} hours of clinic and the full clinic fee will apply.`, "Cancel my spot", "Keep my spot"))) return;
     run(c.clinic_id, () => sb.rpc("cancel_registration", { p_registration: c.registration_id, p_note: null }));
   });
 }

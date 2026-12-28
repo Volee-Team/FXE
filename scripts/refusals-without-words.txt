@@ -54,10 +54,14 @@ admin:clinic_already_started only a player's own cancel meets it; Tara may cance
 admin:not_authenticated a signed-out page is stopped before it asks
 admin:not_this_week only a pro meets it; Tara's weeks are not limited
 admin:not_your_child Tara may read every child
-app:invalid_audience the screens send only valid values; the general line if one ever does not
+invalid_audience the screens send only valid values; the general line if one ever does not
 invitation_no_longer_available Tara took the invitation back first: her own line for that, "someone beat you to the punch"
 wrong_player_kind no list shows an adult a juniors clinic or a child an adults' one
 play:charged_refund_first only Tara, removing somebody else, meets it
 play:not_authorized the page only sends the member's own spot and player
 play:player_not_found the member's own player, gone only when the account was deleted
 play:registration_not_found registrations are canceled, never deleted
+admin:dropin_declined only a pro is refused; Tara may put in a child she declined
+invalid_kind the crash report's own calls, which show nobody anything
+payload_too_large the crash report's own calls, which show nobody anything
+too_many_reports the crash report's own calls, which show nobody anything
