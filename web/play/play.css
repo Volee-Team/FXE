@@ -117,7 +117,7 @@ textarea { min-height: 76px; resize: vertical; }
   box-shadow: 0 6px 24px rgba(10, 27, 61, .12); z-index: 6;
 }
 .tabs a { min-width: 92px; min-height: 48px; display: grid; place-items: center; border-radius: var(--fxe-radius-pill); text-decoration: none; color: var(--fxe-navy); font-weight: 500; font-size: 0.9rem; padding: 0 14px; }
-.tabs a[aria-current=page] { background: var(--fxe-surface); color: var(--fxe-court); font-weight: 600; }
+.tabs a[aria-current=page] { background: var(--fxe-surface); color: var(--fxe-status-in-ink); font-weight: 600; }
 
 dialog { border: 0; border-radius: var(--fxe-radius-lg); padding: 22px; max-width: 420px; width: calc(100% - 32px); }
 dialog::backdrop { background: rgba(10, 27, 61, .4); }

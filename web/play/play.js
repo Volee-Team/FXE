@@ -283,8 +283,9 @@ async function refreshUnread() {
 // ------------------------------------------------------------ chrome ----
 
 function chrome({ title = "", back = false, tab = null, bell = false, mark = !title }) {
-  document.getElementById("bar-title").textContent = title;
-  document.getElementById("bar-title").hidden = !title;
+  // No title on screen: the mark stands there, and its name is the heading.
+  document.getElementById("bar-title").textContent = title || "FXE Tennis";
+  document.getElementById("bar-title").classList.toggle("sr-only", !title);
   document.getElementById("mark").hidden = !mark;
   document.getElementById("back").hidden = !back;
   document.getElementById("bell").hidden = !bell;
@@ -986,8 +987,8 @@ async function renderNotifications(error = "") {
   const unread = items.some((n) => !n.read_at);
   view.innerHTML = `${unread ? `<p style="text-align:right;margin:0"><button class="link" id="n-all">Mark all read</button></p>` : ""}
     ${error ? `<p class="error">${esc(error)}</p>` : ""}
-    <div class="card">${items.map((n) => `<button class="list-row" data-n="${n.id}" style="width:100%;background:none;border:0;text-align:left;cursor:pointer;font:inherit"
-        aria-label="${n.read_at ? "" : "Unread. "}${esc(n.body)}">
+    <div class="card">${items.map((n) => `<button class="list-row" data-n="${n.id}" style="width:100%;background:none;border:0;text-align:left;cursor:pointer;font:inherit">
+        ${n.read_at ? "" : `<span class="sr-only">Unread. </span>`}
         <span style="width:9px;height:9px;border-radius:50%;flex:none;background:${n.read_at ? "transparent" : "var(--fxe-court)"}"></span>
         <span class="grow"><span style="display:block;${n.read_at ? "" : "font-weight:600"}">${esc(n.body)}</span>
         <span class="caption">${esc(fmt(n.created_at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</span></span>

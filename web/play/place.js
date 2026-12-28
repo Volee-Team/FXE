@@ -11,8 +11,8 @@
 const LINES = ".notice:not([role]), .error:not([role])";
 
 export function keepPlace(view, said) {
-  let last = null, moved = false, line = "";
-  const title = () => [document.getElementById("bar-title"), view.querySelector("h1, h2")].find((h) => h?.textContent.trim()) || view;
+  let last = null, moved = false, line = "", quiet;
+  const title = () => document.getElementById("bar-title");
   const focus = (el) => {
     if (!el.matches("a, button, input, select, textarea, summary")) el.tabIndex = -1;
     el.focus({ preventScroll: true });
@@ -32,7 +32,10 @@ export function keepPlace(view, said) {
   window.addEventListener("hashchange", () => { moved = true; });
   new MutationObserver(() => {
     const now = [...view.querySelectorAll(LINES)].map((e) => e.textContent.trim()).filter(Boolean).join(" ");
-    if (now !== line) said.textContent = line = now;
+    if (now !== line) {
+      said.textContent = line = now;
+      clearTimeout(quiet); quiet = setTimeout(() => { said.textContent = ""; }, 1500);   // said, so not also read twice in passing
+    }
     if (view.querySelector(".placeholder, .spinner")) return;   // still loading
     const lost = last && !last.isConnected && document.activeElement === document.body;
     if (moved) { moved = false; if (!view.contains(document.activeElement)) focus(title()); }

@@ -543,7 +543,7 @@ test.describe("a refusal says its own words", () => {
 });
 
 test.describe("a keyboard and a screen reader (WCAG 2.2 AA)", () => {
-  const focused = (page) => page.evaluate(() => document.activeElement.id || document.activeElement.textContent.trim() || document.activeElement.tagName);
+  const focused = (page) => page.evaluate(() => document.activeElement === document.body ? "BODY" : document.activeElement.id || document.activeElement.textContent.trim());
   const inPool = [{ id: REG, clinic_id: CLINIC, status: "pool", player_note: null, waitlist_position: 1 }];
 
   for (const [name, hash] of [["Home", "home"], ["Clinics", "clinics"], ["a clinic", `clinic/${CLINIC}`], ["Profile", "profile"], ["Edit details", "edit"],
@@ -583,7 +583,7 @@ test.describe("a keyboard and a screen reader (WCAG 2.2 AA)", () => {
     await page.goto(`/play/#/clinic/${CLINIC}`);
     await page.getByRole("button", { name: "Register" }).press("Enter");
     await expect(page.locator(".chip.in")).toBeVisible();
-    await expect.poll(() => focused(page)).not.toBe("BODY");
+    await expect.poll(() => focused(page)).toBe("bar-title");   // Register is gone
   });
 
   test("a refusal is said, once, and only the refusal", async ({ page }) => {
