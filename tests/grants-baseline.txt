@@ -75,6 +75,7 @@ fn admin_invite_player(p_clinic uuid, p_player uuid) authenticated EXECUTE
 fn admin_junior_age_check(p_session uuid, p_child uuid) authenticated EXECUTE
 fn admin_junior_clinic_programs() authenticated EXECUTE
 fn admin_junior_dropins(p_session uuid) authenticated EXECUTE
+fn admin_junior_fees_not_charged() authenticated EXECUTE
 fn admin_junior_fees_to_follow_up() authenticated EXECUTE
 fn admin_junior_programs() authenticated EXECUTE
 fn admin_junior_session_days(p_session uuid) authenticated EXECUTE
