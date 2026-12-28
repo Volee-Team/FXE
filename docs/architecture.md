@@ -61,7 +61,7 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 150 migrations (`ls supabase/migrations`), the newest `20261228000005_say_when_dropins_open.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 151 migrations (`ls supabase/migrations`), the newest `20261228000005_say_when_dropins_open.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
 | Probe suite: 102 SQL probes and 42 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
@@ -1197,7 +1197,7 @@ the `fxe-ci` Supabase project (`scripts/ci-ui-tests.sh`, `docs/launch-checklist.
 §F); on a Mac, through `scripts/run-ui-tests.sh`. Both use iOS 27 and 26 (18 until 2026-12-12 and 17 until 2026-10-30),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 304 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 305 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the

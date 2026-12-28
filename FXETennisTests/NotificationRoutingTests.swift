@@ -56,6 +56,21 @@ final class NotificationRoutingTests: XCTestCase {
         XCTAssertEqual(tap.target, .clinic(clinicId))
     }
 
+    /// A pro, 2026-12-28: "when the messages are long and I click on them they
+    /// don't pop up anywhere". The page a tap opens shows a pro and a parent
+    /// no messages, so the tap brings its words.
+    func testAMessageOrACancellationBringsItsWholeText() {
+        let long = String(repeating: "Courts are wet, we start late. ", count: 14)
+        for type in ["clinic_message", "clinic_canceled"] {
+            XCTAssertEqual(PushTap(userInfo: ["type": type, "aps": ["alert": ["body": long]]]).words, long, type)
+            XCTAssertEqual(PushTap(userInfo: ["type": type, "aps": ["alert": long]]).words, long, type)
+            XCTAssertNil(PushTap(userInfo: ["type": type, "aps": ["alert": ["body": "  "]]]).words, type)
+            XCTAssertNil(PushTap(userInfo: ["type": type]).words, type)
+        }
+        XCTAssertNil(PushTap(userInfo: ["type": "invitation_received", "aps": ["alert": ["body": "x"]]]).words,
+                     "Its page has the invitation")
+    }
+
     /// A row with no entity sends JSON nulls; the tap still names its row so
     /// it can be marked read, and opens nothing.
     func testNullsAreANoteNotACrash() {

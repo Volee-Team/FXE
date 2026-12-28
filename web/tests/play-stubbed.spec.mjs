@@ -298,11 +298,49 @@ test("a session with no open drop-in dates still shows, and a date closed meanwh
   open = [day(4)];
   await page.reload();
   await expect(card.locator("[data-dropin-date]")).toHaveCount(1);
+  // Registering comes first: the days wait behind Request Drop-In, and
+  // pressing it puts the keyboard on the first day.
+  await expect(card.locator("[data-dropin-date]")).toBeHidden();
+  await expect(card.getByRole("button", { name: "Request Drop-In" })).toHaveCount(1);
+  await card.getByRole("button", { name: "Request Drop-In" }).click();
+  await expect(card.locator("[data-dropin-date]")).toBeFocused();
+  await expect(card.getByRole("button", { name: "Request Drop-In" })).toHaveCount(1);
   await card.locator("[data-dropin-date]").click();
   await card.locator("[data-request-dropins]").click();
   await expect(card.locator(".notice")).toHaveText("That just changed. Here's the latest.");
   await expect(card.locator("[data-dropins]")).toHaveCount(0);
   expect(s.sent("rpc/junior_request_dropins")[0].body).toEqual({ p_session: S1, p_child: KID, p_dates: [day(4)] });
+});
+
+// Tara, 2026-12-28: "Parents that play and have kids under their home screen,
+// I'd like them to see a list of what their kids are doing".
+test("Home lists the children's sessions and drop-ins still to come, and without them is as before", async ({ page }) => {
+  const day = (n) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() + n * 24 * H));
+  const b = (first, over) => ({ kind: "session", id: `5555555${over.n}-5555-4555-8555-555555555551`, child_id: KID, child_first_name: first,
+    session_id: "55555555-5555-4555-8555-555555555551", program_name: "Red Dot", title: "", weekday: 1, class_date: null,
+    start_time: "16:00:00", end_time: "17:00:00", status: "in", price_cents: 4000, paid: false, cant_attend: null,
+    first_date: day(-30), last_date: day(30), ...over });
+  let books = [b("Ana", { n: 1 }), b("Ended", { n: 2, last_date: day(-2) }), b("Camp", { n: 3, first_date: day(3), last_date: day(3) }),
+    b("Dee", { n: 4, kind: "dropin", class_date: day(4), status: "approved" }), b("Gone", { n: 5, kind: "dropin", class_date: day(-1), status: "approved" }),
+    b("Wait", { n: 6, status: "requested" })];
+  await signedIn(page);
+  await serve(page, { "rpc/my_children": [kid], "rpc/my_junior_bookings": () => books });
+  await page.goto("/play/#/");
+  const rows = page.locator("[data-booking-session], [data-booking-dropin]");
+  await expect(page.getByText("My Children", { exact: true })).toBeVisible();
+  await expect(rows.locator(".emph")).toHaveText(["Ana, Red Dot", "Camp, Red Dot", "Dee, Red Dot", "Wait, Red Dot"]);
+  await expect(rows.nth(0)).toContainText("Mondays at 4:00 PM");
+  await expect(rows.nth(1)).not.toContainText("Mondays");
+  await expect(rows.nth(3)).toContainText("Tara will confirm your spot in the clinic momentarily.");
+  await expect(rows.nth(0)).toHaveAttribute("href", `#/child/${KID}`);
+
+  // No children, or the list could not be read: the page as it was.
+  for (const none of [() => [], () => ({ status: 500, body: { message: "down" } })]) {
+    books = none();
+    await page.reload();
+    await expect(page.getByText("Open for Registration", { exact: true })).toBeVisible();
+    await expect(page.getByText("My Children", { exact: true })).toHaveCount(0);
+  }
 });
 
 // Decision 0072, Tara's sentence: before a week's drop-ins open, and only then.

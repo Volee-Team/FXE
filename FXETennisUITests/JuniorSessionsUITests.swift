@@ -226,6 +226,11 @@ final class JuniorSessionsUITests: XCTestCase {
         XCTAssertTrue(scrollTo(card.staticTexts["session.dropinSpace"]), "Tara's space line is missing")
         XCTAssertEqual(card.staticTexts["session.dropinSpace"].label, "Drop-ins are only when there is space.")
         let dates = card.buttons.matching(identifier: "session.dropinDate")
+        // Registering comes first: the days wait behind their button.
+        let show = card.buttons["session.showDropins"]
+        XCTAssertTrue(card.buttons["session.register"].waitForExistence(timeout: 10), "No Register for Session")
+        XCTAssertFalse(dates.firstMatch.exists, "The days show beside Register for Session")
+        XCTAssertTrue(scrollTo(show)); show.tap()
         let haveDates = dates.firstMatch.waitForExistence(timeout: 10)
         if !haveDates { snap("no dates to pick") }
         XCTAssertTrue(haveDates, "No dates to pick")
@@ -272,6 +277,11 @@ final class JuniorSessionsUITests: XCTestCase {
         XCTAssertTrue(scrollTo(card.staticTexts["session.dropinSpace"]), "Tara's space line is missing")
         XCTAssertFalse(card.staticTexts["session.dropinConfirm"].exists, "Red Dot shows Tara's confirm line")
         let dates = card.buttons.matching(identifier: "session.dropinDate")
+        // Registering comes first: the days wait behind their button.
+        let show = card.buttons["session.showDropins"]
+        XCTAssertTrue(card.buttons["session.register"].waitForExistence(timeout: 10), "No Register for Session")
+        XCTAssertFalse(dates.firstMatch.exists, "The days show beside Register for Session")
+        XCTAssertTrue(scrollTo(show)); show.tap()
         XCTAssertTrue(dates.firstMatch.waitForExistence(timeout: 10), "No dates to pick")
         XCTAssertTrue(scrollTo(dates.element(boundBy: 0))); dates.element(boundBy: 0).tap()
         let dropIn = card.buttons["session.requestDropins"]
@@ -291,7 +301,7 @@ final class JuniorSessionsUITests: XCTestCase {
 
     func testCantAttendIsRecorded() throws {
         let fx = try fixture(signedUp: true)
-        openChild()
+        openChild(listedOnHome: "Red Dot")
         let card = sessionCard()
         XCTAssertTrue(card.descendants(matching: .any)["session.youreIn"].exists, "Not shown as You're In!")
         XCTAssertFalse(card.buttons.matching(identifier: "session.dropinDate").firstMatch.exists, "A signed-up child was offered drop-ins")
@@ -323,7 +333,7 @@ final class JuniorSessionsUITests: XCTestCase {
 
     // MARK: - helpers
 
-    private func openChild() {
+    private func openChild(listedOnHome program: String? = nil) {
         app.launch()
         let email = app.textFields["auth.email"]
         XCTAssertTrue(email.waitForExistence(timeout: 20), "Sign-in screen never appeared")
@@ -333,6 +343,14 @@ final class JuniorSessionsUITests: XCTestCase {
         app.buttons["auth.submit"].tap()
         dismissSavePasswordSheetIfPresent()
         XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20), "Home never appeared")
+        if let program {
+            // Tara, 2026-12-28: a parent's Home lists the children's clinics.
+            let row = app.buttons.matching(identifier: "bookings.row")
+                .matching(NSPredicate(format: "label CONTAINS %@", "\(childFirst), \(program)")).firstMatch
+            let listed = row.waitForExistence(timeout: 15)
+            snap("the children on Home")
+            XCTAssertTrue(listed, "Home does not list \(childFirst) in \(program)")
+        }
         reopenChild()
     }
 

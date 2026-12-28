@@ -89,13 +89,13 @@ final class JuniorSessionsTests: XCTestCase {
 
     private func booking(kind: String, id: UUID = UUID(), child: UUID? = nil, session: UUID? = nil,
                          date: String? = nil, status: String, cantAttend: [String]? = nil,
-                         first: String = "Ava") -> String {
+                         first: String = "Ava", days: (String, String)? = nil) -> String {
         """
         {"kind":"\(kind)","id":"\(id)","child_id":"\(child ?? self.child)","child_first_name":"\(first)",
          "session_id":"\(session ?? sessionId)","program_name":"Red Dot","title":"","weekday":1,
          "class_date":\(date.map { "\"\($0)\"" } ?? "null"),"start_time":"16:00:00","end_time":"17:00:00",
          "status":"\(status)","price_cents":2500,"paid":false,
-         "cant_attend":\(cantAttend.map { "[" + $0.map { "\"\($0)\"" }.joined(separator: ",") + "]" } ?? "null")}
+         "cant_attend":\(cantAttend.map { "[" + $0.map { "\"\($0)\"" }.joined(separator: ",") + "]" } ?? "null")\(days.map { ",\"first_date\":\"\($0.0)\",\"last_date\":\"\($0.1)\"" } ?? "")}
         """
     }
 
@@ -192,12 +192,14 @@ final class JuniorSessionsTests: XCTestCase {
         let s = try session(sessionJSON())
         // 7:59 AM in Charlotte, a minute before 8:00 AM EST.
         XCTAssertEqual(JuniorSessionPlan.action(s, now: utc("2026-12-15T12:59:00Z")), .opens(utc("2026-12-15T13:00:00Z")))
+        XCTAssertFalse(JuniorSessionPlan.hidesDropinDays(s, now: utc("2026-12-15T12:59:00Z")), "Nothing to register for yet: the days show")
         XCTAssertEqual(JuniorSessionWords.opensLine(utc("2026-12-15T13:00:00Z")), "Registration opens Tue, Dec 15, 8:00 AM")
     }
 
     func testAtTheOpeningItIsRegister() throws {
         let s = try session(sessionJSON())
         XCTAssertEqual(JuniorSessionPlan.action(s, now: utc("2026-12-15T13:00:00Z")), .register)
+        XCTAssertTrue(JuniorSessionPlan.hidesDropinDays(s, now: utc("2026-12-15T13:00:00Z")), "Register comes first")
     }
 
     func testNoOpeningMeansRegister() throws {
@@ -210,6 +212,7 @@ final class JuniorSessionsTests: XCTestCase {
     func testSignupOffIsDropinOnlyEvenBeforeTheOpening() throws {
         let s = try session(sessionJSON(signupOpen: false))
         XCTAssertEqual(JuniorSessionPlan.action(s, now: utc("2026-12-15T12:00:00Z")), .dropinOnly)
+        XCTAssertFalse(JuniorSessionPlan.hidesDropinDays(s, now: utc("2026-12-15T12:00:00Z")), "Drop-in only: the days are the way in")
         XCTAssertEqual(JuniorSessionPlan.action(s, now: utc("2027-01-20T12:00:00Z")), .dropinOnly)
     }
 
@@ -443,6 +446,25 @@ final class JuniorSessionsTests: XCTestCase {
         XCTAssertEqual(kept.map(\.classDate), [nil, "2027-02-01", "2027-03-01"])
         XCTAssertEqual(kept.map(JuniorSessionWords.bookingTitle), ["Ava, Red Dot", "Ava, Red Dot", "Ben, Red Dot"])
         XCTAssertEqual(kept.map(JuniorSessionWords.bookingWhen), ["Mondays at 4:00 PM", "Mon, Feb 1 at 4:00 PM", "Mon, Mar 1 at 4:00 PM"])
+    }
+
+    /// On Home since Tara's ask of 2026-12-28, so a session that is over must
+    /// go, and a camp of one day must not read "Mondays".
+    func testAFinishedSessionLeavesTheListAndAOneDayCampNamesItsDay() throws {
+        let rows = try bookings([
+            booking(kind: "session", status: "in", first: "Over", days: ("2026-10-05", "2027-01-18")),
+            booking(kind: "session", status: "in", first: "Today", days: ("2027-01-25", "2027-01-25")),
+            booking(kind: "session", status: "in", first: "On", days: ("2027-01-11", "2027-03-08")),
+            booking(kind: "session", status: "in", first: "Old server"),
+        ])
+        func names(_ at: String) -> [String] {
+            JuniorSessionPlan.familyBookings(rows, now: utc(at)).map(\.childFirstName)
+        }
+        // 2027-01-25 16:00 EST = 21:00 UTC.
+        XCTAssertEqual(names("2027-01-25T20:59:59Z"), ["Today", "On", "Old server"])
+        XCTAssertEqual(names("2027-01-25T21:00:00Z"), ["On", "Old server"])
+        XCTAssertEqual(rows.map(JuniorSessionWords.bookingWhen),
+                       ["Mondays at 4:00 PM", "Mon, Jan 25 at 4:00 PM", "Mondays at 4:00 PM", "Mondays at 4:00 PM"])
     }
 
     // MARK: - words

@@ -616,12 +616,16 @@ async function renderHome() {
   view.innerHTML = `<h2 class="display center" style="margin-top:8px">${esc(greeting())}, ${esc(name)}!</h2>
     <p class="tagline center">Let's Play.</p><div id="home-body"><div class="placeholder"></div><div class="placeholder"></div></div>`;
   let loadError = "";
+  // The children's list is extra to this page: without it the rest still shows.
+  const books = readBookings().catch(() => []);
   try { await loadClinics(); } catch (e) { loadError = failureLine(e) || "Couldn't load clinics."; }
+  const children = familyBookings(await books, "My Children");
   if (gen !== renderGen) return;
   const mine = S.clinics.filter((c) => regFor(c.id) && c.status !== "canceled");
   const open = S.clinics.filter((c) => !regFor(c.id) && isOpen(c));
   let html = loadError ? `<p class="error">${esc(loadError)}</p>` : "";
   if (mine.length) html += `<p class="section">My Clinics</p>` + mine.map(clinicCard).join("");
+  html += children;
   if (mine.length < 2) {
     if (!(open.length === 0 && loadError)) {
       html += `<p class="section">Open for Registration</p>` +
@@ -1564,6 +1568,9 @@ function textTara(s, k, drops) {
   return href ? `<a class="btn secondary" href="${esc(href)}" data-text-tara="${esc(s.session_id)}">Text Tara for Faster Approval</a>` : "";
 }
 
+// The child's sessions whose drop-in days were opened, kept through a redraw.
+const shownDays = new Set();
+
 // One session on the child's page: when, the child's two prices, and the one
 // thing the parent can do. Nothing here is a cap, a count or another child.
 function sessionCard(s, k, bookings, notice) {
@@ -1604,7 +1611,12 @@ function sessionCard(s, k, bookings, notice) {
   // approved when asked (decision 0070). "Tara will confirm each date." shows
   // where she still confirms: a program that needs approval, or a date of
   // this child's here that waits for her (a full day).
+  // While the session can be registered for, its days wait behind that button
+  // (Tara, 2026-12-28: "confusion with people clicking on the days under
+  // drop-in and not registering for the clinic").
   let dropins = "";
+  const hideDays = action.includes("data-register") && !shownDays.has(k.id + s.session_id);
+  const dropinWords = s.needs_approval ? "Request Drop-In" : "Drop In";
   if (!signedUp) {
     const taken = new Set(drops.filter((x) => x.status !== "canceled").map((x) => x.class_date));
     const pickable = dates.filter((d) => !classStarted(d, s.start_time) && !taken.has(d));
@@ -1621,9 +1633,10 @@ function sessionCard(s, k, bookings, notice) {
         ${pickable.length || rows ? `<p style="margin:0">Drop-ins are only when there is space.</p>` : ""}
         ${!pickable.length && !rows ? "" : s.needs_approval || drops.some((x) => x.status === "requested")
           ? `<p class="caption" style="margin:0" data-dropin-confirm>Tara will confirm each date.</p>` : ""}
-        ${pickable.length ? `<div class="pills">${pickable.map((d) =>
+        ${pickable.length && hideDays ? `<button type="button" class="btn secondary" data-show-dropins="${sid}">${dropinWords}</button>` : ""}
+        ${pickable.length ? `<div class="stack" style="gap:8px" data-dropin-days ${hideDays ? "hidden" : ""}><div class="pills">${pickable.map((d) =>
           `<button type="button" class="pill" data-dropin-date="${esc(d)}" aria-pressed="false">${esc(classDay(d))}</button>`).join("")}</div>
-          <button class="btn secondary" data-request-dropins="${sid}" disabled>${s.needs_approval ? "Request Drop-In" : "Drop In"}</button>` : ""}
+          <button class="btn secondary" data-request-dropins="${sid}" disabled>${dropinWords}</button></div>` : ""}
         ${rows ? `<div>${rows}</div>` : ""}
         ${textTara(s, k, drops)}
       </div>`;
@@ -1670,7 +1683,13 @@ function wireSessionCards(id, k, sessions, bookings, gen) {
   };
 
   for (const box of view.querySelectorAll("[data-dropins]")) {
-    const ask = box.querySelector("[data-request-dropins]");
+    const ask = box.querySelector("[data-request-dropins]"), reveal = box.querySelector("[data-show-dropins]");
+    if (reveal) reveal.onclick = () => {
+      shownDays.add(id + box.dataset.dropins);
+      box.querySelector("[data-dropin-days]").hidden = false;
+      reveal.remove();
+      box.querySelector("[data-dropin-date]")?.focus();   // the button that had it is gone
+    };
     const picked = () => [...box.querySelectorAll("[data-dropin-date][aria-pressed=true]")].map((p) => p.dataset.dropinDate);
     for (const p of box.querySelectorAll("[data-dropin-date]")) p.onclick = () => {
       p.setAttribute("aria-pressed", String(p.getAttribute("aria-pressed") !== "true"));
@@ -1779,16 +1798,18 @@ function wireJuniorClinics(id, k, days, gen) {
   });
 }
 
-// The family's bookings, on My Children: each child's sessions and each
+// The family's bookings, on Home (Tara, 2026-12-28) and My Children: each child's sessions and each
 // drop-in still to come. Nothing about anyone else's.
-function familyBookings(rows) {
-  const items = rows.filter((b) => (b.kind === "session" && ["requested", "in"].includes(b.status)) ||
+function familyBookings(rows, title = "Bookings") {
+  // A session is over once its last class has started, as a drop-in is.
+  const items = rows.filter((b) => (b.kind === "session" && ["requested", "in"].includes(b.status) && !(b.last_date && classStarted(b.last_date, b.start_time))) ||
     (b.kind === "dropin" && ["requested", "approved"].includes(b.status) && !classStarted(b.class_date, b.start_time)));
   if (!items.length) return "";
-  return `<p class="section">Bookings</p><div class="card">${items.map((b) => {
-    const when = b.kind === "session"
+  return `<p class="section">${title}</p><div class="card">${items.map((b) => {
+    const oneDay = b.first_date && b.first_date === b.last_date;
+    const when = b.kind === "session" && !oneDay
       ? `${WEEKDAYS[b.weekday] || ""} at ${wallTime(b.start_time)}`
-      : `${classDay(b.class_date)} at ${wallTime(b.start_time)}`;
+      : `${classDay(b.class_date || b.first_date)} at ${wallTime(b.start_time)}`;
     const attr = b.kind === "session" ? `data-booking-session="${esc(b.session_id)}"` : `data-booking-dropin="${esc(b.id)}"`;
     return `<a class="list-row" href="#/child/${esc(b.child_id)}" ${attr}>
         <div class="grow"><div class="emph">${esc(b.child_first_name)}, ${esc(b.program_name)}</div>
