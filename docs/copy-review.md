@@ -1671,3 +1671,5 @@ Alex, 2026-12-27, on a page left open since before an update: "we could even sho
 | ☐ | Ages parents see (empty: the same) | Tara's laptop, Edit program, the second ages box |
 | ☐ | Children these ages can sign up. | Tara's laptop, Edit program, under Ages |
 | ☐ | My Children | A parent's Home, over the list of the children's sessions and drop-ins (the app and the members' site) |
+| ☐ | Check the year of the birthday. | The members' site, adding or editing a child, and Tara's Edit, when the birthday is in the future or over 100 years ago. Replaces "Enter a birthday that isn't in the future." |
+| ☐ | That child is already on this account. | Tara's laptop, Edit on a child, when the parent already has a child with that name and birthday |

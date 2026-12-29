@@ -133,6 +133,13 @@ for n in sorted(os.listdir("docs/changelog")) if os.path.isdir("docs/changelog")
     if n != "README.md" and not re.match(r"\d{4}-\d{2}-\d{2}-[a-z0-9-]+\.md$", n):
         bad.append(f"docs/changelog/{n}: name it YYYY-MM-DD-slug.md so the folder sorts by date")
 
+# A merge conflict committed with its markers still in the file (2026-12-28: a
+# "git add -A" after a merge that had stopped). Any text file, not docs only.
+import subprocess
+r = subprocess.run(["git", "grep", "-nIE", r"^(<{7}|>{7}) "], capture_output=True, text=True)
+for line in r.stdout.splitlines():
+    bad.append(f"{line[:80]}: a merge conflict nobody finished")
+
 for b in bad:
     print("  FAIL ", b)
 print(f"{len(set(files))} live docs checked against build {cur} and {len(merged)} merged branches: {len(bad)} problem(s).")

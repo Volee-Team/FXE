@@ -293,7 +293,10 @@ final class AdminFlowUITests: XCTestCase {
         // Filled with today's price, as on the laptop: cleared, then typed.
         memberField.tap()
         memberField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 8) + "21")
+        // The same lost tap as Add above: seen on the video of 2026-12-28, the
+        // keyboard came back and slid the form up under the tap.
         priceAlert.buttons["Save"].tap()
+        if !priceAlert.waitForNonExistence(timeout: 5) { priceAlert.buttons["Save"].tap() }
         let line = app.staticTexts["admin.priceLine"]
         let updated = NSPredicate(format: "label BEGINSWITH '$21 member'")
         expectation(for: updated, evaluatedWith: line)

@@ -569,6 +569,23 @@ test.describe("a failed read decides nothing (2026-12-28)", () => {
 });
 
 test.describe("a refusal says its own words", () => {
+  test("a double tap on Register, or on a child's Save, is sent once", async ({ page }) => {
+    const slow = (body) => async () => { await new Promise((r) => setTimeout(r, 900)); return { status: 200, body }; };
+    const { sent } = await serve(page, { "rpc/register_for_clinic": slow({ id: REG, status: "in" }), "rpc/add_my_child": slow([{ id: KID }]) });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.getByRole("button", { name: "Register" }).dblclick();
+    await page.waitForTimeout(1200);
+    expect(sent("rpc/register_for_clinic")).toHaveLength(1);
+    await page.goto("/play/#/child/new");
+    await page.getByLabel("First Name").fill("Quinn");
+    await page.getByLabel("Last Name").fill("Member");
+    await page.getByLabel("Birthday").fill("2016-05-01");
+    await page.getByRole("button", { name: "Save" }).dblclick();
+    await page.waitForTimeout(1200);
+    expect(sent("rpc/add_my_child")).toHaveLength(1);
+  });
+
   test("leaving the Waitlist twice is not a race for a seat", async ({ page }) => {
     await serve(page, { my_registrations: [{ id: REG, clinic_id: CLINIC, status: "pool", player_note: null, waitlist_position: 1 }], "rpc/leave_pool": refused("not_in_pool") });
     await signedIn(page);

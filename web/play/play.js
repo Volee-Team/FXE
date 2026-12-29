@@ -1179,7 +1179,7 @@ function juniorLine(e, fallback) {
   if (says(m, "child_locked")) return "Only Tara can change this child's name or birthday now.";
   if (says(m, "child_has_upcoming")) return "This child has a clinic coming up, so they can't be removed yet.";
   if (says(m, "name_required")) return "Add the child's first and last name.";
-  if (says(m, "invalid_birthday")) return "Enter a birthday that isn't in the future.";
+  if (says(m, "invalid_birthday")) return "Check the year of the birthday.";
   if (says(m, "not_your_child")) return "Couldn't find that child.";
   if (says(m, "junior_waiver_not_available")) return "The waiver isn't available yet.";
   if (says(m, "waiver_version_stale")) return "The waiver was updated. Read it again and sign.";
