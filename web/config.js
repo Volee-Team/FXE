@@ -8,14 +8,16 @@
 // Auto-detects rather than needing an edit before every test, because a manual
 // switch is the kind of thing that gets committed pointing at the wrong project.
 // Served from localhost -> local stack. Anywhere else -> hosted.
+import { CLUB } from "./club.js";
+
 const isLocal = ["localhost", "127.0.0.1"].includes(location.hostname);
 
 export const ENV = isLocal ? "local" : "hosted";
 
 export const CONFIG = {
   hosted: {
-    url: "https://amnaxvznkadkgzdxzegw.supabase.co",
-    key: "sb_publishable_J-UBIJSqeljvVuyb4P27Jg_jLngLuBW",
+    url: CLUB.supabaseUrl,
+    key: CLUB.supabaseKey,
   },
   local: {
     url: "http://localhost:54321",

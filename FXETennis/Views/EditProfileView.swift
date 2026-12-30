@@ -55,7 +55,7 @@ struct EditProfileView: View {
                               name: .phone, next: nil)
 
                         VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
-                            Text("Note for Tara (optional)")
+                            Text("Note for \(Club.coach) (optional)")
                                 .brandFont(.bodyEmphasis)
                                 .foregroundStyle(Brand.textPrimary)
                             TextField("Just coming back from a back injury - probably a low 3.5", text: $levelNote, axis: .vertical)
@@ -63,7 +63,7 @@ struct EditProfileView: View {
                                 .textFieldStyle(.roundedBorder)
                                 .accessibilityIdentifier("edit.levelNote")
                                 .onChange(of: levelNote) { _, new in levelNote = ClinicNote.limited(new, to: ClinicNote.levelLimit) }
-                            Text("Only Tara sees this.")
+                            Text("Only \(Club.coach) sees this.")
                                 .brandFont(.caption)
                                 .foregroundStyle(Brand.textSecondary)
                         }
@@ -110,7 +110,7 @@ struct EditProfileView: View {
                         }
 
                         HStack {
-                            Text(session.activePlayer?.isMember == true ? "FXE Member" : "Non-member")
+                            Text(session.activePlayer?.isMember == true ? "\(Club.shortName) Member" : "Non-member")
                                 .brandFont(.body)
                                 .foregroundStyle(Brand.textPrimary)
                             Spacer()

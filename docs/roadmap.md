@@ -312,7 +312,8 @@ her most recent word wins, recorded in a decision when she picks a depth.
 > me canned reporting. Also, allow payment integrator of choice.
 
 Tara: *"This is the breakthrough"*. No checklist row; nothing below is decided.
-Engineering sketch, so the conversation starts from the real cost:
+**John chose a separate copy per club on 2026-12-30 (decision 0074)**; the
+shared app below is the other way, kept for its cost:
 
 1. **A `clubs` table and `club_id` on every row** (25 tables today). Every RLS
    policy, owner-rights view and RPC (125 functions) gains "and it is my club";

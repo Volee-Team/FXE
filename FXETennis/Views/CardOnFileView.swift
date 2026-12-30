@@ -151,12 +151,12 @@ struct CardOnFileView: View {
             let payload = try await PaymentsRepository.setupIntent()
             if let pk = payload.publishableKey { STPAPIClient.shared.publishableKey = pk }
             var config = PaymentSheet.Configuration()
-            config.merchantDisplayName = "FXE Tennis"
+            config.merchantDisplayName = Club.name
             config.customer = .init(id: payload.customerId, ephemeralKeySecret: payload.ephemeralKeySecret)
             config.allowsDelayedPaymentMethods = false
             // A bank's web or app check comes back here (Info.plist,
             // fxetennis://; FXETennisApp hands the link to Stripe).
-            config.returnURL = "fxetennis://stripe-redirect"
+            config.returnURL = "\(Club.urlScheme)://stripe-redirect"
             // The sheet lets a member delete saved cards, and nothing on our
             // side hears of it, so the summary would still read the old card
             // and pass card_required. Change card replaces one instead.

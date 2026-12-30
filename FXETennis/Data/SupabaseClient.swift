@@ -26,8 +26,8 @@ private enum SupabaseConfig {
     static let url = URL(string: env["FXE_SUPABASE_URL"] ?? "http://localhost:54321")!
     static let anonKey = env["FXE_SUPABASE_ANON_KEY"] ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH"
     #else
-    static let url = URL(string: "https://amnaxvznkadkgzdxzegw.supabase.co")!
-    static let anonKey = "sb_publishable_J-UBIJSqeljvVuyb4P27Jg_jLngLuBW"
+    static let url = Club.supabaseURL
+    static let anonKey = Club.supabaseKey
     #endif
 }
 

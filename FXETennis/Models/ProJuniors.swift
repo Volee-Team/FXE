@@ -189,8 +189,8 @@ enum ProJuniors {
             "try_again": "That just changed. Try again.",
             "not_today": "Walk-ins are for today's class.",
             "child_not_found": "Couldn't find that child.",
-            "dropin_declined": "Tara declined this child's drop-in today.",
-            "age_out_of_range": "Only Tara can add a child outside this program's ages.",
+            "dropin_declined": "\(Club.coach) declined this child's drop-in today.",
+            "age_out_of_range": "Only \(Club.coach) can add a child outside this program's ages.",
         ], otherwise: "That didn't save.")
     }
 

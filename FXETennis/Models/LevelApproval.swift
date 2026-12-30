@@ -63,7 +63,7 @@ enum LevelGate {
     /// Tara's sentence, verbatim (email of 2026-10-15), with the player's
     /// rating and the clinic's label.
     static func prompt(rating: Double, label: String) -> String {
-        "You're currently rated \(number(rating)). You can request approval from Tara to attend \(label) clinics. Once approved, you can sign up without requesting again."
+        "You're currently rated \(number(rating)). You can request approval from \(Club.coach) to attend \(label) clinics. Once approved, you can sign up without requesting again."
     }
 
     /// Tara's button, verbatim.

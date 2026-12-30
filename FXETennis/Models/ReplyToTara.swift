@@ -16,7 +16,7 @@ import Foundation
 enum ReplyToTara {
     /// Tara's address: Contact Tara, the privacy policy and the App Store
     /// listing show the same one.
-    static let email = "fersctennispro@gmail.com"
+    static let email = Club.contactEmail
 
     /// Contact Tara's plain address.
     static var contactURL: URL { URL(string: "mailto:\(email)")! }

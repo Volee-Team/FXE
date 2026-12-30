@@ -17,15 +17,17 @@ The cut-out is a flood fill from the border: only navy connected to the edge
 goes, so the dark outlines inside the gator (eyes, nostrils) stay. The outer
 outline goes with the background, which on a navy surface looks the same.
 
-  python3 scripts/make-logo-assets.py [source]
+  python3 scripts/make-logo-assets.py [source] [repo copy]
+
+scripts/apply-club.py runs it for a club's own logo (clubs/<club>/).
 """
 import sys
 from collections import deque
 from pathlib import Path
 from PIL import Image, ImageDraw, ImageFilter
 
-ROOT = Path(__file__).resolve().parent.parent
-SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "docs/brand/gator-2026-09-29.webp"
+ROOT = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).resolve().parent.parent
+SRC = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / "clubs/fxe/logo.webp"
 ASSETS = ROOT / "FXETennis/Resources/Assets.xcassets"
 TOL = 60  # colour distance still counted as background navy
 
@@ -64,19 +66,28 @@ cut = im.convert("RGBA")
 cut.putalpha(mask)
 cut = cut.crop(cut.getbbox())
 
+def save(picture, path):
+    """Only when it looks different: another version of the image library
+    writes the same picture as different bytes."""
+    if path.exists():
+        with Image.open(path) as old:
+            if old.size == picture.size and old.mode == picture.mode and old.tobytes() == picture.tobytes():
+                return
+    picture.save(path)
+
 # 1. App icon.
-im.resize((1024, 1024), Image.LANCZOS).save(ASSETS / "AppIcon.appiconset/AppIcon-1024.png")
+save(im.resize((1024, 1024), Image.LANCZOS), ASSETS / "AppIcon.appiconset/AppIcon-1024.png")
 # 2. In-app mark, about the old asset's size.
 cw, ch = cut.size
 s = 1067 / ch
-cut.resize((round(cw * s), 1067), Image.LANCZOS).save(ASSETS / "gator-x.imageset/gator-x.png")
+save(cut.resize((round(cw * s), 1067), Image.LANCZOS), ASSETS / "gator-x.imageset/gator-x.png")
 # 3. Web cut-out.
 s = 320 / ch
-cut.resize((round(cw * s), 320), Image.LANCZOS).save(ROOT / "web/gator.png")
+save(cut.resize((round(cw * s), 320), Image.LANCZOS), ROOT / "web/gator.png")
 # 4. Web tile, rounded like an app icon.
 tile = im.resize((320, 320), Image.LANCZOS).convert("RGBA")
 r = Image.new("L", (320 * 4, 320 * 4), 0)
 ImageDraw.Draw(r).rounded_rectangle((0, 0, 320 * 4 - 1, 320 * 4 - 1), radius=72 * 4, fill=255)
 tile.putalpha(r.resize((320, 320), Image.LANCZOS))
-tile.save(ROOT / "web/gator-tile.png")
+save(tile, ROOT / "web/gator-tile.png")
 print("wrote 4 files from", SRC.relative_to(ROOT) if SRC.is_relative_to(ROOT) else SRC)

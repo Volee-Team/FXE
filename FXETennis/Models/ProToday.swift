@@ -181,7 +181,7 @@ enum ProToday {
         isMember.map { $0 ? "Member" : "Non-member" }
     }
 
-    static let onlyTara = "Only Tara can change this."
+    static let onlyTara = "Only \(Club.coach) can change this."
 
     /// The server's refusals to a pro, in words that never mention money.
     /// Once Tara has charged a clinic, every row of it answers a pro

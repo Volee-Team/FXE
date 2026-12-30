@@ -27,7 +27,7 @@ struct UpdateRequiredView: View {
 
                 ScrollView {
                     VStack(spacing: Brand.Spacing.lg) {
-                        Text("Please update FXE Tennis to keep using it.")
+                        Text("Please update \(Club.name) to keep using it.")
                             .brandFont(.body)
                             .foregroundStyle(Brand.textPrimary)
                             .multilineTextAlignment(.center)

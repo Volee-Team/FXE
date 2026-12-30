@@ -913,6 +913,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
 <script type="module">
 import { createClient } from "./vendor/supabase-js.js";
 import { CONFIG, ENV } from "./config.js";
+import { CLUB } from "./club.js";
 import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, nyInputValue } from "./week.js";
 import { readAll, readByIds, readUpTo } from "./read.js";
 import { esc, dialable, money, twoClick, askTwice, show, opened, offline, friendly, says } from "./helpers.js";
@@ -3294,7 +3295,7 @@ $("su-csv").addEventListener("click", downloadSignupsCsv);
 // function; admin_review_responses reads every response back. The link's
 // origin follows this page's: a link made on localhost points at localhost,
 // one made on the live site points at the live site.
-const REVIEW_ORIGIN = ENV === "local" ? location.origin : "https://fxe-tennis-admin.vercel.app";
+const REVIEW_ORIGIN = ENV === "local" ? location.origin : CLUB.site;
 // The page saves its own summary text beside the raw state (formatSummary in
 // review.html), so what Alex reads here is exactly what Copy my answers
 // gives Tara. A blob without one (hand-written, or older) shows as JSON.

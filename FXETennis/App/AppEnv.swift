@@ -22,7 +22,7 @@ extension AppEnv {
         #if DEBUG
         return URL(string: "http://localhost:8765/reset.html")!
         #else
-        return URL(string: "https://fxe-tennis-admin.vercel.app/reset.html")!
+        return Club.resetURL
         #endif
     }
 }

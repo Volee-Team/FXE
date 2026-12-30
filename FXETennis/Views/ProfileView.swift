@@ -111,7 +111,7 @@ struct ProfileView: View {
                         // How a member reaches Tara: question 76, "Yes" on
                         // 2026-09-28 (decision 0024). Her address, the one the
                         // privacy policy and the App Store listing show.
-                        Button("Contact Tara") {
+                        Button("Contact \(Club.coach)") {
                             openURL(ReplyToTara.contactURL)
                         }
                         .brandFont(.caption)
@@ -123,7 +123,7 @@ struct ProfileView: View {
                         // Apple requires the privacy policy to be reachable in the app
                         // (guideline 5.1.1). Tara approved it on 2026-09-27.
                         Button("Privacy Policy") {
-                            openURL(URL(string: "https://fxe-tennis-admin.vercel.app/privacy.html")!)
+                            openURL(Club.privacyURL)
                         }
                         .brandFont(.caption)
                         .foregroundStyle(Brand.textSecondary)
@@ -239,7 +239,7 @@ struct ProfileView: View {
                 .brandFont(.display)
                 .foregroundStyle(Brand.navy)
             if let player {
-                Text(player.isMember ? "FXE Member" : "Non-member")
+                Text(player.isMember ? "\(Club.shortName) Member" : "Non-member")
                     .brandFont(.subheadline)
                     .foregroundStyle(Brand.textSecondary)
             }

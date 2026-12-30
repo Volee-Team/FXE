@@ -1,0 +1,28 @@
+{
+  "name": "FXE Tennis",
+  "shortName": "FXE",
+  "legalName": "FXE Tennis, LLC",
+  "memberOf": "Foxcroft East Racquet & Swim Club",
+  "clubShareName": "Foxcroft",
+  "coach": "Tara",
+  "contactEmail": "fersctennispro@gmail.com",
+
+  "bundleId": "com.fxetennis.app",
+  "urlScheme": "fxetennis",
+  "appStoreId": "6814658300",
+  "appStoreSlug": "fxe-tennis",
+
+  "siteHost": "fxe-tennis-admin.vercel.app",
+  "membersDomain": "fxeclinics.com",
+  "supabaseUrl": "https://amnaxvznkadkgzdxzegw.supabase.co",
+  "supabaseKey": "sb_publishable_J-UBIJSqeljvVuyb4P27Jg_jLngLuBW",
+
+  "colors": {
+    "primary": "#0A1B3D",
+    "primaryPressed": "#16295C",
+    "accent": "#4F7A38",
+    "accentText": "#446A30",
+    "page": "#F2F0EC",
+    "pageWarm": "#EAE6DF"
+  }
+}

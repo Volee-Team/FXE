@@ -61,7 +61,7 @@ struct Wordmark: View {
         // reach "TENNIS" as text and report that it does not grow with
         // Larger Text, which is on purpose for a logo (2026-09-28).
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("FXE Tennis")
+        .accessibilityLabel(Club.name)
         .accessibilityAddTraits(.isImage)
         .accessibilityIdentifier("brand.wordmark")
     }

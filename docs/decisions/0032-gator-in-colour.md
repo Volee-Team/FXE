@@ -9,7 +9,7 @@ get a build), and the artwork itself, sent by Alex the same day.
 1. The mark is the same drawing as before (decision 22: gator, crossed
    racquets, the ball, F and E), now in colour: a green gator, cream racquets
    and letters, on navy. The file as Alex sent it is the source of truth and
-   lives in the repo: `docs/brand/gator-2026-09-29.webp`.
+   lives in the repo: `clubs/fxe/logo.webp`.
 2. Every copy of the mark is generated from that one file by
    `scripts/make-logo-assets.py`, never edited by hand: the app icon, the
    in-app mark (launch screen and header), and two web files. Changing the

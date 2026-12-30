@@ -306,7 +306,7 @@ struct ProgramSummary: View {
 
     // Her table, spec 01: "Tara approval required".
     private var approvalLine: some View {
-        Text("Tara approval required")
+        Text("\(Club.coach) approval required")
             .brandFont(.subheadline)
             .foregroundStyle(Brand.textSecondary)
     }
@@ -391,7 +391,7 @@ struct ApprovalRequestSheet: View {
                 Text(programName)
                     .brandFont(.headline)
                     .foregroundStyle(Brand.navy)
-                Text("Tell Tara about \(childFirstName)'s tennis background.")
+                Text("Tell \(Club.coach) about \(childFirstName)'s tennis background.")
                     .brandFont(.body)
                     .foregroundStyle(Brand.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -401,7 +401,7 @@ struct ApprovalRequestSheet: View {
                     .padding(Brand.Spacing.xs)
                     .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
                     .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md).stroke(Brand.border))
-                    .accessibilityLabel("Tell Tara about \(childFirstName)'s tennis background")
+                    .accessibilityLabel("Tell \(Club.coach) about \(childFirstName)'s tennis background")
                     .accessibilityIdentifier("approval.note")
                     .onChange(of: note) { _, new in if new.count > 1000 { note = String(new.prefix(1000)) } }
                 if let error {

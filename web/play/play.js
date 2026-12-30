@@ -14,6 +14,7 @@
 
 import { createClient } from "../vendor/supabase-js.js";
 import { CONFIG, ENV } from "../config.js";
+import { CLUB } from "../club.js";
 import { serviceWeekStart, weekLabel } from "../week.js";
 import { says } from "../helpers.js";
 import { keepFresh, typedWords, countedFetch } from "../fresh.js";
@@ -31,7 +32,7 @@ keepPlace(view, document.getElementById("said"));
 const TZ = "America/New_York";
 const HORIZON_DAYS = 35;                       // ClinicRepository.upcoming
 const NOTE_LIMIT = 300;                        // ClinicNote.limit
-const CONTACT = "mailto:fersctennispro@gmail.com";   // ProfileView "Contact Tara"
+const CONTACT = `mailto:${CLUB.contactEmail}`;   // ProfileView "Contact Tara"
 const PRIVACY = "../privacy.html";
 
 // Locked terminology (Brand.Status). Never synonyms.
@@ -169,7 +170,7 @@ function actionOutcome(e) {
   if (says(m, "clinic_full")) return { notice: "That clinic is full now." };
   // level_approval_required (decision 0048): a page loaded before Tara
   // removed an approval. The reload shows the request button.
-  if (says(m, "level_approval_required")) return { notice: "Ask Tara for approval first." };
+  if (says(m, "level_approval_required")) return { notice: `Ask ${CLUB.coach} for approval first.` };
   // audience_mismatch (decision 0044): a page loaded before the answer.
   // approval_not_needed (decision 0048): Tara approved, or the rating changed.
   // already_canceled, not_in_pool: a second cancel or Leave, from another tab.
@@ -284,7 +285,7 @@ async function refreshUnread() {
 
 function chrome({ title = "", back = false, tab = null, bell = false, mark = !title }) {
   // No title on screen: the mark stands there, and its name is the heading.
-  document.getElementById("bar-title").textContent = title || "FXE Tennis";
+  document.getElementById("bar-title").textContent = title || CLUB.name;
   document.getElementById("bar-title").classList.toggle("sr-only", !title);
   document.getElementById("mark").hidden = !mark;
   document.getElementById("back").hidden = !back;
@@ -295,7 +296,7 @@ function chrome({ title = "", back = false, tab = null, bell = false, mark = !ti
   for (const a of tabs.querySelectorAll("a")) {
     if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
   }
-  document.title = title ? `${title} | FXE Tennis` : "FXE Tennis";
+  document.title = title ? `${title} | ${CLUB.name}` : CLUB.name;
 }
 document.getElementById("back").onclick = () => (history.length > 1 ? history.back() : go("#/home"));
 document.getElementById("bell").onclick = () => go("#/notifications");
@@ -371,7 +372,7 @@ function renderCompleteProfile() {
       <label class="field">First Name<input type="text" id="first" autocomplete="given-name"></label>
       <label class="field">Last Name<input type="text" id="last" autocomplete="family-name"></label>
       <label class="field">Phone<input type="tel" id="phone" autocomplete="tel"></label>
-      <p class="emph" style="margin:12px 0 0">Are you currently a Foxcroft East Racquet &amp; Swim Club member?</p>
+      <p class="emph" style="margin:12px 0 0">Are you currently a ${esc(CLUB.memberOf)} member?</p>
       <div class="two">
         <button type="button" class="choice" data-member="true" aria-pressed="false">Yes</button>
         <button type="button" class="choice" data-member="false" aria-pressed="false">No</button>
@@ -381,9 +382,9 @@ function renderCompleteProfile() {
       <div class="pills" id="ratings">${RATINGS.map((r) =>
         `<button type="button" class="pill" data-rating="${r}" aria-pressed="false" aria-label="USTA ${ratingLabel(r)}">${ratingLabel(r)}</button>`).join("")}</div>
       <div class="pills"><button type="button" class="pill" id="not-playing" aria-pressed="false">I am not planning on playing myself</button></div>
-      <p class="emph" style="margin:12px 0 0">Note for Tara (optional)</p>
+      <p class="emph" style="margin:12px 0 0">Note for ${CLUB.coach} (optional)</p>
       <textarea id="level-note" placeholder="Just coming back from a back injury - probably a low 3.5" maxlength="${NOTE_LIMIT}"></textarea>
-      <p class="caption" style="margin:0">Only Tara sees this.</p>
+      <p class="caption" style="margin:0">Only ${CLUB.coach} sees this.</p>
       <p class="error" id="cp-error" role="status"></p>
       <button class="btn primary" id="cp-go" disabled>Continue</button>
       <p class="caption" id="cp-why">Add your name, phone number, and tennis rating. Please answer the membership and gender questions to continue</p>
@@ -702,28 +703,28 @@ async function renderClinic(id, notice = "") {
     else if (reg.status === "response_needed") action = `<div class="two">
         <button class="btn primary" id="a-accept">Accept</button>
         <button class="btn secondary" id="a-decline">Decline</button></div>`;
-  } else if (gate && gate.asked) action = `<p class="muted center card says" id="level-asked">Request sent. Tara will let you know.</p>`;
+  } else if (gate && gate.asked) action = `<p class="muted center card says" id="level-asked">Request sent. ${CLUB.coach} will let you know.</p>`;
   else if (gate) {
     // Tara's words, verbatim (email of 2026-10-15, decision 0048).
     const label = levelLabel(gate.level, S.player.gender);
     action = `<div class="card stack" id="level">
-        <p style="margin:0">You're currently rated ${esc(Number(S.player.adult_rating).toFixed(1))}. You can request approval from Tara to attend ${esc(label)} clinics. Once approved, you can sign up without requesting again.</p>
+        <p style="margin:0">You're currently rated ${esc(Number(S.player.adult_rating).toFixed(1))}. You can request approval from ${CLUB.coach} to attend ${esc(label)} clinics. Once approved, you can sign up without requesting again.</p>
         <button class="btn primary" id="a-level">Request Approval for ${esc(label)}</button></div>`;
   } else if (d.kind === "register") action = `<button class="btn primary" id="a-register">Register</button>`;
   else if (d.kind === "opens") action = `<p class="muted center card">Registration opens ${esc(opensAt(d.at))}</p>`;
   else if (d.kind === "askTara") action = `<div class="center stack" id="late">
         <p class="emph" style="margin:0">Registration has closed for this clinic.</p>
-        <p class="muted" style="margin:0">You can still ask Tara to fit you in.</p>
-        <button class="btn primary" id="a-late">Message Tara</button></div>`;
+        <p class="muted" style="margin:0">You can still ask ${CLUB.coach} to fit you in.</p>
+        <button class="btn primary" id="a-late">Message ${CLUB.coach}</button></div>`;
 
   // ClinicNote.offered
   const noteOffered = hasPlayer && !canceled && !started &&
     (reg ? ["in", "pool", "response_needed"].includes(reg.status) : d.kind === "register" && !gate);
   const saved = reg?.player_note || "";
   const noteArea = noteOffered ? `<div class="stack" style="gap:6px">
-      <label for="note">Note for Tara (optional)</label>
+      <label for="note">Note for ${CLUB.coach} (optional)</label>
       <textarea id="note" maxlength="${NOTE_LIMIT}" placeholder="please put me on court with my friend Jane">${esc(saved)}</textarea>
-      <span class="caption">Only Tara sees this</span>
+      <span class="caption">Only ${CLUB.coach} sees this</span>
       ${reg ? `<button class="btn quiet" id="note-save" hidden>Save</button>` : ""}
     </div>` : "";
   const calendar = reg?.status === "in" && !started && !canceled
@@ -739,7 +740,7 @@ async function renderClinic(id, notice = "") {
       ${p != null ? `<div class="line">${icon("ball")}<span>${esc(durationLine(c))}, ${esc(price(p))}</span></div>` : ""}
       ${c.description ? `<hr style="border:0;border-top:1px solid var(--fxe-hairline);margin:14px 0"><p style="margin:0">${esc(c.description)}</p>` : ""}
     </div>
-    ${messages.length ? `<p class="section">FROM TARA</p>${messages.map((m) => `<div class="card" style="border-radius:var(--fxe-radius-md)">
+    ${messages.length ? `<p class="section">FROM ${CLUB.coach.toUpperCase()}</p>${messages.map((m) => `<div class="card" style="border-radius:var(--fxe-radius-md)">
         <p style="margin:0">${esc(m.body)}</p><span class="caption">${esc(fmt(m.sent_at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</span></div>`).join("")}` : ""}
     ${notice ? `<p class="notice">${esc(notice)}</p>` : ""}
     <div class="stack" style="margin-top:16px">${noteArea}${action}${calendar}</div>
@@ -802,7 +803,7 @@ async function renderClinic(id, notice = "") {
       if (out.reopens === "waiver") { S.waiver = false; await renderWaiver(); return; }
       renderClinic(id, out.notice); return;
     }
-    document.getElementById("late").innerHTML = `<p class="emph says" style="margin:0">Tara has your message.</p>
+    document.getElementById("late").innerHTML = `<p class="emph says" style="margin:0">${CLUB.coach} has your message.</p>
       <p class="muted" style="margin:0">She will let you know as soon as possible if there is room in this clinic</p>`;
   });
   // Asks Tara; registers for nothing. A second tap changes nothing.
@@ -820,7 +821,7 @@ async function renderClinic(id, notice = "") {
     box.innerHTML = `<div class="card stack" style="margin-top:16px">
         <p class="emph" style="margin:0">Cancel Registration</p>
         <p style="margin:0">This cancellation is within ${hours} hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.</p>
-        <textarea id="lc-note" placeholder="Note for Tara (optional)" aria-label="Note for Tara (optional)"></textarea>
+        <textarea id="lc-note" placeholder="Note for ${CLUB.coach} (optional)" aria-label="Note for ${CLUB.coach} (optional)"></textarea>
         <button class="btn solid-danger" id="lc-go">Cancel my spot</button>
         <button class="btn quiet" id="lc-keep">Keep my spot</button>
       </div>`;
@@ -835,8 +836,8 @@ async function renderClinic(id, notice = "") {
 // (ClinicCalendarEvent, hard rule 1). An .ics opens the phone's calendar.
 function downloadIcs(c) {
   const stamp = (iso) => new Date(iso).toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
-  const text = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//FXE Tennis//EN", "BEGIN:VEVENT",
-    `UID:${c.id}@fxetennis`, `DTSTAMP:${stamp(new Date().toISOString())}`,
+  const text = ["BEGIN:VCALENDAR", "VERSION:2.0", `PRODID:-//${CLUB.name}//EN`, "BEGIN:VEVENT",
+    `UID:${c.id}@${CLUB.urlScheme}`, `DTSTAMP:${stamp(new Date().toISOString())}`,
     `DTSTART:${stamp(c.starts_at)}`, `DTEND:${stamp(c.ends_at)}`,
     `SUMMARY:${c.name.replace(/[,;\\]/g, (m) => "\\" + m)}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
   const a = document.createElement("a");
@@ -927,7 +928,7 @@ function mountCardOnFile(el, afterRedirect = false, junior = false) {
     }
     if (!window.Stripe) { note.textContent = "That didn't work. Check your connection and try again."; sync(); return; }
     const stripe = window.Stripe(data.publishableKey);
-    const elements = stripe.elements({ clientSecret: data.setupIntentClientSecret, appearance: { theme: "stripe", variables: { colorPrimary: "#0A1B3D", borderRadius: "12px" } } });
+    const elements = stripe.elements({ clientSecret: data.setupIntentClientSecret, appearance: { theme: "stripe", variables: { colorPrimary: CLUB.primary, borderRadius: "12px" } } });
     const payment = elements.create("payment");
     const box = document.getElementById("stripe-element");
     box.innerHTML = `<div id="pe"></div><button class="btn primary" id="c-save" style="margin-top:14px">Save</button>`;
@@ -1043,7 +1044,7 @@ function renderProfile() {
   const name = p ? `${p.first_name} ${p.last_name}` : `${a.first_name || ""} ${a.last_name || ""}`;
   view.innerHTML = `
     <h2 class="display">${esc(name)}</h2>
-    ${p ? `<p class="muted" style="margin:0 0 16px">${p.is_member ? "FXE Member" : "Non-member"}</p>` : ""}
+    ${p ? `<p class="muted" style="margin:0 0 16px">${p.is_member ? `${esc(CLUB.shortName)} Member` : "Non-member"}</p>` : ""}
     <div class="card stack" style="gap:12px">
       <div><div class="caption">Email</div><div>${esc(a.email || S.user?.email || "")}</div></div>
       <div><div class="caption">Phone</div><div>${esc(a.phone || "")}</div></div>
@@ -1060,7 +1061,7 @@ function renderProfile() {
     </div>
     <div class="center stack" style="margin-top:20px;gap:4px">
       <button class="link underline" id="p-signout">Sign Out</button>
-      <a class="link" href="${CONTACT}">Contact Tara</a>
+      <a class="link" href="${CONTACT}">Contact ${CLUB.coach}</a>
       <a class="link" href="${PRIVACY}">Privacy Policy</a>
       <button class="link danger" id="p-delete">Delete my account</button>
       <p class="error" id="p-error"></p>
@@ -1106,11 +1107,11 @@ function renderEdit() {
       <div class="pills">${RATINGS.map((r) =>
         `<button type="button" class="pill" data-rating="${r}" aria-pressed="${Number(rating) === r}" aria-label="USTA ${ratingLabel(r)}">${ratingLabel(r)}</button>`).join("")}</div>
       <div class="pills"><button type="button" class="pill" id="e-not-playing" aria-pressed="${rating == null}">I am not planning on playing myself</button></div>
-      <p class="emph" style="margin:12px 0 0">Note for Tara (optional)</p>
+      <p class="emph" style="margin:12px 0 0">Note for ${CLUB.coach} (optional)</p>
       <textarea id="e-note" maxlength="${NOTE_LIMIT}" placeholder="Just coming back from a back injury - probably a low 3.5">${esc(p.level_note || "")}</textarea>
-      <p class="caption" style="margin:0">Only Tara sees this.</p>
+      <p class="caption" style="margin:0">Only ${CLUB.coach} sees this.</p>
       <!-- Membership is Tara's (decision 5); no caption (Tara, 2026-09-28, decision 0024). -->
-      <div class="card" style="margin:8px 0 0;border-radius:var(--fxe-radius-md)">${p.is_member ? "FXE Member" : "Non-member"}</div>
+      <div class="card" style="margin:8px 0 0;border-radius:var(--fxe-radius-md)">${p.is_member ? `${esc(CLUB.shortName)} Member` : "Non-member"}</div>
       <p class="error" id="e-error" role="status"></p>
       <button class="btn primary" id="e-save">Save</button>
       <a class="btn quiet" href="#/profile">Cancel</a>
@@ -1176,7 +1177,7 @@ function juniorLine(e, fallback) {
   const m = raw(e);
   if (says(m, "too_many_children")) return "An account can have up to 10 children.";
   if (says(m, "child_exists")) return "That child is already on your account.";
-  if (says(m, "child_locked")) return "Only Tara can change this child's name or birthday now.";
+  if (says(m, "child_locked")) return `Only ${CLUB.coach} can change this child's name or birthday now.`;
   if (says(m, "child_has_upcoming")) return "This child has a clinic coming up, so they can't be removed yet.";
   if (says(m, "name_required")) return "Add the child's first and last name.";
   if (says(m, "invalid_birthday")) return "Check the year of the birthday.";
@@ -1184,7 +1185,7 @@ function juniorLine(e, fallback) {
   if (says(m, "junior_waiver_not_available")) return "The waiver isn't available yet.";
   if (says(m, "waiver_version_stale")) return "The waiver was updated. Read it again and sign.";
   if (says(m, "legal_name_required")) return "Type your first and last name.";
-  if (says(m, "approval_declined")) return "Tara declined this request.";
+  if (says(m, "approval_declined")) return `${CLUB.coach} declined this request.`;
   if (says(m, "approval_not_needed")) return "This program doesn't need approval.";
   if (says(m, "program_not_found")) return "That program isn't offered now.";
   if (says(m, "account_not_found") || says(m, "not_authenticated")) return "Couldn't find your account. Sign out and sign in again.";
@@ -1334,7 +1335,7 @@ async function renderChild(id, error = "", flash = null) {
   // phone width, it squeezed "Junior Elite" to two letters a line.
   const requestButton = (g) => g.needs_approval && !mine[g.id]
     ? `<div data-ask="${esc(g.id)}" class="stack" style="margin-top:8px" hidden>
-         <label class="caption" for="note-${esc(g.id)}">Tell Tara about ${esc(k.first_name)}'s tennis background.</label>
+         <label class="caption" for="note-${esc(g.id)}">Tell ${CLUB.coach} about ${esc(k.first_name)}'s tennis background.</label>
          <textarea id="note-${esc(g.id)}" rows="4" maxlength="1000" data-ask-note="${esc(g.id)}"></textarea>
          <button class="btn primary" style="min-height:44px" data-ask-send="${esc(g.id)}" disabled>Send</button>
        </div>
@@ -1489,7 +1490,7 @@ const shortDay = (ymd) => classDay(ymd).replace(",", "");
 function textTaraBody(child, program, dates, startTime) {
   const days = [...dates].sort().map(shortDay);
   const joined = days.length < 2 ? (days[0] || "") : `${days.slice(0, -1).join(", ")} and ${days[days.length - 1]}`;
-  return `Hi Tara, I asked for ${child} to drop in to ${program} on ${joined} at ${wallTime(startTime).replace(/\s/g, " ")}.`;
+  return `Hi ${CLUB.coach}, I asked for ${child} to drop in to ${program} on ${joined} at ${wallTime(startTime).replace(/\s/g, " ")}.`;
 }
 function textTaraHref(phone, body) {
   const d = String(phone || "").replace(/\D/g, "");
@@ -1532,14 +1533,14 @@ function sessionOutcome(e) {
   if (says(m, "junior_waiver_required")) return { notice: "Sign the waiver first.", reopens: "waiver" };
   if (says(m, "junior_waiver_not_available")) return { notice: "The waiver isn't available yet." };
   if (says(m, "session_full")) return { notice: "That session is full now." };
-  if (says(m, "program_approval_required")) return { notice: "Ask Tara for approval first." };
+  if (says(m, "program_approval_required")) return { notice: `Ask ${CLUB.coach} for approval first.` };
   if (says(m, "age_out_of_range")) return { notice: "That's outside this program's ages." };
   if (says(m, "registration_not_open")) return { notice: "Registration isn't open yet." };
   if (says(m, "dropin_only")) return { notice: "This session is drop-in only." };
   if (says(m, "session_over")) return { notice: "Registration has closed for this session." };
   if (says(m, "session_canceled")) return { notice: "This session has been canceled." };
   if (says(m, "class_started")) return { notice: "That class has already started." };
-  if (says(m, "dropin_declined")) return { notice: "Tara declined one of those dates." };
+  if (says(m, "dropin_declined")) return { notice: `${CLUB.coach} declined one of those dates.` };
   if (says(m, "already_signed_up")) return { notice: "" };
   if (says(m, "session_not_found") || says(m, "not_a_class_date") || says(m, "dropin_not_open") || says(m, "dropin_not_open_yet") || says(m, "not_signed_up")
       || says(m, "signup_not_open") || says(m, "signup_declined"))
@@ -1565,7 +1566,7 @@ function textTara(s, k, drops) {
   // (spec 02), and Tara's queue hides it after.
   const asking = drops.filter((x) => x.status === "requested" && !classStarted(x.class_date, s.start_time)).map((x) => x.class_date);
   const href = asking.length ? textTaraHref(taraPhone, textTaraBody(k.first_name, s.program_name, asking, s.start_time)) : "";
-  return href ? `<a class="btn secondary" href="${esc(href)}" data-text-tara="${esc(s.session_id)}">Text Tara for Faster Approval</a>` : "";
+  return href ? `<a class="btn secondary" href="${esc(href)}" data-text-tara="${esc(s.session_id)}">Text ${CLUB.coach} for Faster Approval</a>` : "";
 }
 
 // The child's sessions whose drop-in days were opened, kept through a redraw.
@@ -1594,7 +1595,7 @@ function sessionCard(s, k, bookings, notice) {
   } else if (s.my_signup_status === "requested") {
     // Signed up, and Tara has not answered (decision 0073). Her line, and the
     // parent may still take it back.
-    action = `<p style="margin:0" data-signup-waiting="${sid}">Tara will confirm your spot in the clinic momentarily.</p>
+    action = `<p style="margin:0" data-signup-waiting="${sid}">${CLUB.coach} will confirm your spot in the clinic momentarily.</p>
       <button class="link danger" data-cancel-signup="${esc(s.my_signup_id)}">Cancel</button>`;
   } else if (s.my_signup_status === "declined")
     action = `<p style="margin:0" data-signup-declined="${sid}">${esc(k.first_name)}'s spot in ${esc(s.program_name)} wasn't approved.</p>`;
@@ -1602,7 +1603,7 @@ function sessionCard(s, k, bookings, notice) {
   else if (s.signup_opens_at && now() < t(s.signup_opens_at))
     action = `<p class="muted" style="margin:0">Registration opens ${esc(opensAt(s.signup_opens_at))}</p>`;
   else if (lastStarted) action = `<p class="muted" style="margin:0">Registration has closed for this session.</p>`;
-  else if (s.needs_approval && s.approval_status !== "approved") action = `<p class="muted" style="margin:0">Ask Tara for approval first.</p>`;
+  else if (s.needs_approval && s.approval_status !== "approved") action = `<p class="muted" style="margin:0">Ask ${CLUB.coach} for approval first.</p>`;
   else action = `<button class="btn primary" data-register="${sid}">Register for Session</button>`;
 
   // Request Drop-In: any session, full or not, until a class starts. A child
@@ -1632,7 +1633,7 @@ function sessionCard(s, k, bookings, notice) {
         ${later ? `<p style="margin:0" data-dropins-later>Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else.</p>` : ""}
         ${pickable.length || rows ? `<p style="margin:0">Drop-ins are only when there is space.</p>` : ""}
         ${!pickable.length && !rows ? "" : s.needs_approval || drops.some((x) => x.status === "requested")
-          ? `<p class="caption" style="margin:0" data-dropin-confirm>Tara will confirm each date.</p>` : ""}
+          ? `<p class="caption" style="margin:0" data-dropin-confirm>${CLUB.coach} will confirm each date.</p>` : ""}
         ${pickable.length && hideDays ? `<button type="button" class="btn secondary" data-show-dropins="${sid}">${dropinWords}</button>` : ""}
         ${pickable.length ? `<div class="stack" style="gap:8px" data-dropin-days ${hideDays ? "hidden" : ""}><div class="pills">${pickable.map((d) =>
           `<button type="button" class="pill" data-dropin-date="${esc(d)}" aria-pressed="false">${esc(classDay(d))}</button>`).join("")}</div>
@@ -1740,7 +1741,7 @@ function juniorClinicCard(c, notice) {
   else if (st === "response_needed") action = `<div class="two">
       <button class="btn primary" data-jc-accept="${cid}">Accept</button>
       <button class="btn secondary" data-jc-decline="${cid}">Decline</button></div>`;
-  else if (c.needs_approval && c.approval_status !== "approved") action = `<p class="muted" style="margin:0">Ask Tara for approval first.</p>`;
+  else if (c.needs_approval && c.approval_status !== "approved") action = `<p class="muted" style="margin:0">Ask ${CLUB.coach} for approval first.</p>`;
   else if (c.opens_at && now() < t(c.opens_at)) action = `<p class="muted" style="margin:0">Registration opens ${esc(opensAt(c.opens_at))}</p>`;
   else if (c.closes_at && now() >= t(c.closes_at)) action = `<p class="muted" style="margin:0">Registration has closed for this clinic.</p>`;
   else action = `<button class="btn primary" data-jc-register="${cid}">Register</button>`;
@@ -1814,7 +1815,7 @@ function familyBookings(rows, title = "Bookings") {
     return `<a class="list-row" href="#/child/${esc(b.child_id)}" ${attr}>
         <div class="grow"><div class="emph">${esc(b.child_first_name)}, ${esc(b.program_name)}</div>
           <div class="caption">${esc(when)}</div>
-          ${b.kind === "session" && b.status === "requested" ? `<div class="caption">Tara will confirm your spot in the clinic momentarily.</div>` : ""}</div>
+          ${b.kind === "session" && b.status === "requested" ? `<div class="caption">${CLUB.coach} will confirm your spot in the clinic momentarily.</div>` : ""}</div>
         ${b.kind !== "session" ? dropinChip(b.status) : b.status === "in" ? chip("in") : ""}
       </a>`;
   }).join("")}</div>`;

@@ -286,6 +286,7 @@ FXETennis/
 │   │                            clinic; what to move or drop when a list loads (pure, unit-tested)
 │   └── ServiceWeek.swift        Sunday-in-New-York week math for grouping (pure, unit-tested); ClubTime, the app runs in Charlotte time (decision 0038, ClubTimeTests.swift)
 ├── Resources/
+│   ├── Club.swift               this club's name, coach, links and colors, written by scripts/apply-club.py;
 │   └── Brand.swift              tokens: navy / cream / court / brass, type, spacing, the gator mark;
 │                                type scales with Larger Text through UIFontMetrics (unit-tested)
 └── Views/
@@ -857,8 +858,8 @@ waives it (questions 81 and 106, decision 0040).
 `review.html`, `privacy.html`, the member QR code's pages (`web/app/index.html`,
 the one link the code says, forwarding to the install link in `web/app/target.js`;
 `web/qr.html`, Tara's printable card; `web/app-qr.svg` and `web/app-qr.png`, drawn and
-decode-checked by `scripts/make-qr.swift`; `web/gator.png`, the mark on navy, and `web/gator-tile.png`, on light pages, both written with the app icon and the in-app mark by `scripts/make-logo-assets.py` from `docs/brand/gator-2026-09-29.webp`, decision 0032), `web/sheet.html`
-(a clinic's court sheet to print, decision 0027 §3), `play/` (the members' website, decision 0043), `support.html`, `vercel.json` (redirects: `fxeclinics.com` and `/play` to `/play/`, `/app` to `/app/`), `config.js` (which picks local vs hosted by hostname), `tokens.css`,
+decode-checked by `scripts/make-qr.swift`; `web/gator.png`, the mark on navy, and `web/gator-tile.png`, on light pages, both written with the app icon and the in-app mark by `scripts/make-logo-assets.py` from `clubs/fxe/logo.webp`, decision 0032), `web/sheet.html`
+(a clinic's court sheet to print, decision 0027 §3), `play/` (the members' website, decision 0043), `support.html`, `vercel.json` (redirects: `fxeclinics.com` and `/play` to `/play/`, `/app` to `/app/`), `config.js` (which picks local vs hosted by hostname), `club.js` (this club's name, coach and links, written by `scripts/apply-club.py`, decision 0074), `tokens.css`,
 six small modules the admin page imports (`week.js`: the service week and which
 clinics This week lists; `read.js`: reads that page past PostgREST's 1000-row
 cap; `saved-messages.js`: Tara's saved messages in the Message dialog;
