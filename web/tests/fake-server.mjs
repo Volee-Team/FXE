@@ -79,7 +79,7 @@ export async function fakeServer(page, over = {}) {
   const headers = { "access-control-allow-origin": "*", "access-control-allow-headers": "*",
     "access-control-allow-methods": "*", "access-control-expose-headers": "*" };
   const send = (route, status, body) => route.fulfill({ status, headers, contentType: "application/json", body: JSON.stringify(body ?? null) });
-  const refusal = (e) => ({ message: e.message, code: e.code || "P0001", details: null, hint: null });
+  const refusal = (e) => ({ message: e.message, code: e.code || "P0001", details: null, hint: e.hint || null });
   page.on("pageerror", (e) => console.log("page error:", e.message));
   await page.route(/^https:\/\/fonts\./, (route) => route.abort());
   await page.route("http://localhost:54321/**", async (route) => {

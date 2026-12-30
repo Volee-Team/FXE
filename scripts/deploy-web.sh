@@ -49,6 +49,22 @@ check() {
     curl -sI "$SITE/$f" | grep -qi "^content-security-policy:.*frame-ancestors 'none'" || { echo "  $SITE/$f can be framed: no frame-ancestors header"; return 1; }
   done
 }
+# The version this deploy is, for pages that are already open (web/fresh.js):
+# a fingerprint of every published file, so deploying the same files again
+# reloads nobody. Written for the deploy only, and put back whatever happens.
+# check() then also proves that this very version is the one being served.
+stamp() {
+  local f sum list
+  list=$(mktemp)
+  sum=$(for f in *.html app/*.html app/*.js play/*.html play/*.js play/*.css *.css *.js *.svg *.png vendor/* vercel.json; do
+    [ -f "$f" ] && [ "$f" != version.js ] && echo "$f $(md5of "$f")"
+  done > "$list"; md5of "$list"); rm -f "$list"
+  [ -n "$sum" ] && printf 'export const VERSION = "%s";\n' "$sum" > version.js
+}
+# From git, never from the file: a deploy killed half way leaves its own stamp.
+trap 'was=$(git show HEAD:./version.js) && printf "%s\n" "$was" > version.js' EXIT
+stamp || { echo "could not write web/version.js"; exit 1; }
+[ "${1:-}" != --stamp-only ] || { cat version.js; exit 0; }
 for attempt in 1 2; do
   echo "deploy attempt $attempt"
   # Non-interactive, with no stdin: on 2026-10-02 the CLI sat for 25

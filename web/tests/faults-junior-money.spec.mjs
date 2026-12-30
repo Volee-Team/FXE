@@ -66,6 +66,24 @@ test("every junior fee to follow up has a row in words, and an unknown state sti
   await expect.poll(() => server.last("admin_refund_payment")).toEqual({ p_payment: paidId });
 });
 
+test("a class that is over with fees not charged is in Action Needed until they are", async ({ page }) => {
+  let owed = [{ session_id: TEN.id, name: "Red Dot Camp", class_date: "2026-12-28", children: 1, amount_cents: 7500 }];
+  await fakeServer(page, { rpc: { admin_junior_sessions: [TEN], admin_junior_programs: [PROGRAM], admin_junior_fees_not_charged: () => owed,
+    admin_junior_session_roster: () => [signup(20, "Kit", { price_cents: 7500, fee_state: owed.length ? "not_charged" : "paid" })],
+    admin_charge_junior_signup: () => { owed = []; return {}; } } });
+  await open(page);
+  const row = page.locator(`[data-junior-uncharged="${TEN.id}"]`);
+  await expect(row).toContainText("Red Dot Camp on Mon, Dec 28");
+  await expect(row).toContainText("Not charged yet: 1");
+  await expect(row).toContainText("$75");
+  await row.getByRole("button", { name: "Open" }).click();
+  await page.locator("[data-jscharge]").click();
+  await expect(page.locator("[data-jscharge]")).toHaveCount(0);
+  await page.getByRole("tab", { name: "This week" }).click();
+  await expect(row).toHaveCount(0);
+  await expect(page.locator("#junior-fees")).toBeHidden();
+});
+
 test("a refunded fee takes a new price, and Charge waits for the price to change", async ({ page }) => {
   // The server's rule (20261223000001): the same price leaves it Refunded.
   let kit = { price_cents: 20000, fee_state: "refunded", payment_id: id(30) }, dee = { price_cents: 2500, fee_state: "refunded", payment_id: id(31) };
@@ -134,4 +152,47 @@ test("Cancel session says families are told, unless it was never published", asy
     await listed(page, s).getByRole("button", { name: "Cancel session" }).click();
     await expect(listed(page, s).locator("[data-jscancel]")).toHaveText(words);
   }
+});
+
+test("a fee queued but not sent goes out when the session is opened, once", async ({ page }) => {
+  // The first answer still says Processing: opening must not ask forever.
+  const server = await juniors(page, { admin_junior_session_roster: () => [signup(20, "Kit", { fee_state: "processing", payment_id: id(30) })] });
+  await expect(page.locator(`[data-signup="${id(20)}"]`)).toContainText("Processing");
+  await expect.poll(() => server.count("stripe-charge")).toBe(1);
+  // Reading the session again does not send it again; opening it again does.
+  await page.locator("#js-detail").getByRole("button", { name: "Close" }).click();
+  expect(server.count("stripe-charge")).toBe(1);
+  await listed(page, TEN).getByRole("button", { name: "Open" }).click();
+  await expect.poll(() => server.count("stripe-charge")).toBe(2);
+});
+
+test("a session with nothing queued sends nothing to Stripe when opened", async ({ page }) => {
+  const server = await juniors(page, { admin_junior_session_roster: () => [signup(20, "Kit"), signup(21, "Dee", { fee_state: "paid", payment_id: id(31) })] });
+  await expect(page.locator(`[data-signup="${id(21)}"]`)).toContainText("Paid");
+  expect(server.count("stripe-charge")).toBe(0);
+});
+
+test("a slow Stripe leaves no old Charge button, and one tap is one send", async ({ page }) => {
+  // CI has no edge functions, so each send took seconds to fail: the tap sent
+  // twice before the page was drawn again, with Charge $200 still on it.
+  let fee = { fee_state: "not_charged" }, sends = 0, answer;
+  await juniors(page, { admin_junior_session_roster: () => [signup(20, "Kit", fee)],
+    admin_charge_junior_signup: () => { fee = { fee_state: "processing", payment_id: id(30) }; return id(30); } });
+  const slow = new Promise((done) => { answer = done; });
+  await page.route("**/functions/v1/stripe-charge", async (route) => {
+    if (++sends > 1) await slow;
+    await route.fulfill({ status: 503, json: { error: "stripe_unreachable" } });
+  });
+  const row = page.locator(`[data-signup="${id(20)}"]`), charge = row.getByRole("button", { name: /^Charge/ });
+  await charge.click();
+  await expect(charge).toHaveCount(0);
+  await expect(row).toContainText("Processing");
+  await expect(page.locator("#js-msg")).toContainText("Couldn't reach Stripe. Try again.");
+  expect(sends).toBe(1);
+  // Opened again it sends again, and the session shows without waiting for it.
+  await page.locator("#js-detail").getByRole("button", { name: "Close" }).click();
+  await listed(page, TEN).getByRole("button", { name: "Open" }).click();
+  await expect.poll(() => sends).toBe(2);
+  await expect(row).toContainText("Processing");
+  answer();
 });

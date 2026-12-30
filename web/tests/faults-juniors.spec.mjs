@@ -120,6 +120,28 @@ test("Edit opens on the session and the program as they are now", async ({ page 
   await expect.poll(() => server.last("admin_save_junior_program")?.p_age_guidance).toBe("Ages 5-8");
 });
 
+test("the ages that decide and the ages parents see are two boxes, and only a change to the second is sent", async ({ page }) => {
+  let shown = "", refuse = false;
+  const server = await juniors(page, { admin_junior_programs: () => [{ ...PROGRAM, age_guidance: "Ages 10+", shown_ages: shown }],
+    admin_save_junior_program: () => PROGRAM,
+    admin_set_program_shown_ages: (b) => { if (refuse) return { __status: 500, message: "down" }; shown = b.p_shown_ages; return PROGRAM; } });
+  const edit = page.locator(`[data-progedit="${PROGRAM.id}"]`);
+  await edit.click();
+  await expect(page.getByLabel("Ages parents see (empty: the same)")).toHaveValue("");
+  await page.locator("#pg-save").click();
+  await expect(page.locator("#program")).toBeHidden();
+  expect(server.count("admin_set_program_shown_ages")).toBe(0);
+
+  await edit.click();
+  await page.getByLabel("Ages", { exact: true }).fill("Ages 8+");
+  await page.getByLabel("Ages parents see (empty: the same)").fill(" Ages 10+ ");
+  await page.locator("#pg-save").click();
+  await expect(page.locator("#program")).toBeHidden();
+  expect(server.last("admin_save_junior_program").p_age_guidance).toBe("Ages 8+");
+  expect(server.last("admin_set_program_shown_ages")).toEqual({ p_id: PROGRAM.id, p_shown_ages: "Ages 10+" });
+  await expect(page.locator("#tab-juniors, #juniors").first()).toContainText("parents see “Ages 10+”");
+});
+
 test("a save that finishes late leaves the dialog opened after it alone", async ({ page }) => {
   const slow = { session: gate(), price: gate(), program: gate() };
   const TWO = { ...PROGRAM, id: id(2), name: "Orange Ball", sort_order: 2 };
@@ -208,4 +230,63 @@ test("drop-ins week by week: unticked again after a lost answer, the next save t
   await expect(page.locator("#session")).toBeHidden();
   expect(server.last("admin_save_junior_session").p_dropins_by_week).toBe(false);
   await expect(listed(page, TEN)).not.toContainText("week by week");
+});
+
+// Sign-ups waiting for her (decision 0073).
+const ask = (n, over = {}) => ({ signup_id: id(n), session_id: TEN.id, program_name: "Junior Elite", title: TEN.title, weekday: 1, start_time: "16:00:00",
+  first_date: TEN.first_date, last_date: TEN.last_date, child_id: id(n + 5000), child_first_name: `Ask${n}`, child_last_name: "Able", age: 9,
+  parent_account_id: id(9), ...parent, status: "requested", requested_at: iso(Date.now() - DAY), decided_at: null, signed_up: 1, capacity: 10, ...over });
+
+// A renamed or missing function is a failure like any other. For the minutes
+// before 20261226000002 was live it read as an empty list; now that would hide
+// every child waiting for her.
+test("a missing sign-up function is a failure, and never reads as nobody waiting", async ({ page }) => {
+  const missing = Object.assign(new Error("Could not find the function public.admin_junior_signup_requests"), { code: "PGRST202", status: 404 });
+  await juniors(page, { admin_junior_signup_requests: () => missing, admin_junior_session_roster: [signup(20, "Kit")] });
+  await expect(page.locator("#js-waiting .err")).toBeVisible();
+  await expect(page.locator("#js-waiting")).not.toContainText("No sign-ups waiting.");
+});
+
+test("a failed read of the sign-ups says so, and never that none are waiting", async ({ page }) => {
+  await juniors(page, { admin_junior_signup_requests: () => new Error("connection reset by the test"),
+    admin_junior_session_roster: [signup(20, "Kit")] });
+  await expect(page.locator("#js-waiting .err")).toBeVisible();
+  await expect(page.locator("#js-waiting")).not.toContainText("No sign-ups waiting.");
+  await listed(page, TEN).getByRole("button", { name: "Open" }).click();
+  await expect(page.locator("#js-detail .err")).toBeVisible();
+  await page.getByRole("tab", { name: "This week" }).click();
+  await expect(page.locator("#action-msg")).toHaveText("Couldn't load everything.");
+});
+
+test("620 sign-ups: every one on Juniors, five and Show more in Action Needed", async ({ page }) => {
+  await juniors(page, { admin_junior_signup_requests: Array.from({ length: 620 }, (_, i) => ask(1000 + i)) });
+  await expect(page.locator("#tab-juniors h2").first()).toHaveText("Sign-ups to approve (620)");
+  await expect(page.locator("#js-waiting [data-signup-request]")).toHaveCount(620);
+  await expect(listed(page, TEN).locator("[data-to-approve]")).toHaveText("620 to approve");
+  await page.getByRole("tab", { name: "This week" }).click();
+  const card = page.locator("#signup-asks");
+  await expect(card).toContainText("Sign-ups to approve (620)");
+  await expect(card.locator("[data-signup-request]")).toHaveCount(5);
+  await card.getByRole("button", { name: "Show more" }).click();
+  await expect(card.locator("[data-signup-request]")).toHaveCount(620);
+  await expect(card.getByRole("button", { name: "Show more" })).toHaveCount(0);
+});
+
+test("a yes after the last class is refused in words", async ({ page }) => {
+  await juniors(page, { admin_junior_signup_requests: [ask(1000)], admin_decide_signup: () => new Error("session_over") });
+  await page.locator("#js-waiting").getByRole("button", { name: "Approve" }).click();
+  await expect(page.locator("#js-asks-msg")).toHaveText("That session is over.");
+});
+
+test("in Action Needed a refusal is said there, or on the week's line once nothing is left there", async ({ page }) => {
+  let left = [ask(1000), ask(1001)];
+  await fakeServer(page, { rpc: { admin_junior_signup_requests: () => left, admin_decide_signup: ({ p_signup }) => {
+    left = left.filter(r => r.signup_id !== p_signup); return new Error("signup_not_open"); } } });
+  await open(page);
+  for (const [n, line, empty] of [[1000, "#action-msg", "#msg"], [1001, "#msg", "#action-msg"]]) {
+    await page.locator(`#signup-asks [data-signup-request="${id(n)}"]`).getByRole("button", { name: "Approve" }).click();
+    await expect(page.locator(line)).toHaveText("Someone already handled that one.");
+    await expect(page.locator(empty)).toBeEmpty();
+  }
+  await expect(page.locator("#action")).toBeHidden();
 });

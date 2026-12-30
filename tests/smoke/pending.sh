@@ -44,7 +44,7 @@ echo "$out" | grep -q '^PENDING rpc *zz_smoke_pending_probe' && ok "a PR's new f
 echo "$out" | grep -q '^closed rpc *accept_waiver' && ok "an existing function is still checked" || no "an existing function is still checked"
 echo "$out" | grep -q '^PENDING relation *zz_smoke_pending_table' && ok "a PR's new table reads PENDING" || no "a PR's new table reads PENDING"
 echo "$out" | grep -q '^closed relation *clinics ' && ok "an existing table is still checked" || no "an existing table is still checked"
-[ "$code" = 0 ] && ok "the PR run passes" || no "the PR run passes (exit $code)"
+[ "$code" = 0 ] && ok "the PR run passes" || { no "the PR run passes (exit $code)"; echo "$out" | grep -vE '^(closed|cors|PENDING) ' | tail -5; }
 
 cp "$tmp/functions.txt" "$tmp/outside.txt"
 printf 'zz_smoke_not_in_this_pr\t{"p_x":"00000000-0000-0000-0000-000000000000"}\n' >> "$tmp/outside.txt"

@@ -58,8 +58,8 @@ enum PaymentsRepository {
         } catch let error as FunctionsError {
             if case .httpError(let code, let data) = error {
                 let body = String(data: data, encoding: .utf8) ?? ""
-                if code == 503 || body.contains("stripe_not_configured") { throw PaymentsError.notConfigured }
-                if code == 409 || body.contains("card_consent_required") { throw PaymentsError.consentRequired }
+                if code == 503 || body.says("stripe_not_configured") { throw PaymentsError.notConfigured }
+                if code == 409 || body.says("card_consent_required") { throw PaymentsError.consentRequired }
                 throw PaymentsError.failed(body)
             }
             throw PaymentsError.failed(error.localizedDescription)

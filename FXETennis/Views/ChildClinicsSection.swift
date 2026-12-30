@@ -60,7 +60,7 @@ struct ChildClinicsSection: View {
                     }
                 }
             }
-            .task { if let hours = try? await RegistrationRepository.cancelCutoffHours() { cutoffHours = hours } }
+            .task { if let hours = try? await RegistrationRepository.cancelCutoffHours() { cutoffHours = hours } }   // quiet: read again before any cancel (CancelPolicy.cancel)
             // Signed, or a card saved: the line that asked for it is out of date.
             .onChange(of: session.stepsPassed) { old, new in if new > old { notice = nil } }
             .onChange(of: child.waiverStatus) { _, new in if new == .signed { notice = nil } }
@@ -79,11 +79,15 @@ struct ChildClinicsSection: View {
                 switch p {
                 case .cancel(let held):
                     Button("Yes, cancel my spot", role: .destructive) {
-                        // The cutoff can pass while this dialog is up.
-                        if isLate(held.clinic) { lateCancel = held; return }
                         Task {
                             await run(held.clinic) {
-                                try await RegistrationRepository.cancelRegistration(registrationId: held.registration)
+                                // Late by now means the late sheet, never a silent fee.
+                                try await CancelPolicy.cancel(startsAt: held.clinic.startsAt, hours: RegistrationRepository.cancelCutoffHours) {
+                                    cutoffHours = $0
+                                    lateCancel = held
+                                } cancel: {
+                                    try await RegistrationRepository.cancelRegistration(registrationId: held.registration)
+                                }
                             }
                         }
                     }
@@ -128,8 +132,8 @@ struct ChildClinicsSection: View {
                 .foregroundStyle(Brand.navy)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityIdentifier("jclinic.name")
-            if let status = JuniorClinicPlan.chip(c) {
-                StatusChip(status.display)
+            if let status = JuniorClinicPlan.chip(c)?.display {
+                StatusChip(status)
                     .accessibilityIdentifier("jclinic.status")
             }
             line("calendar", JuniorClinicWords.dayLine(c), id: "jclinic.day")

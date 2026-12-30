@@ -20,6 +20,10 @@ import json, re, sys
 
 def prompt(d):
     raw = d.get("prompt", "")
+    # A picture sent with no words: a real message, and nothing is broken
+    # (Tara's answers came that way, 2026-12-26). No "prompt" at all still is.
+    if isinstance(raw, str) and "prompt" in d and not raw.strip():
+        return "[an image or a file, with no words]"
     # The desktop app puts <system-reminder> notes in front of what a person
     # typed. Take the notes out and keep the words. From 2026-12-06 to
     # 2026-12-22 the hook skipped any prompt that STARTED with one, so nearly

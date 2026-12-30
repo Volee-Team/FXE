@@ -184,7 +184,7 @@ punctuation and the missing periods:
 |---|---|---|
 | Sign-in, under the logo | Smart. Simple. Built for Tennis. | **Let's Play.** (Questions tab: "Let's play!", question 55) |
 | Profile screen heading | Almost there | **Almost there!** |
-| Under the membership question | Tara uses this to build her clinic lists. | **Members get 24-hour early access to all clinics** (28 hours since decision 0046: question 209) |
+| Under the membership question | Tara uses this to build her clinic lists. | **Members get early access to all clinics** (2026-12-26, decision 0072; "24-hour" until then, and it is 28 hours since decision 0046) |
 | Note box placeholder | just coming back from a back injury so I'm a low 3.5 | **Just coming back from a back injury - probably a low 3.5** |
 | Under a disabled Continue | Add your name, phone and rating, and answer the membership question to continue. | **Add your name, phone number, and tennis rating. Please answer the membership question to continue** |
 | Sign out hint on the profile screen | Signs you out. Your account is kept, and you can finish this later. | **Signs you out, you can finish later if needed** |
@@ -308,6 +308,12 @@ sentences; "Still owed" became "Not charged yet".
 | A late cancel on her roster, phone and laptop (question 81) | **Late cancellation** | Yes, a red flag |
 | The Waitlist's history line (question 105, her approved example) | **12 played, 5 canceled (2 late), 1 no-show** | Yes |
 | A member bringing a guest (question 93) | **Your card will be charged for your guests clinic rate** | No: a member bringing a guest is not built (question 95, "none for now", decision 0040). The guests Tara adds by name (decision 0052) are not charged through the app ("I would just take care of the payment"). Kept verbatim, "guests" without the apostrophe as she wrote it |
+
+## Juniors that need her approval (2026-12-27, decision 0073)
+
+| Where | Her words | Live? |
+|---|---|---|
+| A sign-up waiting for her: the parent's notification, the members' site's and the app's card and Bookings | **Tara will confirm your spot in the clinic momentarily.** | Yes, with `20261226000002`; on the app's card from 1.1.4 (checklist J14) |
 
 ## Earlier points with Tara (status in `docs/questions-for-tara.md`)
 

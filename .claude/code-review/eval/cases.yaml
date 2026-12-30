@@ -1,0 +1,43 @@
+cases:
+  - name: pr-8
+    base: 5dc724b15a1b769c2dddfa1a1dbb92fcec304f32
+    head: d5def2f6fa373e13a6ee9b663c3e8ba1cebbfb44
+    expected_findings:
+      - file: FXETennis/Views/PlayersDirectoryView.swift
+        line: 239
+        severity: important
+        summary: "A failed read of the private note is swallowed by try? and drawn as an empty note, marked as loaded. Saving then overwrites the real note, and nothing says the read failed."
+        failure_scenario: "A player has the note \"left knee, no overheads\". The admin opens the player's page on a weak signal, the read times out and the box is blank. She types \"prefers mornings\" and taps Save note, and the knee note is gone."
+    source: "8a59356, c6fc327"
+  - name: pr-16
+    base: 6a124c190cc641adcc7fa2ad9df3e3ba77d87830
+    head: 1f393a3977f49bcf86136e3ee93bb2f6d3a7fb85
+    expected_findings:
+      - file: web/index.html
+        line: 435
+        severity: important
+        summary: "Cancel clinic is offered on drafts too, and cancel_clinic accepts any status but canceled. clinics_public lists every canceled row, so a draft that was never published appears in every player's list as Canceled."
+        failure_scenario: "The admin creates a draft \"Coed Cardio\" for Saturday 9:00, sees it duplicates one already published, and cancels the draft. Every signed-in player now sees a second, canceled Coed Cardio card."
+    source: "5377605"
+  - name: pr-19
+    base: 63ddb47bbb8b0c945015fa5d9be8e634b91c292f
+    head: ffec1a7b4ef07ac14ba4980d2fedf12a85e14881
+    expected_findings:
+      - file: supabase/migrations/20260902000003_register_device.sql
+        line: 41
+        severity: important
+        summary: "The upsert key is the account and token pair, so one phone's token can sit on two accounts. Only unregister_device at sign-out removes the old row, and its failure is swallowed, so the previous account's pushes go to the next person's phone."
+        failure_scenario: "Player A signs out with no signal, so unregister_device fails silently. Player B signs in on the same phone and a second row is made for the same token. A's invitation then lands on B's lock screen."
+    source: e2a2149
+  - name: pr-124
+    base: 0cadd686c53a2bd778aab28e86e7162816d092dd
+    head: 5afe37fb2e41568b800551e222f5200c7fd36604
+    expected_findings: []
+  - name: pr-11
+    base: c80ff8a79a0ab2342d0229c3149e728fd36c3874
+    head: 0e2d5138cd15b5509994e2fcd8e5a124912a024a
+    expected_findings: []
+  - name: pr-28
+    base: 8a06359c50f31c6ded5985b69d9367e010855774
+    head: 04a60964c63cead72474b0de340554ca4e66ed97
+    expected_findings: []

@@ -105,6 +105,39 @@ test("a late request says which day", async ({ page }) => {
   await expect(page.locator("#late")).toContainText(day);
 });
 
+// Decision 0072: Put them in on a full clinic. The server says full and how
+// full; the page asks; only her yes sends the yes.
+test("a late request on a full clinic asks first, and Cancel puts nobody in", async ({ page }) => {
+  const FULL = Object.assign(new Error("clinic_full"), { hint: "12/12" });
+  let requests = [{ id: id(90), clinic_id: NEXT.id, player_id: ANN.id, status: "pending", message: null, created_at: iso(Date.now()) }];
+  let answer = ({ p_even_if_full }) => { if (!p_even_if_full) return FULL; requests = []; return { status: "approved" }; };
+  const server = await fakeServer(page, { tables: { clinics_admin: [NEXT], players: [ANN], late_requests: () => requests },
+    rpc: { resolve_late_request: (args) => answer(args) } });
+  const asked = [];
+  let yes = false;
+  page.on("dialog", (d) => { asked.push(d.message()); return yes ? d.accept() : d.dismiss(); });
+  await open(page);
+  const put = page.locator("#late").getByRole("button", { name: "Put them in" });
+  await put.click();
+  await expect.poll(() => asked).toEqual(["Are you sure you want to add Ann Able? Your clinic is full (12/12)."]);
+  await expect(put).toBeEnabled();
+  expect(server.calls.filter((c) => c.name === "resolve_late_request").map((c) => c.args)).toEqual([{ p_request: id(90), p_approve: true }]);
+  await expect(page.locator("#msg")).toBeHidden();
+
+  yes = true;
+  await put.click();
+  await expect(put).toHaveCount(0);
+  expect(server.last("resolve_late_request")).toEqual({ p_request: id(90), p_approve: true, p_even_if_full: true });
+
+  // Any other refusal is said, with no question.
+  requests = [{ id: id(91), clinic_id: NEXT.id, player_id: ANN.id, status: "pending", message: null, created_at: iso(Date.now()) }];
+  answer = () => new Error("clinic_ended");
+  await page.reload();
+  await put.click();
+  await expect(page.locator("#msg")).toHaveText("That clinic is over.");
+  expect(asked).toHaveLength(2);
+});
+
 test("the board report's label is its own rate, and the CSV carries the share", async ({ page }) => {
   let rate = 10;
   const total = { period_from: "2026-11-01", period_to: "2026-11-30", member_attendances: 1, member_players: 1, nonmember_attendances: 0,

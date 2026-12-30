@@ -22,6 +22,7 @@ the four status files, below), so it does not go stale.
 | Guardrails: no merge with a red check, no push that fails the doc checks, no database reset during a UI run | `.claude/hooks/gate.sh`, plus GitHub's 15 required checks on `main` |
 | Every doc, decision, question and probe | `git pull` before starting, every time |
 | The teammate's open PRs and the files they touch, at session start; a warning the moment an edit lands on one of those files | `.claude/hooks/session-start.sh`, `.claude/hooks/overlap-check.sh` |
+| What the teammate just posted (new issues and pull requests, merges, comments), told to every chat in the middle of its work, within about five minutes. Nobody passes links along. Only what is posted is heard, so post findings to an issue | `.claude/hooks/teammate_news.py` |
 | Reviewers on Fable: `deep-reviewer` (adversarial, read-only), `deep-researcher` (multi-source), `sql-auditor` (every migration) | `.claude/agents/`; when to use which is `.claude/team-memory/feedback-model-routing.md` |
 
 ## 2. Read first, in this order

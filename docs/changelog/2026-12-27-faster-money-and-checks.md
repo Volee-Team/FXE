@@ -13,8 +13,8 @@ John: speed it up, and nothing may break, people are using it.
   seconds went on the "Save Password?" sheet, so `ci-ui-tests.sh` turns password
   saving off on its phone; 494 more went on Apple's wait, which takes a second to
   see what is already there. The phone starts while the app builds. GitHub has not
-  timed it yet. `JuniorsFlowUITests` keeps Apple's wait until #228 is in, because
-  that pull request edits the same lines.
+  timed it yet. `JuniorsFlowUITests` keeps Apple's wait: about 25 seconds, not
+  worth touching it.
 - **iOS 26 is off pull requests.** John asked why both versions run on every
   change. The five pull requests where both finished since 2026-12-12 passed on
   both, and the app treats 26 and 27 alike. Pull requests run iOS 27; `ios-26.yml`
@@ -26,3 +26,13 @@ John: speed it up, and nothing may break, people are using it.
   `scripts/check-ui-test-record.sh` and the old job from this file's commit.
 
 Numbers and commands: `perf/log.md`, `perf/baseline.md`.
+
+**2026-12-30, brought up to date with `main`.** The first iOS 27 run on GitHub
+failed four times over one mistake of mine: the test read the main button at
+once, before the server had answered, while it still said Register, and left the
+player signed up for the test after it. Apple's slower wait had hidden that.
+Tests that need a button's words to change now wait for the words (`says`,
+`FXETennisUITests/Waiting.swift`). The pro's audit test looks for the Save
+Password sheet again before its second tap, which is what turned it red on
+2026-12-28. iOS 26's own alert is gone: `main-watch.yml` came in with #237 and
+does the same job.

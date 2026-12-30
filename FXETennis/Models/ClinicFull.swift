@@ -13,6 +13,7 @@
 //
 
 import Foundation
+import Supabase
 
 enum ClinicFull {
     /// True when You're In! has reached the clinic's capacity. No capacity set
@@ -23,8 +24,8 @@ enum ClinicFull {
     }
 
     /// What she is about to do, in the words on the button she tapped. `add`
-    /// is Add guest (decision 0054, item 11: "Warn me!"), the laptop's
-    /// "add Jane Doe".
+    /// is Add guest (decision 0054, item 11: "Warn me!") and Put them in
+    /// (decision 0072), the laptop's "add Jane Doe".
     enum Action: Sendable { case invite, moveIn, add }
 
     /// "Are you sure you want to invite Jane Doe? Your clinic is full (25/25)."
@@ -36,6 +37,16 @@ enum ClinicFull {
         case .add: what = "add \(name)"
         }
         return "Are you sure you want to \(what)? Your clinic is full (\(inCount)/\(capacity))."
+    }
+
+    /// The same question when it is the server that found the clinic full,
+    /// with its count ("8/8", the refusal's hint). Nil for any other answer,
+    /// and from a server that sends no count: it could not be told yes either.
+    static func question(_ action: Action, name: String, refusal error: Error) -> String? {
+        guard ServerRefusal.code(error) == "clinic_full" else { return nil }
+        let count = ((error as? PostgrestError)?.hint ?? "").split(separator: "/").compactMap { Int($0) }
+        guard count.count == 2 else { return nil }
+        return question(action, name: name, inCount: count[0], capacity: count[1])
     }
 
     /// The server's refusals to an invite of someone not on the Waitlist

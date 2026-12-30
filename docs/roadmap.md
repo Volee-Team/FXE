@@ -441,3 +441,26 @@ down.
   (`AdminJuniorsView.swift` in `docs/architecture.md`).
 - **The phone's counts stopped at Tuesday.** Fixed in 1.1.3
   (`docs/changelog/2026-12-26-phone-counts-and-221-live.md`).
+
+## Tara, 2026-12-27 (by text to Alex)
+
+- **Junior Elite and Elite: sign up first, she answers after.** *"let them sign
+  up and then allow me to say yes, they can come in or no, they cannot. Don't
+  call it a waitlist, maybe just call it Tara will confirm your spot in the
+  clinic momentarily."* Decision 0073, question 226; the app's half is
+  checklist J14.
+
+## Tara, 2026-12-28 (by text to Alex)
+
+- **Yellow takes age 8, and still reads 10+.** *"Yellow Tuesday and Thursday -
+  have the filter be age 8 (even tho it says age 10+)"*. A program now has the
+  ages that decide and, beside them, the ages parents see (20261228000011).
+- **A parent's Home lists their children's clinics too.** *"Parents that play
+  and have kids under their home screen, I'd like them to see a list of what
+  their kids are doing and what they're doing instead of going back to the
+  profile and clicking on my children"*.
+- **The drop-in days are tapped by mistake.** *"There's confusion with people
+  clicking on the days under drop-in and not registering for the clinic."*
+- **A pro's long message is cut short.** From one of her pros: tapping the
+  notification opens the clinic, which does not show a pro the message. The
+  whole text is under the bell on Home until then.

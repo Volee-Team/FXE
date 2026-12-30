@@ -85,10 +85,10 @@ insert into _probe_result
 select 'anon_has_no_' || lower(p) || '_anywhere',
        '',
        coalesce(string_agg(c.relname, ', ' order by c.relname), '')
-from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) as p
+from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) as p
 cross join pg_class c
 join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
-where c.relkind in ('r','v')
+where c.relkind in ('r','v','m','p','f')
   and has_table_privilege('anon', c.oid, p)
 group by p;
 
@@ -98,11 +98,11 @@ group by p;
 -- reappearing inside a probe. Emit the passing rows explicitly.
 insert into _probe_result
 select 'anon_has_no_' || lower(p) || '_anywhere', '', ''
-from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER']) as p
+from unnest(array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER','MAINTAIN']) as p
 where not exists (
   select 1 from pg_class c
   join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
-  where c.relkind in ('r','v') and has_table_privilege('anon', c.oid, p)
+  where c.relkind in ('r','v','m','p','f') and has_table_privilege('anon', c.oid, p)
 );
 
 -- ------------------------------------- which base tables a member can read
@@ -179,6 +179,47 @@ join pg_attribute a on a.attrelid = c.oid and a.attnum > 0 and not a.attisdroppe
 where c.relkind in ('r', 'p')
   and exists (select 1 from unnest(array['anon', 'authenticated']) r, unnest(array['INSERT', 'UPDATE']) p
               where has_column_privilege(r, c.oid, a.attnum, p));
+
+-- MAINTAIN (Postgres 17: VACUUM, ANALYZE, REINDEX, CLUSTER, REFRESH, LOCK
+-- TABLE) is a privilege nobody here ever wrote, and hosted had it anyway on
+-- accounts, players and news_reads for `authenticated` (found 2026-11-14 by a
+-- docs audit reading hosted's ACLs; a fresh local database had none, so this
+-- probe could not see it). Checked on every table and view, accounts
+-- included, since the write check above leaves accounts out.
+insert into _probe_result
+select 'authenticated_has_no_maintain_anywhere', '',
+       coalesce((select string_agg(c.relname, ', ' order by c.relname)
+                 from pg_class c join pg_namespace n on n.oid = c.relnamespace and n.nspname = 'public'
+                 where c.relkind in ('r','v','m','p','f') and has_table_privilege('authenticated', c.oid, 'MAINTAIN')), '');
+
+-- What the next object is born with (sql-auditor, 2026-11-14). Hosted's
+-- defaults gave anon and authenticated EXECUTE on every new function and
+-- SELECT/USAGE/UPDATE on every new sequence; a fresh build gave them UPDATE on
+-- new sequences. A sequence a client can UPDATE is a setval() away from
+-- breaking an id. Fixed by 20261227000001.
+insert into _probe_result
+select 'default_privileges_give_clients_nothing', '',
+       coalesce((select string_agg(d.defaclobjtype::text || ':' || a.grantee::regrole::text || ':' || a.privilege_type, ', ' order by 1)
+                 from pg_default_acl d cross join lateral aclexplode(d.defaclacl) a
+                 where d.defaclrole = 'postgres'::regrole
+                   and (d.defaclnamespace = 0 or d.defaclnamespace = 'public'::regnamespace)
+                   and a.grantee in ('anon'::regrole, 'authenticated'::regrole)), '');
+
+insert into _probe_result
+select 'clients_hold_nothing_on_sequences', '',
+       coalesce((select string_agg(c.relname || ':' || r, ', ' order by 1)
+                 from pg_class c, unnest(array['anon','authenticated']) r
+                 where c.relnamespace = 'public'::regnamespace and c.relkind = 'S'
+                   and (has_sequence_privilege(r, c.oid, 'USAGE') or has_sequence_privilege(r, c.oid, 'SELECT')
+                        or has_sequence_privilege(r, c.oid, 'UPDATE'))), '');
+
+-- Every relation is postgres's, so every revoke in a migration reaches it
+-- (a revoke by postgres on another owner's object can fail or do nothing).
+insert into _probe_result
+select 'public_relations_owned_by_postgres', '',
+       coalesce((select string_agg(relname, ', ' order by relname) from pg_class
+                 where relnamespace = 'public'::regnamespace and relkind in ('r','v','m','p','f','S')
+                   and relowner <> 'postgres'::regrole), '');
 
 -- ------------------------------------------------------- views stay read-only
 -- The 2026-08-13 hole in one assertion: a view that is auto-updatable AND
@@ -273,6 +314,7 @@ where p.prokind = 'f'
 --    from family_is_member on, 20261203000002, are juniors phase 2's
 --    membership, class-date, fee and own-child checks, and
 --    junior_signup_covers_dropins, 20261203000003, decision 0063;
+--    junior_one_class_fee_taken, 20261228000006, is whether one class was paid;
 --    junior_dropin_approved_text, 20261203000004, the words of an approved
 --    drop-in; everyone_recipients, 20261130000006, is who Message everyone
 --    tells, read by admin_message_everyone and admin_everyone_count;
@@ -293,8 +335,11 @@ where p.prokind = 'f'
 --    junior_request_alert_allowed, 20261211000004, the cap on a
 --    parent's request notices to Tara; payments_price_changed
 --    and payments_paid_by_another, 20261223000001, court_require_booker, 20261223000012,
---    junior_dropin_opens_at, 20261226000001, when a drop-in date opens, and
---    forget_account_words, 20261223000006, which deletion runs.)
+--    junior_dropin_opens_at, 20261226000001, when a drop-in date opens;
+--    junior_no_stands, 20261226000002, whether her no to a sign-up still holds, and
+--    forget_account_words, 20261223000006, which deletion runs;
+--    player_canceled_text and clinic_with_time, 20261228000002 and 3, are
+--    sentences several functions share.)
 create temporary table _internal_functions on commit drop as
 select unnest(array[
   'admin_account_ids', 'notify_account', 'courtesy_available', 'courtesy_cancel_days',
@@ -310,14 +355,15 @@ select unnest(array[
   'follow_junior_membership', 'junior_class_starts_at', 'junior_class_ends_at',
   'junior_is_class_date', 'junior_session_dates', 'junior_has_live_fee',
   'junior_fee_state', 'junior_own_child', 'junior_require_waiver',
-  'junior_require_card', 'junior_signup_covers_dropins', 'junior_dropin_opens_at', 'junior_dropin_approved_text',
+  'junior_require_card', 'junior_signup_covers_dropins', 'junior_one_class_fee_taken', 'junior_dropin_opens_at', 'junior_dropin_approved_text',
   'everyone_recipients', 'pro_board_messages', 'expired_clinic_photos',
   'junior_age_range', 'junior_age_fits', 'junior_program_approved',
   'junior_program_rank', 'junior_program_day', 'pro_junior_class_locked',
   'junior_walkin_dropin', 'junior_session_recipients', 'junior_request_alert_allowed',
   'court_setting', 'court_taken_ranges', 'court_require_member', 'court_write_lock',
   'court_day_opens', 'court_require_booker', 'payments_price_changed',
-  'payments_paid_by_another', 'forget_account_words'
+  'payments_paid_by_another', 'forget_account_words', 'player_canceled_text',
+  'clinic_with_time', 'junior_no_stands'
 ]) as proname;
 
 insert into _probe_result

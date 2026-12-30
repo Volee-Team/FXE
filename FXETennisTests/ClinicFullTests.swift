@@ -1,4 +1,5 @@
 import XCTest
+import Supabase
 @testable import FXETennis
 
 /// Tara, 2026-11-06, item 5: "clinic is 25/25. I invite someone, a message
@@ -17,6 +18,16 @@ final class ClinicFullTests: XCTestCase {
                        "Are you sure you want to invite Jane Doe? Your clinic is full (25/25).")
         XCTAssertEqual(ClinicFull.question(.moveIn, name: "Jane Doe", inCount: 26, capacity: 25),
                        "Are you sure you want to move Jane Doe in? Your clinic is full (26/25).")
+    }
+
+    /// Decision 0072: Put them in, when it is the server that says full.
+    func testTheServersFullBecomesTheSameQuestion() {
+        func full(_ hint: String?) -> PostgrestError { PostgrestError(detail: nil, hint: hint, code: "P0001", message: "clinic_full") }
+        XCTAssertEqual(ClinicFull.question(.add, name: "Jane Doe", refusal: full("12/12")),
+                       "Are you sure you want to add Jane Doe? Your clinic is full (12/12).")
+        XCTAssertNil(ClinicFull.question(.add, name: "x", refusal: full(nil)), "a server from before cannot be told yes")
+        XCTAssertNil(ClinicFull.question(.add, name: "x", refusal: refusal("clinic_ended")))
+        XCTAssertNil(ClinicFull.question(.add, name: "x", refusal: URLError(.timedOut)))
     }
 
     func testInviteRefusalsInWords() {

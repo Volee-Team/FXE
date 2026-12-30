@@ -47,8 +47,10 @@ final class AdminClinicModel {
     /// have answered, one way or the other, "11/12" could be a full clinic.
     var countsKnown: Bool { loaded && (guestsLoaded || loads.missed.contains(.guests)) }
     /// What could not be read. What was on screen stays.
+    /// A row whose status this version does not know is in no section, so it
+    /// is said too.
     var loadLine: String? {
-        loads.missed.count > 1 ? "Couldn't load everything." : loads.missed.first?.line
+        loads.missed.count > 1 || roster.contains { $0.registration.status == .unknown } ? "Couldn't load everything." : loads.missed.first?.line
     }
     /// Taps that did not go through, one per row.
     var failures = ActionFailures()
@@ -96,6 +98,9 @@ final class AdminClinicModel {
     var responseNeeded: [RosterEntry] { roster.filter { $0.registration.status == .responseNeeded } }
     var canceled: [RosterEntry] { roster.filter { $0.registration.status == .canceled } }
     var lateRequests: [(request: LateRequest, player: PlayerProfile?)] = []
+    /// A late request waiting on "Your clinic is full".
+    struct LateFull: Equatable { let id: UUID; let name: String?; let question: String }
+    var lateFull: LateFull?
     var unpaidCount: Int { youreIn.filter { !$0.registration.paid }.count }
     /// Who "One player" can reach: everyone on the clinic who is not canceled,
     /// You're In! first, as the lists read; one row per player.
@@ -150,6 +155,12 @@ final class AdminClinicModel {
             && entry.registration.status == .in_
             && !entry.registration.hasLiveCharge
             && CancelPolicy.isInsideCutoff(startsAt: clinic.startsAt, cutoffHours: cutoffHours, now: now)
+    }
+
+    /// Her Waitlist button: Move In before clinic day, Invite on it (decision
+    /// 0047), by the same cutoff the server reads.
+    func movesIn(now: Date = .now) -> Bool {
+        ServiceWeek.isBeforeClinicDay(clinic.startsAt, cutoffHours: cutoffHours, now: now)
     }
 
     /// Moves after every load, done or failed: the page scrolls to a
@@ -276,6 +287,24 @@ final class AdminClinicModel {
         }
         let name = "\(first) \(last)", id = clinic.id
         await perform(id, row: "guest \(name.lowercased())", who: name) { try await send(id, first, last) }
+    }
+
+    /// Put them in, for someone asking late. On a full clinic the server says
+    /// so and nobody moves: the question goes up, and her yes sends it again
+    /// (decision 0072).
+    func approveLate(_ request: UUID, name: String?, evenIfFull: Bool = false,
+                     _ send: (UUID, Bool) async throws -> Void = { try await AdminRepository.resolveLateRequest(id: $0, approve: true, evenIfFull: $1) }) async {
+        lateFull = nil
+        var asked: LateFull?
+        await perform(request, who: name) {
+            do { try await send(request, evenIfFull) } catch {
+                guard !evenIfFull, let question = ClinicFull.question(.add, name: name ?? "this player", refusal: error) else { throw error }
+                asked = LateFull(id: request, name: name, question: question)
+            }
+        }
+        // Asked once the row is free again: while the page reloads, `perform`
+        // would drop her yes without a word.
+        if let asked { lateFull = asked }
     }
 
     /// Cancels the clinic; nil when it is canceled, else why not. Already
@@ -832,7 +861,7 @@ struct AdminClinicDetailView: View {
 
     /// "Can I still get in?" asks, with the two answers Tara can give. Only
     /// shown when there are any: an empty section would be noise on the
-    /// screen she uses most. Approving re-checks capacity server-side.
+    /// screen she uses most. On a full clinic the server asks her first.
     @ViewBuilder private var lateRequestSection: some View {
         if !model.lateRequests.isEmpty {
             VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
@@ -876,9 +905,7 @@ struct AdminClinicDetailView: View {
                             // it); No room still clears the request.
                             if clinic.status != "canceled" {
                                 Button {
-                                    Task { await model.perform(item.request.id, who: item.player?.fullName) {
-                                        try await AdminRepository.resolveLateRequest(id: item.request.id, approve: true)
-                                    } }
+                                    Task { await model.approveLate(item.request.id, name: item.player?.fullName) }
                                 } label: {
                                     Text("Put them in")
                                         .brandFont(.chip)
@@ -1250,7 +1277,7 @@ struct AdminClinicDetailView: View {
     /// Before clinic day the button puts the player straight into You're In!
     /// with her "You're all set" message; on the day it is an invitation they
     /// accept (decision 0047).
-    private var movesIn: Bool { ServiceWeek.isBeforeClinicDay(clinic.startsAt) }
+    private var movesIn: Bool { model.movesIn() }
 
     /// Off the Waitlist, behind the same confirmation as You're In!'s
     /// Remove. Until 2026-09-28 no screen could do this, so her own "You've
@@ -1313,6 +1340,16 @@ struct AdminClinicDetailView: View {
         ) {
             Button("Add") { addGuest(); guestFullFor = nil }
             Button("Cancel", role: .cancel) { guestFullFor = nil }
+        }
+        // Put them in on a full clinic (decision 0072): the same question.
+        .confirmationDialog(
+            model.lateFull?.question ?? "",
+            isPresented: Binding(get: { model.lateFull != nil }, set: { if !$0 { model.lateFull = nil } }),
+            titleVisibility: .visible,
+            presenting: model.lateFull
+        ) { asked in
+            Button("Add") { Task { await model.approveLate(asked.id, name: asked.name, evenIfFull: true) } }
+            Button("Cancel", role: .cancel) { model.lateFull = nil }
         }
         .confirmationDialog(
             "Remove \(removingGuest?.displayName ?? "this guest") from \(clinic.name)?",

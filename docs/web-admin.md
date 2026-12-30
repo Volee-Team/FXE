@@ -7,10 +7,12 @@ reasoning is in commit dd55e36 and stands until the surface outgrows it), with
 supabase-js vendored in `web/vendor/` at an exact pinned version since
 2026-09-27 (it came from esm.sh at a floating `@2` until then;
 `scripts/vendor-supabase-js.sh`); the
-folder is `web/`, not `web-admin/`; the host is Vercel, not Cloudflare Pages,
-deployed only with `bash scripts/deploy-web.sh` (it deploys, then compares
-every live page, script and stylesheet with the working tree byte for byte)
-and deliberately not connected to the repo (`web/README.md`); there is no
+folder is `web/`, not `web-admin/`; the host is Vercel, not Cloudflare Pages.
+Every merge to `main` that touches `web/` deploys itself
+(`.github/workflows/deploy-web.yml`, D16); `bash scripts/deploy-web.sh` is the
+manual fallback. Both compare every live page, script and stylesheet with the
+working tree byte for byte. Vercel itself is not connected to the repo
+(`web/README.md`); there is no
 `_headers` file and no CSP; there is no generated `db.types.ts` and no
 `dist/` for CI to grep. The architecture arguments below (static SPA, no
 server, RPC-only authority) all still hold and are what the shipped page does.
@@ -21,7 +23,7 @@ server, RPC-only authority) all still hold and are what the shipped page does.
 card) and `web/app/index.html` with `web/app/target.js` (the one link the QR
 code says, forwarding to the install link); `play/` (the members' site,
 decision 0043); `vercel.json` (redirects); the modules `config.js`, `week.js`,
-`read.js`, `saved-messages.js`, `juniors.js`, `junior-sessions.js`, `tokens.css` and `vendor/supabase-js.js`;
+`read.js`, `saved-messages.js`, `juniors.js`, `junior-sessions.js`, `fresh.js`, `version.js`, `tokens.css` and `vendor/supabase-js.js`;
 the images `gator.png`, `gator-tile.png`, `app-qr.svg`, `app-qr.png`; and the
 Playwright tooling (`package.json`, `playwright.config.mjs`, `tests/` with
 `admin`, `juniors`, `juniors-play`, `juniors-sessions`, `pages`, `play`, `saved-messages`, `tools` and `week` specs), which
@@ -49,12 +51,17 @@ approved, I have the option to just minimize"); and since 2026-12-02 the tab's *
 decision 0063): her school-year sessions grouped by program, made and edited
 in a dialog (times and openings on Charlotte's clock whatever the laptop's
 zone; a tick makes its drop-ins open week by week, members Thursday 8 AM and
-everyone else Friday noon, decision 0071), published, canceled on a second click, with days off; an open session
+everyone else Friday noon, decision 0071), published, canceled on a second click, with days off; an open session (its prices at the top, 2026-12-27)
 shows each class against her cap (signed up, can't attend, drop-ins, asking),
 the children signed up (Add from a search, Set price, Charge with her tap
 while payments are on, Remove on a second click) and the drop-ins (Approve,
 Decline, Came or No-show once the class starts, Set price, Charge once it
-ends); and two Action Needed cards on This week, Drop-in requests (Approve,
+ends); and first on the tab, Sign-ups to approve (decision 0073: child, age,
+program, day, parent and phone; Approve, asking first when the session is full;
+Decline on a second click), with how many wait in the heading, on each
+session's row and in the open session; and
+three Action Needed cards on This week, the same sign-ups (the first five, then
+Show more), Drop-in requests (Approve,
 Decline) and Junior fees (held, declined, disputed or a refund held or failed,
 with Resolved or Went through / Did not go through and Open). Every
 "click twice" button (Cancel clinic, Refund, Went through / Did not go

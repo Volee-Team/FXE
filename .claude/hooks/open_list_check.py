@@ -1,6 +1,10 @@
 #!/usr/bin/env python3
 """open_list_check.py: a Stop hook. A reply's "Still open" list may not name a
-pull request or issue that is already merged or closed.
+pull request or issue that is already merged or closed, and a list of two or
+more items may not be written without looking: scripts/live-status.sh has to
+have run since the person's last message. Seventeen times by 2026-12-27 a
+status was said from memory and was wrong; push was dead through launch week
+while the list said it was someone else's.
 
 A status is re-derived, never recalled (2026-10-16, when the list told Alex to
 link a bank he had linked that day). live-status.sh is how; it still relied on
@@ -13,11 +17,65 @@ import json, re, subprocess, sys
 
 d = json.load(sys.stdin)
 text = d.get("last_assistant_message") or ""
-starts = [m.start() for m in re.finditer(r"(?im)^\W*still open\b", text)]
+# [^\w\n], never \W: \W ate the blank line above the heading, the split below
+# then cut at that same heading, and the list read as empty. 422 of 591 real
+# lists had that shape (independent review, 2026-12-28).
+starts = [m.start() for m in re.finditer(r"(?im)^[^\w\n]*still open\b", text)]
 if d.get("stop_hook_active") or not starts:
     sys.exit(0)
 section = re.sub(r"```.*?```", "", text[starts[-1]:], flags=re.S)
-section = re.split(r"\n#{1,6} ", section, maxsplit=1)[0]
+# Up to the next heading of its own rank: "### Alex" under it is still the list.
+rank = len(re.match(r"\s*(#*)", section).group(1)) or 6
+section = re.split(r"\n#{1,%d} " % rank, section, maxsplit=1)[0]
+
+
+def typed(e, content, blocks):
+    """A person's own words: not a finished job, a command's answer or a summary."""
+    if e.get("isMeta") or e.get("isCompactSummary") or (e.get("origin") or {}).get("kind", "human") != "human":
+        return False
+    if any(b.get("type") == "tool_result" for b in blocks if isinstance(b, dict)):
+        return False
+    text = content if isinstance(content, str) else " ".join(b.get("text", "") for b in blocks if isinstance(b, dict))
+    return bool(e.get("origin")) or not re.match(r"\s*(<|This session is being continued)", text)
+
+
+# Run, not only named: grep and git log name it too.
+RAN = re.compile(r"(?:^|[;&|(\n])\s*(?:time\s+|\w+=\S+\s+)*(?:(?:ba|z)?sh\s+)?[^\s;&|]*live-status\.sh\b")
+EMPTY = re.compile(r"(?i)^\W*(?:[\w' ]{1,30}:\W*)?(?:nothing|none)\b.{0,30}$")
+
+
+def looked(path):
+    """Did live-status.sh run since the person last typed? None: cannot tell."""
+    ran = None
+    with open(path, errors="replace") as f:
+        for line in f:
+            try:
+                e = json.loads(line)
+            except ValueError:
+                continue
+            if e.get("isSidechain"):
+                continue
+            content = (e.get("message") or {}).get("content")
+            blocks = content if isinstance(content, list) else []
+            if e.get("type") == "user" and typed(e, content, blocks):
+                ran = False
+            elif e.get("type") == "assistant":
+                for b in blocks:
+                    if b.get("type") == "tool_use" and RAN.search(str((b.get("input") or {}).get("command"))):
+                        ran = True
+    return ran
+
+
+items = [l for l in section.splitlines()[1:] if re.match(r"\s*(?:[-*]|\d+\.)\s+\S", l) and not EMPTY.match(l)]
+try:
+    blind = len(items) >= 2 and looked(d["transcript_path"]) is False
+except (KeyError, OSError, AttributeError, TypeError):
+    blind = False
+if blind:
+    print("This \"Still open\" list was written without looking: scripts/live-status.sh has not run since the last "
+          "message. Run it, check each line against it, and send only the corrected list, not the whole reply "
+          "again.", file=sys.stderr)
+    sys.exit(2)
 # Questions, decisions, builds and Waitlist places are numbered too, so a bare
 # #64 counts only when the words before it say pull request or issue.
 REF = re.compile(r"(?i)(?:\b(?:PRs?|pull requests?|issues?|merge|close|Volee-Team/FXE)[\s(]*(?:#\d+(?:,| and|,? or)?\s*)*)#(\d{1,5})\b"

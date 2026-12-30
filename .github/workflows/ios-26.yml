@@ -9,12 +9,11 @@ name: iOS 26
 # scripts/check-ios26-tested.sh says whether a tag passed, and
 # docs/testflight.md asks for its YES before an upload.
 #
-# Code that already passed is not run again. The second night run is for the
-# nights GitHub has no free Mac: it does nothing when the first one passed.
+# Code that already passed is not run again. A red night, or one with no free
+# Mac, is main-watch.yml's: it opens the issue, or starts the run again.
 on:
   schedule:
     - cron: "17 7 * * *"   # 02:17 New York in winter, 03:17 in summer
-    - cron: "47 9 * * *"
   push:
     tags: ["v*"]
   workflow_dispatch:
@@ -116,26 +115,3 @@ jobs:
           path: /tmp/ui-*.xcresult
           if-no-files-found: ignore
           retention-days: 7
-
-  # Nobody is watching at 2 AM, so a red night opens one issue, and the next
-  # green one closes it. No free Mac on the first try is left to the second.
-  tell:
-    name: Say so when iOS 26 fails
-    needs: [tested-already, ios-26]
-    if: always() && github.event_name != 'pull_request'
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    permissions:
-      contents: read
-      issues: write
-    steps:
-      - uses: actions/checkout@v7
-      - env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
-          ASKED: ${{ needs.tested-already.result }}
-          TESTS: ${{ needs.ios-26.result }}
-          FIRST_TRY: ${{ github.event.schedule == '17 7 * * *' }}
-          WHAT: ${{ github.ref_name }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-        run: bash scripts/ios26-issue.sh

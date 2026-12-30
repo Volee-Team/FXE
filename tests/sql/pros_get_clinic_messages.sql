@@ -78,7 +78,7 @@ begin
   select string_agg(body, '|') into t from public.notifications
    where account_id = PRO and entity_id = c.id and type = 'clinic_canceled';
   insert into _probe_result values ('the_pro_gets_the_cancel_with_her_message',
-    'Probe Pro Messages has been canceled. Courts are wet', coalesce(t, 'NONE'));
+    'Probe Pro Messages (' || to_char(c.starts_at at time zone 'America/New_York', 'Dy Mon FMDD, FMHH12:MI AM') || ') has been canceled. Courts are wet', coalesce(t, 'NONE'));
 
   -- A message on a clinic never published reaches no pro.
   perform set_config('role', 'authenticated', true);

@@ -75,6 +75,9 @@ try:
     if there-here: print("   on hosted, not in this folder (old folder, or pushed before merge):", " ".join(sorted(there-here)))
 except Exception: print("   (could not read)")'
 
+echo "-- Grants on hosted vs a fresh build (scripts/check-hosted-grants.sh)"
+bash scripts/check-hosted-grants.sh 2>&1 | grep -v "^   hosted [0-9]* grant lines"
+
 echo "-- Edge functions (hosted vs main)"
 bash scripts/check-functions-deployed.sh
 
@@ -82,6 +85,17 @@ echo "-- GitHub"
 gh pr list --state open --json number,title,isDraft -q '.[] | "   #\(.number)\(if .isDraft then " (draft)" else "" end) \(.title)"' 2>/dev/null
 echo "   newest tags: $(git tag -l 'v*' --sort=-creatordate | head -3 | tr '\n' ' ')"
 echo "   tara-answers issues open: $(gh issue list --label tara-answers --state open --json number -q 'length' 2>/dev/null)"
+
+# When the watches last ran (2026-12-27): "every 15 minutes" was really every
+# five hours for months, all green, so nobody saw it. A green run says nothing
+# about the runs that never happened.
+echo "-- Watches on GitHub (last run by itself; late means more than twice its real pace)"
+for w in sign-up-times-watch:12 production-watch:12 review-watch:16 hosted-watch:48 backup:48 doc-dates:48 main-watch:24; do
+  # main-watch starts after other runs, never on a clock.
+  ev=schedule; [ "${w%:*}" = main-watch ] && ev=workflow_run
+  gh run list --workflow "${w%:*}.yml" --event "$ev" -L 1 --json createdAt,conclusion 2>/dev/null |
+    python3 scripts/watch_age.py "${w%:*}" "${w#*:}"
+done
 
 echo "-- Verified by hand (docs/live-facts.md; re-check anything older than a few days)"
 sed -n '/^| Fact/,$p' docs/live-facts.md 2>/dev/null | tail -n +3 | sed 's/^/   /'

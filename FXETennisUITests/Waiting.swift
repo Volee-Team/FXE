@@ -22,6 +22,20 @@ extension XCUIElement {
             RunLoop.current.run(until: Date().addingTimeInterval(0.2))
         }
     }
+
+    /// Waits until it is there AND says one of `labels`. For a button that
+    /// stays on screen while its words change (Register, then Cancel
+    /// Registration once the server has answered): appears(within:) is already
+    /// true for the old words, and Apple's wait only hid that by looking a
+    /// second late (iOS 27 run 52193588968, 2026-12-28).
+    func says(_ labels: String..., within timeout: TimeInterval) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while true {
+            if exists && labels.contains(label) { return true }
+            if Date() >= end { return false }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
+    }
 }
 
 enum SavePasswordSheet {

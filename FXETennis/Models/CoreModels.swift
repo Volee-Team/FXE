@@ -24,13 +24,24 @@ enum RegistrationStatus: String, Codable, Sendable {
     case pool
     case responseNeeded = "response_needed"
     case canceled
+    /// A status this version of the app has never heard of. Never written:
+    /// without it one new status on one row made the whole list unreadable
+    /// on every phone that had not updated.
+    case unknown
 
-    var display: Brand.Status {
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(String.self)
+        self = RegistrationStatus(rawValue: raw) ?? .unknown
+    }
+
+    /// nil for a status with no words here: no chip, rather than a wrong one.
+    var display: Brand.Status? {
         switch self {
         case .in_: return .youreIn
         case .pool: return .playerPool
         case .responseNeeded: return .responseNeeded
         case .canceled: return .canceled
+        case .unknown: return nil
         }
     }
 }

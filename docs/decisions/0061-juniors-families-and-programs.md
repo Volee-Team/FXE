@@ -2,6 +2,16 @@
 
 **Point 5 overtaken (forward note added 2026-12-23):** "No notifications yet" was true until `20261211000004`: a new program request now tells every admin. The words are question 196.
 
+**Changed by 0073 (2026-12-27, forward note):** a parent no longer needs
+Tara's approval before signing a child up for a session. The sign-up waits and
+she says yes or no.
+
+**Added 2026-12-28 (forward note):** Tara now has a way to correct a signed
+child's name or birthday (Edit on her laptop, `20261228000013`), and a
+birthday more than 100 years back is refused like one in the future. The
+number is ours, to catch a year typed with two digits; there is still no age
+limit on a child.
+
 **Status:** accepted by John, 2026-11-17 (*"yes start phase 1"*). Built in
 `supabase/migrations/20261118000001_juniors_family.sql` and its review
 fixes `20261118000002_juniors_family_review.sql`, pinned by

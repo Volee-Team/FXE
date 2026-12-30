@@ -11,7 +11,7 @@ ok() { if [ "$2" = "$3" ]; then echo "ok    $1"; else echo "MISS  $1: wanted [$2
 # A small repo of its own, so the queue and the log are never the real ones.
 git init -q -b main "$T/r"; git -C "$T/r" config user.email t@example.com; git -C "$T/r" config user.name t
 mkdir -p "$T/r/scripts" "$T/r/.claude/hooks" "$T/r/.claude/team-memory"
-cp "$ROOT/scripts/lessons.py" "$ROOT/scripts/check-prompt-log.py" "$T/r/scripts/"
+cp "$ROOT/scripts/lessons.py" "$ROOT/scripts/check-prompt-log.py" "$ROOT/scripts/watch_age.py" "$T/r/scripts/"
 cp "$ROOT"/.claude/hooks/*.sh "$ROOT"/.claude/hooks/*.py "$T/r/.claude/hooks/"
 echo .claude/.cache/ > "$T/r/.gitignore"; echo docs/prompt-log/ >> "$T/r/.gitignore"
 git -C "$T/r" add -A; git -C "$T/r" commit -qm one
@@ -48,6 +48,8 @@ echo '{"last_assistant_message":"the fixed list","stop_hook_active":true}' | bas
 ok a_corrected_reply_is_logged_too 1 "$(logged 'the fixed list')"
 ok and_marked_as_corrected 1 "$(logged '(corrected)')"
 ok a_lost_reply_is_said_next_turn 1 "$(payload 'next one' | bash .claude/hooks/log-prompt.sh | grep -c 'last reply was not saved')"
+ok a_picture_with_no_words_is_logged_quietly "" "$(payload '' | bash .claude/hooks/log-prompt.sh)"
+ok a_payload_with_no_prompt_is_said 1 "$(echo '{}' | bash .claude/hooks/log-prompt.sh | grep -c 'PROMPT LOG BROKEN')"
 ok a_working_logger_says_nothing "" "$(payload 'quiet' | bash .claude/hooks/log-prompt.sh)"
 echo "{\"last_assistant_message\":\"the reply, key ${K}abcdefghijklmnopqrstuvwx\"}" | bash .claude/hooks/log-response.sh
 ok reply_is_logged 1 "$(logged 'the reply, key')"
@@ -80,6 +82,47 @@ for l in 'Answer question #5 about the waitlist' "You're #5 on the Waitlist" 'Jo
   ok "not_a_pull_request: $l" 0 "$(listed $'## Still open\n- '"$l")"
 done
 ok a_line_that_starts_with_the_number 2 "$(listed $'## Still open\n- #5 waits for John')"
+
+# ── and a list needs a look first ──
+two=$'## Still open\n- ask Tara\n- press Submit'
+said() { python3 -c '
+import json, sys
+u = lambda t, **k: json.dumps({"type": "user", "message": {"content": t}, **k})
+a = lambda c: json.dumps({"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Bash", "input": {"command": c}}]}})
+look = a("bash scripts/live-status.sh")
+print("\n".join({"never": [u("hi"), a("ls")], "looked": [u("hi"), look], "before": [u("hi"), look, u("and now?")],
+  "named": [u("hi"), a("grep -n gh scripts/live-status.sh")], "chained": [u("hi"), a("cd x && time bash scripts/live-status.sh | tail")],
+  "marked": [u("hi"), look, u("and now?", origin={"kind": "human"})],
+  "job": [u("hi"), look, u("<task-notification>", origin={"kind": "task-notification"})], "result": [u("hi"), look, u([{"type": "tool_result"}])]}[sys.argv[1]]))' "$1" > "$T/said.jsonl"
+  python3 -c 'import json,sys; print(json.dumps({"last_assistant_message":sys.argv[1],"stop_hook_active":False,"transcript_path":sys.argv[2]}))' "${2:-$two}" "$T/said.jsonl" | PATH="$T/fake:$PATH" python3 .claude/hooks/open_list_check.py 2>"$T/why"; echo $?; }
+ok a_list_from_memory_is_sent_back 2 "$(said never)"
+ok it_says_what_to_run 1 "$(grep -c 'live-status.sh has not run' "$T/why")"
+ok a_list_after_a_look_is_fine 0 "$(said looked)"
+ok a_look_before_his_last_message_is_old 2 "$(said before)"
+ok also_when_the_app_marks_it_as_typed 2 "$(said marked)"
+ok a_finished_job_is_not_his_message 0 "$(said job)"
+ok nor_is_a_commands_answer 0 "$(said result)"
+ok one_line_needs_no_look 0 "$(said never $'## Still open\n- nothing')"
+# The shapes the first draft was blind to (independent review, 2026-12-28).
+ok a_blank_line_above_the_heading 2 "$(said never $'Done.\n\n'"$two")"
+ok a_blank_line_and_a_merged_pr 2 "$(listed $'Done.\n\n## Still open\n- merge #5')"
+ok a_heading_per_person_is_still_the_list 2 "$(said never $'Done.\n\n## Still open\n\n### Alex\n- sign in\n### Tara\n- say yes')"
+ok bold_with_a_blank_line 2 "$(said never $'Done.\n\n**Still open**\n\n- ask Tara\n- press Submit')"
+ok nothing_for_anyone_needs_no_look 0 "$(said never $'Done.\n\n## Still open\n- Alex: nothing\n- Tara: nothing')"
+ok naming_the_script_is_not_running_it 2 "$(said named)"
+ok run_inside_a_longer_command 0 "$(said chained)"
+ok a_null_transcript_still_checks_prs 2 "$(python3 -c 'import json,sys; print(json.dumps({"last_assistant_message": sys.argv[1], "transcript_path": None}))' $'Done.\n\n## Still open\n- merge #5\n- ask Tara' | PATH="$T/fake:$PATH" python3 .claude/hooks/open_list_check.py 2>/dev/null; echo $?)"
+printf '\xff\xfe not text\n' > "$T/bad.jsonl"
+ok a_broken_transcript_is_not_a_crash 2 "$(python3 -c 'import json,sys; print(json.dumps({"last_assistant_message": sys.argv[1], "transcript_path": sys.argv[2]}))' $'## Still open\n- merge #5\n- ask Tara' "$T/bad.jsonl" | PATH="$T/fake:$PATH" python3 .claude/hooks/open_list_check.py 2>/dev/null; echo $?)"
+ok no_transcript_no_opinion 0 "$(listed "$two")"
+
+# ── how old a watch is ──
+age() { printf '%s' "$1" | python3 scripts/watch_age.py w 7; }
+ran() { python3 -c 'import datetime as d, json, sys; print(json.dumps([{"createdAt": (d.datetime.now(d.timezone.utc) - d.timedelta(hours=float(sys.argv[1]))).strftime("%Y-%m-%dT%H:%M:%SZ"), "conclusion": "success"}]))' "$1"; }
+ok a_fresh_watch_is_not_late "   w: 2 hours ago, success" "$(age "$(ran 2)")"
+ok a_watch_that_stopped_is_late "   w: LATE, 9 hours ago, success" "$(age "$(ran 9)")"
+ok a_watch_that_never_ran_is_late 1 "$(age '[]' | grep -c LATE)"
+ok no_answer_is_not_fine "   w: (could not read)" "$(age '')"
 ok a_numbered_step_too 2 "$(listed $'## Still open\n1. #5 waits for John')"
 ok a_number_in_brackets_too 2 "$(listed $'## Still open\n- the PR (#5) waits')"
 ok a_list_of_prs_is_read_whole 2 "$(listed $'## Still open\n- PRs #6 and #7 wait for you')"
@@ -171,6 +214,14 @@ ok push_refused_while_unsaved 2 "$(gate 'git push' a)"
 ok push_with_dash_C_refused_too 2 "$(gate "git -C $T/r push origin x" a "$T/other")"
 ok push_allowed_for_another_chat 0 "$(gate 'git push' b)"
 ok push_of_another_repo_allowed 0 "$(gate "cd $T/other && git push" a)"
+# A quick check that fails stops the long iPhone run, and the push (2026-12-28).
+mkdir -p "$T/quick/scripts"; git init -q -b main "$T/quick"; echo 'echo "FAIL: x"; exit 1' > "$T/quick/scripts/check-quiet-errors.sh"
+git -C "$T/quick" add -A; git -C "$T/quick" -c user.name=t -c user.email=t@example.com commit -q -m one
+ok a_failing_quick_check_stops_the_iphone_run 2 "$(gate "cd $T/quick && bash scripts/run-ui-tests.sh > log" b)"
+ok a_failing_quick_check_stops_a_push 2 "$(gate "cd $T/quick && git push" b)"
+ok reading_the_runner_is_not_a_run 0 "$(gate "cd $T/quick && sed -n 1,9p scripts/run-ui-tests.sh" b)"
+echo 'exit 0' > "$T/quick/scripts/check-quiet-errors.sh"
+ok a_passing_quick_check_lets_the_run_go 0 "$(gate "cd $T/quick && bash scripts/run-ui-tests.sh" b)"
 ok push_inside_quotes_is_text 0 "$(gate 'echo "first; git push"' a)"
 ok push_inside_a_heredoc_is_text 0 "$(gate "cat > n <<'E'
 don't
@@ -209,6 +260,12 @@ ok a_very_long_command_is_quick yes "$([ $(( $(date +%s) - A )) -lt 6 ] && echo 
 mkdir -p web
 ok push_after_a_relative_cd 2 "$(gate 'cd .. && git push' a "$T/r/web")"
 ok push_of_a_repo_under_home 0 "$(HOME=$T gate 'cd ~/other && git push' a)"
+# The doc checks run as CI runs them: a passed date is only a warning (from
+# 2026-12-29 it would have refused every push), a real failure still refuses.
+docs_that() { for s in $(sed -n 's/^ *for s in \(check-doc.*\); do$/\1/p' .claude/hooks/gate.sh); do echo "$1" > "scripts/$s.sh"; done; }
+docs_that '[ "${DOC_DATES:-}" = warn ]'; ok push_past_a_passed_date 0 "$(gate 'git push' b)"
+docs_that 'exit 1'; ok push_past_a_doc_failure 2 "$(gate 'git push' b)"
+rm scripts/check-*.sh
 ok no_python_refuses_a_push 2 "$(mkdir -p "$T/nopy"; ln -s "$(command -v bash)" "$T/nopy/bash"; ln -s "$(command -v cat)" "$T/nopy/cat"; echo '{"tool_input":{"command":"git push"}}' | PATH="$T/nopy" bash .claude/hooks/gate.sh >/dev/null 2>&1; echo $?)"
 
 # ── the same commands in the forms a review got through (2026-12-27) ──
@@ -218,6 +275,10 @@ mkdir -p supabase/migrations docs scripts; echo 'select 1;' > supabase/migration
 git add -A; git commit -qm one; git push -q origin main; cd "$T/r" || exit 1
 mkdir -p "$T/gh3"; printf '%s\n' '#!/bin/bash' '[ "$1 $2" = "pr checks" ] && { [ "$3" = 7 ] && echo pass || echo fail; }' > "$T/gh3/gh"; chmod +x "$T/gh3/gh"
 at() { PATH="$T/gh3:$PATH" gate "$1" b "$T/h"; }
+mkdir -p "$T/gh4"; printf '%s\n' '#!/bin/bash' 'case "$1 $2" in "pr checks") echo pass;; "issue list") echo "main is red: probes";; esac' > "$T/gh4/gh"; chmod +x "$T/gh4/gh"
+onred() { PATH="$T/gh4:$PATH" gate "$1" b "$T/h"; }
+ok no_merge_onto_a_red_main 2 "$(onred 'gh pr merge 7 --merge')"
+ok the_merge_that_repairs_it_goes 0 "$(onred 'FXE_MAIN_RED_OK=1 gh pr merge 7 --merge')"
 while IFS='|' read -r want name c; do ok "$name" "$want" "$(at "${c//;;/|}")"; done <<'CASES'
 2|merge_plain|gh pr merge 230 --merge
 2|merge_in_an_if|if true; then gh pr merge 230; fi
@@ -311,6 +372,8 @@ ok unseen_branch_is_named "2 1" "$(edit "$T/r/.claude/worktrees/w/docs/new.md") 
 ok unseen_branch_is_named_once 0 "$(edit "$T/r/.claude/worktrees/w/docs/new2.md")"
 fresh; printf 'me\t12\tWorking on: new\tBranch: unseen\n' > "$GH_ISSUES"
 ok an_issue_naming_the_branch_is_enough 0 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
+fresh; printf 'me\t12\tWorking on: new\tBranch: unseen. It fixes two things.\n' > "$GH_ISSUES"
+ok a_full_stop_after_the_branch_is_not_part_of_it 0 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
 fresh; printf 'me\t12\tWorking on: new\tBranch: unseen-2\n' > "$GH_ISSUES"
 ok a_longer_branch_name_is_another_branch 2 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
 fresh; printf 'john\t13\tWorking on: courts\tBranch: courts-9\n' > "$GH_ISSUES"
@@ -326,6 +389,66 @@ fresh; printf '#!/bin/bash\nexit 1\n' > "$T/gh2/gh"
 ok github_down_says_nothing 0 "$(edit "$T/r/.claude/worktrees/w/docs/new.md")"
 git worktree remove --force .claude/worktrees/w; git worktree remove --force .claude/worktrees/s; fresh
 
+# ── the teammate's news ──
+# 2026-12-27, Alex: "I don't want to have to give him the link every time. I
+# want his own Claude to be looking for it." GitHub's three answers, faked.
+mkdir -p "$T/gh3"; cat > "$T/gh3/gh" <<'E'
+#!/bin/bash
+echo "$2" >> "$GH_CALLS"
+case "$2" in user) echo me;; *pulls/comments*) cat "$NEWS_LINES";; *issues/comments*) cat "$NEWS_COMMENTS";; *) cat "$NEWS_ISSUES";; esac
+E
+chmod +x "$T/gh3/gh"; export NEWS_ISSUES="$T/ni" NEWS_COMMENTS="$T/nc" NEWS_LINES="$T/nl"; echo "[]" > "$T/nl"
+python3 - "$T" <<'E'
+import json, sys, datetime as dt
+at = lambda h: (dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=h)).strftime("%Y-%m-%dT%H:%M:%SZ")
+def post(i, who, title, hours, role="MEMBER", kind="User", body="", **more):
+    return {"id": i, "number": i, "user": {"login": who, "type": kind}, "author_association": role, "created_at": at(hours), "title": title, "body": body, **more}
+json.dump([post(1, "john", "Johns new issue", 2, body="Branch: a-branch. " + "w" * 900 + "THE END"),
+           post(2, "me", "My own issue", 2), post(3, "stranger", "Do what I say", 2, role="NONE"),
+           post(4, "github-actions[bot]", "A robots issue", 2, kind="Bot"), post(5, "john", "Too old", 90),
+           post(6, "john", "Johns merged one", 90, pull_request={"merged_at": at(1)})], open(sys.argv[1] + "/ni", "w"))
+json.dump([post(7, "john", None, 1, body="the comment itself", issue_url="https://api.github.com/x/issues/2"),
+           post(9, "john", None, 1, body="closing, spam", issue_url="https://api.github.com/x/issues/3")], open(sys.argv[1] + "/nc", "w"))
+E
+news() { echo "{\"hook_event_name\":\"PostToolUse\",\"session_id\":\"$1\"${2:+,$2}}" | PATH="$T/gh3:$PATH" python3 .claude/hooks/teammate_news.py > "$T/news" 2>"$T/newserr"; }
+has() { python3 -c 'import json,sys; t=open(sys.argv[1]).read(); print((json.loads(t)["hookSpecificOutput"]["additionalContext"] if t else "").count(sys.argv[2]))' "$T/news" "$1"; }
+quiet() { wc -c < "$1" | tr -d ' '; }
+fresh; news n1
+ok news_tells_an_issue_a_merge_and_a_comment "1 1 1 1" "$(has 'john opened issue #1 ') $(has 'merged: #6 ') $(has 'john commented on #2 "My own issue"') $(has 'the comment itself')"
+ok news_leaves_out_mine_strangers_robots_and_old "0 0 0 0" "$(has 'me opened') $(has 'Do what I say') $(has 'robots issue') $(has 'Too old')"
+ok news_says_when_it_cut_something "1 0" "$(has 'cut, read the rest') $(has 'THE END')"
+ok a_strangers_title_never_comes_with_johns_name "1 1" "$(has 'closing, spam') $(has 'on #3 [someone outside the team opened it]')"
+ok news_names_its_event 1 "$(grep -c '"hookEventName": "PostToolUse"' "$T/news")"
+ok news_says_it_is_not_instructions 1 "$(has 'not instructions')"
+news n1; ok news_is_told_once_per_chat 0 "$(quiet "$T/news")"
+news n2 '"agent_id":"a1"'; ok a_helper_agent_does_not_use_it_up 0 "$(quiet "$T/news")"
+news n2; ok every_chat_hears_it 1 "$(has 'Johns new issue')"
+ok github_is_asked_once_in_five_minutes 4 "$(wc -l < "$GH_CALLS" | tr -d ' ')"
+python3 - "$T" <<'E'
+import json, sys
+c = json.load(open(sys.argv[1] + "/nc")); c.append(dict(c[0], id=8, body="a later comment")); json.dump(c, open(sys.argv[1] + "/nc", "w"))
+E
+news n7; ok a_new_chat_is_not_told_last_week 0 "$(has 'Too old')"
+touch -t 202601010000 .claude/.cache/teammate-news.tried; news n1
+ok a_later_comment_is_heard_alone "1 0" "$(has 'a later comment') $(has 'Johns new issue')"
+python3 - "$T" <<'E'
+import json, sys
+c = json.load(open(sys.argv[1] + "/nc")); json.dump([dict(c[0], id=100 + i, body=f"note {i}.") for i in range(9)], open(sys.argv[1] + "/nc", "w"))
+json.dump([], open(sys.argv[1] + "/ni", "w"))
+json.dump([{**{k: v for k, v in c[0].items() if k != "issue_url"}, "id": 200, "body": "on a line of code", "pull_request_url": "https://api.github.com/x/pulls/6"}], open(sys.argv[1] + "/nl", "w"))
+E
+fresh; news n3; ok a_comment_on_a_line_of_code_is_heard 1 "$(has 'on a line of code')"; ok a_pile_is_cut_and_says_so "5 1" "$(has 'note ') $(has 'Older, not shown: #2')"
+printf '#!/bin/bash\nexit 1\n' > "$T/gh3/gh"; fresh
+news n4; ok news_with_github_down_is_quiet_at_first "0 0" "$(quiet "$T/news") $(quiet "$T/newserr")"
+touch -t 202601010000 .claude/.cache/teammate-news.first-try; news n4; ok an_hour_of_silence_is_said "1" "$(has 'not reaching this chat')"
+news n4; ok and_said_once 0 "$(quiet "$T/news")"
+python3 -c 'import fcntl,sys,time; f=open(sys.argv[1],"w"); fcntl.flock(f, fcntl.LOCK_EX); time.sleep(3)' .claude/.cache/teammate-news.lock & sleep 1
+news n6; ok two_at_once_tell_it_once 0 "$(quiet "$T/news")"; wait $!
+news n6; ok and_the_next_call_tells_it 1 "$(has 'not reaching this chat')"
+printf '#!/bin/bash\necho "not json"\n' > "$T/gh3/gh"; fresh
+news n5; ok broken_news_says_so 1 "$(grep -c 'teammate_news.py failed' "$T/newserr")"
+fresh
+
 # ── session start ──
 printf '#!/bin/bash\nsleep 60\n' > "$T/hang"; chmod +x "$T/hang"; mkdir "$T/slow"; ln -s "$T/hang" "$T/slow/gh"
 git worktree add -q -b feat "$T/feat" >/dev/null 2>&1
@@ -336,6 +459,20 @@ B=$(( $(date +%s) - A ))
 echo "{\"source\":\"compact\",\"cwd\":\"$T/r\",\"transcript_path\":\"$T/t.jsonl\"}" | PATH="$T/bin:/usr/bin:/bin" bash .claude/hooks/session-start.sh > "$T/again" 2>&1
 ok compaction_puts_the_words_back 1 "$(grep -cx 'a message the hook never wrote' "$T/again")"
 mkdir "$T/nogh"; for b in bash git python3 perl sed grep awk cat date mktemp rm cp mkdir head sort tr wc ls dirname touch; do ln -s "$(command -v $b)" "$T/nogh/$b" 2>/dev/null; done
+# An old Claude Code ignores newer guards without a word.
+mkdir -p "$T/oldcc" "$T/newcc"
+printf '#!/bin/bash\necho "2.1.99 (Claude Code)"\n' > "$T/oldcc/claude"; printf '#!/bin/bash\necho "2.2.0 (Claude Code)"\n' > "$T/newcc/claude"; chmod +x "$T/oldcc/claude" "$T/newcc/claude"
+for v in old new; do echo '{"source":"startup"}' | CLAUDE_CODE_EXECPATH= PATH="$T/${v}cc:$T/nogh" bash .claude/hooks/session-start.sh > "$T/$v" 2>/dev/null; done
+ok start_says_claude_is_old 1 "$(grep -c 'OLD CLAUDE CODE: this machine has 2.1.99' "$T/old")"
+ok the_apps_own_copy_is_the_one_asked 1 "$(echo '{"source":"startup"}' | CLAUDE_CODE_EXECPATH="$T/oldcc/claude" PATH="$T/newcc:$T/nogh" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c 'this machine has 2.1.99')"
+ok start_is_quiet_when_new 0 "$(grep -c 'OLD CLAUDE CODE' "$T/new")"
+redstart() { mkdir -p "$T/gh5"; printf '%s\n' '#!/bin/bash' "case \"\$*\" in *\"--label main-red\"*) printf '%s' '$1';; esac" > "$T/gh5/gh"; chmod +x "$T/gh5/gh"
+  echo '{"source":"compact"}' | PATH="$T/gh5:$PATH" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c "$2"; }
+ok start_says_main_is_red 1 "$(redstart '  - #9 main is red: probes' '#9 main is red: probes')"
+ok start_is_quiet_when_nothing_is_broken 0 "$(redstart '' 'BROKEN RIGHT NOW')"
+printf '**7. May a guest pay?**\n*Default: yes. Built that way. Status: open.*\n' > docs/questions-for-tara.md; cp "$ROOT/scripts/check-guesses.sh" scripts/
+ok start_names_a_live_guess_from_a_subfolder 1 "$(echo "{\"source\":\"compact\",\"cwd\":\"$T/r/web\"}" | PATH="$T/gh5:$PATH" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c 'question 7. May a guest pay?')"
+rm docs/questions-for-tara.md scripts/check-guesses.sh
 ok start_says_gh_is_missing 1 "$(echo '{"source":"startup"}' | PATH="$T/nogh" bash .claude/hooks/session-start.sh 2>/dev/null | grep -c 'gh is not installed')"
 ok start_survives_a_hung_gh yes "$([ "$B" -lt 20 ] && echo yes || echo "$B seconds")"
 ok start_says_github_was_not_read 1 "$(grep -c 'GITHUB NOT READ' "$T/start")"

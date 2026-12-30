@@ -144,7 +144,7 @@ test.describe("a parent on the members' site", () => {
     const next = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
     await page.getByLabel("Birthday").fill(next);
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.locator("#c-error")).toHaveText("Enter a birthday that isn't in the future.");
+    await expect(page.locator("#c-error")).toHaveText("Check the year of the birthday.");
     // What she typed stays in the form.
     await expect(page.getByLabel("First Name")).toHaveValue("Laterchild");
 
@@ -230,7 +230,7 @@ test.describe("Elite approvals, parent to Tara and back", () => {
   test.beforeEach(async ({ request }) => cleanUp(service(request)));
   test.afterEach(async ({ request }) => cleanUp(service(request)));
 
-  test("a parent asks for Elite; Tara approves on Action Needed; the parent sees Approved", async ({ page, browser, request }) => {
+  test("no program offers Request Approval; a request from before is approved on Action Needed, and the parent sees Approved", async ({ page, browser, request }) => {
     const db = service(request);
     // Inside Red Dot's "Ages 3-6" (4 or 5), so its card is on the page
     // (decision 0065: a program outside a child's ages is not listed).
@@ -239,18 +239,18 @@ test.describe("Elite approvals, parent to Tara and back", () => {
     const red = await program(db, "Red Dot");
     await signInPlay(page, DANA);
     await page.goto(`/play/#/child/${kid.id}`);
-    // Her programs with her age guidance; only the two that need her approval offer a request.
+    // Her programs with her age guidance.
     await expect(page.locator(`[data-program="${red.id}"]`)).toContainText("Ages 3-6");
     await expect(page.locator(`[data-program="${red.id}"] button`)).toHaveCount(0);
-    await page.locator(`[data-program="${elite.id}"]`).getByRole("button", { name: "Request Approval" }).click();
-    // Decision 0066: a note for Tara first; Send waits for one.
-    const send = page.locator(`[data-ask-send="${elite.id}"]`);
-    await expect(send).toBeDisabled();
-    await page.locator(`[data-program="${elite.id}"]`).getByLabel("Tell Tara about Elitechild's tennis background.").fill("Plays USTA L6.");
-    await send.click();
+    // Since decision 0073 nobody has to ask first: a parent registers and Tara
+    // answers that (juniors-play.spec.mjs). A request asked before then still
+    // shows, and she can still answer it.
+    await expect(page.locator(`[data-program="${elite.id}"]`)).toContainText("Elite");
+    await expect(page.locator(`[data-program="${elite.id}"] button`)).toHaveCount(0);
+    await db.insert("program_approvals", { player_id: kid.id, program_id: elite.id, status: "requested", source: "parent",
+      requested_by: DANA.account, requested_at: new Date().toISOString(), request_note: "Plays USTA L6." });
+    await page.reload();
     await expect(page.locator(`[data-approval="${elite.id}"]`)).toHaveText("Approval requested");
-    expect(await db.get(`program_approvals?player_id=eq.${kid.id}&select=status,source,request_note`))
-      .toEqual([{ status: "requested", source: "parent", request_note: "Plays USTA L6." }]);
 
     const tara = await (await browser.newContext()).newPage();
     await signInAdmin(tara);
@@ -437,7 +437,7 @@ test.describe("Tara's programs", () => {
       await dialog.getByRole("button", { name: "Save" }).click();
       await expect(dialog.locator("#program-msg")).toHaveText("A program needs a name.");
       await dialog.getByLabel("Name").fill("Spec Program");
-      await dialog.getByLabel("Ages").fill("Ages 8-12");
+      await dialog.getByLabel("Ages", { exact: true }).fill("Ages 8-12");
       await dialog.getByLabel("Needs your approval").check();
       await dialog.getByRole("button", { name: "Save" }).click();
       await expect(dialog).toBeHidden();

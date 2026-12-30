@@ -14,7 +14,7 @@
 // about every overlap it can see.
 
 import { nyInstant } from "./week.js";
-import { esc, friendly, show, opened, offline } from "./helpers.js";
+import { esc, friendly, says, show, opened, offline } from "./helpers.js";
 
 const NY = "America/New_York";
 const MIN = 60_000;
@@ -93,7 +93,7 @@ const COURT_ERRORS = [
 export function wireCourts(sb, { $, note }) {
   const words = (e) => {
     const m = (e?.message || String(e)).toLowerCase();
-    const hit = COURT_ERRORS.find(([code]) => m.includes(code));
+    const hit = COURT_ERRORS.find(([code]) => says(m, code));
     return hit ? hit[1] : friendly(e);
   };
   let day = nyDate();

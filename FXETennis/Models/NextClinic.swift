@@ -31,7 +31,8 @@ enum NextClinic {
     /// "Saturday Members Only, Sunday, Oct 4 at 4:49 PM. You're In!"
     static func line(for clinic: ClinicPublic, status: RegistrationStatus) -> String {
         let when = "\(FXENotification.day(clinic.startsAt)), \(FXENotification.date(clinic.startsAt)) at \(FXENotification.time(clinic.startsAt))"
-        return "\(clinic.name), \(when). \(status.display.label)"
+        guard let held = status.display else { return "\(clinic.name), \(when)." }
+        return "\(clinic.name), \(when). \(held.label)"
     }
 
     static let noneLine = "No upcoming clinics."

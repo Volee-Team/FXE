@@ -617,7 +617,7 @@ final class SessionStore {
         do {
             try await ProfileRepository.setMyGender(player: player.id, gender: gender)
         } catch {
-            if !String(describing: error).contains("gender_already_set") {
+            if !String(describing: error).says("gender_already_set") {
                 authError = Self.friendly(error)
                 return false
             }

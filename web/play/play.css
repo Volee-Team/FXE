@@ -9,12 +9,14 @@ body {
   margin: 0; min-height: 100vh;
   background: linear-gradient(var(--fxe-surface), var(--fxe-surface-warm)) fixed;
   color: var(--fxe-text-primary);
-  font-family: var(--fxe-font-body); font-size: 16px; line-height: var(--fxe-leading-body);
+  font-family: var(--fxe-font-body); font-size: 1rem; line-height: var(--fxe-leading-body);
   padding-bottom: calc(84px + env(safe-area-inset-bottom));
 }
 button, input, textarea, select { font: inherit; }
 a { color: var(--fxe-navy); }
 :focus-visible { outline: 3px solid var(--fxe-focus-ring); outline-offset: 2px; }
+[tabindex="-1"]:focus { outline: none; }   /* a title given the focus by place.js, never by a person */
+.sr-only { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 /* ---- Navy banner with the green stripe under it (Kat's guide) ---- */
 .bar {
@@ -92,7 +94,7 @@ a.card { display: block; text-decoration: none; color: inherit; }
 label.field { display: grid; gap: 4px; color: var(--fxe-text-secondary); font-size: var(--fxe-text-subheadline); }
 input[type=text], input[type=email], input[type=password], input[type=tel], input[type=date], select, textarea {
   width: 100%; min-height: 52px; padding: 12px 14px; border-radius: var(--fxe-radius-md);
-  border: 1px solid var(--fxe-border); background: var(--fxe-surface-raised); color: var(--fxe-text-primary); font-size: 16px;
+  border: 1px solid var(--fxe-border); background: var(--fxe-surface-raised); color: var(--fxe-text-primary); font-size: max(16px, 1rem);
 }
 textarea { min-height: 76px; resize: vertical; }
 .choice { min-height: 52px; border-radius: var(--fxe-radius-sm); border: 1px solid var(--fxe-border); background: var(--fxe-surface-raised); color: var(--fxe-text-primary); font-weight: 600; cursor: pointer; }
@@ -115,7 +117,7 @@ textarea { min-height: 76px; resize: vertical; }
   box-shadow: 0 6px 24px rgba(10, 27, 61, .12); z-index: 6;
 }
 .tabs a { min-width: 92px; min-height: 48px; display: grid; place-items: center; border-radius: var(--fxe-radius-pill); text-decoration: none; color: var(--fxe-navy); font-weight: 500; font-size: 0.9rem; padding: 0 14px; }
-.tabs a[aria-current=page] { background: var(--fxe-surface); color: var(--fxe-court); font-weight: 600; }
+.tabs a[aria-current=page] { background: var(--fxe-surface); color: var(--fxe-status-in-ink); font-weight: 600; }
 
 dialog { border: 0; border-radius: var(--fxe-radius-lg); padding: 22px; max-width: 420px; width: calc(100% - 32px); }
 dialog::backdrop { background: rgba(10, 27, 61, .4); }
@@ -143,3 +145,6 @@ dialog .quiet { background: var(--fxe-surface-raised); color: var(--fxe-navy); b
   display: flex; align-items: center; justify-content: center; margin-top: 6px; }
 .program-details summary::-webkit-details-marker { display: none; }
 .program-details[open] summary { background: #0A1B3D; color: #FFFFFF; }
+
+/* The new-version bar (tokens.css) sits above the tabs. */
+#new-version { bottom: calc(88px + env(safe-area-inset-bottom)); }

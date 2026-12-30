@@ -89,6 +89,8 @@ async function dropin(db, s, kid, date, over = {}) {
   return db.insert("junior_dropins", { session_id: s.id, player_id: kid.id, account_id: DANA.account,
     class_date: date, status: "requested", was_member: true, price_cents: 2500, ...over });
 }
+const danasCard = (db) => db.patch(`accounts?id=eq.${DANA.account}`, { stripe_customer_id: "cus_spec_dana", card_brand: "visa", card_last4: "4242" });
+
 async function cleanUp(db) {
   const ss = await db.get("junior_sessions?title=like.Spec*&select=id");
   const ids = ss.map(s => s.id).join(",");
@@ -110,7 +112,7 @@ async function cleanUp(db) {
     await db.del(`notifications?entity_id=eq.${k.id}`);
     await db.del(`players?id=eq.${k.id}`);
   }
-  await db.patch(`accounts?id=eq.${DANA.account}`, { account_type: "adult" });
+  await db.patch(`accounts?id=eq.${DANA.account}`, { account_type: "adult", stripe_customer_id: null, card_brand: null, card_last4: null });
   await db.patch("app_settings?key=eq.payments_enabled", { value: "false" });
 }
 
@@ -142,6 +144,18 @@ test.beforeEach(async ({ request }) => cleanUp(service(request)));
 test.afterEach(async ({ request }) => cleanUp(service(request)));
 
 test.describe("Tara's sessions", () => {
+  test("An opened session says its prices: whole session and drop-in, member and non-member", async ({ page, request }) => {
+    // Tara, 2026-12-27, looking at an opened Elite session: "Elite should be
+    // package / session price and drop in price". It had both, one screen back.
+    const db = service(request);
+    const s = await session(db, { title: "Spec Prices", capacity: 12, member_price_cents: 28000, nonmember_price_cents: 32000,
+                                  dropin_member_price_cents: 3800, dropin_nonmember_price_cents: 4200 });
+    await signInAdmin(page);
+    await juniorsTab(page);
+    await openSession(page, s);
+    await expect(page.locator("#js-detail")).toContainText("Session $280 member / $320 non-member. Drop-in $38 member / $42 non-member.");
+  });
+
   test("makes a session in the dialog, publishes it, edits it, and cancels it on the second click", async ({ page, request }) => {
     const db = service(request);
     const red = await program(db, "Red Dot");
@@ -501,6 +515,11 @@ test.describe("a session's roster", () => {
     await page.reload();
     await juniorsTab(page);
     await openSession(page, s);
+    // No saved card: said, and nothing queued.
+    await row.getByRole("button", { name: "Charge $150" }).click();
+    await expect(page.locator("#js-msg")).toContainText("No card on file for that player.");
+    expect(await db.get(`payments?junior_signup_id=eq.${signups[0].id}&select=id`)).toEqual([]);
+    await danasCard(db);
     await row.getByRole("button", { name: "Charge $150" }).click();
     await expect(row.getByRole("button", { name: /^Charge/ })).toHaveCount(0, { timeout: 15_000 });
     await expect(row).toContainText("Processing.");
@@ -564,6 +583,7 @@ test.describe("drop-ins", () => {
     await expect(row(done)).toContainText("$20, set by you", { timeout: 15_000 });
 
     await db.patch("app_settings?key=eq.payments_enabled", { value: "true" });
+    await danasCard(db);
     await page.reload();
     await juniorsTab(page);
     await openSession(page, s);
@@ -573,6 +593,132 @@ test.describe("drop-ins", () => {
     await expect(row(done).getByRole("button", { name: /^Charge/ })).toHaveCount(0, { timeout: 15_000 });
     expect(await db.get(`payments?junior_dropin_id=eq.${done.id}&select=kind,amount_cents,status`))
       .toEqual([{ kind: "dropin_fee", amount_cents: 2000, status: "pending" }]);
+  });
+});
+
+// Decision 0073. Tara, 2026-12-27: "it's not very easy on my end to see who
+// has registered and needs approval for junior lead and elite."
+test.describe("sign-ups to approve", () => {
+  async function asking(db, over = {}) {
+    const je = await program(db, "Junior Elite");
+    return session(db, { program_id: je.id, title: "Spec Elite", ...over });
+  }
+  const waiting = (db, s, kid) => db.insert("junior_session_signups", { session_id: s.id, player_id: kid.id,
+    account_id: DANA.account, status: "requested", source: "parent", was_member: true, price_cents: 20000 });
+  const status = async (db, r) => (await db.get(`junior_session_signups?id=eq.${r.id}&select=status`))[0].status;
+
+  test("the first thing on the Juniors tab, with who, which class and the parent; Approve puts the child in", async ({ page, request }) => {
+    const db = service(request);
+    const s = await asking(db);
+    const kid = await childOfDana(db, "Waitkid"), other = await childOfDana(db, "Waitother");
+    const r = await waiting(db, s, kid), r2 = await waiting(db, s, other);
+    await signInAdmin(page);
+    await juniorsTab(page);
+    await expect(page.locator("#tab-juniors h2").first()).toHaveText("Sign-ups to approve (2)");
+    // Folded, the heading still says how many.
+    await page.locator("#tab-juniors h2 button.fold").first().click();
+    await expect(page.locator("#js-waiting")).toBeHidden();
+    await expect(page.locator("#tab-juniors h2").first()).toHaveText("Sign-ups to approve (2)");
+    await page.locator("#tab-juniors h2 button.fold").first().click();
+    const row = page.locator(`#js-waiting [data-signup-request="${r.id}"]`);
+    await expect(row).toContainText(`Waitkid ${DANA.last}`);
+    await expect(row).toContainText(/\(age [45]\)/);
+    await expect(row).toContainText("signed up for Junior Elite");
+    await expect(row).toContainText("Mondays at 4:00 PM");
+    await expect(row).toContainText(`Parent: Dana ${DANA.last}`);
+    await expect(row.locator("a[href^='tel:']")).toHaveCount(1);
+    const list = page.locator(`[data-session-row="${s.id}"]`);
+    await expect(list.locator("[data-to-approve]")).toHaveText("2 to approve");
+    await expect(list).toContainText("0 signed up");
+    // Open: both under Sign-ups to approve, neither under Signed up.
+    await openSession(page, s);
+    await expect(page.locator("#js-detail [data-signup-asked]")).toHaveCount(2);
+    await expect(page.locator("#js-detail [data-signup]")).toHaveCount(0);
+
+    await row.getByRole("button", { name: "Approve" }).click();
+    await expect(row).toHaveCount(0, { timeout: 15_000 });
+    await expect(list.locator("[data-to-approve]")).toHaveText("1 to approve");
+    await expect(list).toContainText("1 signed up");
+    await expect(page.locator(`#js-detail [data-signup="${r.id}"]`)).toContainText("Waitkid");
+    expect(await status(db, r)).toBe("in");
+
+    const no = page.locator(`#js-detail [data-signup-asked="${r2.id}"]`);
+    await no.getByRole("button", { name: "Decline" }).click();
+    expect(await status(db, r2)).toBe("requested");
+    await confirmClick(no.getByRole("button", { name: "Really decline?" }));
+    await expect(page.locator("#js-waiting")).toContainText("No sign-ups waiting.", { timeout: 15_000 });
+    await expect(page.locator("#tab-juniors h2").first()).toHaveText("Sign-ups to approve");
+    await expect(page.locator(`#js-detail [data-signup-asked="${r2.id}"]`)).toContainText("Declined");
+    await expect(list.locator("[data-to-approve]")).toHaveCount(0);
+    expect(await status(db, r2)).toBe("declined");
+  });
+
+  test("Approve on This week's Action Needed puts the child in and tells the parent", async ({ page, request }) => {
+    const db = service(request);
+    const s = await asking(db);
+    const kid = await childOfDana(db, "Weekyes");
+    const r = await waiting(db, s, kid);
+    await signInAdmin(page);
+    await expect(page.locator("#signup-asks")).toContainText("Sign-ups to approve (1)");
+    await page.locator(`#signup-asks [data-signup-request="${r.id}"]`).getByRole("button", { name: "Approve" }).click();
+    await expect(page.locator("#signup-asks")).toBeHidden({ timeout: 15_000 });
+    expect(await status(db, r)).toBe("in");
+    expect((await db.get(`notifications?entity_id=eq.${kid.id}&type=eq.session_signed_up&select=body`)).length).toBe(1);
+  });
+
+  test("on This week's Action Needed too; Decline there asks once more, then tells the parent", async ({ page, request }) => {
+    const db = service(request);
+    const s = await asking(db);
+    const kid = await childOfDana(db, "Weekkid");
+    const r = await waiting(db, s, kid);
+    await signInAdmin(page);
+    const row = page.locator(`#signup-asks [data-signup-request="${r.id}"]`);
+    await expect(row).toContainText("signed up for Junior Elite");
+    await row.getByRole("button", { name: "Decline" }).dblclick();
+    expect(await status(db, r)).toBe("requested");
+    await confirmClick(row.getByRole("button", { name: "Really decline?" }));
+    await expect(page.locator("#signup-asks")).toBeHidden({ timeout: 15_000 });
+    expect(await status(db, r)).toBe("declined");
+    expect((await db.get(`notifications?entity_id=eq.${kid.id}&type=eq.signup_declined&select=body`)).map(n => n.body))
+      .toEqual(["Weekkid's spot in Junior Elite wasn't approved."]);
+  });
+
+  test("a full session asks her first and never stops her", async ({ page, request }) => {
+    const db = service(request);
+    const s = await asking(db, { capacity: 1 });
+    const inKid = await childOfDana(db, "Inkid"), kid = await childOfDana(db, "Overkid");
+    await db.insert("junior_session_signups", { session_id: s.id, player_id: inKid.id, account_id: DANA.account,
+      status: "in", source: "tara", was_member: true, price_cents: 20000 });
+    const r = await waiting(db, s, kid);
+    await signInAdmin(page);
+    await juniorsTab(page);
+    const yes = page.locator(`#js-waiting [data-signup-request="${r.id}"]`).getByRole("button", { name: "Approve" });
+    let asked = "";
+    page.once("dialog", d => { asked = d.message(); d.dismiss(); });
+    await yes.click();
+    expect(asked).toBe(`Are you sure you want to approve Overkid ${DANA.last}? This session is full (1/1).`);
+    expect(await status(db, r)).toBe("requested");
+    page.once("dialog", d => d.accept());
+    await yes.click();
+    await expect(page.locator("#js-waiting")).toContainText("No sign-ups waiting.", { timeout: 15_000 });
+    expect(await status(db, r)).toBe("in");
+  });
+
+  test("one the parent took back meanwhile says so and stays canceled", async ({ page, request }) => {
+    const db = service(request);
+    const s = await asking(db);
+    const kid = await childOfDana(db, "Backkid");
+    const r = await waiting(db, s, kid);
+    await signInAdmin(page);
+    await juniorsTab(page);
+    const yes = page.locator(`#js-waiting [data-signup-request="${r.id}"]`).getByRole("button", { name: "Approve" });
+    await expect(yes).toBeVisible();
+    await db.patch(`junior_session_signups?id=eq.${r.id}`, { status: "canceled", canceled_at: new Date().toISOString() });
+    await yes.click();
+    // Said beside the list she tapped in.
+    await expect(page.locator("#js-asks-msg")).toContainText("Someone already handled that one.", { timeout: 15_000 });
+    await expect(page.locator("#js-msg")).toBeEmpty();
+    expect(await status(db, r)).toBe("canceled");
   });
 });
 

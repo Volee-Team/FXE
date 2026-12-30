@@ -369,8 +369,8 @@ struct ClinicCard: View {
     @ViewBuilder private var chip: some View {
         if clinic.isCanceled {
             StatusChip(.canceled)
-        } else if let reg = registration {
-            StatusChip(reg.status.display)
+        } else if let status = registration?.status.display {
+            StatusChip(status)
                 .statusChipMotion()
         }
     }

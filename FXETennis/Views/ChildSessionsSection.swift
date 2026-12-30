@@ -41,6 +41,8 @@ struct ChildSessionsSection: View {
     @State private var working = false
     /// One session's line after an action, as the site's flash.
     @State private var notice: (session: UUID, line: String)?
+    /// Sessions whose drop-in days she opened (see `dropins`).
+    @State private var showingDays: Set<UUID> = []
     /// Drop-in dates picked, per session.
     @State private var picked: [UUID: Set<String>] = [:]
     /// The Can't Attend date chosen, per session.
@@ -49,12 +51,14 @@ struct ChildSessionsSection: View {
 
     private enum Pending: Identifiable {
         case register(JuniorSession)
+        case cancelSignup(JuniorSession, signup: UUID)
         case cancelDropin(JuniorSession, JuniorDropinRow)
         case cantAttend(JuniorSession, signup: UUID, date: String)
 
         var id: String {
             switch self {
             case .register(let s): return "r\(s.id)"
+            case .cancelSignup(_, let id): return "s\(id)"
             case .cancelDropin(_, let r): return "c\(r.id)"
             case .cantAttend(let s, _, let d): return "a\(s.id)\(d)"
             }
@@ -104,6 +108,11 @@ struct ChildSessionsSection: View {
                 Button("Register for Session") { Task { await signUp(s) } }
                     .accessibilityIdentifier("session.confirmRegister")
                 Button("Cancel", role: .cancel) {}
+            case .cancelSignup(let s, let id):
+                Button("Yes, cancel", role: .destructive) { Task { await cancelSignup(s, id) } }
+                    .accessibilityIdentifier("session.confirmCancelSignup")
+                Button("Keep it", role: .cancel) {}
+                    .accessibilityIdentifier("session.keepSignup")
             case .cancelDropin(let s, let row):
                 Button("Yes, cancel", role: .destructive) { Task { await cancelDropin(s, row) } }
                     .accessibilityIdentifier("session.confirmCancelDropin")
@@ -120,6 +129,7 @@ struct ChildSessionsSection: View {
     private var pendingQuestion: String {
         switch pending {
         case .register(let s)?: return JuniorSessionWords.registerQuestion(child: child.firstName, program: s.programName)
+        case .cancelSignup(let s, _)?: return JuniorSessionWords.cancelSignupQuestion(child: child.firstName, program: s.programName)
         case .cancelDropin(_, let row)?: return JuniorSessionWords.cancelDropinQuestion(row.date)
         case .cantAttend(_, _, let date)?: return JuniorSessionWords.cantAttendQuestion(child: child.firstName, date: date)
         case nil: return ""
@@ -191,6 +201,24 @@ struct ChildSessionsSection: View {
         switch JuniorSessionPlan.action(s, now: now) {
         case .youreIn:
             youreIn(s, now: now)
+        case .waiting(let id):
+            Text(JuniorSessionCopy.signupWaitingLine)
+                .brandFont(.body)
+                .foregroundStyle(Brand.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("session.waiting")
+            Button("Cancel") { pending = .cancelSignup(s, signup: id) }
+                .brandFont(.subheadline)
+                .foregroundStyle(Brand.Status.canceled.ink)
+                .frame(minHeight: Brand.Layout.minTapTarget)
+                .disabled(working)
+                .accessibilityIdentifier("session.cancelSignup")
+        case .declined:
+            Text(JuniorSessionWords.signupDeclinedLine(child: child.firstName, program: s.programName))
+                .brandFont(.body)
+                .foregroundStyle(Brand.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("session.declined")
         case .dropinOnly:
             muted("Drop-in only", id: "session.dropinOnly")
         case .opens(let moment):
@@ -281,22 +309,43 @@ struct ChildSessionsSection: View {
     private func dropins(_ s: JuniorSession, now: Date) -> some View {
         let offered = JuniorSessionPlan.dropinDatesOffered(s, child: child.id, bookings: model.bookings, now: now)
         let rows = JuniorSessionPlan.dropinRows(s, child: child.id, bookings: model.bookings, now: now)
-        if !s.isSignedUp && (!offered.isEmpty || !rows.isEmpty) {
+        let shown = !offered.isEmpty || !rows.isEmpty
+        // Tara, 2026-12-28: "There's confusion with people clicking on the
+        // days under drop-in and not registering for the clinic." While the
+        // session can be registered for, its days wait behind Request Drop-In.
+        let daysHidden = JuniorSessionPlan.hidesDropinDays(s, now: now) && !showingDays.contains(s.id)
+        if !s.isSignedUp && (shown || s.dropinsOpenLater) {
             let chosen = (picked[s.id] ?? []).intersection(offered)
             VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
-                Text(JuniorSessionCopy.dropinSpaceLine)
-                    .brandFont(.body)
-                    .foregroundStyle(Brand.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("session.dropinSpace")
-                if JuniorSessionPlan.showsDropinConfirmLine(s, rows: rows) {
+                if s.dropinsOpenLater {
+                    Text(JuniorSessionCopy.dropinsOpenLaterLine)
+                        .brandFont(.body)
+                        .foregroundStyle(Brand.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("session.dropinsOpenLater")
+                }
+                if shown {
+                    Text(JuniorSessionCopy.dropinSpaceLine)
+                        .brandFont(.body)
+                        .foregroundStyle(Brand.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("session.dropinSpace")
+                }
+                if shown && JuniorSessionPlan.showsDropinConfirmLine(s, rows: rows) {
                     Text(JuniorSessionCopy.dropinConfirmLine)
                         .brandFont(.caption)
                         .foregroundStyle(Brand.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                         .accessibilityIdentifier("session.dropinConfirm")
                 }
-                if !offered.isEmpty {
+                if !offered.isEmpty && daysHidden {
+                    Button { showingDays.insert(s.id) } label: {
+                        dropinLabel(s, ink: Brand.navy, line: Brand.navy)
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(working)
+                    .accessibilityIdentifier("session.showDropins")
+                } else if !offered.isEmpty {
                     LazyVGrid(columns: [typeSize.isAccessibilitySize ? GridItem(.flexible())
                                                                        : GridItem(.adaptive(minimum: 116), spacing: Brand.Spacing.xs)],
                               alignment: .leading, spacing: Brand.Spacing.xs) {
@@ -307,13 +356,8 @@ struct ChildSessionsSection: View {
                     Button {
                         Task { await requestDropins(s, dates: offered.filter(chosen.contains)) }
                     } label: {
-                        Text(JuniorSessionCopy.dropinButton(needsApproval: s.needsApproval))
-                            .brandFont(.button)
-                            .frame(maxWidth: .infinity)
-                            .frame(minHeight: Brand.Layout.minTapTarget)
-                            .foregroundStyle(chosen.isEmpty ? Brand.textSecondary : Brand.navy)
-                            .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md)
-                                .stroke(chosen.isEmpty ? Brand.hairline : Brand.navy, lineWidth: Brand.Layout.borderWidth))
+                        dropinLabel(s, ink: chosen.isEmpty ? Brand.textSecondary : Brand.navy,
+                                    line: chosen.isEmpty ? Brand.hairline : Brand.navy)
                     }
                     .buttonStyle(.plain)
                     .disabled(chosen.isEmpty || working)
@@ -326,6 +370,17 @@ struct ChildSessionsSection: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("session.dropins")
         }
+    }
+
+    private func dropinLabel(_ s: JuniorSession, ink: Color, line: Color) -> some View {
+        Text(JuniorSessionCopy.dropinButton(needsApproval: s.needsApproval))
+            .brandFont(.button)
+            .frame(maxWidth: .infinity)
+            .frame(minHeight: Brand.Layout.minTapTarget)
+            .foregroundStyle(ink)
+            .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md)
+                .stroke(line, lineWidth: Brand.Layout.borderWidth))
+            .contentShape(Rectangle())
     }
 
     /// Text Tara for Faster Approval, while a date is still asking and Tara
@@ -397,6 +452,10 @@ struct ChildSessionsSection: View {
 
     private func signUp(_ s: JuniorSession) async {
         await run(s.id) { try await JuniorsRepository.signUp(session: s.id, child: child.id) }
+    }
+
+    private func cancelSignup(_ s: JuniorSession, _ id: UUID) async {
+        await run(s.id) { try await JuniorsRepository.cancelSignup(id) }
     }
 
     private func requestDropins(_ s: JuniorSession, dates: [String]) async {

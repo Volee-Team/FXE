@@ -83,5 +83,16 @@ ok a_required_job_behind_an_optional_one_fails 1 "$(req | grep -c "is skipped, w
 fresh; echo 'Renamed job' >> "$T/r/.github/required-checks.txt"
 ok a_required_name_no_job_makes_fails 1 "$(req | grep -c "'Renamed job' is made by no job")"
 
+# ── every check is itself tested, or says why not ──
+# 2026-12-27: two checks went out the same day with tests written from their
+# code, and neither caught the bug it was made for. A test copies the real line.
+untested() { (cd "$1" && for c in scripts/check-*.sh scripts/hosted-smoke.sh; do [ -f "$c" ] || continue; b=$(basename "$c" .sh)
+  has=$(grep -l "$b" tests/*-selftest.sh 2>/dev/null | head -1); listed=$(grep -cE "^$b [^ ]" scripts/checks-without-a-test.txt)
+  [ -n "$has" ] || [ "$listed" -gt 0 ] || echo "$b has no test"
+  [ -z "$has" ] || [ "$listed" = 0 ] || echo "$b has a test now: take it off the list"; done); }
+ok every_check_has_a_test_or_a_reason "" "$(untested "$ROOT")"
+mkdir -p "$T/u/scripts" "$T/u/tests"; : > "$T/u/scripts/check-new.sh"; : > "$T/u/scripts/checks-without-a-test.txt"; : > "$T/u/tests/a-selftest.sh"
+ok a_check_with_no_test_is_said "check-new has no test" "$(untested "$T/u")"
+
 if [ "$FAIL" = 0 ]; then echo "ci gates: all pass"; else echo "ci gates: FAILURES"; fi
 exit $FAIL

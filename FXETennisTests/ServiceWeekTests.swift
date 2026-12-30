@@ -37,6 +37,22 @@ final class ServiceWeekTests: XCTestCase {
         XCTAssertNotEqual(ServiceWeek.start(of: lateSaturday), date(2026, 9, 13, 0))
     }
 
+    /// Tara's Waitlist button names what the server will do (decision 0047,
+    /// `invite_from_pool`): Move In before clinic day and outside the cancel
+    /// cutoff, Invite otherwise. The cutoff is her setting, so both sides of 3
+    /// and of 5 hours. At 10 PM a 2 AM start is tomorrow, four hours away.
+    func testMoveInFollowsTheCutoffSettingNotAFixedThree() {
+        let now = date(2027, 1, 5, 22), start = date(2027, 1, 6, 2)
+        XCTAssertTrue(ServiceWeek.isBeforeClinicDay(start, cutoffHours: 3, now: now))
+        XCTAssertFalse(ServiceWeek.isBeforeClinicDay(start, cutoffHours: 5, now: now))
+        XCTAssertTrue(ServiceWeek.isBeforeClinicDay(start, cutoffHours: 4, now: now), "exactly the cutoff away still moves in")
+    }
+
+    func testOnClinicDayItInvitesHoweverFarOff() {
+        XCTAssertFalse(ServiceWeek.isBeforeClinicDay(date(2027, 1, 5, 20), cutoffHours: 3, now: date(2027, 1, 5, 8)))
+        XCTAssertTrue(ServiceWeek.isBeforeClinicDay(date(2027, 1, 6, 9), cutoffHours: 3, now: date(2027, 1, 5, 23)))
+    }
+
     func testLabelsReadThisWeekNextWeekThenDated() {
         let now = date(2026, 9, 8) // a Tuesday
         XCTAssertEqual(ServiceWeek.label(forWeekStarting: date(2026, 9, 6, 0), now: now), "This week")

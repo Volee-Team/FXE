@@ -19,31 +19,32 @@
 // (decision 0038, nyFromInput / nyInputValue in week.js).
 import { nyInstant, nyFromInput, nyInputValue } from "./week.js";
 import { readAll } from "./read.js";
-import { esc, dialable, money, askTwice, twoClick, show, opened, friendly } from "./helpers.js";
+import { esc, dialable, money, askTwice, twoClick, show, opened, friendly, says } from "./helpers.js";
 
 // A session's refusals in words, then the page's own friendly().
 function sessionLine(e) {
   const m = (e?.message || String(e || "")).toLowerCase();
-  if (m.includes("missing_required_field")) return "Fill in every field.";
-  if (m.includes("invalid_session")) return "Check the dates, times and prices.";
-  if (m.includes("program_not_found")) return "Couldn't find that program.";
-  if (m.includes("session_not_found")) return "Couldn't find that session.";
-  if (m.includes("session_canceled")) return "That session is canceled.";
-  if (m.includes("session_not_draft")) return "That session is already published.";
-  if (m.includes("session_has_bookings")) return "A session with children in it can't move to another program.";
-  if (m.includes("date_has_dropins")) return "A drop-in is booked on that date.";
-  if (m.includes("not_a_class_date")) return "That date isn't a class in this session.";
-  if (m.includes("child_not_found")) return "Couldn't find that child.";
-  if (m.includes("walkin_already_linked")) return "Someone already handled that one.";
-  if (m.includes("walkin_already_added")) return "That child is already on this class.";
-  if (m.includes("walkin_not_found")) return "That just changed. Here's the latest.";
-  if (m.includes("already_signed_up")) return "That child is already signed up.";
-  if (m.includes("invalid_price")) return "Enter a price of $0 or more.";
-  if (m.includes("dropin_not_open")) return "Someone already handled that one.";
-  if (m.includes("class_not_started")) return "The class hasn't started yet.";
-  if (m.includes("class_not_over")) return "The class hasn't ended yet.";
-  if (m.includes("skip_not_found") || m.includes("signup_not_found") || m.includes("not_signed_up")
-      || m.includes("dropin_not_found") || m.includes("dropin_not_approved")) return "That just changed. Here's the latest.";
+  if (says(m, "missing_required_field")) return "Fill in every field.";
+  if (says(m, "invalid_session")) return "Check the dates, times and prices.";
+  if (says(m, "program_not_found")) return "Couldn't find that program.";
+  if (says(m, "session_not_found")) return "Couldn't find that session.";
+  if (says(m, "session_canceled")) return "That session is canceled.";
+  if (says(m, "session_over")) return "That session is over.";
+  if (says(m, "session_not_draft")) return "That session is already published.";
+  if (says(m, "session_has_bookings")) return "A session with children in it can't move to another program.";
+  if (says(m, "date_has_dropins")) return "A drop-in is booked on that date.";
+  if (says(m, "not_a_class_date")) return "That date isn't a class in this session.";
+  if (says(m, "child_not_found")) return "Couldn't find that child.";
+  if (says(m, "walkin_already_linked")) return "Someone already handled that one.";
+  if (says(m, "walkin_already_added")) return "That child is already on this class.";
+  if (says(m, "walkin_not_found")) return "That just changed. Here's the latest.";
+  if (says(m, "already_signed_up")) return "That child is already signed up.";
+  if (says(m, "invalid_price")) return "Enter a price of $0 or more.";
+  if (says(m, "dropin_not_open") || says(m, "signup_not_open")) return "Someone already handled that one.";
+  if (says(m, "class_not_started")) return "The class hasn't started yet.";
+  if (says(m, "class_not_over")) return "The class hasn't ended yet.";
+  if (says(m, "skip_not_found") || says(m, "signup_not_found") || says(m, "not_signed_up")
+      || says(m, "dropin_not_found") || says(m, "dropin_not_approved")) return "That just changed. Here's the latest.";
   return friendly(e);
 }
 
@@ -77,7 +78,9 @@ const CHARGEABLE = new Set(["not_charged", "failed", "resolved"]);
 export function wireJuniorSessions(sb, d) {
   const { $, note, toCents, toDollars, declineLabel, settleLedger, paymentsOn, reloadWeek, showJuniors } = d;
   let sessions = [], programs = [];
+  let waiting = [];       // sign-ups waiting for her yes or no (decision 0073)
   let openId = null;
+  let sendQueued = false; // set by Open: a queued fee is sent once per opening
   let editing = null;
   let wasByWeek = false;  // the drop-ins switch as the server has it; null after a failed save, so unknown
   let pricing = null;     // { kind: "signup" | "dropin", id }
@@ -101,14 +104,54 @@ export function wireJuniorSessions(sb, d) {
   const refundButton = (r) => isPaid(r) && paymentsOn() ? `<button class="small" data-jsrefund="${esc(r.payment_id)}">Refund</button>` : "";
   const childName = (r) => `<span class="name">${esc(r.child_first_name + " " + r.child_last_name)}</span>${r.age != null ? ` <span class="muted">(age ${esc(r.age)})</span>` : ""}`;
 
+  // ------------------------------------------------- sign-ups to approve
+  // A child whose parent signed them up for a program that needs her approval
+  // (decision 0073): not in, not counted and not charged until she says yes.
+  // Requests first, oldest first, a page at a time (read.js).
+  const readSignupRequests = (session = null) =>
+    readAll(() => sb.rpc("admin_junior_signup_requests", { p_session: session })
+      .order("status", { ascending: false }).order("requested_at").order("signup_id"));
+
+  const drawnAsks = new Map();   // each one as last drawn, on either tab
+  function signupAskRow(r) {
+    drawnAsks.set(r.signup_id, r);
+    return `<div class="row" data-signup-request="${esc(r.signup_id)}">
+      <span class="grow">${childName(r)}<span class="muted"> signed up for </span><span class="name">${esc(r.program_name)}</span><br>
+        <span class="muted">${WEEKDAYS[r.weekday]} at ${timeWords(r.start_time)}, starting ${dateWords(r.first_date, false)}${r.title && r.title !== r.program_name ? ` (${esc(r.title)})` : ""}. ${r.signed_up} of ${r.capacity} signed up.</span><br>
+        <span class="muted">${parentLine(r)}, signed up ${esc(nyWhen(r.requested_at))}</span></span>
+      ${answerButtons(r)}
+    </div>`;
+  }
+  const answerButtons = (r) => `<button class="small primary" data-signupapprove="${esc(r.signup_id)}">Approve</button>
+      <button class="small" data-signupdecline="${esc(r.signup_id)}">Decline</button>`;
+
+  // How many, in the heading too: a folded list still says so.
+  const askHeading = (n) => `Sign-ups to approve${n ? ` (${n})` : ""}`;
+  function drawWaiting(error) {
+    document.querySelector('h2[data-fold="signup-asks"] button').textContent = askHeading(waiting.length);
+    $("js-waiting").innerHTML = error ? `<div class="err">${esc(sessionLine(error))}</div>`
+      : waiting.length ? waiting.map(signupAskRow).join("") : `<p class="muted">No sign-ups waiting.</p>`;
+  }
+
+  // Full never stops her: she is asked, as for a clinic (goAheadIfFull).
+  function yesPastFull(id) {
+    const r = drawnAsks.get(id);
+    if (!r || r.signed_up < r.capacity) return true;
+    return confirm(`Are you sure you want to approve ${r.child_first_name} ${r.child_last_name}? This session is full (${r.signed_up}/${r.capacity}).`);
+  }
+
   // ---------------------------------------------------------------- the list
+  // Her four prices, in the list and again on the session she opens: from the
+  // class dates alone she could not tell Elite had them (2026-12-27).
+  const maxAndPrices = (s) => `Max ${esc(s.capacity)}. Session ${money(s.member_price_cents)} member / ${money(s.nonmember_price_cents)} non-member. Drop-in ${money(s.dropin_member_price_cents)} member / ${money(s.dropin_nonmember_price_cents)} non-member.`;
   function sessionRow(s) {
-    const [label, cls] = STATUS[s.status];
+    const [label, cls] = STATUS[s.status] || [esc(s.status), "done"];   // one new status never empties her list
     const offs = (s.days_off || []).map(x => dateWords(x, false)).join(", ");
+    const asks = waiting.filter(r => r.session_id === s.id).length;
     return `<div class="row" data-session-row="${esc(s.id)}">
-      <span class="grow"><span class="name">${esc(s.title || s.program_name)}</span> <span class="chip ${cls}">${label}</span><br>
+      <span class="grow"><span class="name">${esc(s.title || s.program_name)}</span> <span class="chip ${cls}">${label}</span>${asks ? ` <span class="chip pool" data-to-approve>${asks} to approve</span>` : ""}<br>
         <span class="muted">${WEEKDAYS[s.weekday]}, ${timeWords(s.start_time)} to ${timeWords(s.end_time)}, ${dateWords(s.first_date, false)} to ${dateWords(s.last_date, false)}</span><br>
-        <span class="muted">Max ${esc(s.capacity)}. Session ${money(s.member_price_cents)} member / ${money(s.nonmember_price_cents)} non-member. Drop-in ${money(s.dropin_member_price_cents)} member / ${money(s.dropin_nonmember_price_cents)} non-member.</span><br>
+        <span class="muted">${maxAndPrices(s)}</span><br>
         <span class="muted">${s.signup_open ? "Sign-up open" : "Drop-in only"}. ${s.dropins_by_week ? "Drop-ins open week by week. " : ""}${s.signed_up} signed up, ${s.dropins_requested} drop-ins waiting.${offs ? ` Days off: ${esc(offs)}.` : ""}</span></span>
       <button class="small" data-jsopen="${esc(s.id)}">Open</button>
       ${s.status !== "canceled" ? `<button class="small" data-jsedit="${esc(s.id)}">Edit</button>` : ""}
@@ -135,12 +178,13 @@ export function wireJuniorSessions(sb, d) {
     const box = $("js-detail");
     const s = sessions.find(x => x.id === openId);
     if (!s) { box.classList.add("hide"); box.innerHTML = ""; return; }
-    const [days, roster, drops] = await Promise.all([
+    const [days, roster, drops, asked] = await Promise.all([
       sb.rpc("admin_junior_session_days", { p_session: s.id }),
       sb.rpc("admin_junior_session_roster", { p_session: s.id }),
-      sb.rpc("admin_junior_dropins", { p_session: s.id })]);
+      sb.rpc("admin_junior_dropins", { p_session: s.id }),
+      readSignupRequests(s.id)]);
     if (gen !== seq) return;
-    const err = days.error || roster.error || drops.error;
+    const err = days.error || roster.error || drops.error || asked.error;
     if (err) { box.classList.remove("hide"); box.innerHTML = `<div class="err">${esc(sessionLine(err))}</div>`; return; }
     const live = s.status !== "canceled";
     const now = Date.now();
@@ -172,6 +216,15 @@ export function wireJuniorSessions(sb, d) {
       </div>`;
     }).join("") || `<p class="muted">Nobody is signed up yet.</p>`;
 
+    // Waiting for her answer, then the ones she said no to. A child added
+    // after a no is on the roster above, so that no is left out.
+    const onRoster = new Set(signups.filter(r => r.status === "in").map(r => r.child_id));
+    const askRows = (asked.data || []).filter(r => r.status === "requested" || !onRoster.has(r.child_id)).map(r => `<div class="row" data-signup-asked="${esc(r.signup_id)}">
+        <span class="grow">${childName(r)}${r.status === "declined" ? ` <span class="chip canc">Declined</span>` : ""}<br>
+          <span class="muted">${parentLine(r)}</span></span>
+        ${r.status === "requested" && live ? answerButtons(r) : ""}
+      </div>`).join("");
+
     const dropRows = (drops.data || []).map(r => {
       const started = now >= new Date(r.starts_at).getTime();
       const ended = now >= classEnds(r.class_date, s.end_time).getTime();
@@ -195,19 +248,33 @@ export function wireJuniorSessions(sb, d) {
     box.innerHTML = `<div class="row"><span class="grow name" id="js-detail-title">${esc(s.title || s.program_name)}</span>
         ${s.status === "published" ? `<button class="small" data-jsmessage="${esc(s.id)}" data-title="${esc(s.title || s.program_name)}">Message the group</button>` : ""}
         <button class="small" data-jsclose="1">Close</button></div>
+      <p class="muted" style="margin:4px 0 0" id="js-detail-prices">${maxAndPrices(s)}</p>
       <p class="name" style="margin:14px 0 4px">Classes</p>${dayRows}${offRows}
+      ${askRows ? `<p class="name" style="margin:14px 0 4px">Sign-ups to approve</p>${askRows}` : ""}
       <p class="name" style="margin:14px 0 4px">Signed up</p>${signupRows}
       ${live ? `<div class="row" style="margin-top:10px">
         <input id="js-child-query" class="grow" placeholder="Search children to add" aria-label="Search children to add">
       </div><div id="js-child-results" style="margin-top:6px"></div>` : ""}
       <p class="name" style="margin:14px 0 4px">Drop-ins</p>${dropRows}`;
     $("js-child-query")?.addEventListener("input", () => { clearTimeout(childTimer); childTimer = setTimeout(searchChildren, 250); });
+
+    // A fee queued but not sent (Stripe was unreachable at the tap) has no
+    // button of its own, so opening the session sends it. Sending again is
+    // safe: one payment, one idempotency key. After the drawing, never before:
+    // a slow Stripe must not leave an old Charge button on her screen.
+    const queued = [...(roster.data || []), ...(drops.data || [])].some(r => r.fee_state === "processing");
+    if (!sendQueued || !paymentsOn() || !queued) return;
+    sendQueued = false;
+    try { await settleLedger(); } catch { /* quiet: the row still says Processing, and the next Open or Charge sends it */ }
+    if (gen === seq) await drawDetail(gen);
   }
 
   async function load() {
     const gen = ++seq;
-    const [list, progs] = await Promise.all([sb.rpc("admin_junior_sessions"), sb.rpc("admin_junior_programs")]);
+    const [list, progs, asks] = await Promise.all([sb.rpc("admin_junior_sessions"), sb.rpc("admin_junior_programs"), readSignupRequests()]);
     if (gen !== seq) return;
+    waiting = (asks.data || []).filter(r => r.status === "requested");
+    drawWaiting(asks.error);
     if (list.error || progs.error) {
       const failed = sessionLine(list.error || progs.error);
       note($("js-msg"), failed);
@@ -343,19 +410,21 @@ export function wireJuniorSessions(sb, d) {
   }
 
   // --------------------------------------------------------- every button
-  const MINE = ["jsopen", "jsclose", "jsedit", "jspublish", "jscancel", "jsskip", "jsunskip", "jsadd", "jsremove",
-                "jsprice", "jscharge", "jsrefund", "dropapprove", "dropdecline", "dropnoshow", "dropcharge", "dropremove", "walkinopen", "walkinlink", "walkinremove"];
+  const MINE = ["signupmore", "jsopen", "jsclose", "jsedit", "jspublish", "jscancel", "jsskip", "jsunskip", "jsadd", "jsremove",
+                "jsprice", "jscharge", "jsrefund", "signupapprove", "signupdecline", "dropapprove", "dropdecline", "dropnoshow", "dropcharge", "dropremove", "walkinopen", "walkinlink", "walkinremove"];
   document.addEventListener("click", async (e) => {
     const b = e.target.closest("button"); if (!b) return;
     const ds = b.dataset;
     if (!MINE.some(k => ds[k])) return;
     if (ds.jsopen) {
       openId = ds.jsopen;
+      sendQueued = true;
       if (b.closest("#action")) showJuniors();
       await load();
       $("js-detail").scrollIntoView({ block: "start" });
       return;
     }
+    if (ds.signupmore) { allAsks = true; return drawSignupAsks(); }
     if (ds.jsclose) { openId = null; return load(); }
     if (ds.walkinopen) {
       const box = document.querySelector(`[data-walkin-link="${ds.walkinopen}"]`);
@@ -383,7 +452,9 @@ export function wireJuniorSessions(sb, d) {
       return;
     }
     // Remove, Refund and Cancel session take a second click, as they do on
-    // This week and Money.
+    // This week and Money. So does Decline on a sign-up: it is final for that
+    // parent, and the rows move up as each one is answered.
+    if (ds.signupdecline && !askTwice(b, e, "Really decline?")) return;
     if (ds.jsremove || ds.jscancel || ds.walkinremove || ds.jsrefund || ds.dropremove) {
       const first = ds.armed !== "1";
       // A draft was never shown to a parent, so canceling one tells nobody.
@@ -393,6 +464,7 @@ export function wireJuniorSessions(sb, d) {
         return;
       }
     }
+    if (ds.signupapprove && !yesPastFull(ds.signupapprove)) return;
     const session = openId;   // she may open another while this is on its way
     // Decision 0065: a child outside the program's ages is hidden from the
     // parent, and only Tara adds one, after saying so here. Her Add asks the
@@ -411,8 +483,12 @@ export function wireJuniorSessions(sb, d) {
         return;
       }
     }
-    const onWeek = !!b.closest("#action");
-    const msg = onWeek ? $("msg") : $("js-msg");
+    // The answer goes beside the list she tapped in. Action Needed is hidden
+    // once nothing is left in it: then the week's own line says it.
+    const onWeek = !!b.closest("#action"), signupAsk = !!b.closest("#signup-asks"), inWaiting = !!b.closest("#js-waiting");
+    const msg = () => inWaiting ? $("js-asks-msg") : !onWeek ? $("js-msg")
+      : signupAsk && !$("action").classList.contains("hide") ? $("action-msg") : $("msg");
+    if (inWaiting) note($("js-msg"), ""); else if (!onWeek) note($("js-asks-msg"), "");
     b.disabled = true;
     let said = "";
     try {
@@ -423,6 +499,8 @@ export function wireJuniorSessions(sb, d) {
       else if (ds.jsunskip) r = await sb.rpc("admin_remove_session_skip", { p_session: session, p_date: ds.jsunskip });
       else if (ds.jsadd) r = await sb.rpc("admin_add_to_session", { p_session: session, p_child: ds.jsadd });
       else if (ds.jsremove) r = await sb.rpc("admin_cancel_signup", { p_signup: ds.jsremove });
+      else if (ds.signupapprove || ds.signupdecline)
+        r = await sb.rpc("admin_decide_signup", { p_signup: ds.signupapprove || ds.signupdecline, p_approve: !!ds.signupapprove });
       else if (ds.dropapprove || ds.dropdecline)
         r = await sb.rpc("admin_decide_dropin", { p_dropin: ds.dropapprove || ds.dropdecline, p_approve: !!ds.dropapprove });
       else if (ds.dropremove) r = await sb.rpc("admin_cancel_dropin", { p_dropin: ds.dropremove });
@@ -442,6 +520,7 @@ export function wireJuniorSessions(sb, d) {
         r = ds.jscharge
           ? await sb.rpc("admin_charge_junior_signup", { p_signup: ds.jscharge })
           : await sb.rpc("admin_charge_junior_dropin", { p_dropin: ds.dropcharge });
+        sendQueued = false;   // this tap sends it, and anything queued with it
         if (!r.error) try { await settleLedger(); } catch (err) { said = sessionLine(err); }
       }
       else if (ds.jsrefund) {
@@ -455,23 +534,27 @@ export function wireJuniorSessions(sb, d) {
     const [failed] = await Promise.all([load(), reloadWeek()]);
     b.disabled = false;
     // The week says its own failed reads on its line: leave those standing.
-    if (said || !onWeek) note(msg, said || failed || "");
+    if (said || !onWeek) note(msg(), said || failed || "");
   });
 
   // --------------------------------------------------------- Action Needed
-  // Drop-in requests waiting for her, and junior fees to follow up (held,
+  // Sign-ups and drop-in requests waiting for her, and junior fees to follow up (held,
   // declined, disputed, a refund held or failed, paid on a canceled session). Read leniently, like the
   // other Action Needed cards: an error shows nothing rather than a blank week.
   async function readAction() {
-    const [drops, fees, walkins] = await Promise.all([
+    const [drops, fees, notCharged, walkins, signups] = await Promise.all([
       readAll(() => sb.rpc("admin_junior_dropins").order("class_date").order("child_last_name").order("child_first_name").order("dropin_id")),
       sb.rpc("admin_junior_fees_to_follow_up"),
-      sb.rpc("admin_junior_walkins")]);
+      sb.rpc("admin_junior_fees_not_charged"),
+      sb.rpc("admin_junior_walkins"),
+      readSignupRequests()]);
     return {
+      signups: (signups.data || []).filter(r => r.status === "requested"),
       asks: (drops.data || []).filter(r => r.status === "requested"),
       fees: fees.data || [],
+      notCharged: notCharged.data || [],
       walkins: walkins.data || [],
-      error: drops.error || fees.error || walkins.error,
+      error: drops.error || fees.error || notCharged.error || walkins.error || signups.error,
     };
   }
 
@@ -519,6 +602,15 @@ export function wireJuniorSessions(sb, d) {
     </div>`;
   }
 
+  // A class that is over with fees she has not charged, as an adult clinic says
+  // it. Open is where each child's Charge button is.
+  const notChargedRow = (r) => `<div class="row" data-junior-uncharged="${esc(r.session_id)}">
+      <span class="grow"><span class="name">${esc(r.name)}</span><span class="muted"> on ${esc(dateWords(r.class_date))}</span><br>
+        <span class="muted">Not charged yet: ${esc(r.children)}</span></span>
+      <span class="name">${money(r.amount_cents)}</span>
+      <button class="small" data-jsopen="${esc(r.session_id)}">Open</button>
+    </div>`;
+
   // A child a pro added courtside who is not in the app yet (spec 05:
   // "Payment follow-up needed"). Link to child, once the parent has signed
   // up and added them, makes it that child's drop-in (question 194).
@@ -539,16 +631,30 @@ export function wireJuniorSessions(sb, d) {
     </div></div>`;
   }
 
-  // Draws the three cards; says whether any has anything in it.
-  function drawAction({ asks, fees, walkins = [] }) {
+  // The first five, so a busy day does not push her week off the screen, then
+  // Show more for the rest, as on Money. The Juniors tab lists them all.
+  const FIRST_ASKS = 5;
+  let allAsks = false, weekAsks = [];
+  function drawSignupAsks() {
+    const g = $("signup-asks"), more = !allAsks && weekAsks.length > FIRST_ASKS;
+    g.innerHTML = weekAsks.length ? `<div class="name">${askHeading(weekAsks.length)}</div>`
+      + (more ? weekAsks.slice(0, FIRST_ASKS) : weekAsks).map(signupAskRow).join("")
+      + (more ? `<div class="row"><span class="grow"></span><button class="small" data-signupmore="1">Show more</button></div>` : "") : "";
+    g.classList.toggle("hide", !weekAsks.length);
+  }
+
+  // Draws the four cards; says whether any has anything in it.
+  function drawAction({ asks, fees, notCharged = [], walkins = [], signups = [] }) {
+    weekAsks = signups;
+    drawSignupAsks();
     const a = $("dropin-asks"), f = $("junior-fees"), w = $("junior-walkins");
     a.innerHTML = asks.length ? `<div class="name">Drop-in requests</div>` + asks.map(askRow).join("") : "";
-    f.innerHTML = fees.length ? `<div class="name">Junior fees</div>` + fees.map(feeRow).join("") : "";
+    f.innerHTML = fees.length + notCharged.length ? `<div class="name">Junior fees</div>` + fees.map(feeRow).join("") + notCharged.map(notChargedRow).join("") : "";
     w.innerHTML = walkins.length ? `<div class="name">Walk-ins: payment follow-up needed</div>` + walkins.map(walkinRow).join("") : "";
     a.classList.toggle("hide", !asks.length);
-    f.classList.toggle("hide", !fees.length);
+    f.classList.toggle("hide", !(fees.length + notCharged.length));
     w.classList.toggle("hide", !walkins.length);
-    return asks.length + fees.length + walkins.length > 0;
+    return signups.length + asks.length + fees.length + notCharged.length + walkins.length > 0;
   }
 
   // Link to child: her search over children, in the walk-in's own row.

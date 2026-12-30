@@ -117,8 +117,7 @@ final class PlayerFlowUITests: XCTestCase {
 
         // And the single primary action must have followed the status.
         let after = app.buttons["clinic.primaryAction"]
-        XCTAssertTrue(after.appears(within: 10))
-        XCTAssertTrue(["Cancel Registration", "Leave Waitlist"].contains(after.label),
+        XCTAssertTrue(after.says("Cancel Registration", "Leave Waitlist", within: 10),
                       "Action did not follow status; got '\(after.label)'")
     }
 
@@ -141,8 +140,7 @@ final class PlayerFlowUITests: XCTestCase {
         if action.label == "Register" { XCTAssertTrue(tapWhenReady(action)) }
 
         let undo = app.buttons["clinic.primaryAction"]
-        XCTAssertTrue(undo.appears(within: 15))
-        XCTAssertTrue(["Cancel Registration", "Leave Waitlist"].contains(undo.label),
+        XCTAssertTrue(undo.says("Cancel Registration", "Leave Waitlist", within: 15),
                       "Not in a registered state, cannot test undo")
 
         // First tap, then BACK OUT. Keeping the spot is the reason the dialog
@@ -154,13 +152,13 @@ final class PlayerFlowUITests: XCTestCase {
         // anywhere outside. So the dialog-appeared assertion is the confirm
         // button, and backing out is an outside tap, not a "Keep my spot" tap.
         XCTAssertTrue(tapWhenReady(undo), "Undo button never became tappable")
-        let confirmChoice = app.buttons["Yes, cancel my spot"].exists
-            ? app.buttons["Yes, cancel my spot"] : app.buttons["Yes, leave the waitlist"]
+        // Either answer, asked again on every look: chosen once, before the
+        // dialog had opened, it waited for the wrong one.
+        let confirmChoice = app.buttons.matching(
+            NSPredicate(format: "label IN %@", ["Yes, cancel my spot", "Yes, leave the waitlist"])).firstMatch
         XCTAssertTrue(confirmChoice.appears(within: 6), "No confirmation dialog appeared")
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.12)).tap()
-        XCTAssertTrue(app.buttons["clinic.primaryAction"].appears(within: 6))
-        XCTAssertTrue(["Cancel Registration", "Leave Waitlist"].contains(
-            app.buttons["clinic.primaryAction"].label),
+        XCTAssertTrue(app.buttons["clinic.primaryAction"].says("Cancel Registration", "Leave Waitlist", within: 6),
             "Backing out of the dialog lost the registration")
 
         // Now do it for real.
@@ -169,8 +167,7 @@ final class PlayerFlowUITests: XCTestCase {
 
         // Back to an offer to register, and the status chip is gone.
         let back = app.buttons["clinic.primaryAction"]
-        XCTAssertTrue(back.appears(within: 15))
-        XCTAssertEqual(back.label, "Register",
+        XCTAssertTrue(back.says("Register", within: 15),
                        "After undoing, the player should be able to register again")
         XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "clinic.statusChip").firstMatch.exists,
                        "A status chip survived cancellation")
@@ -381,8 +378,7 @@ final class PlayerFlowUITests: XCTestCase {
         waitForExpectations(timeout: 10)
 
         app.buttons["notifications.done"].tap()
-        XCTAssertTrue(bell.appears(within: 10))
-        XCTAssertEqual(bell.label, "Notifications",
+        XCTAssertTrue(bell.says("Notifications", within: 10),
                        "Bell still reports unread after Mark all read: '\(bell.label)'")
     }
 
@@ -692,7 +688,7 @@ final class PlayerFlowUITests: XCTestCase {
         if ["Cancel Registration", "Leave Waitlist"].contains(action.label) {
             _ = tapDestructiveAndConfirm(action)
             let back = app.buttons["clinic.primaryAction"]
-            _ = back.appears(within: 15)
+            _ = back.says("Register", within: 15)
         }
     }
 

@@ -45,6 +45,13 @@ test.describe("money", () => {
     await expect.poll(() => server.count("admin_charge_player")).toBe(1);
   });
 
+  test("a player whose status this page does not know is still on the clinic", async ({ page }) => {
+    await fakeServer(page, { tables: { clinics_admin: [NEXT], players: [ANN, BEA], registrations_admin: [reg(71, NEXT, ANN), reg(72, NEXT, BEA, "held")] } });
+    await open(page);
+    await expect(card(page, NEXT)).toContainText("Bea Baker");
+    await expect(card(page, NEXT).locator(".chip", { hasText: "held" })).toBeVisible();
+  });
+
   test("a failed read of the payment switches keeps Charge on the page, and says so", async ({ page }) => {
     const c = ended(), r = reg(71, c, ANN);
     const server = await fakeServer(page, { tables: { clinics_admin: [c], players: [ANN], registrations_admin: [r] },
@@ -153,6 +160,20 @@ test("a Move in from before clinic day does not invite on clinic day", async ({ 
   await expect(page.locator("#msg")).toHaveText("That just changed. Here's the latest.");
   expect(server.count("invite_from_pool")).toBe(0);
   await expect(card(page, NEXT).getByRole("button", { name: "Invite", exact: true })).toBeVisible();
+});
+
+// invite_from_pool confirms at once until her cutoff setting before a clinic
+// tomorrow, and invites inside it. The page had 3 hours written in.
+for (const [setting, words] of [["3", "Move in"], ["5", "Invite"]]) test(`with a ${setting}-hour cutoff, 4 hours before a clinic after midnight says ${words}`, async ({ page }) => {
+  const hourNY = (ms) => Number(new Date(ms).toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hourCycle: "h23" }));
+  let night = Math.ceil(Date.now() / HOUR) * HOUR;
+  while (hourNY(night) !== 22) night += HOUR;
+  const soon = clinic(52, { name: "After Midnight", starts_at: iso(night + 4 * HOUR), ends_at: iso(night + 5 * HOUR) });
+  await fakeServer(page, { tables: { clinics_admin: [soon], players: [ANN], registrations_admin: [reg(72, soon, ANN, "pool")],
+    app_settings: [{ key: "payments_enabled", value: "true" }, { key: "cancel_cutoff_hours", value: setting }, { key: "zelle_allowed", value: "false" }] } });
+  await page.clock.install({ time: night });
+  await open(page);
+  await expect(card(page, soon).getByRole("button", { name: words, exact: true })).toBeVisible();
 });
 
 test("Copy to next week never copies a week that is not on screen", async ({ page }) => {
@@ -320,6 +341,51 @@ test("a note half typed survives another change on the Players tab", async ({ pa
   await expect(page.locator(`[data-rating="${BEA.id}"]`)).toBeEnabled();
   await expect(note).toHaveValue("Prefers the ad side");
   await expect(note).toBeVisible();
+});
+
+test("children's waivers that did not load are said, never shown as nothing to say", async ({ page }) => {
+  const kid = player(9, "Cam", "Able", { kind: "junior", age: 9 });
+  const server = await fakeServer(page, { tables: { clinics_admin: [NEXT], players: [ANN, kid] },
+    rpc: { search_players: [ANN, kid], admin_child_waivers: down() } });
+  await open(page);
+  await page.getByRole("tab", { name: "Players" }).click();
+  await expect(page.locator("#p-results")).toContainText("Cam");
+  await expect(page.locator("#players-msg")).toHaveText("Couldn't load everything.");
+  server.rpc.admin_child_waivers = [{ player_id: kid.id, status: "needed" }];
+  await page.getByLabel("Search players by name").fill("Able");
+  await expect(page.locator("#p-results")).toContainText("Waiver not signed");
+  await expect(page.locator("#players-msg")).toHaveText("");
+});
+
+test("Tara corrects a child's birthday, and what she typed survives a refusal and another change", async ({ page }) => {
+  const kid = { ...player(9, "Cam", "Able", { kind: "junior", age: 0 }), date_of_birth: "2026-10-23" };
+  const server = await fakeServer(page, { tables: { clinics_admin: [NEXT], players: [ANN, BEA, kid] },
+    rpc: { search_players: [ANN, BEA, kid], admin_child_waivers: [{ player_id: kid.id, status: "signed" }],
+      admin_update_child: refusal("invalid_birthday") } });
+  await open(page);
+  await page.getByRole("tab", { name: "Players" }).click();
+  // An adult has no Edit.
+  await expect(page.locator(`[data-editkid="${ANN.id}"]`)).toHaveCount(0);
+  await page.locator(`[data-editkid="${kid.id}"]`).click();
+  const born = page.locator(`[data-kidborn="${kid.id}"]`);
+  await expect(born).toHaveValue("2026-10-23");
+  await born.fill("0018-10-23");
+  await page.locator(`[data-savekid="${kid.id}"]`).click();
+  await expect(page.locator("#players-msg")).toHaveText("Check the year of the birthday.");
+  await expect(born).toHaveValue("0018-10-23");
+  // Someone else's row changes under her: her typing stays.
+  await born.fill("2018-10-23");
+  const before = server.count("search_players");
+  await page.locator(`[data-rating="${BEA.id}"]`).selectOption("4.0");
+  await expect.poll(() => server.count("search_players")).toBeGreaterThan(before);
+  await expect(page.locator(`[data-rating="${BEA.id}"]`)).toBeEnabled();
+  await expect(born).toHaveValue("2018-10-23");
+  await expect(born).toBeVisible();
+  server.rpc.admin_update_child = [{ id: kid.id }];
+  await page.locator(`[data-savekid="${kid.id}"]`).click();
+  await expect(page.locator("#players-msg")).toHaveText("Saved.");
+  await expect(born).toBeHidden();
+  expect(server.last("admin_update_child")).toEqual({ p_child: kid.id, p_first_name: "Cam", p_last_name: "Able", p_date_of_birth: "2018-10-23" });
 });
 
 test.describe("signing in", () => {

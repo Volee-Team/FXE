@@ -94,6 +94,7 @@ enum JuniorClinicPlan {
         case .in_?: return .cancel
         case .pool?: return .leaveWaitlist
         case .responseNeeded?: return .respond
+        case .unknown?: return .none
         case .canceled?, nil: break
         }
         if c.needsApproval && c.approvalStatus != "approved" { return .askApproval }
@@ -119,7 +120,8 @@ enum JuniorClinicPlan {
     /// anything else as an adult clinic's.
     static func outcome(for error: Error) -> JuniorSessionPlan.Outcome {
         let m = String(describing: error)
-        if ["card_", "junior_waiver", "program_approval_required", "age_out_of_range"].contains(where: { m.contains($0) }) {
+        if ["card_required", "card_declined", "junior_waiver_required", "junior_waiver_not_available",
+            "program_approval_required", "age_out_of_range"].contains(where: m.says) {
             return JuniorSessionPlan.outcome(for: error)
         }
         let adult = ClinicDetailModel.outcome(for: error)

@@ -11,6 +11,15 @@
 import Foundation
 import Supabase
 
+extension String {
+    /// Is the refusal `code` in this error's text? The whole word: as plain
+    /// text "waiver_required" also answers for "junior_waiver_required"
+    /// (`says` in web/helpers.js is the same rule).
+    func says(_ code: String) -> Bool {
+        range(of: "(?<![a-z0-9_])\(code)(?![a-z0-9_])", options: .regularExpression) != nil
+    }
+}
+
 enum ServerRefusal {
     static let changedUnderYou = "That just changed. Here's the latest."
 
@@ -50,12 +59,14 @@ enum ServerRefusal {
             "not_this_week": "That clinic isn't in your week anymore.",
             "payment_not_held": "That charge is no longer held.",
             "payments_disabled": "Payments are switched off.",
+            // The laptop's line (web/junior-sessions.js).
+            "session_over": "That session is over.",
         ]
         // Someone got there first (hard rule 3): the screen reloads and says so.
-        for code in ["already_canceled", "already_charged", "already_in_round", "approval_already_decided",
+        for code in ["already_canceled", "already_charged", "already_in_round", "approval_already_decided", "approval_not_found",
                      "decline_not_open", "dropin_not_open", "guest_not_found", "invitation_already_answered",
                      "not_in_clinic", "not_in_pool", "not_owed", "not_waivable", "nothing_owed",
-                     "registration_not_in", "request_not_pending"] {
+                     "registration_not_in", "request_not_pending", "signup_not_open"] {
             words[code] = changedUnderYou
         }
         return words

@@ -5,7 +5,7 @@ metadata:
   type: feedback
 ---
 
-**Why:** 2026-12-22, Christmas-week early sign-ups. The times were set on 21 copied clinics and verified at noon. The review had found that a clinic made afterwards falls back to Thursday 8 AM. A draft of the text to Tara said so; the version that was sent did not. She then replaced most of the copies with her own clinics, so at the 2:30 PM opening 11 of 14 published clinics were still shut (count from PR #223). She found out by looking: "It's not open". Verifying the setup was true at noon and useless at 2:30.
+**Why:** 2026-12-22, Christmas-week early sign-ups. The times were set on 21 copied clinics and verified at noon. The review had found that a clinic made afterwards falls back to Thursday 8 AM. A draft of the text to Tara said so; the version that was sent did not. She then replaced most of the copies with her own clinics, so at the 2:30 PM opening 11 of 14 published clinics were still shut (count from PR #223). She found out by looking: "It's not open". Verifying the setup was true at noon and useless at 2:30. Since #223 a clinic added, moved or copied into a week takes that week's set times, and `sign-up-times-watch.yml` keeps checking.
 
 **How to apply:**
 1. Anything that takes effect later gets a check at that minute, on the live data, by a scheduled task or a watch that runs without being asked. Name the time in the reply.

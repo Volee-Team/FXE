@@ -123,7 +123,7 @@ final class JuniorsModel {
         } catch {
             let failure = RequestFailure(error)
             if failure == .cancelled { return }
-            if failure == .other, String(describing: error).contains("not_your_child") {
+            if failure == .other, String(describing: error).says("not_your_child") {
                 guard loads.take(mine, .child(child), ()) != nil else { return }
                 sessions[child] = []
                 clinics[child] = []
@@ -241,13 +241,30 @@ extension MyChildrenView {
     /// drop-in still to come. Nothing about anyone else's. Hidden when empty,
     /// as on the members' site.
     @ViewBuilder fileprivate var bookingsSection: some View {
-        let items = JuniorSessionPlan.familyBookings(model.bookings, now: .now)
-        if model.loaded && !items.isEmpty {
-            SectionBlock(title: "Bookings") {
+        if model.loaded {
+            FamilyBookings(title: "Bookings", bookings: model.bookings) {
+                ChildDetailView(model: model, childId: $0)
+            }
+        }
+    }
+}
+
+/// The family's bookings as a list, on My Children and on Home (Tara,
+/// 2026-12-28). Nothing at all when there are none.
+struct FamilyBookings<Page: View>: View {
+    let title: String
+    let bookings: [JuniorBooking]
+    /// The child's page a row opens.
+    @ViewBuilder let page: (UUID) -> Page
+
+    var body: some View {
+        let items = JuniorSessionPlan.familyBookings(bookings, now: .now)
+        if !items.isEmpty {
+            SectionBlock(title: title) {
                 VStack(spacing: 0) {
                     ForEach(items) { b in
                         NavigationLink {
-                            ChildDetailView(model: model, childId: b.childId)
+                            page(b.childId)
                         } label: {
                             BookingRow(booking: b)
                         }
@@ -282,11 +299,18 @@ private struct BookingRow: View {
                     .brandFont(.subheadline)
                     .foregroundStyle(Brand.textSecondary)
                     .multilineTextAlignment(.leading)
+                // Not in until Tara says so (decision 0073).
+                if booking.isWaitingSignup {
+                    Text(JuniorSessionCopy.signupWaitingLine)
+                        .brandFont(.caption)
+                        .foregroundStyle(Brand.textSecondary)
+                        .multilineTextAlignment(.leading)
+                }
             }
             Spacer(minLength: Brand.Spacing.sm)
             if let status = booking.dropinStatus {
                 DropinChip(status: status)
-            } else {
+            } else if !booking.isWaitingSignup {
                 StatusChip(.youreIn)
             }
         }
