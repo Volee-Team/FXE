@@ -12,5 +12,9 @@ logo and court photo now come from `clubs/fxe/`, through `scripts/apply-club.py`
 - `tests/apply-club.py` sets up a made-up club and reads every word and string
   in it. It found "FROM TARA" in the app and on the members' site, which a
   search for "Tara" had missed.
+- A fresh review found that moving the live key out of `web/config.js` made
+  `scripts/hosted-smoke.sh` use the local key: every table read "closed" and
+  nothing was checked. It now asks for a table that does not exist first, and
+  stops unless the answer is 404 (`tests/smoke/pending.sh`).
 - Built for real: the made-up club's app ran on a simulator beside FXE's, with
   its own icon, name and colors.

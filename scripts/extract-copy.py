@@ -164,7 +164,7 @@ NOISE = re.compile(
 # The app and website read the club's name and coach from clubs/<club>/
 # (scripts/apply-club.py). They are read here as FXE's, so the snapshot stays
 # the words a member sees, and a sentence that names the coach is still seen.
-# CLUB: another club's folder, for tests/apply-club.py.
+# CLUB: another club, for tests/apply-club.py.
 with open(os.path.join("clubs", os.environ.get("CLUB", "fxe"), "club.json"), encoding="utf-8") as f:
     CLUB = json.load(f)
 
@@ -173,6 +173,11 @@ def fill_in_club(text, is_web):
     text = text.replace(r"\(Club.coach.uppercased())", CLUB["coach"].upper()).replace("${CLUB.coach.toUpperCase()}", CLUB["coach"].upper())
     text = re.sub(r'\\\(Club\.(\w+)\)', lambda m: CLUB.get(m.group(1), m.group(0)), text)
     text = re.sub(r'\$\{esc\(CLUB\.(\w+)\)\}', lambda m: html.escape(CLUB.get(m.group(1), m.group(0)), quote=False), text)
+    # Naming the coach made a "sentence" a `sentence`. With nothing else filled
+    # in it is read as the "sentence" it was, so the same patterns see it.
+    if is_web:
+        text = re.sub(r'`([^`"\n]*\$\{CLUB\.\w+\}[^`"\n]*)`',
+                      lambda m: m.group(0) if "${" in re.sub(r'\$\{CLUB\.\w+\}', "", m.group(1)) else f'"{m.group(1)}"', text)
     text = re.sub(r'\$\{CLUB\.(\w+)\}', lambda m: CLUB.get(m.group(1), m.group(0)), text)
     # `Text(Club.name)` was `Text("FXE Tennis")`.
     return text if is_web else re.sub(r'\(Club\.(name|shortName|coach|memberOf)\)', lambda m: f'("{CLUB[m.group(1)]}")', text)
@@ -198,6 +203,9 @@ def extract():
                 # Comments explain code to developers; they are not user copy.
                 text = re.sub(r'^\s*(//|--|\*|/\*).*$', '', text, flags=re.M)
                 text = drop_members(text, NOT_SHOWN.get(f, ()))
+                glued = re.search(r'\b(?:Club|CLUB)\.(?:name|shortName|coach|memberOf)\s*\+|\+\s*(?:Club|CLUB)\.(?:name|shortName|coach|memberOf)\b', text)
+                if glued:
+                    sys.exit(f"{path}: '{glued.group(0)}' hides a sentence from this check. Put the club's word inside the sentence.")
                 text = fill_in_club(text, not f.endswith(".swift"))
                 for p in pats:
                     for m in re.finditer(p, text):

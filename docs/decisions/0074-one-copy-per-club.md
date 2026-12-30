@@ -14,8 +14,9 @@ Shown both ways, he said to build it as a separate copy for each club.
 ## What we chose
 
 Each club has its own app, website, database and Stripe account, all from this
-code. What differs is in `clubs/<club>/`, and `scripts/apply-club.py` puts it in
-place. In order: the folder; an on/off switch per feature; the club's rules and
+code. There is one repo, not one per club: what differs is in `clubs/<club>/`, and
+`scripts/apply-club.py <club> --to <folder>` makes that club's copy, ready to
+build. The repo itself stays FXE, so a change is tested once. In order: the folder; an on/off switch per feature; the club's rules and
 time zone as settings; then a setup page that writes the folder.
 
 ## Why

@@ -14,7 +14,8 @@
 # one SELECT through the management API, and gh for GitHub. Prints no secrets.
 set -u
 cd "$(dirname "$0")/.." || exit 1
-REF=amnaxvznkadkgzdxzegw
+REF=$(sed -n 's#^ *supabaseUrl: "https://\([a-z0-9]*\)\..*#\1#p' web/club.js)   # this club's project
+[ -n "$REF" ] || { echo "no project in web/club.js"; exit 2; }
 curl() { command curl -m 20 "$@"; }   # a hung request must not hang the list
 TOK=$(security find-generic-password -s "Supabase CLI" -w 2>/dev/null | sed 's/^go-keyring-base64://' | (base64 -d 2>/dev/null || cat))
 q() {

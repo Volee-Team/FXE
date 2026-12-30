@@ -5,10 +5,16 @@ the app and the website.
 Everything that differs between clubs is in clubs/<club>/: club.json, logo and
 backdrop.jpg. Nothing this script writes is edited by hand.
 
-  python3 scripts/apply-club.py fxe            write the files
+  python3 scripts/apply-club.py fxe            write FXE's files
   python3 scripts/apply-club.py fxe --check    change nothing; fail if any
                                                file does not match the club
-  --root DIR   work on a copy of the repo in DIR (tests/apply-club.py)
+  python3 scripts/apply-club.py oak --to DIR   make a copy of the repo in DIR,
+                                               ready to ship for clubs/oak
+  --root DIR   work on a copy that is already in DIR
+  --no-logo    leave the logo pictures (needs no Pillow); --check then says so
+
+The repo itself always holds FXE's files, so the tests run once, on FXE, and
+every club ships that same code. Another club is only ever put into a copy.
 
 Two kinds of output:
   * whole files, Club.swift and club.js, which the code reads;
@@ -17,7 +23,7 @@ Two kinds of output:
     and a rule that no longer finds its line fails, so a renamed line is never
     silently skipped.
 """
-import json, re, shutil, subprocess, sys
+import hashlib, json, re, shutil, subprocess, sys
 from html import escape
 from pathlib import Path
 
@@ -25,11 +31,20 @@ HERE = Path(__file__).resolve().parent
 args = [a for a in sys.argv[1:] if not a.startswith("--")]
 CHECK = "--check" in sys.argv
 ROOT = HERE.parent
+REPO = ROOT
+def folder_after(flag):
+    given = sys.argv[sys.argv.index(flag) + 1:][:1]
+    if not given or given[0].startswith("--"):
+        sys.exit(f"{flag} needs a folder")
+    args.remove(given[0])
+    return Path(given[0]).resolve()
+TO = folder_after("--to") if "--to" in sys.argv else None
 if "--root" in sys.argv:
-    ROOT = Path(sys.argv[sys.argv.index("--root") + 1]).resolve()
-    args = [a for a in args if Path(a).resolve() != ROOT]
-if len(args) != 1:
+    ROOT = folder_after("--root")
+if len(args) != 1 or not re.fullmatch(r"[a-z0-9-]+", args[0]):
     sys.exit(__doc__)
+if ROOT == REPO and args[0] != "fxe" and not TO and (REPO / ".git").exists():
+    sys.exit(f"This repo stays FXE. Make a copy: python3 scripts/apply-club.py {args[0]} --to DIR")
 DIR = ROOT / "clubs" / args[0]
 
 NEEDED = ["name", "shortName", "legalName", "memberOf", "clubShareName", "coach", "contactEmail",
@@ -93,6 +108,29 @@ for a, b, what in [
 ]:
     if contrast(a, b) < 4.5:
         stop(f"{what} are too hard to read ({contrast(a, b):.1f} to 1, and 4.5 is the least)")
+
+logo = next(iter(sorted(DIR.glob("logo.*"))), None)
+if not logo:
+    stop("no logo picture (logo.png or logo.webp)")
+backdrop = DIR / "backdrop.jpg"
+if not backdrop.exists():
+    stop("no backdrop.jpg")
+# Before anything is written: without it the club would keep FXE's logo.
+if not CHECK and "--no-logo" not in sys.argv:
+    try:
+        import PIL
+    except ImportError:
+        sys.exit("The logo needs Pillow: python3 -m pip install pillow")
+
+if TO:
+    if TO.exists() and any(TO.iterdir()):
+        sys.exit(f"{TO} is not empty")
+    listed = subprocess.check_output(["git", "ls-files", "-z", "--cached", "--others", "--exclude-standard"], cwd=REPO, text=True)
+    for f in filter(None, listed.split("\0")):
+        if (REPO / f).is_file():
+            (TO / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(REPO / f, TO / f)
+    ROOT = TO
 
 HEAD = f"Written by scripts/apply-club.py from clubs/{args[0]}/club.json. Do not edit."
 SITE = f"https://{club['siteHost']}"
@@ -213,15 +251,16 @@ for path, pattern, value, times in RULES:
     out[f] = text
 
 changed = [f for f, text in out.items() if not f.exists() or f.read_text(encoding="utf-8") != text]
-logo = next(iter(sorted(DIR.glob("logo.*"))), None)
-if not logo:
-    stop("no logo picture (logo.png or logo.webp)")
 BACKDROP = ROOT / "FXETennis/Resources/Assets.xcassets/court-backdrop.imageset/court-backdrop.jpg"
-backdrop = DIR / "backdrop.jpg"
-if not backdrop.exists():
-    stop("no backdrop.jpg")
 if BACKDROP.read_bytes() != backdrop.read_bytes():
     changed.append(BACKDROP)
+
+# Which club's logo the pictures were made from. Written last, so a run that
+# stopped half way does not read as done.
+APPLIED = ROOT / "clubs/applied.json"
+made = json.dumps({"club": args[0], "logo": hashlib.sha256(logo.read_bytes()).hexdigest()}, indent=2) + "\n"
+if CHECK and (not APPLIED.exists() or APPLIED.read_text() != made):
+    changed.append(ROOT / "the logo pictures")
 
 if CHECK:
     if changed:
@@ -241,4 +280,5 @@ if BACKDROP in changed:
     shutil.copyfile(backdrop, BACKDROP)
 if "--no-logo" not in sys.argv:
     subprocess.run([sys.executable, str(HERE / "make-logo-assets.py"), str(logo), str(ROOT)], check=True)
-print(f"Done: this copy is now {club['name']}.")
+    APPLIED.write_text(made)
+print(f"Done: {ROOT} is {club['name']}.")

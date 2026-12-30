@@ -20,12 +20,13 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 : "${1:?iOS major version}" "${2:?simulator name}" "${DB_URL:?}" "${FXE_URL:?}" "${FXE_ANON_KEY:?}" "${FXE_SERVICE_KEY:?}"
-case "$FXE_URL" in
-  *amnaxvznkadkgzdxzegw*) echo "::error::FXE_URL is the live FXE project; refusing to reset it."; exit 1 ;;
-esac
-case "$DB_URL" in
-  *amnaxvznkadkgzdxzegw*) echo "::error::DB_URL is the live FXE project; refusing to reset it."; exit 1 ;;
-esac
+# Every club's live project (clubs/*/club.json), and FXE's by name as well.
+LIVE=$(sed -n 's#.*"supabaseUrl": "https://\([a-z0-9-]*\)\..*#\1#p' clubs/*/club.json)
+for ref in amnaxvznkadkgzdxzegw $LIVE; do
+  case "$FXE_URL $DB_URL" in
+    *"$ref"*) echo "::error::FXE_URL or DB_URL is a club's live project ($ref); refusing to reset it."; exit 1 ;;
+  esac
+done
 # GitHub's runners have no IPv6, and a project's direct address
 # (db.<ref>.supabase.co) is IPv6 only: the first run on 2026-11-21 failed
 # with "hostname resolving error". A direct address is rewritten to the same

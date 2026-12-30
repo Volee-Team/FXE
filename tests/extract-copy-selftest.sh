@@ -64,6 +64,7 @@ function a(ok, n) {
   toast(`Reminder sent to ${n}.`);
   if (msg.includes('name_too_long')) return 'That note is too long.';
   return `<p>Only ${CLUB.coach} reads this page.</p>`;
+  if (n) return `Message ${CLUB.coach} for a private lesson`;
   console.log('loaded');
   fetch('/rest/v1/clinics');
 }
@@ -76,8 +77,12 @@ FAIL=0
 expect_in()  { if grep -qxF -- "$2" "$OUT"; then echo "ok    $1"; else echo "MISS  $1: not captured: $2"; FAIL=1; fi; }
 expect_out() { if grep -qF -- "$2" "$OUT"; then echo "MISS  $1: captured but is not copy: $2"; FAIL=1; else echo "ok    $1"; fi; }
 
+mkdir -p "$T/glued/FXETennis" "$T/glued/clubs"; cp -R "$T/clubs/fxe" "$T/glued/clubs/"
+echo 'let x = Text(Club.coach + " will call you tonight.")' > "$T/glued/FXETennis/G.swift"
+if ( cd "$T/glued" && python3 "$REPO/scripts/extract-copy.py" ) >/dev/null 2>&1; then echo "MISS  a_glued_name_is_refused"; FAIL=1; else echo "ok    a_glued_name_is_refused"; fi
 expect_in  the_coach_reads_as_the_name      "Ask Tara about the courts."
 expect_in  the_coach_in_capitals            "FROM TARA"
+expect_in  the_coach_with_no_full_stop      "Message Tara for a private lesson"
 expect_in  the_coach_on_the_website         "Only Tara reads this page."
 expect_in  swift_returned_sentence          "Couldn't load guests."
 # 2026-12-27: a one-line function with no "return" was invisible to the gate.

@@ -32,6 +32,8 @@ def run(*extra, club="test"):
     return subprocess.run([sys.executable, str(ROOT / "scripts/apply-club.py"), club, "--root", str(work), *extra],
                           capture_output=True, text=True)
 
+def text(p): return (work / p).read_text(encoding="utf-8")
+
 # ── FXE's own files match its folder ──
 r = run("--check", club="fxe")
 ok("fxe_matches_its_folder", r.returncode == 0, r.stdout)
@@ -62,7 +64,19 @@ write()
 ok("check_sees_the_wrong_club", run("--check").returncode == 1)
 r = run("--no-logo")
 ok("the_club_applies", r.returncode == 0, r.stdout + r.stderr)
-ok("and_then_matches", run("--check").returncode == 0)
+r = run("--check")
+ok("everything_but_the_logo_matches", r.returncode == 1 and r.stdout.count("\n  ") == 1 and "the logo pictures" in r.stdout, r.stdout)
+# With no Pillow, nothing may be written: the club would keep FXE's logo.
+(work / "nopil/PIL").mkdir(parents=True)
+(work / "nopil/PIL/__init__.py").write_text("raise ImportError")
+was = text("web/club.js")
+write(name="Half Done Tennis")
+r = subprocess.run([sys.executable, str(ROOT / "scripts/apply-club.py"), "test", "--root", str(work)], capture_output=True, text=True,
+                   env={**os.environ, "PYTHONPATH": str(work / "nopil")})
+ok("no_pillow_writes_nothing", r.returncode != 0 and "Pillow" in r.stderr and text("web/club.js") == was, r.stderr)
+write()
+r = subprocess.run([sys.executable, str(ROOT / "scripts/apply-club.py"), "test"], capture_output=True, text=True)
+ok("the_repo_itself_stays_fxe", r.returncode != 0 and "stays FXE" in r.stderr, r.stderr)
 
 # ── No other club's name is left on any screen ──
 # These still name FXE, each for the reason given. The list only shrinks.
@@ -89,21 +103,26 @@ ok("no_other_clubs_name_on_a_screen", r.returncode == 0 and not seen, "\n      "
 # FXE_... settings are the code's own, never shown.
 SHOWN = re.compile(r"\b(FXE|Tara|TARA|Foxcroft|fersctennispro|fxeclinics)\b")
 typed = []
-for f in list((work / "FXETennis").rglob("*.swift")) + [work / "web/play/play.js"]:
-    for n, l in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+PAGES = [f for f in sorted((work / "web").rglob("*.html")) if not isinstance(LEFT.get(str(f.relative_to(work))), str)]
+SCRIPTS = [f for f in sorted((work / "web").rglob("*.js")) if "vendor" not in f.parts and "tests" not in f.parts and "node_modules" not in f.parts]
+def no_comments(s):
+    """Comments blanked out, line for line, so the numbers still match."""
+    return re.sub(r"<!--.*?-->|/\*.*?\*/", lambda m: "\n" * m.group(0).count("\n"), s, flags=re.S)
+for f in list((work / "FXETennis").rglob("*.swift")) + SCRIPTS + PAGES:
+    for n, l in enumerate(no_comments(f.read_text(encoding="utf-8")).splitlines(), 1):
         if l.lstrip().startswith(("//", "*", "/*", "<!--")): continue
         code = re.sub(r"\s//\s.*$", "", l)
         if any(SHOWN.search(s) for s in re.findall(r'"(?:[^"\\]|\\.)*"|`[^`]*`|>[^<]*<', code)):
+            if f.suffix == ".html" and any(a in l for a in LEFT.get(str(f.relative_to(work)), [])): continue
             typed.append(f"{f.relative_to(work)}:{n}: {l.strip()[:120]}")
 ok("no_other_clubs_name_typed_in_the_code", not typed, "\n      ".join([""] + typed))
 ok("the_new_coach_is_named", jordan >= 15, f"{jordan} sentences")
 
-def text(p): return (work / p).read_text(encoding="utf-8")
 code = [f for f in (work / "FXETennis").rglob("*.swift")] + [work / "project.yml", work / "FXETennis/Resources/Info.plist",
-        work / "web/config.js", work / "web/app/target.js", work / "web/play/play.js", work / "web/vercel.json", work / "web/tokens.css"]
+        work / "web/vercel.json", work / "web/tokens.css", *SCRIPTS, *PAGES]
 ours = json.loads((ROOT / "clubs/fxe/club.json").read_text())
 strays = [f"{f.relative_to(work)} has {k}" for f in code for k in ("contactEmail", "appStoreId", "siteHost", "supabaseUrl", "supabaseKey")
-          if any(ours[k] in l for l in f.read_text(encoding="utf-8").splitlines() if not l.lstrip().startswith(("//", "*", "#", "<!--")))]
+          if any(ours[k] in l for l in no_comments(f.read_text(encoding="utf-8")).splitlines() if not l.lstrip().startswith(("//", "*", "#", "<!--")))]
 ok("no_link_to_another_club", not strays, "; ".join(strays))
 strays = [str(f.relative_to(work)) for f in list((work / "FXETennis").rglob("*.swift")) if re.search(r"0x(0A1B3D|4F7A38|446A30|F2F0EC|EAE6DF)", f.read_text(encoding="utf-8"), re.I)]
 strays += [p for p in ("web/tokens.css", "web/play/play.css", "web/play/play.js", "web/play/index.html") if re.search(r"#(0A1B3D|4F7A38|446A30|F2F0EC|EAE6DF|16295C)", text(p), re.I)]

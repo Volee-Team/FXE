@@ -319,7 +319,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers.get("content-length") or 0)); p = self.path; code, body = 401, b"{}"
         if "Profile" in str(self.headers): code = 406
         if p.endswith("/stripe-webhook"): code, body = 400, b"bad_signature"
-        if "/calendar-feed" in p: code, body = 404, b""
+        if "/calendar-feed" in p or "zz_no_such_table" in p: code, body = 404, b""
         if p.endswith("/app-visit"): code, body = 405, b""
         if self.command == "OPTIONS": code = 200
         if odd.split(":")[0] in p and left[0]: left[0] -= 1; code = int(odd.split(":")[1])
@@ -334,6 +334,7 @@ smoke() { # path:code, how many times it answers so
   kill "$srv"; wait "$srv" 2>/dev/null; rm "$T/port"; }
 ok one_dropped_answer_is_asked_again checked "$(smoke rpc/accept_waiver:503 1 | cut -d" " -f1)"
 ok one_that_never_answers_fails 1 "$(smoke rpc/accept_waiver:503 99 | grep -c '^ODD rpc accept_waiver 503')"
+ok a_key_that_does_not_work_stops_it FAIL: "$(smoke zz_no_such_table:401 1 | cut -d" " -f1)"
 ok an_open_door_is_not_asked_again 1 "$(smoke /clinics:200 1 | grep -c '^OPEN relation clinics 200')"
 
 # ── check-hosted-grants.sh: a grant on production that no migration wrote ──
