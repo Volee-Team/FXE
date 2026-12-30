@@ -142,7 +142,7 @@ Priority: 🔴 blocks a person · 🟡 should fix · 🟢 whenever
 
 | | Item | Fixed | Fix |
 |---|---|---|---|
-| ✅ | **The App Store listing still said "Join the Player Pool"** (found 2026-12-23) | 2026-12-29 | Changed with 1.1.4; Apple's lookup of 2026-12-30 reads Waitlist and no Player Pool |
+| ✅ | **The App Store listing still said "Join the Player Pool"** (found 2026-12-23) | 2026-12-29 | Changed with 1.1.4; Apple's lookup of 2026-12-30 reads Waitlist and no Player Pool (not a bug) |
 | ✅ | **Tara's Players list asked for each child's waiver by itself: 128 requests each time it was drawn, and on every search** | 2026-12-28 | `admin_child_waivers` (20261228000010) answers for all of them; found by `scripts/size-check.sh`, whose walk fails on any page that repeats one read more than 12 times |
 | ✅ | **`scripts/live-status.sh` could not read the migration list** (found 2026-12-23) | 2026-12-23 | It asks the ledger itself instead of the CLI (`scripts/live-status.sh`, "Migrations (local vs hosted)"); the row was left open by mistake, closed 2026-12-28 |
 | ✅ | **Hard rules 3, 4 and 7 had no test that tried to break them** (found 2026-12-27) | 2026-12-28 | (not a bug) `tests/sql/hard_rules.sql`: nothing was broken; each rule was then broken on a copy and the probe went red |
