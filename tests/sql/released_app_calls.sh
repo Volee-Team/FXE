@@ -17,7 +17,7 @@
 set -uo pipefail
 cd "$(dirname "$0")/../.." || exit 1
 LIST=tests/released-app-calls.txt; DB=${FXE_DB_CONTAINER:-supabase_db_FXE-Tennis}
-RELEASED="v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-27"
+RELEASED="v1.0.0 v1.0.2 v1.0.3-18 v1.0.4-19 v1.0.5-20 v1.0.6-21 v1.1.0-22 v1.1.1-24 v1.1.2-25 v1.1.4-28"
 if [ "${1:-}" = --write ]; then
   # shellcheck disable=SC2086
   python3 scripts/app-calls.py $RELEASED > "$LIST.new" && mv "$LIST.new" "$LIST" && echo "written: $(wc -l < "$LIST" | tr -d ' ') calls"; exit
