@@ -463,7 +463,7 @@ jobs:
     needs: ios-changes
     if: needs.ios-changes.outputs.ios != 'false'
     runs-on: xcode-27
-    timeout-minutes: 45   # 30 ran out on its first run there (2026-12-12): the first boot of a new simulator is slow
+    timeout-minutes: 75   # 45 ran out on a slow GitHub Mac with all 622 tests green (2026-12-31: 34 to 46 min that day, usually about 31)
     env:
       # The Xcode the app ships from (the old machine's default was 16.4).
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
