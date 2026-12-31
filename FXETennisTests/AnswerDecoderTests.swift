@@ -57,12 +57,12 @@ final class AnswerDecoderTests: XCTestCase {
     }
 
     func testAPhoneSendsAFewAndLeavesRoomForACrash() {
+        enum Field: String, CodingKey, CaseIterable { case a, b, c, d, e, f, g, h, i, j, k, l }
         struct Wide: Decodable { init(from decoder: Decoder) throws {
-            throw DecodingError.dataCorrupted(.init(codingPath: [Field(stringValue: "f\(Self.n)")!], debugDescription: "")) }
-            static var n = 0 }
-        struct Field: CodingKey { var stringValue: String; var intValue: Int? { nil }
-            init?(stringValue: String) { self.stringValue = stringValue }; init?(intValue: Int) { nil } }
-        for n in 0..<30 { Wide.n = n; XCTAssertThrowsError(try decoder.decode(Wide.self, from: Data("{}".utf8))) }
+            throw DecodingError.dataCorrupted(.init(codingPath: [Self.field], debugDescription: "")) }
+            static var field = Field.a }
+        XCTAssertGreaterThan(Field.allCases.count, AnswerDecoder.most)
+        for field in Field.allCases { Wide.field = field; XCTAssertThrowsError(try decoder.decode(Wide.self, from: Data("{}".utf8))) }
         XCTAssertEqual(told.all.count, AnswerDecoder.most)
         XCTAssertLessThan(AnswerDecoder.most, PendingDiagnostics.maxKept / 2)
     }
@@ -70,6 +70,19 @@ final class AnswerDecoderTests: XCTestCase {
     func testAKeyFromTheAnswerIsNeverInTheReport() {
         XCTAssertThrowsError(try decoder.decode([String: Row].self, from: Data(#"{"maria@example.com":{"id":1}}"#.utf8)))
         XCTAssertEqual(told.all, [.object(["reading": "Dictionary<String, Row>", "problem": "keyNotFound", "at": "{}.status"])])
+    }
+
+    /// Apple's key types differ by iOS version, so the rule is tried on shapes, not on names.
+    func testOnlyANameWrittenInTheAppIsReported() {
+        struct Text: CodingKey { var stringValue: String; var intValue: Int? { nil }
+            init(stringValue: String) { self.stringValue = stringValue }; init?(intValue: Int) { nil } }
+        enum Carried: CodingKey { case text(String)
+            var stringValue: String { switch self { case let .text(text): text } }
+            var intValue: Int? { nil }
+            init?(stringValue: String) { self = .text(stringValue) }; init?(intValue: Int) { nil } }
+        let keys: [CodingKey] = [Text(stringValue: "maria@example.com"), Carried.text("maria@example.com"), Row.CodingKeys.startsAt]
+        let place = AnswerDecoder.place(Row.self, .dataCorrupted(.init(codingPath: keys, debugDescription: "maria@example.com")))
+        XCTAssertEqual(place.objectValue?["at"], "{}.{}.starts_at")
     }
 
     func testItIsFiledWithTheCrashReports() async throws {

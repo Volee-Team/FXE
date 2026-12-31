@@ -78,11 +78,15 @@ final class AnswerDecoder: JSONDecoder, @unchecked Sendable {
         return .object(["reading": .string(String(describing: type)), "problem": .string(problem), "at": .string(path)])
     }
 
-    /// A field's name; "[]" for any row, so the same fault in row 3 and row 7 is
-    /// one report; "{}" for the key of a dictionary, which comes from the answer.
+    /// A field's name, only when the name is written in the app: a plain enum
+    /// case, which is what every CodingKeys is. "[]" for any row, so the same
+    /// fault in row 3 and row 7 is one report. Any other key may come from the
+    /// answer and is "{}". It allows what we know, because Apple's own key types
+    /// change: iOS 26 names a dictionary's key differently from iOS 27.
     private static func word(_ key: CodingKey) -> String {
         if key.intValue != nil { return "[]" }
-        return String(describing: Swift.type(of: key)).contains("Dictionary") ? "{}" : key.stringValue
+        let mirror = Mirror(reflecting: key)
+        return mirror.displayStyle == .enum && mirror.children.isEmpty ? key.stringValue : "{}"
     }
 
     static func file(_ place: AnyJSON, in outbox: DiagnosticsOutbox) async {
