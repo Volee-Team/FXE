@@ -55,4 +55,4 @@ Never type a club's name or coach into a screen. Swift reads `Club.name` and
   and back up FXE only.
 - The QR picture (`scripts/make-qr.swift`), and the privacy policy, which each
   club approves for itself.
-- Which features a club has, and its rules (sign-up times, cancel cutoff, time zone).
+- The rules a club has (sign-up times, cancel cutoff, time zone).
