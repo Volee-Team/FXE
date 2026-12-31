@@ -2286,7 +2286,12 @@ const nameRows = () => {
   }
 };
 new MutationObserver(nameRows).observe($("app"), { childList: true, subtree: true });
-const TABS = ["week", "courts", "players", "juniors", "signups", "money"];
+// A tab the club switched off is gone, and so is Juniors as an audience.
+const TABS = ["week", "courts", "players", "juniors", "signups", "money"].filter((t) => CLUB.features[t] !== false);
+for (const b of document.querySelectorAll(".tabs [role=tab]")) {
+  if (!TABS.includes(b.dataset.tab)) b.remove();
+}
+if (!CLUB.features.juniors) document.querySelector('#f-audience option[value="juniors"]').remove();
 const showTab = (name) => {
   for (const b of document.querySelectorAll(".tabs [role=tab]")) {
     b.setAttribute("aria-selected", String(b.dataset.tab === name));

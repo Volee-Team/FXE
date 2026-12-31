@@ -6,7 +6,7 @@ holds FXE's files, so the tests run once and every club ships the tested code.
 
 | In the folder | What it is |
 |---|---|
-| `club.json` | name, coach, contact, links, app id, six colors |
+| `club.json` | name, coach, contact, links, app id, six colors, and which features are on |
 | `logo.png` or `logo.webp` | the mark on a square of the club's main color, 1024 by 1024 or larger |
 | `backdrop.jpg` | the court photo behind the screens |
 

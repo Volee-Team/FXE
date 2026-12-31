@@ -45,6 +45,7 @@ TEST = {
     "contactEmail": "coach@oakwood.example", "bundleId": "com.example.oakwood", "urlScheme": "oakwoodtennis",
     "appStoreId": "1", "appStoreSlug": "oakwood-tennis", "siteHost": "oakwood.example", "membersDomain": "play.oakwood.example",
     "supabaseUrl": "https://oakwood.supabase.example", "supabaseKey": "sb_publishable_test",
+    "features": {"juniors": False, "courts": False},
     "colors": {"primary": "#4A1230", "primaryPressed": "#6B1D47", "accent": "#C77B30", "accentText": "#7A4614",
                "page": "#F6F1EA", "pageWarm": "#EEE5D8"},
 }
@@ -130,6 +131,10 @@ ok("no_color_of_another_club", not strays, ", ".join(strays))
 ok("the_app_id_changes_everywhere", "com.fxetennis" not in re.sub(r"#.*", "", text("project.yml")) and "com.example.oakwood.uitests" in text("project.yml"))
 ok("the_members_domain_changes", "play\\\\.oakwood\\\\.example" in text("web/vercel.json") and json.loads(text("web/vercel.json")))
 
+# ── What the club switched off (club-features.spec.mjs and play-stubbed.spec.mjs open the pages) ──
+ok("the_switches_reach_the_app_and_the_site", "static let juniors = false" in text("FXETennis/Resources/Club.swift")
+   and "features: { juniors: false, courts: false }" in text("web/club.js"))
+
 # ── A bad folder is refused before anything is written ──
 before = text("web/club.js")
 for name, change, says in [
@@ -137,6 +142,8 @@ for name, change, says in [
     ("a_quote_is_refused", {"name": 'Oak"wood'}, "character"),
     ("the_secret_key_is_refused", {"supabaseKey": "sb_secret_abc"}, "supabaseKey"),
     ("words_nobody_can_read_are_refused", {"colors": {"primary": "#F5C542"}}, "hard to read"),
+    ("a_missing_switch_is_refused", {"features": {"juniors": True}}, "features"),
+    ("a_switch_in_quotes_is_refused", {"features": {"juniors": "false", "courts": True}}, "features"),
     ("a_color_that_is_not_one_is_refused", {"colors": {"page": "cream"}}, "page"),
 ]:
     write(**change)

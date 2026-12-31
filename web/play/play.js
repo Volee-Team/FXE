@@ -1054,7 +1054,7 @@ function renderProfile() {
     ${S.paymentsEnabled && p ? `<div class="card" id="card-area"></div>` : ""}
     <div class="stack" style="margin-top:12px">
       ${p ? `<a class="btn quiet" href="#/my-clinics">My Clinics</a>` : ""}
-      ${a.role !== "admin" ? `<a class="btn quiet" href="#/children" id="p-children">My Children</a>` : ""}
+      ${CLUB.features.juniors && a.role !== "admin" ? `<a class="btn quiet" href="#/children" id="p-children">My Children</a>` : ""}
       <button class="btn quiet" id="p-cal">Subscribe in Calendar</button>
       <p class="error" id="p-cal-error"></p>
       ${p ? `<a class="btn primary" href="#/edit">Edit details</a>` : ""}
@@ -1832,6 +1832,7 @@ async function route() {
   if (genderNeeded()) { renderGenderQuestion(); return; }
   const [, page, arg] = (location.hash || "#/home").split("/");
   window.scrollTo(0, 0);
+  if (!CLUB.features.juniors && /^child/.test(page)) { go("#/profile"); return; }
   switch (page) {
     case "clinics": return renderClinics();
     case "clinic": return renderClinic(arg);

@@ -50,6 +50,8 @@ DIR = ROOT / "clubs" / args[0]
 NEEDED = ["name", "shortName", "legalName", "memberOf", "clubShareName", "coach", "contactEmail",
           "bundleId", "urlScheme", "appStoreId", "appStoreSlug", "siteHost", "membersDomain",
           "supabaseUrl", "supabaseKey"]
+# On or off for each club. Off takes away every way in; the code stays.
+FEATURES = ["juniors", "courts"]
 COLORS = ["primary", "primaryPressed", "accent", "accentText", "page", "pageWarm"]
 
 def stop(why):
@@ -86,6 +88,9 @@ SHAPES = {
 for k, shape in SHAPES.items():
     if not re.fullmatch(shape, club[k]):
         stop(f'"{k}" does not look right')
+features = club.get("features")
+if not isinstance(features, dict) or set(features) != set(FEATURES) or not all(isinstance(v, bool) for v in features.values()):
+    stop(f'"features" must say true or false for each of: {", ".join(FEATURES)}')
 colors = club.get("colors", {})
 for k in COLORS:
     if not re.fullmatch(r"#[0-9A-Fa-f]{6}", str(colors.get(k, ""))):
@@ -166,6 +171,10 @@ enum Club {{
     /// The publishable key: safe in an app (SupabaseClient.swift).
     static let supabaseKey = {js(club["supabaseKey"])}
 
+    enum Features {{
+        static let juniors = {js(features["juniors"])}
+    }}
+
     enum Colors {{
         static let primary: UInt32 = {hexed("primary")}
         static let accent: UInt32 = {hexed("accent")}
@@ -190,6 +199,7 @@ export const CLUB = {{
   supabaseUrl: {js(club["supabaseUrl"])},
   supabaseKey: {js(club["supabaseKey"])},
   primary: {js(colors["primary"])},
+  features: {{ juniors: {js(features["juniors"])}, courts: {js(features["courts"])} }},
 }};
 ''',
 }

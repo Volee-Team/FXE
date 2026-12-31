@@ -1,0 +1,15 @@
+# 2026-12-31: a club can go without kids' programs or courts
+
+Toward another club (decision 0074, issue 262). `clubs/<club>/club.json` now has
+`features`, true or false for each:
+
+- `juniors`: My Children on Profile, Juniors on Manage, the Juniors tab on the
+  laptop, Juniors as a clinic's audience, and the members' site's My Children
+  pages.
+- `courts`: the Courts tab on the laptop. Members see courts only when
+  `courts_live` is on, as before.
+
+Both are on for FXE, so nothing changes for its members. Off takes away every way
+in; the code and the tables stay, and the server still answers. Checked by
+`web/tests/club-features.spec.mjs`, `web/tests/play-stubbed.spec.mjs` and
+`tests/apply-club.py`.

@@ -25,6 +25,10 @@ enum Club {
     /// The publishable key: safe in an app (SupabaseClient.swift).
     static let supabaseKey = "sb_publishable_J-UBIJSqeljvVuyb4P27Jg_jLngLuBW"
 
+    enum Features {
+        static let juniors = true
+    }
+
     enum Colors {
         static let primary: UInt32 = 0x0A1B3D
         static let accent: UInt32 = 0x4F7A38

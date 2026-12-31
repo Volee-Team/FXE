@@ -13,4 +13,5 @@ export const CLUB = {
   supabaseUrl: "https://amnaxvznkadkgzdxzegw.supabase.co",
   supabaseKey: "sb_publishable_J-UBIJSqeljvVuyb4P27Jg_jLngLuBW",
   primary: "#0A1B3D",
+  features: { juniors: true, courts: true },
 };
