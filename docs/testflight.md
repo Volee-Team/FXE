@@ -38,7 +38,7 @@ that was tested whatever lands on `main` afterwards.
    them in the PR that makes the tag, so the tag already carries the right
    number and CI was green on it.
    Then ask whether that code passed on iOS 26, which pull requests do not run
-   (since 2026-12-27; `v1.1.3-26` and older passed it on their pull request):
+   (since 2026-12-27; `v1.1.4-28` and older passed it on their pull request):
    ```bash
    bash scripts/check-ios26-tested.sh v<version>-<build>
    ```

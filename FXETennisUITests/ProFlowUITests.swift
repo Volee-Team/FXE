@@ -48,7 +48,7 @@ final class ProFlowUITests: XCTestCase {
         XCTAssertTrue(todayTab.appears(within: 10), "A pro has no Manage tab")
 
         openToday()
-        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "admin.clinic.card").firstMatch.exists,
+        XCTAssertFalse(app.descendants(matching: .any).matching(identifier: "admin.clinic.card").firstMatch.appears(within: 3),
                        "A pro was given Tara's Manage")
         XCTAssertTrue(app.staticTexts["TODAY"].appears(within: 20), "No TODAY heading on the pro's week")
         XCTAssertTrue(app.staticTexts["Today Drill"].appears(within: 20),
@@ -150,7 +150,7 @@ final class ProFlowUITests: XCTestCase {
         app.launch()
         signIn(as: member)
         XCTAssertTrue(app.tabBars.buttons["Profile"].appears(within: 10))
-        XCTAssertFalse(app.tabBars.buttons["Manage"].exists, "A member was given Manage")
+        XCTAssertFalse(app.tabBars.buttons["Manage"].appears(within: 4), "A member was given Manage")
         signOut()
 
         signIn(as: admin)

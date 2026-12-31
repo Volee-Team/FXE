@@ -19,10 +19,18 @@ on GitHub's machines, where the first test waits on a phone nobody started.
 Tried and left out: `-collect-test-diagnostics never` on the unit tests. It
 saves nothing on most runs, and a red run would lose its evidence.
 
-## The iPhone tests (2026-12-27): changed, not yet timed on GitHub
+## The iPhone tests (2026-12-27, timed on GitHub 2026-12-30)
 
-They need the CI database, so only a pull request can time them. Before: iOS 26
-64 min, then iOS 27 73 min. From the step times in the iOS 26 recording of run
+| Target | Before (46 tests) | After (48 tests) | Runs |
+|---|---|---|---|
+| iOS 27 | about 72 min | 60 min | one, 52861466932 |
+| iOS 26 | about 66 min | 54 min | one, 52861467099 |
+| What a pull request waits for | about 138 min, 26 then 27 | 60 min, 27 only | |
+
+Five checks that something is *not* on screen then got 3 to 5 seconds each to
+look, because the faster sign-in let them look too early: about 18 s more.
+
+From the step times in the iOS 26 recording of run
 52157721114 (46 tests, 2966 s of steps):
 
 | Where the time went | Seconds | Change |

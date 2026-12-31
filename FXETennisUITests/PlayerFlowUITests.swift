@@ -530,7 +530,7 @@ final class PlayerFlowUITests: XCTestCase {
         signIn(as: memberEmail)
         dismissSavePasswordSheetIfPresent()
 
-        XCTAssertFalse(app.buttons["home.viewMyClinics"].exists, "Home still carries the removed View All Clinics button")
+        XCTAssertFalse(app.buttons["home.viewMyClinics"].appears(within: 3), "Home still carries the removed View All Clinics button")
         // Final Updates p.1 items 3 to 5, true in any state: Home shows the
         // open list or the blue button, never both and never neither.
         let openList = app.descendants(matching: .any).matching(identifier: "home.openList").firstMatch
@@ -593,6 +593,9 @@ final class PlayerFlowUITests: XCTestCase {
         XCTAssertTrue(card.appears(within: 20))
         XCTAssertTrue(tapWhenReady(card))
         XCTAssertTrue(app.buttons["clinic.primaryAction"].appears(within: 10))
+        // The button is drawn before the message board has loaded. Read the
+        // page once all of it is there, or a leak on the board is missed.
+        RunLoop.current.run(until: Date().addingTimeInterval(3))
 
         let screen = app.descendants(matching: .any)
             .allElementsBoundByIndex
@@ -836,7 +839,8 @@ final class PlayerFlowUITests: XCTestCase {
         signIn(as: memberEmail)
         XCTAssertTrue(app.staticTexts["home.greeting"].appears(within: 20),
                       "Home never appeared at the real version")
-        XCTAssertFalse(app.staticTexts["update.message"].exists, "The update screen showed at the real version")
+        // Home can be drawn before the app has read which version it needs.
+        XCTAssertFalse(app.staticTexts["update.message"].appears(within: 5), "The update screen showed at the real version")
         keepScreenshot("home-at-the-real-version")
     }
 

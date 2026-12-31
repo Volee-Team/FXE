@@ -38,6 +38,11 @@ extension XCUIElement {
     }
 }
 
+// Checking that something is NOT there: `XCTAssertFalse(x.exists)` is only true
+// once the screen has finished loading. Straight after a sign-in or a new page,
+// write `XCTAssertFalse(x.appears(within: 3))`: it watches for that long and
+// fails the moment x shows (review, 2026-12-30).
+
 enum SavePasswordSheet {
     /// scripts/ci-ui-tests.sh turns password saving off on its simulator and
     /// says so here, only after reading the setting back. iOS then never shows
