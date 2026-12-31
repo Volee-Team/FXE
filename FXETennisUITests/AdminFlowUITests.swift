@@ -996,7 +996,7 @@ final class AdminFlowUITests: XCTestCase {
         password.tap()
         password.typeText(seedPassword)
         dismissSavePasswordSheetIfPresent()
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
         dismissSavePasswordSheetIfPresent()
         XCTAssertTrue(app.staticTexts["home.greeting"].appears(within: 25), "Home never appeared after sign-in")
         dismissSavePasswordSheetIfPresent()

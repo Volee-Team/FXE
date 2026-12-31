@@ -213,7 +213,7 @@ final class PlayerFlowUITests: XCTestCase {
         passwordField.typeText("testpassword123")
         dismissSavePasswordSheetIfPresent()
 
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
         dismissSavePasswordSheetIfPresent()
 
         // The profile screen must appear. Before the fix, sign-up went straight
@@ -307,7 +307,7 @@ final class PlayerFlowUITests: XCTestCase {
         let againPassword = app.secureTextFields["auth.password"]
         againPassword.tap()
         againPassword.typeText("testpassword123")
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
         dismissSavePasswordSheetIfPresent()
         XCTAssertTrue(app.descendants(matching: .any)["waiver.screen"].appears(within: 20),
                       "Signing in again did not ask for the waiver")
@@ -865,7 +865,7 @@ final class PlayerFlowUITests: XCTestCase {
         passwordField.tap()
         passwordField.typeText(seedPassword)
 
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
         dismissSavePasswordSheetIfPresent()
 
         // A visible error here is usually the backend, not the app: an empty
