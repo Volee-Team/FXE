@@ -54,3 +54,13 @@ swapped `agree.tap()`, which scrolls as far as it needs to, for `tapWhenReady`,
 which stops after four short swipes, too few for the waiver on an SE. It is
 `agree.tap()` again. One Manage tap was also lost and passed on its second try;
 `openAdminClinic` now taps again if the clinic did not open (backlog).
+
+**2026-12-31, too many sign-ins.** The run after that (52959277582) had 12 player
+tests refused with "Too many attempts. Try again in a minute." Supabase's default
+is 30 sign-ins and sign-ups in five minutes from one address, and the quicker
+suite reaches it on the CI project. Hosted allows 300 (checklist D14), so members
+are not affected. Every UI test now signs in through `SignIn.submit`, which waits
+20 seconds and taps again, up to six times, only when the app shows exactly those
+words. Checked on a Mac with a stand-in server that refuses the first two of every
+three: the sign-up test got past both refusals twice; without the change it
+stopped at the first, twice.

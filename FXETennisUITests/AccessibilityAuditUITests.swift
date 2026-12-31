@@ -218,7 +218,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         email.tap(); email.typeText(memberEmail)
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText(seedPassword)
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
 
         // Home. Wait for the greeting, not just the tab: the first run of
         // this test audited Home mid-transition and reported nothing at all.
@@ -331,7 +331,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         email.tap(); email.typeText(memberEmail)
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText(seedPassword)
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
         XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20))
         sleep(1)
         XCTAssertGreaterThan(clockPixels().brightest, 600, "Home: the clock should be white on navy")
@@ -358,6 +358,8 @@ final class AccessibilityAuditUITests: XCTestCase {
         email.typeText(memberEmail + "\n")
         // Typed into whatever has focus now, which must be the password.
         app.typeText(seedPassword + "\n")
+        // Only a sign-in Return has sent can be refused for the limit.
+        SignIn.waitOutTheLimit(app)
         XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20),
                       "Return should have moved to the password and then signed in")
     }
@@ -372,7 +374,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         email.tap(); email.typeText("pro@fxe.test")
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText(seedPassword)
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
         XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20))
 
         // iOS offers to save the password a moment after sign-in, over the whole
@@ -406,7 +408,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         email.tap(); email.typeText("tara@fxe.test")
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText(seedPassword)
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
 
         // Her Home first (an admin has no player row, so it is not the
         // player's Home: no My Clinics, her own greeting).

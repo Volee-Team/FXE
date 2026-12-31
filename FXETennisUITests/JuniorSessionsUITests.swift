@@ -349,7 +349,7 @@ final class JuniorSessionsUITests: XCTestCase {
         email.tap(); email.typeText(parentEmail)
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText("password")
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
         dismissSavePasswordSheetIfPresent()
         XCTAssertTrue(app.staticTexts["home.greeting"].appears(within: 20), "Home never appeared")
         if let program {

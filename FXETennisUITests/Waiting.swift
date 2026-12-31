@@ -64,3 +64,33 @@ enum SavePasswordSheet {
         XCTAssertTrue(notNow.waitForNonExistence(timeout: 5), "Save Password? stayed over the app after Not Now")
     }
 }
+
+enum SignIn {
+    /// Taps Sign In (or Create Account). Supabase's default is 30 of those in
+    /// five minutes from one address, then one more every ten seconds, and the
+    /// quicker suite reaches it: 12 player tests in a row were refused (iOS 26
+    /// run 52959277582, 2026-12-31). When the app says exactly that, wait and
+    /// tap again, as it asks. Any other error is left for the test to report.
+    static func submit(_ app: XCUIApplication) {
+        app.buttons["auth.submit"].tap()
+        waitOutTheLimit(app)
+    }
+
+    /// Ends the moment the sign-in screen is gone, or after eight seconds
+    /// without those words.
+    static func waitOutTheLimit(_ app: XCUIApplication) {
+        let form = app.textFields["auth.email"]
+        let limited = app.staticTexts.matching(NSPredicate(format: "label == %@", "Too many attempts. Try again in a minute.")).firstMatch
+        for _ in 0..<6 {
+            let end = Date().addingTimeInterval(8)
+            while !limited.exists && form.exists && Date() < end {
+                RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+            }
+            guard limited.exists else { return }
+            RunLoop.current.run(until: Date().addingTimeInterval(20))
+            guard form.exists else { return }
+            app.buttons["auth.submit"].tap()
+            _ = limited.waitForNonExistence(timeout: 2)   // the old words, not a new refusal
+        }
+    }
+}
