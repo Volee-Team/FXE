@@ -173,13 +173,13 @@ begin
 
   -- ------------------------------------------------ Tara reads
   perform set_config('request.jwt.claims', json_build_object('sub', TARA)::text, true);
-  -- Maria 2 + 19, Ken 1 + 1 ASCII at the boundary + 1 multibyte = 24.
+  -- Maria 2 + 19, Ken 1 + 1 ASCII at the boundary + 1 multibyte + 1 unreadable = 25.
   select count(*) into n from public.admin_app_diagnostics(500);
-  insert into _probe_result values ('admin_sees_every_row', '24', n::text);
+  insert into _probe_result values ('admin_sees_every_row', '25', n::text);
   select count(*) into n from public.admin_app_diagnostics(2);
   insert into _probe_result values ('admin_limit_is_honoured', '2', n::text);
   -- Newest first: the 25-hour-old row is last.
-  select payload::text into v from public.admin_app_diagnostics(500) offset 23;
+  select payload::text into v from public.admin_app_diagnostics(500) offset 24;
   insert into _probe_result values ('admin_reads_newest_first', '{"old": true}', coalesce(v, 'none'));
   perform set_config('role', 'postgres', true);
 
