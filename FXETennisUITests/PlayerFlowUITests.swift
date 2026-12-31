@@ -321,7 +321,7 @@ final class PlayerFlowUITests: XCTestCase {
 
         let sign = app.buttons["waiver.sign"]
         XCTAssertFalse(sign.isEnabled, "Sign was enabled before the box was ticked and a name typed")
-        XCTAssertTrue(tapWhenReady(agree), "The waiver's agree box could not be tapped")
+        agree.tap()   // Apple scrolls to it; tapWhenReady gives up after four short swipes, too few on an SE (2026-12-31)
         let name = app.textFields["waiver.name"]
         name.tap()
         name.typeText("Testcase Player")

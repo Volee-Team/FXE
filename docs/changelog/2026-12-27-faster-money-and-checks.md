@@ -47,3 +47,10 @@ likely because iOS wrote its settings file after the script had looked for it.
 Now the tests let the sheet finish opening and check that it went, and the
 script waits up to a minute for the file, tries twice and says why when saving
 is still on. Four new checks in `tests/scripts-selftest.sh`.
+
+**2026-12-31, the same test on the iPhone SE.** The next iOS 26 run (52934754518)
+failed twice at the waiver's agree box. That was the change above: it had also
+swapped `agree.tap()`, which scrolls as far as it needs to, for `tapWhenReady`,
+which stops after four short swipes, too few for the waiver on an SE. It is
+`agree.tap()` again. One Manage tap was also lost and passed on its second try;
+`openAdminClinic` now taps again if the clinic did not open (backlog).

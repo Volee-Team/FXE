@@ -1092,6 +1092,14 @@ final class AdminFlowUITests: XCTestCase {
         XCTAssertTrue(found, "No Manage card for \(name)")
         XCTAssertTrue(scrollUntilHittable(card))
         card.tap()
+        // Straight after the list loads, iOS 26 can show the press and still
+        // not open the clinic (iPhone SE, 2026-12-31; docs/backlog.md). Tap
+        // again only if the card is still there to be tapped.
+        let end = Date().addingTimeInterval(3)
+        while card.exists && card.isHittable {
+            if Date() >= end { card.tap(); return }
+            RunLoop.current.run(until: Date().addingTimeInterval(0.2))
+        }
     }
 
     /// Hittable AND wholly on screen, clear of the home indicator. "Hittable"
