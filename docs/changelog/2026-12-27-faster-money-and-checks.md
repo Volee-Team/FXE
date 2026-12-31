@@ -64,3 +64,8 @@ are not affected. Every UI test now signs in through `SignIn.submit`, which wait
 words. Checked on a Mac with a stand-in server that refuses the first two of every
 three: the sign-up test got past both refusals twice; without the change it
 stopped at the first, twice.
+
+**2026-12-31, the build job's limit.** Run 52990026747 passed all 622 unit tests
+and was then stopped at its 45-minute limit during the Release build: GitHub's Mac
+took 30 minutes for the first build alone. The same job took 34 to 44 minutes in
+the other runs that day. The limit is 75 minutes now; nothing it checks changed.
