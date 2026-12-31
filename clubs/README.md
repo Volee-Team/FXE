@@ -30,6 +30,12 @@ Never type a club's name or coach into a screen. Swift reads `Club.name` and
 
 **Before a second club goes live**, these still say FXE:
 
+- **First: who becomes the admin.** The trigger `bootstrap_first_admin`
+  (`20260828000001`) makes Tara's email an admin in every database built from
+  these migrations, and nobody else. It must read the club's own email from a
+  setting, with a test that tries to become an admin with any other.
+- The migrations put FXE's waivers, Zelle line and junior program names into
+  every new database.
 - `supabase/functions/_shared/cors.ts` lets only FXE's sites call the server
   functions. Another club's site could not save a card or delete an account.
 - `supabase/functions/admin-reset-link/index.ts` sends people to FXE's reset page
