@@ -13,8 +13,21 @@ Every row was measured before and after with the same command on the same machin
 Old and new `money_rows` gave identical rows, both ways round, on hosted's 1481
 and on the 45,002.
 
-Not measured yet: starting the simulator while the app builds. It only matters
-on GitHub's machines, where the first test waits on a phone nobody started.
+Undone 2026-12-31: starting the simulator while the app builds, in "Build iOS
+app + unit tests". It went in unmeasured, and on GitHub's Macs the two fight for
+the same machine. Medians in minutes from the job's own step times, 22 green runs
+without it and 7 with:
+
+| Step | Without | With |
+|---|---|---|
+| Build (Debug) | 7 | 22 |
+| Unit tests | 15 | 3 |
+| Build (Release) | 7 | 10 |
+| Whole job | 31 | 36 |
+
+Two more runs with it were stopped by the time limit: 45 minutes on 2026-12-31
+(run 52990026747), then 75 the same day, 68 of them in the Debug build (run
+53018610679). Every test had passed in both.
 
 Tried and left out: `-collect-test-diagnostics never` on the unit tests. It
 saves nothing on most runs, and a red run would lose its evidence.

@@ -489,10 +489,9 @@ jobs:
             | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) for x in d[k] if "iPhone" in x["name"]))')
           echo "Using simulator $UDID"
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
-          # Starts now and warms up while the app builds: the first test used to
-          # wait minutes for a phone nobody had started. If this fails, the
-          # test step starts it itself, as before.
-          xcrun simctl boot "$UDID" || true
+          # Do not start it here to warm up while the app builds. Tried from
+          # 2026-12-27 to 31: the tests lost 12 minutes, the build gained 15,
+          # and two runs hit their time limit (perf/log.md).
 
       # ARCHS=arm64, here and below: iPhones and this Mac are both arm64. The
       # Intel copy these steps also built ran nowhere and shipped to nobody.
