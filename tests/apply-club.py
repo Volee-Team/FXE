@@ -134,6 +134,9 @@ ok("the_members_domain_changes", "play\\\\.oakwood\\\\.example" in text("web/ver
 # ── What the club switched off (club-features.spec.mjs and play-stubbed.spec.mjs open the pages) ──
 ok("the_switches_reach_the_app_and_the_site", "static let juniors = false" in text("FXETennis/Resources/Club.swift")
    and "features: { juniors: false, courts: false }" in text("web/club.js"))
+DOORS = {"ProfileView.swift": "NavigationLink { MyChildrenView() }", "AdminClinicsView.swift": "NavigationLink { AdminJuniorsView() }"}
+ok("the_app_asks_the_switch_before_each_door", all(
+   f"if Club.Features.juniors {{ {door}" in " ".join(text(f"FXETennis/Views/{v}").split()) for v, door in DOORS.items()))
 
 # ── A bad folder is refused before anything is written ──
 before = text("web/club.js")

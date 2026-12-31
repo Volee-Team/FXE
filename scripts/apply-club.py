@@ -50,7 +50,8 @@ DIR = ROOT / "clubs" / args[0]
 NEEDED = ["name", "shortName", "legalName", "memberOf", "clubShareName", "coach", "contactEmail",
           "bundleId", "urlScheme", "appStoreId", "appStoreSlug", "siteHost", "membersDomain",
           "supabaseUrl", "supabaseKey"]
-# On or off for each club. Off takes away every way in; the code stays.
+# On or off for each club, chosen before it opens. Off hides the screens, and
+# the server still answers (clubs/README.md).
 FEATURES = ["juniors", "courts"]
 COLORS = ["primary", "primaryPressed", "accent", "accentText", "page", "pageWarm"]
 

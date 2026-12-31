@@ -94,8 +94,8 @@ the `ui-test-record` CI job checks that a green run exists.
 
 ### Web admin, at `fxe-tennis-admin.vercel.app`
 
-Tara's weekly setup, on a laptop (her call, 2026-08-02). Sign-up self-promotes
-her email to admin, so the bootstrap is entirely hers.
+Tara's weekly setup, on a laptop (her call, 2026-08-02). Nobody becomes
+an admin by signing up; a new club's coach is made one by hand (`clubs/README.md`).
 
 | Feature | |
 |---|---|

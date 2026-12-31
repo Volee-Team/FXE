@@ -29,7 +29,7 @@ end $$;
 -- The step in clubs/README.md, word for word but the id.
 select set_config('request.jwt.claims', '', true) as signed_out \gset
 alter table public.accounts disable trigger guard_account_privilege_columns;
-update public.accounts set role = 'admin' where id = '99999999-0000-0000-0000-000000000002';
+update public.accounts set role = 'admin' where id = '99999999-0000-0000-0000-000000000002' and deleted_at is null;
 alter table public.accounts enable trigger guard_account_privilege_columns;
 
 insert into _probe_result values

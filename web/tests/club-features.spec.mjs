@@ -31,6 +31,18 @@ test("with both off, no tab, key or saved page leads there", async ({ page }) =>
   await expect(page.locator("#tab-players")).toBeVisible();
 });
 
+test("a leftover Juniors button on Action Needed does not leave a blank page", async ({ page }) => {
+  await open(page, { juniors: false, courts: true });
+  await page.evaluate(() => {
+    const b = Object.assign(document.createElement("button"), { id: "leftover" });
+    b.dataset.jsopen = "1";
+    document.querySelector("#action").append(b);
+    b.click();
+  });
+  await expect(page.locator("#tab-week")).toBeVisible();
+  await expect(page.getByRole("tab", { name: "This week" })).toHaveAttribute("aria-selected", "true");
+});
+
 test("one off leaves the other", async ({ page }) => {
   await open(page, { juniors: true, courts: false });
   await expect(tabs(page)).toHaveText(["This week", "Players", "Juniors", "Sign-ups", "Money"]);

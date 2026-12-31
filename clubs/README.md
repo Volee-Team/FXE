@@ -27,10 +27,19 @@ Set up a club:
    ```sql
    begin;
    alter table public.accounts disable trigger guard_account_privilege_columns;
-   update public.accounts set role = 'admin' where id = '<account id>';
+   update public.accounts set role = 'admin' where id = '<account id>' and deleted_at is null;
    alter table public.accounts enable trigger guard_account_privilege_columns;
    commit;
+   select first_name, last_name, email, role from public.accounts where role = 'admin';
    ```
+
+   The coach must be the only row it shows. No row means nothing changed: the id is
+   wrong, or they have not finished their profile in the app yet.
+
+Choose the features before the club opens. Off hides the screens; the server
+still answers, so it is not a lock. Do not switch `juniors` off once the club has
+a child or a juniors clinic: a parent could no longer open a booking on the
+website, and a juniors clinic would not save.
 
 After changing FXE's own folder: `python3 scripts/apply-club.py fxe`.
 

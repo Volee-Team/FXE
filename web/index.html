@@ -2293,6 +2293,7 @@ for (const b of document.querySelectorAll(".tabs [role=tab]")) {
 }
 if (!CLUB.features.juniors) document.querySelector('#f-audience option[value="juniors"]').remove();
 const showTab = (name) => {
+  if (name !== "testing" && !TABS.includes(name)) return;   // a tab this club does not have
   for (const b of document.querySelectorAll(".tabs [role=tab]")) {
     b.setAttribute("aria-selected", String(b.dataset.tab === name));
     b.tabIndex = b.dataset.tab === name || (name === "testing" && b.dataset.tab === "week") ? 0 : -1;
