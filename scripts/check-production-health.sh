@@ -7,7 +7,8 @@
 # was read four days after that: the crash reporter itself, on a deep report.
 #
 # Prints key|title|detail, one line per problem, and nothing when all is well:
-#   app-<version>-<kind>  the app reported a crash or a freeze (last 7 days)
+#   app-<version>-<kind>  the app reported a crash, a freeze or an answer from
+#                         the server it could not read (last 7 days)
 #   stuck-charges         a charge neither went through nor failed in 2 hours
 #   lost-notices          3 or more notifications in a day reached no phone,
 #                         for a reason other than "no phone is signed up"
@@ -23,10 +24,10 @@ ask() {  # reports, payments, notifications, now
   psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -At -F '|' <<SQL
 begin transaction read only;
 select 'app-' || v || '-' || kind,
-       'The app reported a ' || case kind when 'hang' then 'freeze' else 'crash' end || ' on version ' || v,
+       'The app reported a ' || case kind when 'hang' then 'freeze' when 'unreadable' then 'server answer it cannot read' else 'crash' end || ' on version ' || v,
        count(*) || ' report(s) in the last 7 days'
 from (select kind, coalesce(nullif(regexp_replace(left(app_version, 12), '[^0-9.]', '', 'g'), ''), 'unknown') as v
-      from $1 where kind in ('crash', 'hang') and received_at > $4 - interval '7 days') r
+      from $1 where kind in ('crash', 'hang', 'unreadable') and received_at > $4 - interval '7 days') r
 group by v, kind
 union all
 select 'stuck-charges', 'Card charges that never finished', count(*) || ' charge(s) waiting more than 2 hours'
@@ -51,6 +52,7 @@ at="timestamptz '2026-12-18 13:00+00'"
 reports="(values
   ('crash', '1.1.1', timestamptz '2026-12-18 12:50+00'), ('crash', '1.1.1', timestamptz '2026-12-17 12:50+00'),
   ('hang',  '1.1.2|x', timestamptz '2026-12-16 12:50+00'), ('disk', '1.1.2', timestamptz '2026-12-18 12:50+00'),
+  ('unreadable', '1.1.4', timestamptz '2026-12-18 12:50+00'),
   ('crash', '1.0.0', timestamptz '2026-12-01 12:50+00')) r(kind, app_version, received_at)"
 payments="(values
   ('processing', timestamptz '2026-12-18 09:00+00'), ('pending', timestamptz '2026-12-18 12:30+00'),
@@ -63,6 +65,7 @@ notices="(select null::timestamptz as delivered_at, 'no_device' as delivery_erro
   ) v) n"
 want='app-1.1.1-crash|The app reported a crash on version 1.1.1|2 report(s) in the last 7 days
 app-1.1.2-hang|The app reported a freeze on version 1.1.2|1 report(s) in the last 7 days
+app-1.1.4-unreadable|The app reported a server answer it cannot read on version 1.1.4|1 report(s) in the last 7 days
 lost-notices|Notifications are not reaching phones|3 in the last day
 no-phones|Most notifications find no phone|21 of 25 in the last day
 stuck-charges|Card charges that never finished|1 charge(s) waiting more than 2 hours'

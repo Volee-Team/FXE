@@ -57,8 +57,8 @@ final class DiagnosticsReporterTests: XCTestCase {
     }
 
     func testTheKindsAreExactlyTheServers() {
-        // The server's check: crash, hang, cpu, disk, launch.
-        XCTAssertEqual(DiagnosticReport.Kind.allCases.map(\.rawValue), ["crash", "hang", "cpu", "disk", "launch"])
+        // The server's check: crash, hang, cpu, disk, launch, unreadable.
+        XCTAssertEqual(DiagnosticReport.Kind.allCases.map(\.rawValue), ["crash", "hang", "cpu", "disk", "launch", "unreadable"])
     }
 
     // MARK: - Size

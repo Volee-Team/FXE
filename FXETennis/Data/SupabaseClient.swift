@@ -43,8 +43,11 @@ private enum SupabaseConfig {
 /// this app, so the app has to spell the address out (CalendarFeed).
 let supabaseProjectURL = SupabaseConfig.url
 
-let supabase = SupabaseClient(
+let supabaseOptions: SupabaseClientOptions = SupabaseClientOptions(
+    db: .init(decoder: AnswerDecoder.reporting), auth: .init(storage: LoginStorage(), flowType: .implicit))
+
+let supabase: SupabaseClient = SupabaseClient(
     supabaseURL: SupabaseConfig.url,
     supabaseKey: SupabaseConfig.anonKey,
-    options: SupabaseClientOptions(auth: .init(storage: LoginStorage(), flowType: .implicit))
+    options: supabaseOptions
 )

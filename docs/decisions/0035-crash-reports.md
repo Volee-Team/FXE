@@ -6,6 +6,12 @@ phone, nobody finds out unless she tells Tara. Revised the same day after
 the sql-auditor's review (retention, unlinking, the race probe): 90 days
 was decided then.
 
+**Forward note, 2026-12-28:** a sixth kind, `unreadable`: an answer from our own
+server that this version of the app cannot read. `AnswerDecoder.swift` sends what
+was being read and the field where it stopped, never the answer. Same table, same
+limits, same 90 days. It reaches people with the app version after 1.1.4, once the
+privacy policy has a sentence for it.
+
 ## What we chose
 
 1. **MetricKit, Apple's own framework.** iOS collects a diagnostic for every
