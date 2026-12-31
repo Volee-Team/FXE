@@ -36,3 +36,14 @@ Tests that need a button's words to change now wait for the words (`says`,
 Password sheet again before its second tap, which is what turned it red on
 2026-12-28. iOS 26's own alert is gone: `main-watch.yml` came in with #237 and
 does the same job.
+
+**2026-12-31, the sign-up test.** `testNewUserCanSignUpAndReachAWorkingApp`
+failed twice in one iOS 27 run (52913180290). The new, quicker wait tapped Not
+Now while "Save Password?" was still opening. iOS 27.2 then hides the sheet but
+leaves its window over the app, and every touch after that is lost. Repeated on
+a Mac: tapped at once or after 0.3 s, stuck 4 of 4; after one second, 0 of 2.
+The sheet was there because password saving stayed on for that phone, most
+likely because iOS wrote its settings file after the script had looked for it.
+Now the tests let the sheet finish opening and check that it went, and the
+script waits up to a minute for the file, tries twice and says why when saving
+is still on. Four new checks in `tests/scripts-selftest.sh`.

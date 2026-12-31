@@ -91,11 +91,22 @@ NO_SAVING_KEY=restrictedBool.allowPasswordAutoFill.value
 phone_settings() {
   echo "$HOME/Library/Developer/CoreSimulator/Devices/$1/data/Containers/Shared/SystemGroup/systemgroup.com.apple.configurationprofiles/Library/ConfigurationProfiles/UserSettings.plist"
 }
+password_saving_off() { [ "$(plutil -extract "$NO_SAVING_KEY" raw "$(phone_settings "$1")" 2>/dev/null)" = false ]; }
+# iOS can write the file a little after the phone says it is ready, so wait up
+# to a minute for it, and do the whole thing once more if it did not hold
+# (2026-12-31: a busy runner's phone kept saving on, and the sheet got stuck
+# over the sign-up test).
 start_phone() {
+  local try i
   perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$1" -b || return 1
-  plutil -replace "$NO_SAVING_KEY" -bool NO "$(phone_settings "$1")" || return 0
-  xcrun simctl shutdown "$1"
-  perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$1" -b
+  for try in 1 2; do
+    for i in $(seq 30); do [ -f "$(phone_settings "$1")" ] && break; sleep 2; done
+    plutil -replace "$NO_SAVING_KEY" -bool NO "$(phone_settings "$1")" || return 0
+    xcrun simctl shutdown "$1"
+    perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$1" -b || return 1
+    password_saving_off "$1" && return 0
+    echo "Try $try: password saving is still on."
+  done
 }
 run_one() {
   local major=$1 device=$2 udid os log
@@ -129,8 +140,9 @@ print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$devic
   if [ "$built" -ne 0 ]; then grep -E "error:" "$log" | sort -u | head -20; echo "::error::iOS $os on $device: the build failed (xcodebuild exit $built)."; tail -40 "$log"; return 1; fi
   # Read back, never assumed: without it the tests wait for the sheet as before.
   local saving_off=0
-  [ "$(plutil -extract "$NO_SAVING_KEY" raw "$(phone_settings "$udid")" 2>/dev/null)" = false ] && saving_off=1
+  password_saving_off "$udid" && saving_off=1
   echo "Password saving off on this phone: $saving_off"
+  [ "$saving_off" = 1 ] || { echo "::warning::Password saving is still on, so this run is slower. Why:"; tail -5 "$boot_log"; }
   # The seed's pro clinic is dated the New York day of the reset, so a run
   # that resets before midnight and tests after it finds the pro's Today
   # empty (2026-11-28: reset 23:57, four pro tests red on iOS 18). From

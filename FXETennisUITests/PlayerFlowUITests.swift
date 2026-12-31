@@ -221,7 +221,7 @@ final class PlayerFlowUITests: XCTestCase {
         let first = app.textFields["profile.firstName"]
         XCTAssertTrue(first.appears(within: 20),
                       "Profile screen never appeared after sign-up — the new user has no way to create an account")
-        first.tap()
+        XCTAssertTrue(tapWhenReady(first), "First Name could not be tapped")
         first.typeText(firstName)
 
         let last = app.textFields["profile.lastName"]
@@ -321,7 +321,7 @@ final class PlayerFlowUITests: XCTestCase {
 
         let sign = app.buttons["waiver.sign"]
         XCTAssertFalse(sign.isEnabled, "Sign was enabled before the box was ticked and a name typed")
-        agree.tap()
+        XCTAssertTrue(tapWhenReady(agree), "The waiver's agree box could not be tapped")
         let name = app.textFields["waiver.name"]
         name.tap()
         name.typeText("Testcase Player")
@@ -621,7 +621,7 @@ final class PlayerFlowUITests: XCTestCase {
         for source in [app!, springboard] {
             let notNow = source.buttons["Not Now"]
             if notNow.appears(within: SavePasswordSheet.wait(3)) {
-                notNow.tap()
+                SavePasswordSheet.close(notNow)
                 return
             }
         }

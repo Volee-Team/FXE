@@ -51,4 +51,16 @@ enum SavePasswordSheet {
     static let isTurnedOff = ProcessInfo.processInfo.environment["FXE_PASSWORD_SAVING_OFF"] == "1"
 
     static func wait(_ seconds: TimeInterval) -> TimeInterval { isTurnedOff ? 0 : seconds }
+
+    /// Lets the sheet finish opening, taps Not Now, and waits for it to go.
+    /// Tapped within 0.3 s of showing, iOS 27.2 hides the sheet but leaves its
+    /// window over the app, and every touch after that is lost: the sign-up
+    /// test typed its first name into nothing (2026-12-31, 4 of 4 tries on a
+    /// Mac; after one second, 0 of 2). `appears` is quick enough to do that;
+    /// Apple's slower wait never was.
+    static func close(_ notNow: XCUIElement) {
+        RunLoop.current.run(until: Date().addingTimeInterval(1.5))
+        notNow.tap()
+        XCTAssertTrue(notNow.waitForNonExistence(timeout: 5), "Save Password? stayed over the app after Not Now")
+    }
 }

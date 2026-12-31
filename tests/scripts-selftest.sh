@@ -380,5 +380,29 @@ ok the_tag_is_read_not_the_folder "0 YES" "$(tested GREEN="ios26-green-$fp" bash
 ok only_main_and_tags_write_the_record "github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')" \
   "$(sed -n '/name: Record that it passed/{n;s/^ *if: //p;}' "$ROOT/.github/workflows/ios-26.yml")"
 
+# Password saving is turned off on the test phone even when iOS writes its
+# settings late (LATE) or undoes the change once (UNDO); one that never
+# writes them is reported as still on, never as off (2026-12-31).
+P="$T/phone"; mkdir -p "$P/bin"
+eval "$(sed -n '/^NO_SAVING_KEY=/p;/^phone_settings() {/,/^}/p;/^password_saving_off() {/p;/^start_phone() {/,/^}/p' "$ROOT/scripts/ci-ui-tests.sh")"
+cat > "$P/bin/xcrun" <<'SH'
+#!/bin/bash
+[ "$2" = bootstatus ] || exit 0
+echo x >> "$HOME/boots"; n=$(wc -l < "$HOME/boots")
+[ "$n" -eq 1 ] && [ -z "$LATE$NEVER" ] && echo true > "$HOME/settings"
+[ "$n" -eq 2 ] && [ -n "$UNDO" ] && echo true > "$HOME/settings"
+exit 0
+SH
+printf '#!/bin/bash\n[ -n "$LATE" ] && [ ! -f "$HOME/settings" ] && echo true > "$HOME/settings"; exit 0\n' > "$P/bin/sleep"
+printf '#!/bin/bash\nf="${@: -1}"; [ -f "$f" ] || exit 1\nif [ "$1" = -replace ]; then echo false > "$f"; else cat "$f"; fi\n' > "$P/bin/plutil"
+chmod +x "$P/bin/"*
+saving() ( export HOME="$P/$1" PATH="$P/bin:$PATH"; shift; mkdir -p "$HOME"; [ $# -gt 0 ] && export "$@"
+  phone_settings() { echo "$HOME/settings"; }
+  start_phone u >/dev/null 2>&1; r=$?; password_saving_off u && echo "$r off" || echo "$r on" )
+ok password_saving_is_turned_off "0 off" "$(saving a)"
+ok a_settings_file_written_late_is_waited_for "0 off" "$(saving b LATE=1)"
+ok a_change_ios_undid_is_made_again "0 off" "$(saving c UNDO=1)"
+ok no_settings_file_is_never_called_off "0 on" "$(saving d NEVER=1)"
+
 if [ "$FAIL" = 0 ]; then echo "scripts: all pass"; else echo "scripts: FAILURES"; fi
 exit $FAIL
