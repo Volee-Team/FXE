@@ -43,13 +43,11 @@ not_a_sunday the screens send only valid values; the general line if one ever do
 parent_required the screens send only valid values; the general line if one ever does not
 photo_duplicate the screens send only valid values; the general line if one ever does not
 too_many_dates the screens send only valid values; the general line if one ever does not
-dropin_not_open_yet only a page left open meets it; it gets the general line (backlog 2026-12-27)
 message_save_conflict only a page left open meets it; it gets the general line (backlog 2026-12-27)
 message_template_not_found only a page left open meets it; it gets the general line (backlog 2026-12-27)
 photo_in_use only a page left open meets it; it gets the general line (backlog 2026-12-27)
 photo_not_found only a page left open meets it; it gets the general line (backlog 2026-12-27)
 registration_still_open only a page left open meets it; it gets the general line (backlog 2026-12-27)
-signup_declined app 1.1.2 shows Ask Tara there and no Register, so only a page left open meets it; 1.1.4 has the words
 admin:clinic_already_started only a player's own cancel meets it; Tara may cancel after the start
 admin:not_this_week only a pro meets it; Tara's weeks are not limited
 invalid_audience the screens send only valid values; the general line if one ever does not
