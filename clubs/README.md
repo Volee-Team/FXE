@@ -18,6 +18,15 @@ Set up a club:
 3. Build the app and deploy the website from that copy. To update a club, make a
    new copy from the latest code.
 
+4. On the new club's database, just before its coach signs up, name the first
+   admin. It works once, for the account created with that email, and until then
+   nobody is an admin. Never put a coach's email in this repo, which is public.
+
+   ```sql
+   insert into public.admin_settings (key, value)
+   values ('first_admin_email', '<coach email>');
+   ```
+
 After changing FXE's own folder: `python3 scripts/apply-club.py fxe`.
 
 The script refuses a folder with a missing value, a secret key, or colors people
@@ -30,10 +39,6 @@ Never type a club's name or coach into a screen. Swift reads `Club.name` and
 
 **Before a second club goes live**, these still say FXE:
 
-- **First: who becomes the admin.** The trigger `bootstrap_first_admin`
-  (`20260828000001`) makes Tara's email an admin in every database built from
-  these migrations, and nobody else. It must read the club's own email from a
-  setting, with a test that tries to become an admin with any other.
 - The migrations put FXE's waivers, Zelle line and junior program names into
   every new database.
 - `supabase/functions/_shared/cors.ts` lets only FXE's sites call the server

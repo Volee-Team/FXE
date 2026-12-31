@@ -170,10 +170,11 @@ Anything not on `localhost` talks to the hosted project automatically.
 
 ## How Tara got in
 
-Sign-up exists in this page ("First time? Create your account"). Her email
-self-promotes to admin at account creation (`bootstrap_first_admin`,
-20260828000001), so the whole bootstrap is: she opens the live URL, creates
-her account, and builds her week from templates. Her real clinics enter
+Sign-up exists in this page ("First time? Create your account"). Her email was
+made an admin when she created her account (`bootstrap_first_admin`), so the
+whole bootstrap was: she opened the live URL, created her account, and built her
+week from templates. Since 20261231000001 the email comes from a setting that
+works once, for a new club's coach (`clubs/README.md`). Her real clinics enter
 through this page, never a hand-written INSERT, so the path itself gets
 exercised (checklist D5).
 
