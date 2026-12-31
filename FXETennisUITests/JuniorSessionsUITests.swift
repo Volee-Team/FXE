@@ -430,6 +430,6 @@ final class JuniorSessionsUITests: XCTestCase {
 
     private func dismissSavePasswordSheetIfPresent() {
         let notNow = app.buttons["Not Now"]
-        if notNow.appears(within: SavePasswordSheet.wait(2)) { notNow.tap() }
+        if notNow.appears(within: SavePasswordSheet.wait(2)) { SavePasswordSheet.close(notNow) }
     }
 }

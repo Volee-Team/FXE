@@ -1047,7 +1047,7 @@ final class AdminFlowUITests: XCTestCase {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for source in [app!, springboard] {
             let notNow = source.buttons["Not Now"]
-            if notNow.appears(within: SavePasswordSheet.wait(2)) { notNow.tap(); return }
+            if notNow.appears(within: SavePasswordSheet.wait(2)) { SavePasswordSheet.close(notNow); return }
         }
     }
 

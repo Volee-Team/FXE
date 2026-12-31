@@ -87,6 +87,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         // frame (24, 92, 240, 38).
         if issue.auditType == .contrast,
            ["roster.count", "today.count", "roster.dateLine", "week.heading", "clinics.week", "pro.timeLine", "programs.signUpHint"].contains(e.identifier) { return true }
+        // Edit details' caption under the note, called low contrast twice in
+        // one run on 2026-12-30 (iPhone SE, iOS 26.5): 7.5:1 both times by
+        // scripts/measure-contrast.py from the run's own app screenshots at
+        // frame (24, 501, 111, 15). These words on this screen only.
+        if issue.auditType == .contrast, screen == "edit details", e.label == "Only Tara sees this." { return true }
         // iOS 17 only: a clinic card's name and status chip on My Clinics are
         // called "partially unsupported" for Dynamic Type. Seen growing on the
         // iPhone 15 (iOS 17.5) at accessibility-extra-large, 2026-10-01: the
