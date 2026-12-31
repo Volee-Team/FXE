@@ -2,6 +2,7 @@
 // for what a seeded stack cannot give on demand: no signal, a refused card, a
 // clock about to cross the cutoff, a bank's check that fails. No database.
 import { test, expect } from "@playwright/test";
+import AxeBuilder from "@axe-core/playwright";
 
 const API = "http://localhost:54321";
 const USER = { id: "99999999-9999-9999-9999-999999999999", aud: "authenticated", role: "authenticated", email: "stub@fxe.test" };
@@ -297,11 +298,49 @@ test("a session with no open drop-in dates still shows, and a date closed meanwh
   open = [day(4)];
   await page.reload();
   await expect(card.locator("[data-dropin-date]")).toHaveCount(1);
+  // Registering comes first: the days wait behind Request Drop-In, and
+  // pressing it puts the keyboard on the first day.
+  await expect(card.locator("[data-dropin-date]")).toBeHidden();
+  await expect(card.getByRole("button", { name: "Request Drop-In" })).toHaveCount(1);
+  await card.getByRole("button", { name: "Request Drop-In" }).click();
+  await expect(card.locator("[data-dropin-date]")).toBeFocused();
+  await expect(card.getByRole("button", { name: "Request Drop-In" })).toHaveCount(1);
   await card.locator("[data-dropin-date]").click();
   await card.locator("[data-request-dropins]").click();
   await expect(card.locator(".notice")).toHaveText("That just changed. Here's the latest.");
   await expect(card.locator("[data-dropins]")).toHaveCount(0);
   expect(s.sent("rpc/junior_request_dropins")[0].body).toEqual({ p_session: S1, p_child: KID, p_dates: [day(4)] });
+});
+
+// Tara, 2026-12-28: "Parents that play and have kids under their home screen,
+// I'd like them to see a list of what their kids are doing".
+test("Home lists the children's sessions and drop-ins still to come, and without them is as before", async ({ page }) => {
+  const day = (n) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York" }).format(new Date(Date.now() + n * 24 * H));
+  const b = (first, over) => ({ kind: "session", id: `5555555${over.n}-5555-4555-8555-555555555551`, child_id: KID, child_first_name: first,
+    session_id: "55555555-5555-4555-8555-555555555551", program_name: "Red Dot", title: "", weekday: 1, class_date: null,
+    start_time: "16:00:00", end_time: "17:00:00", status: "in", price_cents: 4000, paid: false, cant_attend: null,
+    first_date: day(-30), last_date: day(30), ...over });
+  let books = [b("Ana", { n: 1 }), b("Ended", { n: 2, last_date: day(-2) }), b("Camp", { n: 3, first_date: day(3), last_date: day(3) }),
+    b("Dee", { n: 4, kind: "dropin", class_date: day(4), status: "approved" }), b("Gone", { n: 5, kind: "dropin", class_date: day(-1), status: "approved" }),
+    b("Wait", { n: 6, status: "requested" })];
+  await signedIn(page);
+  await serve(page, { "rpc/my_children": [kid], "rpc/my_junior_bookings": () => books });
+  await page.goto("/play/#/");
+  const rows = page.locator("[data-booking-session], [data-booking-dropin]");
+  await expect(page.getByText("My Children", { exact: true })).toBeVisible();
+  await expect(rows.locator(".emph")).toHaveText(["Ana, Red Dot", "Camp, Red Dot", "Dee, Red Dot", "Wait, Red Dot"]);
+  await expect(rows.nth(0)).toContainText("Mondays at 4:00 PM");
+  await expect(rows.nth(1)).not.toContainText("Mondays");
+  await expect(rows.nth(3)).toContainText("Tara will confirm your spot in the clinic momentarily.");
+  await expect(rows.nth(0)).toHaveAttribute("href", `#/child/${KID}`);
+
+  // No children, or the list could not be read: the page as it was.
+  for (const none of [() => [], () => ({ status: 500, body: { message: "down" } })]) {
+    books = none();
+    await page.reload();
+    await expect(page.getByText("Open for Registration", { exact: true })).toBeVisible();
+    await expect(page.getByText("My Children", { exact: true })).toHaveCount(0);
+  }
 });
 
 // Decision 0072, Tara's sentence: before a week's drop-ins open, and only then.
@@ -504,6 +543,17 @@ test.describe("a failed read decides nothing (2026-12-28)", () => {
     expect(s.calls.filter((c) => c.path === "rpc/cancel_registration")).toEqual([]);
   });
 
+  test("a child's cancel whose cutoff cannot be read stops too", async ({ page }) => {
+    const s = await serve(page, { "rpc/my_children": [kid], "rpc/cancel_cutoff_hours": "offline",
+      "rpc/junior_clinics_for_child": [eliteDay({ starts_at: at(2 * H), ends_at: at(3 * H) })] });
+    await signedIn(page);
+    await page.goto(`/play/#/child/${KID}`);
+    await page.getByRole("button", { name: "Cancel Registration" }).click();
+    await expect(page.locator("#view").getByText(NO_SIGNAL)).toBeVisible();
+    await expect(page.locator("#confirm-title")).toBeHidden();
+    expect(s.sent("rpc/cancel_registration")).toEqual([]);
+  });
+
   test("the bell's dot stays when the count cannot be read", async ({ page }) => {
     let answer = { status: 206, body: [], headers: { "content-range": "*/2" } };
     await serve(page, { notifications: () => answer });
@@ -519,13 +569,30 @@ test.describe("a failed read decides nothing (2026-12-28)", () => {
 });
 
 test.describe("a refusal says its own words", () => {
+  test("a double tap on Register, or on a child's Save, is sent once", async ({ page }) => {
+    const slow = (body) => async () => { await new Promise((r) => setTimeout(r, 900)); return { status: 200, body }; };
+    const { sent } = await serve(page, { "rpc/register_for_clinic": slow({ id: REG, status: "in" }), "rpc/add_my_child": slow([{ id: KID }]) });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.getByRole("button", { name: "Register" }).dblclick();
+    await page.waitForTimeout(1200);
+    expect(sent("rpc/register_for_clinic")).toHaveLength(1);
+    await page.goto("/play/#/child/new");
+    await page.getByLabel("First Name").fill("Quinn");
+    await page.getByLabel("Last Name").fill("Member");
+    await page.getByLabel("Birthday").fill("2016-05-01");
+    await page.getByRole("button", { name: "Save" }).dblclick();
+    await page.waitForTimeout(1200);
+    expect(sent("rpc/add_my_child")).toHaveLength(1);
+  });
+
   test("leaving the Waitlist twice is not a race for a seat", async ({ page }) => {
     await serve(page, { my_registrations: [{ id: REG, clinic_id: CLINIC, status: "pool", player_note: null, waitlist_position: 1 }], "rpc/leave_pool": refused("not_in_pool") });
     await signedIn(page);
     await page.goto(`/play/#/clinic/${CLINIC}`);
     await page.locator("#a-leave").click();
     await page.getByRole("button", { name: "Yes, leave the waitlist" }).click();
-    await expect(page.getByText("That just changed. Here's the latest.")).toBeVisible();
+    await expect(page.locator("#view .notice")).toHaveText("That just changed. Here's the latest.");
     await expect(page.getByText("beat you to the punch")).toHaveCount(0);
   });
 
@@ -538,5 +605,159 @@ test.describe("a refusal says its own words", () => {
     await page.locator("#cw-name").fill("Stub Member");
     await page.getByRole("button", { name: "Sign agreement" }).click();
     await expect(page.locator("#cw-error")).toHaveText("Type your first and last name.");
+  });
+});
+
+test.describe("a keyboard and a screen reader (WCAG 2.2 AA)", () => {
+  const focused = (page) => page.evaluate(() => document.activeElement === document.body ? "BODY" : document.activeElement.id || document.activeElement.textContent.trim());
+  const inPool = [{ id: REG, clinic_id: CLINIC, status: "pool", player_note: null, waitlist_position: 1 }];
+
+  for (const [name, hash] of [["Home", "home"], ["Clinics", "clinics"], ["a clinic", `clinic/${CLINIC}`], ["Profile", "profile"], ["Edit details", "edit"],
+    ["My Clinics", "my-clinics"], ["notifications", "notifications"], ["My Children", "children"], ["a child", `child/${KID}`], ["a new child", "child/new"]]) {
+    test(`${name} has no accessibility fault a machine can find`, async ({ page }) => {
+      await serve(page, { my_registrations: inPool, "rpc/my_children": [kid], "rpc/junior_clinics_for_child": [eliteDay()],
+        notifications: [{ id: "n1", body: "You're in!", created_at: at(-H), read_at: null, entity_type: "clinic", entity_id: CLINIC }] });
+      await signedIn(page);
+      await page.goto(`/play/#/${hash}`);
+      await expect(page.locator("#view .placeholder, #view .spinner")).toHaveCount(0);
+      await expect(page.locator("#view")).not.toBeEmpty();
+      const { violations } = await new AxeBuilder({ page }).analyze();
+      expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 120)).join(" | ")}`)).toEqual([]);
+    });
+  }
+
+  test("sign-in has none either", async ({ page }) => {
+    await page.goto("/play/");
+    await expect(page.getByRole("button", { name: "Sign In" })).toBeVisible();
+    const { violations } = await new AxeBuilder({ page }).analyze();
+    expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html.slice(0, 120)).join(" | ")}`)).toEqual([]);
+  });
+
+  test("a new page starts at its title", async ({ page }) => {
+    await serve(page);
+    await signedIn(page);
+    await page.goto("/play/#/home");
+    await expect(page.locator("a.card")).toBeVisible();
+    await page.locator("#tabs [data-tab=clinics]").press("Enter");
+    await expect(page.locator("#bar-title")).toHaveText("Clinics");
+    await expect(page.locator("a.card")).toBeVisible();
+    await expect.poll(() => focused(page)).toBe("bar-title");
+  });
+
+  test("after Register the focus is on that clinic, not at the top of the page", async ({ page }) => {
+    let regs = [];
+    await serve(page, { my_registrations: () => regs, "rpc/register_for_clinic": () => { regs = [{ ...inPool[0], status: "in" }]; return { status: 200, body: REG }; } });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.getByRole("button", { name: "Register" }).press("Enter");
+    await expect(page.locator(".chip.in")).toBeVisible();
+    await expect.poll(() => focused(page)).toBe("Stub Clinic");   // Register is gone
+  });
+
+  // Every line the page has said, in order.
+  const listen = (page) => page.evaluate(() => { window.heard = [];
+    new MutationObserver(() => { const t = document.getElementById("said").textContent; if (t) window.heard.push(t); })
+      .observe(document.getElementById("said"), { childList: true, characterData: true, subtree: true }); });
+  const heard = (page) => page.evaluate(() => window.heard);
+
+  test("no signal: the line is said at every try, and the focus stays on the button", async ({ page }) => {
+    await serve(page, { "rpc/register_for_clinic": "offline" });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    const register = page.getByRole("button", { name: "Register" });
+    await register.press("Enter");
+    await expect(page.locator(".notice")).toHaveText(NO_SIGNAL);
+    await expect(register).toBeFocused();
+    await expect(page.locator("#said")).toHaveText(NO_SIGNAL);
+    await listen(page);   // only what the second try says
+    await register.press("Enter");
+    await expect.poll(() => heard(page)).toContain(NO_SIGNAL);
+    await expect(register).toBeFocused();
+  });
+
+  test("a child not saved is said, and nothing twice", async ({ page }) => {
+    await serve(page, { "rpc/my_children": [kid] });
+    await signedIn(page);
+    await page.goto("/play/#/child/new");
+    await expect(page.getByRole("button", { name: "Save" })).toBeVisible();
+    await listen(page);
+    await page.getByRole("button", { name: "Save" }).click();
+    await expect(page.locator("#view #c-error")).not.toBeEmpty();
+    const line = await page.locator("#view #c-error").textContent();
+    await expect.poll(() => heard(page)).toEqual([line]);
+  });
+
+  test("a tap elsewhere does not bring the note's keyboard back", async ({ page }) => {
+    await serve(page, { "rpc/register_for_clinic": refused("clinic_full") });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.locator("#note").focus();
+    // As Safari on an iPhone taps: a click, and the focus left where it was.
+    await page.getByRole("button", { name: "Register" }).evaluate((b) => b.click());
+    await expect(page.locator("#view .notice")).toHaveText("That clinic is full now.");
+    await expect.poll(() => focused(page)).not.toBe("BODY");
+    expect(await focused(page)).not.toBe("note");
+  });
+
+  test("leaving the Waitlist from the note does not bring its keyboard back", async ({ page }) => {
+    let regs = inPool;
+    await serve(page, { my_registrations: () => regs, "rpc/leave_pool": () => { regs = []; return { status: 200, body: null }; } });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.locator("#note").focus();
+    await page.locator("#a-leave").evaluate((b) => b.click());
+    await page.getByRole("button", { name: "Yes, leave the waitlist" }).evaluate((b) => b.click());
+    await expect(page.getByRole("button", { name: "Register" })).toBeVisible();
+    await expect.poll(() => focused(page)).toBe("Stub Clinic");
+  });
+
+  test("after a note is saved the focus stays on the clinic", async ({ page }) => {
+    let note = null;
+    await serve(page, { my_registrations: () => [{ ...inPool[0], player_note: note }],
+      "rpc/set_my_registration_note": () => { note = "Back at 9."; return { status: 200, body: null }; } });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.locator("#note").fill("Back at 9.");
+    await page.locator("#note-save").press("Enter");
+    await expect(page.locator("#note-save")).toBeHidden();
+    await expect.poll(() => focused(page)).toBe("Stub Clinic");
+  });
+
+  test("a card that could not be added is said", async ({ page }) => {
+    await serve(page, { "fn/stripe-setup-intent": "offline" });
+    await signedIn(page);
+    await page.goto("/play/#/profile");
+    await expect(page.locator("#c-add")).toBeVisible();
+    await page.locator("#c-perm").check();
+    await listen(page);
+    await page.locator("#c-add").press("Enter");
+    await expect(page.locator("#c-note")).toHaveText("That didn't work. Check your connection and try again.");
+    await expect.poll(() => heard(page)).toEqual(["That didn't work. Check your connection and try again."]);
+  });
+
+  test("a refusal is said, once, and only the refusal", async ({ page }) => {
+    await serve(page, { "rpc/register_for_clinic": refused("clinic_full") });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.getByRole("button", { name: "Register" }).press("Enter");
+    await expect(page.getByRole("status")).toHaveText("That clinic is full now.");
+    await expect(page.locator("main[aria-live]")).toHaveCount(0);
+  });
+
+  test("a field she left does not take the focus back", async ({ page }) => {
+    await serve(page);
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await page.locator("#note").focus();
+    await page.evaluate(() => document.activeElement.blur());
+    await comeBack(page);
+    await expect.poll(() => focused(page)).toBe("BODY");
+  });
+
+  test("text grows with the size chosen in the browser", async ({ page }) => {
+    await page.goto("/play/");
+    await page.addStyleTag({ content: "html { font-size: 24px; }" });
+    expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe("24px");
+    expect(await page.locator("#email").evaluate((e) => getComputedStyle(e).fontSize)).toBe("24px");
   });
 });

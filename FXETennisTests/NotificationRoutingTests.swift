@@ -56,6 +56,45 @@ final class NotificationRoutingTests: XCTestCase {
         XCTAssertEqual(tap.target, .clinic(clinicId))
     }
 
+    /// A pro, 2026-12-28: "when the messages are long and I click on them they
+    /// don't pop up anywhere". The page a tap opens shows a pro and a parent
+    /// no messages, so the tap brings its words.
+    func testAMessageOrACancellationBringsItsWholeText() {
+        let long = String(repeating: "Courts are wet, we start late. ", count: 14)
+        for type in ["clinic_message", "clinic_canceled"] {
+            XCTAssertEqual(PushTap(userInfo: ["type": type, "aps": ["alert": ["body": long]]]).words, long, type)
+            XCTAssertEqual(PushTap(userInfo: ["type": type, "aps": ["alert": long]]).words, long, type)
+            XCTAssertNil(PushTap(userInfo: ["type": type, "aps": ["alert": ["body": "  "]]]).words, type)
+            XCTAssertNil(PushTap(userInfo: ["type": type]).words, type)
+        }
+        XCTAssertNil(PushTap(userInfo: ["type": "invitation_received", "aps": ["alert": ["body": "x"]]]).words,
+                     "Its page has the invitation")
+    }
+
+    /// Above the page: a short message takes its own height, a long one at the
+    /// largest text stops at `tallest` and scrolls, so the page stays reachable.
+    @MainActor func testTheTappedWordsNeverCoverThePage() throws {
+        func shown(_ words: String, _ size: DynamicTypeSize) throws -> UIScrollView {
+            let host = UIHostingController(rootView: VStack(spacing: 0) { TappedWords(words: words); Spacer() }.dynamicTypeSize(size))
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 375, height: 667))
+            window.rootViewController = host
+            window.isHidden = false
+            for _ in 0..<10 { window.layoutIfNeeded(); RunLoop.main.run(until: Date().addingTimeInterval(0.05)) }
+            func find(_ v: UIView) -> UIScrollView? { v as? UIScrollView ?? v.subviews.lazy.compactMap(find).first }
+            return try XCTUnwrap(find(host.view))
+        }
+        // The scroll view also runs up behind the status bar: not that part.
+        func seen(_ s: UIScrollView) -> CGFloat { s.bounds.inset(by: s.adjustedContentInset).height }
+        let short = try shown("Courts are wet.", .large)
+        XCTAssertLessThan(seen(short), 80)
+        XCTAssertEqual(seen(short), short.contentSize.height, accuracy: 1, "All of a short message shows")
+        for size in [DynamicTypeSize.large, .accessibility5] {
+            let long = try shown(String(repeating: "Courts are wet, we start late. ", count: 40), size)
+            XCTAssertEqual(seen(long), TappedWords.tallest, accuracy: 1, "\(size)")
+            XCTAssertGreaterThan(long.contentSize.height, seen(long), "\(size): the rest is a scroll away")
+        }
+    }
+
     /// A row with no entity sends JSON nulls; the tap still names its row so
     /// it can be marked read, and opens nothing.
     func testNullsAreANoteNotACrash() {

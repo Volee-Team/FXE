@@ -255,6 +255,24 @@ begin
   insert into _probe_result values ('w13_a_pro_cannot_read_the_childs_status', 'not_your_child', err);
   perform set_config('request.jwt.claims', json_build_object('sub', TARA)::text, true);
   insert into _probe_result values ('w14_tara_reads_any_childs_status', 'needed', public.child_waiver_status(lily));
+  -- All of them in one read (20261228000010): the same answer for every child,
+  -- and nobody but Tara gets the list.
+  select string_agg(w.status, ',' order by w.status desc) into v from public.admin_child_waivers() w where w.player_id in (sam, lily);
+  insert into _probe_result values ('w15a_one_read_says_signed_and_needed', 'signed,needed', v);
+  select count(*) into n from public.players p left join public.admin_child_waivers() w on w.player_id = p.id
+   where p.kind = 'junior' and w.status is distinct from public.child_waiver_status(p.id);
+  insert into _probe_result values ('w15b_no_child_missing_or_answered_differently', '0', n::text);
+  select count(*) into n from public.admin_child_waivers() w join public.players p on p.id = w.player_id where p.kind <> 'junior';
+  insert into _probe_result values ('w15c_children_only', '0', n::text);
+  foreach v in array array[MARIA::text, CASEY::text] loop
+    perform set_config('request.jwt.claims', json_build_object('sub', v)::text, true);
+    begin
+      select count(*) into n from public.admin_child_waivers();
+      err := n || ' rows';
+    exception when others then err := sqlerrm;
+    end;
+    insert into _probe_result values ('w15d_not_for_' || case v when MARIA::text then 'a_parent' else 'a_pro' end, 'not_authorized', err);
+  end loop;
 
   perform set_config('request.jwt.claims', '', true);
   begin
@@ -315,6 +333,56 @@ begin
   perform public.admin_save_junior_program(red, 'Red Dot', 'Our youngest players.', 'Ages 3-6', false, 1, true);
   select description into v from public.list_junior_programs() where id = red;
   insert into _probe_result values ('p6_tara_writes_a_description', 'Our youngest players.', v);
+
+  -- Tara, 2026-12-28: "have the filter be age 8 (even tho it says age 10+)".
+  declare
+    yellow  uuid := (select id from public.junior_programs where name = 'Recreational Yellow');
+    before  public.junior_programs;
+    eight   date := ((now() at time zone 'America/New_York')::date - interval '8 years 1 month')::date;
+    was     date := (select date_of_birth from public.players where id = sam);
+  begin
+    select * into before from public.junior_programs where id = yellow;
+    update public.players set date_of_birth = eight where id = sam;
+    perform set_config('request.jwt.claims', json_build_object('sub', MARIA)::text, true);
+    insert into _probe_result values ('p6b_an_eight_year_old_is_not_offered_ages_10_up', 'false',
+      (exists (select 1 from public.junior_programs_for_child(sam) where id = yellow))::text);
+    begin
+      perform public.admin_set_program_shown_ages(yellow, 'Any age');
+      err := 'saved';
+    exception when others then err := sqlerrm;
+    end;
+    insert into _probe_result values ('p6c_a_member_cannot_change_what_parents_read', 'not_authorized', err);
+    perform set_config('request.jwt.claims', json_build_object('sub', CASEY)::text, true);
+    begin
+      perform public.admin_set_program_shown_ages(yellow, 'Any age');
+      err := 'saved';
+    exception when others then err := sqlerrm;
+    end;
+    insert into _probe_result values ('p6d_nor_can_a_pro', 'not_authorized', err);
+    insert into _probe_result values ('p6e_and_the_words_are_unchanged', '',
+      (select shown_ages from public.junior_programs where id = yellow));
+
+    perform set_config('request.jwt.claims', json_build_object('sub', TARA)::text, true);
+    perform public.admin_save_junior_program(yellow, before.name, before.description, 'Ages 8+', before.needs_approval, before.sort_order, true);
+    perform public.admin_set_program_shown_ages(yellow, 'Ages 10+');
+    -- The save an older page sends, after she wrote the words.
+    perform public.admin_save_junior_program(yellow, before.name, before.description, 'Ages 8+', before.needs_approval, before.sort_order, true);
+    perform set_config('request.jwt.claims', json_build_object('sub', MARIA)::text, true);
+    insert into _probe_result values ('p6f_taken_from_8_and_the_parent_still_reads_10', 'Ages 10+',
+      (select age_guidance from public.junior_programs_for_child(sam) where id = yellow));
+    insert into _probe_result values ('p6g_and_so_does_the_whole_list', 'Ages 10+',
+      (select age_guidance from public.list_junior_programs() where id = yellow));
+    update public.players set date_of_birth = (eight + interval '2 months')::date where id = sam;
+    insert into _probe_result values ('p6h_a_seven_year_old_is_still_not_offered_it', 'false',
+      (exists (select 1 from public.junior_programs_for_child(sam) where id = yellow))::text);
+
+    perform set_config('request.jwt.claims', json_build_object('sub', TARA)::text, true);
+    perform public.admin_set_program_shown_ages(yellow, '  ');
+    insert into _probe_result values ('p6i_emptied_it_reads_the_real_ages_again', 'Ages 8+',
+      (select age_guidance from public.list_junior_programs() where id = yellow));
+    perform public.admin_save_junior_program(yellow, before.name, before.description, before.age_guidance, before.needs_approval, before.sort_order, true);
+    update public.players set date_of_birth = was where id = sam;
+  end;
   begin
     perform public.admin_save_junior_program(null, '   ', '', '', false, 9, true);
     err := 'saved';

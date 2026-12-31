@@ -17,6 +17,7 @@ import { CONFIG, ENV } from "../config.js";
 import { serviceWeekStart, weekLabel } from "../week.js";
 import { says } from "../helpers.js";
 import { keepFresh, typedWords, countedFetch } from "../fresh.js";
+import { keepPlace } from "./place.js";
 
 // implicit flow, like the admin: a reset emailed from here finishes on
 // ../reset.html, and a reset started in the app finishes there too.
@@ -26,6 +27,7 @@ import { keepFresh, typedWords, countedFetch } from "../fresh.js";
 // other (2026-10-25, tests/play.spec.mjs "Tara signed in on the admin site").
 const sb = createClient(CONFIG.url, CONFIG.key, { auth: { flowType: "implicit", storageKey: "fxe-play-auth" }, global: { fetch: countedFetch } });
 const view = document.getElementById("view");
+keepPlace(view, document.getElementById("said"));
 const TZ = "America/New_York";
 const HORIZON_DAYS = 35;                       // ClinicRepository.upcoming
 const NOTE_LIMIT = 300;                        // ClinicNote.limit
@@ -281,7 +283,9 @@ async function refreshUnread() {
 // ------------------------------------------------------------ chrome ----
 
 function chrome({ title = "", back = false, tab = null, bell = false, mark = !title }) {
-  document.getElementById("bar-title").textContent = title;
+  // No title on screen: the mark stands there, and its name is the heading.
+  document.getElementById("bar-title").textContent = title || "FXE Tennis";
+  document.getElementById("bar-title").classList.toggle("sr-only", !title);
   document.getElementById("mark").hidden = !mark;
   document.getElementById("back").hidden = !back;
   document.getElementById("bell").hidden = !bell;
@@ -612,12 +616,16 @@ async function renderHome() {
   view.innerHTML = `<h2 class="display center" style="margin-top:8px">${esc(greeting())}, ${esc(name)}!</h2>
     <p class="tagline center">Let's Play.</p><div id="home-body"><div class="placeholder"></div><div class="placeholder"></div></div>`;
   let loadError = "";
+  // The children's list is extra to this page: without it the rest still shows.
+  const books = readBookings().catch(() => []);
   try { await loadClinics(); } catch (e) { loadError = failureLine(e) || "Couldn't load clinics."; }
+  const children = familyBookings(await books, "My Children");
   if (gen !== renderGen) return;
   const mine = S.clinics.filter((c) => regFor(c.id) && c.status !== "canceled");
   const open = S.clinics.filter((c) => !regFor(c.id) && isOpen(c));
   let html = loadError ? `<p class="error">${esc(loadError)}</p>` : "";
   if (mine.length) html += `<p class="section">My Clinics</p>` + mine.map(clinicCard).join("");
+  html += children;
   if (mine.length < 2) {
     if (!(open.length === 0 && loadError)) {
       html += `<p class="section">Open for Registration</p>` +
@@ -673,7 +681,7 @@ async function renderClinic(id, notice = "") {
     return;
   }
   if (gen !== renderGen) return;
-  if (!c) { view.innerHTML = `<p class="muted">That just changed. Here's the latest.</p>`; return; }
+  if (!c) { view.innerHTML = `<p class="muted says">That just changed. Here's the latest.</p>`; return; }
   const reg = regFor(c.id);
   const canceled = c.status === "canceled";
   const p = priceFor(c);
@@ -694,7 +702,7 @@ async function renderClinic(id, notice = "") {
     else if (reg.status === "response_needed") action = `<div class="two">
         <button class="btn primary" id="a-accept">Accept</button>
         <button class="btn secondary" id="a-decline">Decline</button></div>`;
-  } else if (gate && gate.asked) action = `<p class="muted center card" id="level-asked">Request sent. Tara will let you know.</p>`;
+  } else if (gate && gate.asked) action = `<p class="muted center card says" id="level-asked">Request sent. Tara will let you know.</p>`;
   else if (gate) {
     // Tara's words, verbatim (email of 2026-10-15, decision 0048).
     const label = levelLabel(gate.level, S.player.gender);
@@ -794,7 +802,7 @@ async function renderClinic(id, notice = "") {
       if (out.reopens === "waiver") { S.waiver = false; await renderWaiver(); return; }
       renderClinic(id, out.notice); return;
     }
-    document.getElementById("late").innerHTML = `<p class="emph" style="margin:0">Tara has your message.</p>
+    document.getElementById("late").innerHTML = `<p class="emph says" style="margin:0">Tara has your message.</p>
       <p class="muted" style="margin:0">She will let you know as soon as possible if there is room in this clinic</p>`;
   });
   // Asks Tara; registers for nothing. A second tap changes nothing.
@@ -869,7 +877,7 @@ function mountCardOnFile(el, afterRedirect = false, junior = false) {
         <button class="link" id="c-add">${hasCard ? "Change card" : "Add a card"}</button>
       </div>
       <div id="stripe-element"></div>
-      <p class="caption" id="c-note"></p>
+      <p class="caption says" id="c-note"></p>
       <button class="link" id="c-refresh" hidden>Refresh</button>
     </div>`;
   const perm = document.getElementById("c-perm");
@@ -983,8 +991,8 @@ async function renderNotifications(error = "") {
   const unread = items.some((n) => !n.read_at);
   view.innerHTML = `${unread ? `<p style="text-align:right;margin:0"><button class="link" id="n-all">Mark all read</button></p>` : ""}
     ${error ? `<p class="error">${esc(error)}</p>` : ""}
-    <div class="card">${items.map((n) => `<button class="list-row" data-n="${n.id}" style="width:100%;background:none;border:0;text-align:left;cursor:pointer;font:inherit"
-        aria-label="${n.read_at ? "" : "Unread. "}${esc(n.body)}">
+    <div class="card">${items.map((n) => `<button class="list-row" data-n="${n.id}" style="width:100%;background:none;border:0;text-align:left;cursor:pointer;font:inherit">
+        ${n.read_at ? "" : `<span class="sr-only">Unread. </span>`}
         <span style="width:9px;height:9px;border-radius:50%;flex:none;background:${n.read_at ? "transparent" : "var(--fxe-court)"}"></span>
         <span class="grow"><span style="display:block;${n.read_at ? "" : "font-weight:600"}">${esc(n.body)}</span>
         <span class="caption">${esc(fmt(n.created_at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</span></span>
@@ -1171,7 +1179,7 @@ function juniorLine(e, fallback) {
   if (says(m, "child_locked")) return "Only Tara can change this child's name or birthday now.";
   if (says(m, "child_has_upcoming")) return "This child has a clinic coming up, so they can't be removed yet.";
   if (says(m, "name_required")) return "Add the child's first and last name.";
-  if (says(m, "invalid_birthday")) return "Enter a birthday that isn't in the future.";
+  if (says(m, "invalid_birthday")) return "Check the year of the birthday.";
   if (says(m, "not_your_child")) return "Couldn't find that child.";
   if (says(m, "junior_waiver_not_available")) return "The waiver isn't available yet.";
   if (says(m, "waiver_version_stale")) return "The waiver was updated. Read it again and sign.";
@@ -1249,7 +1257,7 @@ async function renderChildForm(id = null, error = "", values = null) {
       <label class="field">First Name<input type="text" id="c-first" value="${esc(k.first_name)}" autocomplete="off"></label>
       <label class="field">Last Name<input type="text" id="c-last" value="${esc(k.last_name)}" autocomplete="off"></label>
       <label class="field">Birthday<input type="date" id="c-dob" value="${esc(k.date_of_birth || "")}" max="${todayNY()}"></label>
-      <p class="error" id="c-error" role="status">${esc(error)}</p>
+      <p class="error" id="c-error">${esc(error)}</p>
       <button class="btn primary" id="c-save">Save</button>
       <a class="btn quiet" href="${id ? `#/child/${esc(id)}` : "#/children"}">Cancel</a>
     </div>`;
@@ -1357,7 +1365,7 @@ async function renderChild(id, error = "", flash = null) {
           ${requestButton(g)}</div>
         ${approvalCell(g)}
       </div>`).join("") : `<p class="muted">No programs yet</p>`}</div>
-    <p class="error" id="c-error" role="status">${esc(error)}</p>
+    <p class="error" id="c-error">${esc(error)}</p>
     <div class="stack" style="margin-top:12px">
       <a class="btn quiet" href="#/child-edit/${esc(id)}" id="c-edit">Edit details</a>
     </div>
@@ -1560,6 +1568,9 @@ function textTara(s, k, drops) {
   return href ? `<a class="btn secondary" href="${esc(href)}" data-text-tara="${esc(s.session_id)}">Text Tara for Faster Approval</a>` : "";
 }
 
+// The child's sessions whose drop-in days were opened, kept through a redraw.
+const shownDays = new Set();
+
 // One session on the child's page: when, the child's two prices, and the one
 // thing the parent can do. Nothing here is a cap, a count or another child.
 function sessionCard(s, k, bookings, notice) {
@@ -1600,7 +1611,12 @@ function sessionCard(s, k, bookings, notice) {
   // approved when asked (decision 0070). "Tara will confirm each date." shows
   // where she still confirms: a program that needs approval, or a date of
   // this child's here that waits for her (a full day).
+  // While the session can be registered for, its days wait behind that button
+  // (Tara, 2026-12-28: "confusion with people clicking on the days under
+  // drop-in and not registering for the clinic").
   let dropins = "";
+  const hideDays = action.includes("data-register") && !shownDays.has(k.id + s.session_id);
+  const dropinWords = s.needs_approval ? "Request Drop-In" : "Drop In";
   if (!signedUp) {
     const taken = new Set(drops.filter((x) => x.status !== "canceled").map((x) => x.class_date));
     const pickable = dates.filter((d) => !classStarted(d, s.start_time) && !taken.has(d));
@@ -1617,9 +1633,10 @@ function sessionCard(s, k, bookings, notice) {
         ${pickable.length || rows ? `<p style="margin:0">Drop-ins are only when there is space.</p>` : ""}
         ${!pickable.length && !rows ? "" : s.needs_approval || drops.some((x) => x.status === "requested")
           ? `<p class="caption" style="margin:0" data-dropin-confirm>Tara will confirm each date.</p>` : ""}
-        ${pickable.length ? `<div class="pills">${pickable.map((d) =>
+        ${pickable.length && hideDays ? `<button type="button" class="btn secondary" data-show-dropins="${sid}">${dropinWords}</button>` : ""}
+        ${pickable.length ? `<div class="stack" style="gap:8px" data-dropin-days ${hideDays ? "hidden" : ""}><div class="pills">${pickable.map((d) =>
           `<button type="button" class="pill" data-dropin-date="${esc(d)}" aria-pressed="false">${esc(classDay(d))}</button>`).join("")}</div>
-          <button class="btn secondary" data-request-dropins="${sid}" disabled>${s.needs_approval ? "Request Drop-In" : "Drop In"}</button>` : ""}
+          <button class="btn secondary" data-request-dropins="${sid}" disabled>${dropinWords}</button></div>` : ""}
         ${rows ? `<div>${rows}</div>` : ""}
         ${textTara(s, k, drops)}
       </div>`;
@@ -1666,7 +1683,13 @@ function wireSessionCards(id, k, sessions, bookings, gen) {
   };
 
   for (const box of view.querySelectorAll("[data-dropins]")) {
-    const ask = box.querySelector("[data-request-dropins]");
+    const ask = box.querySelector("[data-request-dropins]"), reveal = box.querySelector("[data-show-dropins]");
+    if (reveal) reveal.onclick = () => {
+      shownDays.add(id + box.dataset.dropins);
+      box.querySelector("[data-dropin-days]").hidden = false;
+      reveal.remove();
+      box.querySelector("[data-dropin-date]")?.focus();   // the button that had it is gone
+    };
     const picked = () => [...box.querySelectorAll("[data-dropin-date][aria-pressed=true]")].map((p) => p.dataset.dropinDate);
     for (const p of box.querySelectorAll("[data-dropin-date]")) p.onclick = () => {
       p.setAttribute("aria-pressed", String(p.getAttribute("aria-pressed") !== "true"));
@@ -1775,16 +1798,18 @@ function wireJuniorClinics(id, k, days, gen) {
   });
 }
 
-// The family's bookings, on My Children: each child's sessions and each
+// The family's bookings, on Home (Tara, 2026-12-28) and My Children: each child's sessions and each
 // drop-in still to come. Nothing about anyone else's.
-function familyBookings(rows) {
-  const items = rows.filter((b) => (b.kind === "session" && ["requested", "in"].includes(b.status)) ||
+function familyBookings(rows, title = "Bookings") {
+  // A session is over once its last class has started, as a drop-in is.
+  const items = rows.filter((b) => (b.kind === "session" && ["requested", "in"].includes(b.status) && !(b.last_date && classStarted(b.last_date, b.start_time))) ||
     (b.kind === "dropin" && ["requested", "approved"].includes(b.status) && !classStarted(b.class_date, b.start_time)));
   if (!items.length) return "";
-  return `<p class="section">Bookings</p><div class="card">${items.map((b) => {
-    const when = b.kind === "session"
+  return `<p class="section">${title}</p><div class="card">${items.map((b) => {
+    const oneDay = b.first_date && b.first_date === b.last_date;
+    const when = b.kind === "session" && !oneDay
       ? `${WEEKDAYS[b.weekday] || ""} at ${wallTime(b.start_time)}`
-      : `${classDay(b.class_date)} at ${wallTime(b.start_time)}`;
+      : `${classDay(b.class_date || b.first_date)} at ${wallTime(b.start_time)}`;
     const attr = b.kind === "session" ? `data-booking-session="${esc(b.session_id)}"` : `data-booking-dropin="${esc(b.id)}"`;
     return `<a class="list-row" href="#/child/${esc(b.child_id)}" ${attr}>
         <div class="grow"><div class="emph">${esc(b.child_first_name)}, ${esc(b.program_name)}</div>

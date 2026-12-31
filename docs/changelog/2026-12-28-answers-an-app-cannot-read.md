@@ -6,7 +6,7 @@ fault there is reported once per build: what was being read, the field and the
 kind of fault. Never the answer: Swift's own description of the error can quote a
 value from it, so it is left out, and a test holds that with a made-up name.
 Production watch opens an issue for it, as it does for a crash
-(`20261228000007`, `scripts/check-production-health.sh`).
+(`20261230000001`, `scripts/check-production-health.sh`).
 
 Rejected: reporting from each of the 40 places that read an answer (one would be
 forgotten), and a crash-reporting service (decision 0035).
@@ -15,5 +15,5 @@ Review found the first version could crowd out crash reports: it reported again 
 every launch, and the server takes twenty a day from one account. What was sent is
 now kept between launches, eight at most per build.
 
-Waiting: one new sentence in the privacy policy, for Alex's yes. It is in the same
-pull request, so the report cannot ship without it.
+Alex approved the new sentence in the privacy policy on 2026-12-30. It is in the
+same pull request, so the report cannot ship without it.

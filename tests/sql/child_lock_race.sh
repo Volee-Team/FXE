@@ -90,6 +90,26 @@ KID=$(new_child Before)
 race "rename, then Tara approves" "$MARIA" "select public.update_my_child('$KID', 'RenamedC', 'Lockrace', date '2014-01-01'); select 'done';" \
      "$TARA" "select public.admin_decide_program_approval('$KID', '$ELITE', true); select 'done';" "RenamedC|approved"
 
+# 20261228000013: Tara renames one child to the name and birthday the parent is
+# adding at that moment. Whoever is second is refused (child_exists): never
+# two of one child on an account.
+twins() { # label, child to rename, the new name, who goes first
+  local tara="select id from public.admin_update_child('$2', '$3', 'Lockrace', date '2014-01-01'); select 'done';"
+  local parent="select id from public.add_my_child('$3', 'Lockrace', date '2014-01-01'); select 'done';"
+  if [ "$4" = parent ]; then as_user "$MARIA" "$parent" 3 > "$TMP/a" & else as_user "$TARA" "$tara" 3 > "$TMP/a" & fi
+  local A=$!
+  sleep 1
+  if [ "$4" = parent ]; then as_user "$TARA" "$tara" 0 > "$TMP/b"; else as_user "$MARIA" "$parent" 0 > "$TMP/b"; fi
+  wait $A
+  local n; n=$(psql -tAc "select count(*) from public.players where account_id = '$MARIA' and last_name = 'Lockrace' and first_name = '$3' and is_active;" | tr -d '[:space:]')
+  printf '  %-30s second: %-24s children named %s: %s (want 1)\n' "$1" "$(grep -oE 'ERROR: +[a-z_]+|done' "$TMP/b" | head -1)" "$3" "$n"
+  [ "$n" = 1 ] || { echo "FAIL: $1 left $n"; FAIL=1; }
+}
+KID=$(new_child Oldname)
+twins "parent adds, then Tara renames" "$KID" Twina parent
+KID=$(new_child Othername)
+twins "Tara renames, then parent adds" "$KID" Twinb tara
+
 echo ""
 [ "$FAIL" -eq 0 ] && echo "PASS: a rename racing Tara's decision waits for it and is refused; the approved child keeps the approved name"
 exit $FAIL

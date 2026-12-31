@@ -2,7 +2,7 @@
 
 How a build of this repo gets onto a phone. Written 2026-09-21 for John. Since 2026-11-11 the app is on Volee LLC's
 developer account (team FBJXDTHTN4, C12) and ships to the App Store; the
-next upload is 1.1.4 build 27 (tag `v1.1.4-27`): a junior sign-up that waits for Tara says so, and she answers it on her phone (decision 0073). 1.1.3 build 26 was never uploaded, so 1.1.4 carries it too (ready 2026-12-26: every clinic's counts and the juniors sessions on Tara's phone, the crash fix and the blind audits' app fixes; not uploaded yet). The latest upload is 1.1.2 build 25 (tag `v1.1.2-25`), on the App Store since 2026-12-17 (`docs/live-facts.md`). It carried walk-ins, member status and Elite days for pros, the junior notices, Not now on the waiver, drop-in approvals on Tara's phone and Text Tara for Faster Approval. Builds 23 and 24 were archived and uploaded from the command line (`xcodebuild archive`, then `xcodebuild -exportArchive` with an ExportOptions.plist of method `app-store-connect`, destination `upload`, team FBJXDTHTN4), not in the Organizer. TestFlight for testers is
+latest upload is 1.1.4 build 28 (tag `v1.1.4-28`), on the App Store since 2026-12-29 (`docs/live-facts.md`). It carried a junior sign-up that waits for Tara and her answer on her phone (decision 0073), her asks of 2026-12-28, and everything from 1.1.3 build 26 and 1.1.4 build 27, which were never uploaded. Builds 23 and 24 were archived and uploaded from the command line (`xcodebuild archive`, then `xcodebuild -exportArchive` with an ExportOptions.plist of method `app-store-connect`, destination `upload`, team FBJXDTHTN4), not in the Organizer. TestFlight for testers is
 C8 (LATER). Everything a build needs is on `main`; nothing lives only on
 Alex's machine. Archive the tag, not `main`, so John gets exactly the build
 that was tested whatever lands on `main` afterwards.
@@ -33,7 +33,7 @@ that was tested whatever lands on `main` afterwards.
 ## Every build
 
 1. `git fetch --tags && git checkout v<version>[-<build>]`, the tag the model
-   names (latest `v1.1.2-25`). The version is `MARKETING_VERSION` and the
+   names (latest `v1.1.4-28`). The version is `MARKETING_VERSION` and the
    build number `CURRENT_PROJECT_VERSION` in `project.yml`; the model bumps
    them in the PR that makes the tag, so the tag already carries the right
    number and CI was green on it.

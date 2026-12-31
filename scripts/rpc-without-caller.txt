@@ -45,3 +45,4 @@ court_day                     J12
 book_court                    J12
 cancel_court_booking          J12
 my_court_bookings             J12
+child_waiver_status           internal: admin_child_waivers answers for every child at once (20261228000010); kept for admin pages opened before it

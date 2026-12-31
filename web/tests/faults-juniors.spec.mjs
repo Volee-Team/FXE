@@ -120,6 +120,28 @@ test("Edit opens on the session and the program as they are now", async ({ page 
   await expect.poll(() => server.last("admin_save_junior_program")?.p_age_guidance).toBe("Ages 5-8");
 });
 
+test("the ages that decide and the ages parents see are two boxes, and only a change to the second is sent", async ({ page }) => {
+  let shown = "", refuse = false;
+  const server = await juniors(page, { admin_junior_programs: () => [{ ...PROGRAM, age_guidance: "Ages 10+", shown_ages: shown }],
+    admin_save_junior_program: () => PROGRAM,
+    admin_set_program_shown_ages: (b) => { if (refuse) return { __status: 500, message: "down" }; shown = b.p_shown_ages; return PROGRAM; } });
+  const edit = page.locator(`[data-progedit="${PROGRAM.id}"]`);
+  await edit.click();
+  await expect(page.getByLabel("Ages parents see (empty: the same)")).toHaveValue("");
+  await page.locator("#pg-save").click();
+  await expect(page.locator("#program")).toBeHidden();
+  expect(server.count("admin_set_program_shown_ages")).toBe(0);
+
+  await edit.click();
+  await page.getByLabel("Ages", { exact: true }).fill("Ages 8+");
+  await page.getByLabel("Ages parents see (empty: the same)").fill(" Ages 10+ ");
+  await page.locator("#pg-save").click();
+  await expect(page.locator("#program")).toBeHidden();
+  expect(server.last("admin_save_junior_program").p_age_guidance).toBe("Ages 8+");
+  expect(server.last("admin_set_program_shown_ages")).toEqual({ p_id: PROGRAM.id, p_shown_ages: "Ages 10+" });
+  await expect(page.locator("#tab-juniors, #juniors").first()).toContainText("parents see “Ages 10+”");
+});
+
 test("a save that finishes late leaves the dialog opened after it alone", async ({ page }) => {
   const slow = { session: gate(), price: gate(), program: gate() };
   const TWO = { ...PROGRAM, id: id(2), name: "Orange Ball", sort_order: 2 };

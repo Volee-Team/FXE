@@ -29,7 +29,10 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "python3 -m http.server 8790",
+    // http.server lets 5 connections wait and resets the rest. The admin page
+    // asks for 11 scripts at once, so now and then one never arrived and Sign In
+    // did nothing (2026-12-28: 33 of 480 requests dropped, and 0 with this).
+    command: `python3 -c "import http.server as h; h.ThreadingHTTPServer.request_queue_size = 128; h.test(h.SimpleHTTPRequestHandler, h.ThreadingHTTPServer, port=8790)"`,
     url: "http://localhost:8790/index.html",
     // Never a server already on the port: it may be serving another worktree's
     // page, and the tests would pass or fail on the wrong files.

@@ -31,6 +31,7 @@ struct Fixture {
     func p() { Text(busy ? "Moving \(entry.name) in" : "Move In") }
     var r: some View { Toggle("Show canceled", isOn: $shown) }
     func q() { Image(systemName: open ? "chevron.up" : "chevron.down") }
+    static func registerQuestion(_ child: String) -> String { "Register \(child) for this class?" }
     // return "Commented out."
 }
 SWIFT
@@ -72,6 +73,8 @@ expect_in()  { if grep -qxF -- "$2" "$OUT"; then echo "ok    $1"; else echo "MIS
 expect_out() { if grep -qF -- "$2" "$OUT"; then echo "MISS  $1: captured but is not copy: $2"; FAIL=1; else echo "ok    $1"; fi; }
 
 expect_in  swift_returned_sentence          "Couldn't load guests."
+# 2026-12-27: a one-line function with no "return" was invisible to the gate.
+expect_in  swift_one_line_function          'Register \(child) for this class?'
 expect_in  swift_assigned_to_a_line         "Keep the message under 500 characters."
 expect_in  swift_fallback_after_qq          "Your profile didn't save."
 expect_in  swift_ternary_true_side          "Charged 1 card."

@@ -57,11 +57,10 @@ How this file works, so it can be trusted:
   (Dependabot), #147 (closed by this branch) and #149 (draft, dead code)
   (`gh pr list`, 2026-12-27).
 - **At Apple:** FXE Tennis is on **Volee LLC's** account (team `FBJXDTHTN4`)
-  since 2026-11-11 (C12). **1.1.2** (build 25, tag `v1.1.2-25`) released
-  2026-12-17, after 1.1.1 on 2026-12-09 and 1.1 on 2026-12-05
-  (C14); 10 ratings (Apple's public lookup, 2026-12-23). 229 of the 333
-  accounts that have reported a version are on 1.1.2. The listing's
-  description still says "Player Pool" (backlog).
+  since 2026-11-11 (C12). **1.1.4** (build 28, tag `v1.1.4-28`) released
+  2026-12-29, after 1.1.2 on 2026-12-17 and 1.1.1 on 2026-12-09
+  (C14); 10 ratings, and the listing says Waitlist (Apple's public lookup,
+  2026-12-30).
 - **Hosted:** every migration on `main` applied and paired, newest
   `20261226000002` (`supabase migration list --linked`, 2026-12-27 19:27). #221's
   four went out that day: courts (`courts_live` is false), John an admin,
@@ -75,8 +74,8 @@ How this file works, so it can be trusted:
   drop-ins (18 approved, 9 declined); no junior fee charged yet; Elite Mondays
   and Wednesdays entered by Tara, who canceled two mini camps on 2026-12-27 (`scripts/hosted-read.sh`). The double-105 rule and the
   level check are both off (J3).
-- **Tests:** 101 SQL probes plus 42 shell probes, 629 unit tests, 48
-  XCUITests, 285 browser tests, 149 migrations (`scripts/check-doc-claims.sh`,
+- **Tests:** 103 SQL probes plus 42 shell probes, 632 unit tests, 48
+  XCUITests, 311 browser tests, 153 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-23 with #221 and #223 in the tree; `main` alone, without
   those two, was green on its last run: 2715 checks in its SQL probes, run
   51227192269). The UI suite runs on GitHub against `fxe-ci` on every PR that touches
@@ -162,13 +161,13 @@ What Stripe takes: 2.9% + 30¢ per card charge. Apple takes nothing (decision
 | C5 | Delete my account in the app, history kept (guideline 5.1.1(v)) | [me] | **DONE 2026-09-21**; `delete-account` deployed the same day |
 | C6 | Privacy policy at a public URL | [Tara] | **DONE 2026-09-27**: Tara approved it ("looks good"), contact fersctennispro@gmail.com; published at `https://fxe-tennis-admin.vercel.app/privacy.html` (verified by `deploy-web.sh`) and linked from Profile in the app (build 4) Re-read 2026-12-23: the page answers 200 |
 | C7 | App Store listing: name, subtitle, description in Tara's words, screenshots, age rating, support URL, review notes with a test account | [Alex]+[me] | **DONE** 2026-10-21 (Alex: "he submitted before i saw this"): John filled the listing from `docs/for-alex.md` §4c and submitted. The description went as drafted; its approval tick and the support page's are still open in `docs/copy-review.md` (G4); a change is an edit in App Store Connect |
-| C8 | TestFlight for testers: the group and the build it gets (the row was build 11, which was never uploaded) | [John] | **LATER** [John]: players install from the App Store (1.1.2 since 2026-12-17, C14), not TestFlight. The App Transfer of 2026-11-11 likely emptied the testers' list; set the group up again under the LLC only if TestFlight is wanted |
+| C8 | TestFlight for testers: the group and the build it gets (the row was build 11, which was never uploaded) | [John] | **LATER** [John]: players install from the App Store (1.1.4 since 2026-12-29, C14), not TestFlight. The App Transfer of 2026-11-11 likely emptied the testers' list; set the group up again under the LLC only if TestFlight is wanted |
 | C9 | Real-device pass: the two simulator flakes checked on an iPhone | [John]/[me] | **LATER** [John]: 448 devices run the app (`scripts/live-status.sh`, 2026-12-23) and no one has reported either flake; check on a real iPhone if one is |
 | C10 | An annotated git tag at every TestFlight build and upload | [me]/[John] | **DONE 2026-12-03**: every App Store upload since 1.0.2 has an annotated tag: `v1.0.2`, `v1.0.3` (build 16), `v1.0.3-17`, `v1.0.3-18`, `v1.0.4-19`, `v1.0.5-20`, `v1.0.6-21` (uploaded, never submitted) and `v1.1.0-22` (`git cat-file -t` reads `tag` for each, 2026-12-06), and `v1.0.0` on `2f5888d`. 1.0.1's builds 13 and 14 have none. Earlier: `v0.1.0-rc4` to `rc12` Re-read 2026-12-23: `v1.1.2-25` is annotated, but `v1.1.1-23` and `v1.1.1-24` are lightweight tags (`git cat-file -t` reads `commit`): they mark the right commits and carry no message. The rule slipped twice; the next tag needs `git tag -a` |
 | C11 | External TestFlight on John's account with a public link, through Apple's beta review, with no testers invited until the soft launch (G7) | [Alex]/[John] | **LATER**: not needed: the QR link and the website send people to the App Store listing (I6; `web/app/target.js` and the live `/app/target.js`, 2026-11-12) |
 | C12 | Move the app to Volee's LLC developer account (approved 2026-10-25; was the FXE Tennis LLC, C1): App Transfer of `com.fxetennis.app` from John's account (possible once it has an App Store release, C14), then the LLC's APNs key on hosted | [John] | **DONE 2026-11-11**: John transferred FXE to Volee LLC's developer account (team `FBJXDTHTN4`); push moved to the LLC's key the same day (C2); build 18 is the first LLC-signed build. Left: TestFlight testers, if wanted (C8) |
 | C13 | How Apple's reviewer signs in: one real account called App Review, made through the app's own sign-up with an address Alex controls, left out of the board report; while keys are sandbox the review notes give Stripe's 4242 test card | [John] | **DONE 2026-11-12**: John signed in with the login in App Store Connect's App Review Information while 1.0.3 was in review ("it worked"). The first reviewer account, made 2026-10-20 through the TestFlight app, was deleted 2026-10-21 18:30 UTC (read-only query, 2026-11-12); the review notes hold a working one |
-| C14 | **App Store release, build 12, on John's account** (decision 0042): PR #97 merged green, tag `v0.1.0-rc12`, John uploads and submits version 1.0.0 with the review account (C13) and the listing (C7); Tara has the next week's clinics published so the reviewer sees some | [me]+[John]+[Alex] | **DONE** 2026-10-28: Apple approved 1.0.0 on 2026-10-27 (its email, forwarded by Kat to the group text) and it was released 2026-10-28 (`curl "https://itunes.apple.com/lookup?bundleId=com.fxetennis.app"`: version 1.0.0, releaseDate 2026-10-28, 2026-10-30); Tara found it in App Store search on 2026-10-29 (group text). Left from this row: the `v1.0.0` tag (C10) Since then: 1.0.2 released 2026-11-07 (Apple's lookup, seller Volee LLC, 2026-11-12); 1.0.3 build 18 submitted 2026-11-12 and released 2026-11-13 (Apple's lookup 2026-11-14: 1.0.3, seller Volee LLC) 1.0.4 (build 19) released 2026-11-18 and 1.0.5 (build 20) 2026-12-02 (`docs/live-facts.md`); **1.1** (build 22, the juniors release) released 2026-12-05 (Apple's lookup 2026-12-06); 1.1.1 (build 24) 2026-12-09; **1.1.2** (build 25) released 2026-12-17 (Apple's lookup 2026-12-23: version 1.1.2, seller Volee LLC, 10 ratings) |
+| C14 | **App Store release, build 12, on John's account** (decision 0042): PR #97 merged green, tag `v0.1.0-rc12`, John uploads and submits version 1.0.0 with the review account (C13) and the listing (C7); Tara has the next week's clinics published so the reviewer sees some | [me]+[John]+[Alex] | **DONE** 2026-10-28: Apple approved 1.0.0 on 2026-10-27 (its email, forwarded by Kat to the group text) and it was released 2026-10-28 (`curl "https://itunes.apple.com/lookup?bundleId=com.fxetennis.app"`: version 1.0.0, releaseDate 2026-10-28, 2026-10-30); Tara found it in App Store search on 2026-10-29 (group text). Left from this row: the `v1.0.0` tag (C10) Since then: 1.0.2 released 2026-11-07 (Apple's lookup, seller Volee LLC, 2026-11-12); 1.0.3 build 18 submitted 2026-11-12 and released 2026-11-13 (Apple's lookup 2026-11-14: 1.0.3, seller Volee LLC) 1.0.4 (build 19) released 2026-11-18 and 1.0.5 (build 20) 2026-12-02 (`docs/live-facts.md`); **1.1** (build 22, the juniors release) released 2026-12-05 (Apple's lookup 2026-12-06); 1.1.1 (build 24) 2026-12-09; **1.1.2** (build 25) released 2026-12-17 (Apple's lookup 2026-12-23: version 1.1.2, seller Volee LLC, 10 ratings); **1.1.4** (build 28) released 2026-12-29 (Apple's lookup 2026-12-30) |
 ## D. Backend and operations
 
 | ID | Item | Owner | Status |
@@ -198,11 +197,11 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-12-23 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 101 probes plus 42 shell probes (the races, the 200-request rush, the grants list and Supabase's own linter); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 103 probes plus 42 shell probes (the races, the 200-request rush, the grants list and Supabase's own linter); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 138 checks plus the Deno error-rule tests (main CI, 2026-12-23) | no junior fee case (backlog). Real Stripe is live since 2026-10-14 (A10): 1033 charges succeeded, 3 failed, 3 refunds by 2026-12-23 |
 | Push pipeline against a mock APNs | every PR | 57 checks (main CI, 2026-12-23) | real APNs delivering since 2026-11-05 (C3) |
-| Web admin browser tests (Playwright, real sign-in) | every PR | 285 | a cold-start flake after a local reset (backlog) |
-| Swift unit tests (pure logic) | every PR | 629 | fine |
+| Web admin browser tests (Playwright, real sign-in) | every PR | 311 | a cold-start flake after a local reset (backlog) |
+| Swift unit tests (pure logic) | every PR | 632 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 294 targets, 0 open (hosted watch, 2026-12-23), including a browser preflight to each function the web admin calls | only the signed-out side |
 | XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 48 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 and 26 (`scripts/check-ui-test-record.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
 | Copy gate, secret scan (now Stripe keys too), migration immutability, icon gate, doc checks | every PR | – | none |

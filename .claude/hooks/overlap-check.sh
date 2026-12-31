@@ -73,7 +73,7 @@ ${hits}Your edit stands. Keep it small, avoid renumbering or reordering shared l
 if [ -n "$branch" ] && [ "$branch" != main ] && [ -f "$C/claims.tsv" ] \
    && ! grep -qxF "$branch" "$C/unseen-warned" 2>/dev/null \
    && ! awk -F'\t' -v b="$branch" '$3==b {found=1} END {exit !found}' "$C/open-pr-files.tsv" \
-   && ! awk -v b="$branch" '{gsub(/\\[nrt]/, " "); n=split($0, w, /[^A-Za-z0-9._\/-]+/); for (i=1;i<=n;i++) if (w[i]==b) found=1} END {exit !found}' "$C/claims.tsv"; then
+   && ! awk -v b="$branch" '{gsub(/\\[nrt]/, " "); n=split($0, w, /[^A-Za-z0-9._\/-]+/); for (i=1;i<=n;i++) {sub(/\.+$/, "", w[i]); if (w[i]==b) found=1}} END {exit !found}' "$C/claims.tsv"; then
   echo "$branch" >> "$C/unseen-warned"
   others=$(awk -F'\t' -v me="$ME" '$1!=me {print "  - "$1" #"$2" "$3}' "$C/claims.tsv")
   [ -z "$said" ] || said="$said

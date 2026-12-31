@@ -31,6 +31,7 @@ Admin sign-in.
 Age \(age)
 Age \(age),
 Ages 6-10
+Ages parents see (empty: the same)
 Agree and sign
 Alex sees your answers as they save. Copy them here if you want to text them as well.
 Almost there!
@@ -70,7 +71,6 @@ Book a court
 Book up to (days ahead)
 Booked for ${who.name}.
 Booking canceled.
-Bookings
 Bookings a day, per person
 Call
 Call \(PersonName.full(parent.0, parent.1) ?? child.0)
@@ -112,12 +112,14 @@ Charged
 Check the box to continue
 Check the dates, times and prices.
 Check the first and last name.
+Check the year of the birthday.
 Check these bookings
 Check this charge in Stripe.
 Check your email for a reset link. It can take a few minutes.
 Checking your reset link…
 Child's first name
 Child's last name
+Children these ages can sign up.
 Children's privacy
 Choose ${esc(name)}
 Choose a date and time.
@@ -231,7 +233,6 @@ Edit details
 Edited ${fmtDate(data)}.
 Email
 Enter a 10-digit phone number.
-Enter a birthday that isn't in the future.
 Enter a first and last name.
 Enter a price above $0.
 Enter a price of $0 or more.
@@ -284,7 +285,7 @@ I confirm that I am this child’s parent or legal guardian, that I have read an
 I give permission for my card to be charged
 I have read and agree to the Adult Tennis Participation Waiver and Release.
 IMPORTANT NOTICE
-If the app crashes, freezes or runs slowly, your phone's operating system (Apple's MetricKit) gives the app a technical report of what the app was doing at that moment: the app and iOS version, the iPhone model, and program addresses. The app sends that report to our own database and to no one else. The report is linked to your account for at most one day, only to limit how many reports one account can send, and is deleted after 90 days. It contains nothing you typed or saw, and is used only to find and fix bugs.
+If the app crashes, freezes or runs slowly, your phone's operating system (Apple's MetricKit) gives the app a technical report of what the app was doing at that moment: the app and iOS version, the iPhone model, and program addresses. The app sends that report to our own database and to no one else. The report is linked to your account for at most one day, only to limit how many reports one account can send, and is deleted after 90 days. It contains nothing you typed or saw, and is used only to find and fix bugs. If the app can't read something from our server, it sends us a report saying which part failed, never what was in it.
 If you have any concerns or questions about your data, please contact us at:
 Information collection
 International data
@@ -309,7 +310,7 @@ Keep the message under 500 characters.
 Keep the note under \(walkinNoteLimit) characters.
 Label
 Last name
-Last updated: December 7, 2026
+Last updated: December 30, 2026
 Late cancel
 Late cancel ${b.dataset.who}?
 Late cancel \(player.name)
@@ -644,6 +645,7 @@ That account was deleted.
 That block is already removed.
 That booking is already canceled.
 That charge is no longer held.
+That child is already on this account.
 That child is already on this class.
 That child is already on your account.
 That child is already signed up.

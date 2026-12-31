@@ -144,7 +144,7 @@ test.describe("a parent on the members' site", () => {
     const next = new Date(Date.now() + 40 * 86_400_000).toISOString().slice(0, 10);
     await page.getByLabel("Birthday").fill(next);
     await page.getByRole("button", { name: "Save" }).click();
-    await expect(page.locator("#c-error")).toHaveText("Enter a birthday that isn't in the future.");
+    await expect(page.locator("#c-error")).toHaveText("Check the year of the birthday.");
     // What she typed stays in the form.
     await expect(page.getByLabel("First Name")).toHaveValue("Laterchild");
 
@@ -437,7 +437,7 @@ test.describe("Tara's programs", () => {
       await dialog.getByRole("button", { name: "Save" }).click();
       await expect(dialog.locator("#program-msg")).toHaveText("A program needs a name.");
       await dialog.getByLabel("Name").fill("Spec Program");
-      await dialog.getByLabel("Ages").fill("Ages 8-12");
+      await dialog.getByLabel("Ages", { exact: true }).fill("Ages 8-12");
       await dialog.getByLabel("Needs your approval").check();
       await dialog.getByRole("button", { name: "Save" }).click();
       await expect(dialog).toBeHidden();
