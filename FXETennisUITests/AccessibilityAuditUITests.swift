@@ -373,17 +373,22 @@ final class AccessibilityAuditUITests: XCTestCase {
         // iOS offers to save the password a moment after sign-in, over the whole
         // app, and both taps below landed on that sheet (red 2026-12-27, once on
         // GitHub and once here).
-        for source in [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
-            let notNow = source.buttons["Not Now"]
-            if notNow.waitForExistence(timeout: 3) { notNow.tap(); break }
+        // Asked again before the second tap: on a Mac it can come later than
+        // this (iOS 27, 2026-12-28).
+        func closeSavePassword() {
+            for source in [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
+                let notNow = source.buttons["Not Now"]
+                if notNow.appears(within: SavePasswordSheet.wait(3)) { notNow.tap(); break }
+            }
         }
+        closeSavePassword()
 
         // Same second-tap retry as Manage below.
         let today = app.tabBars.buttons["Manage"]
         XCTAssertTrue(today.waitForExistence(timeout: 20))
         today.tap()
         let row = app.descendants(matching: .any).matching(identifier: "pro.row").firstMatch
-        if !row.waitForExistence(timeout: 5) { today.tap() }
+        if !row.waitForExistence(timeout: 5) { closeSavePassword(); today.tap() }
         XCTAssertTrue(row.waitForExistence(timeout: 20), "No row on the pro's Manage tab")
         sleep(2)
         audit("pro today")

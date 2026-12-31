@@ -350,6 +350,36 @@ ok and_it_is_named 1 "$(grep -c '+ table news_reads authenticated DELETE' "$G/ou
 ok a_grant_not_pushed_yet_is_said "0 1" "$(grants "${SAME[0]}") $(grep -c -- '- func a() authenticated EXECUTE' "$G/out")"
 : > "$G/rows"; ROWS="$G/rows" bash "$G/scripts/check-hosted-grants.sh" >/dev/null 2>&1; ok an_empty_answer_is_not_a_pass 2 $?
 printf '{"line": "%s"}\n' "${SAME[@]}" > "$G/rows"; READ=1 ROWS="$G/rows" bash "$G/scripts/check-hosted-grants.sh" >/dev/null 2>&1; ok a_failed_read_is_not_a_pass 2 $?
+# ── check-ios26-tested.sh: iOS 26 is off pull requests ──
+I="$T/ios26"; git init -q -b main "$I"; mkdir -p "$I/scripts" "$I/FXETennis" "$T/ibin"
+git -C "$I" config user.email t@example.com; git -C "$I" config user.name t
+cp "$ROOT"/scripts/{check-ios26-tested,app-fingerprint}.sh "$I/scripts/"
+echo 'let a = 1' > "$I/FXETennis/a.swift"; echo 'name: x' > "$I/project.yml"
+git -C "$I" add -A; git -C "$I" commit -qm one; git -C "$I" tag v1.0.0-1
+fp=$(bash "$I/scripts/app-fingerprint.sh")
+# Answers like GitHub: one stored artifact, filtered by the name asked for.
+cat > "$T/ibin/gh" <<'SH'
+#!/bin/bash
+[ -n "$GH_DOWN" ] && exit 1
+case "$2" in *"name=$GREEN&"*) ;; *) exit 0 ;; esac
+printf '{"artifacts":[{"expired":%s,"workflow_run":{"id":7,"repository_id":1,"head_repository_id":%s}}]}' "${EXPIRED:-false}" "${FROM:-1}" | jq -r "$4"
+SH
+chmod +x "$T/ibin/gh"
+tested() { local out; out=$(env PATH="$T/ibin:$PATH" "$@" 2>&1); echo "$? ${out%%:*}"; }
+C="$I/scripts/check-ios26-tested.sh"
+ok a_green_run_of_this_code_is_a_yes "0 YES" "$(tested GREEN="ios26-green-$fp" bash "$C" v1.0.0-1)"
+ok a_green_run_of_other_code_is_a_no "1 NO" "$(tested GREEN=ios26-green-0123456789abcdef bash "$C" v1.0.0-1)"
+ok a_forks_green_run_does_not_count "1 NO" "$(tested GREEN="ios26-green-$fp" FROM=2 bash "$C" v1.0.0-1)"
+ok an_expired_one_does_not_count "1 NO" "$(tested GREEN="ios26-green-$fp" EXPIRED=true bash "$C" v1.0.0-1)"
+ok github_not_answering_is_not_a_yes 2 "$(tested GH_DOWN=1 bash "$C" v1.0.0-1 | cut -d' ' -f1)"
+ok an_unknown_tag_is_not_a_yes 2 "$(tested GREEN="ios26-green-$fp" bash "$C" v9 | cut -d' ' -f1)"
+echo 'let a = 2' > "$I/FXETennis/a.swift"
+ok a_change_since_is_a_no "1 NO" "$(tested GREEN="ios26-green-$fp" bash "$C")"
+ok the_tag_is_read_not_the_folder "0 YES" "$(tested GREEN="ios26-green-$fp" bash "$C" v1.0.0-1)"
+
+# A pull request may change the test script itself, so its green is no record.
+ok only_main_and_tags_write_the_record "github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')" \
+  "$(sed -n '/name: Record that it passed/{n;s/^ *if: //p;}' "$ROOT/.github/workflows/ios-26.yml")"
 
 if [ "$FAIL" = 0 ]; then echo "scripts: all pass"; else echo "scripts: FAILURES"; fi
 exit $FAIL

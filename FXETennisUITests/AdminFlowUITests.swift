@@ -56,11 +56,11 @@ final class AdminFlowUITests: XCTestCase {
 
         // Court: the menu is a button; its items are buttons too.
         let court = app.descendants(matching: .any).matching(identifier: "admin.court").firstMatch
-        XCTAssertTrue(court.waitForExistence(timeout: 20),
+        XCTAssertTrue(court.appears(within: 20),
                       "No court control on the roster row. Identifiers: \(app.descendants(matching: .any).allElementsBoundByIndex.compactMap { $0.identifier.isEmpty ? nil : $0.identifier }.prefix(40)) Texts: \(app.staticTexts.allElementsBoundByIndex.map(\.label).prefix(25))")
         court.tap()
         let court3 = app.buttons["Court 3"]
-        XCTAssertTrue(court3.waitForExistence(timeout: 10), "Court menu did not open")
+        XCTAssertTrue(court3.appears(within: 10), "Court menu did not open")
         court3.tap()
         let assigned = NSPredicate(format: "label CONTAINS[c] 'court 3'")
         expectation(for: assigned, evaluatedWith: court)
@@ -70,7 +70,7 @@ final class AdminFlowUITests: XCTestCase {
         // a credit card." zelle_allowed is false, so neither the Paid toggle nor
         // the unpaid reminder is rendered. The code stays behind the setting
         // (hard rule 6); this is the assertion to invert if she turns it back on.
-        XCTAssertFalse(app.buttons["admin.remindUnpaid"].waitForExistence(timeout: 3),
+        XCTAssertFalse(app.buttons["admin.remindUnpaid"].appears(within: 3),
                        "Remind unpaid offered while the card is the only way to pay")
         XCTAssertFalse(app.buttons["admin.paidToggle"].firstMatch.exists,
                        "Paid toggle rendered while the card is the only way to pay")
@@ -101,7 +101,7 @@ final class AdminFlowUITests: XCTestCase {
         app.buttons.matching(identifier: "clinic.card")
             .matching(NSPredicate(format: "label CONTAINS[c] 'Tuesday Ladies'")).firstMatch.tap()
         let place = app.staticTexts["clinic.waitlistPosition"]
-        XCTAssertTrue(place.waitForExistence(timeout: 20), "No Waitlist place on the clinic page")
+        XCTAssertTrue(place.appears(within: 20), "No Waitlist place on the clinic page")
         XCTAssertEqual(place.label, "You're #1 on the Waitlist")
         app.navigationBars.buttons.element(boundBy: 0).tap()
         signOut()
@@ -109,7 +109,7 @@ final class AdminFlowUITests: XCTestCase {
         signIn(as: admin)
         openAdminClinic(containing: "Tuesday Ladies")
         let move = app.buttons["admin.invite"].firstMatch
-        XCTAssertTrue(move.waitForExistence(timeout: 20), "Rob is not on the Waitlist to move in")
+        XCTAssertTrue(move.appears(within: 20), "Rob is not on the Waitlist to move in")
         XCTAssertTrue(move.label.hasPrefix("Move"), "Before clinic day the button should read Move In, not \(move.label)")
         move.tap()
         // He is in at once: no Response Needed row to cancel.
@@ -122,7 +122,7 @@ final class AdminFlowUITests: XCTestCase {
         openClinicsTab()
         let card = app.buttons.matching(identifier: "clinic.card")
             .matching(NSPredicate(format: "label CONTAINS[c] 'Tuesday Ladies'")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 20), "No Clinics-tab card for Tuesday Ladies after Move In")
+        XCTAssertTrue(card.appears(within: 20), "No Clinics-tab card for Tuesday Ladies after Move In")
         card.tap()
         let chip = app.descendants(matching: .any).matching(identifier: "clinic.statusChip").firstMatch
         let isIn = NSPredicate(format: "label CONTAINS[c] \"you're in\"")
@@ -143,41 +143,41 @@ final class AdminFlowUITests: XCTestCase {
         // selected, twice. Tap again if Manage did not open.
         let players = app.buttons["admin.players"]
         app.buttons["Manage"].tap()
-        if !players.waitForExistence(timeout: 5) {
+        if !players.appears(within: 5) {
             app.buttons["Manage"].tap()
         }
-        XCTAssertTrue(players.waitForExistence(timeout: 20), "No Players entry on Manage")
+        XCTAssertTrue(players.appears(within: 20), "No Players entry on Manage")
         players.tap()
 
         let search = app.textFields["admin.players.search"]
-        XCTAssertTrue(search.waitForExistence(timeout: 10), "No search field on Players")
+        XCTAssertTrue(search.appears(within: 10), "No search field on Players")
         search.tap()
         search.typeText("Mar")
 
         let row = app.descendants(matching: .any).matching(identifier: "admin.players.row").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 15), "Search found nobody for 'Mar'")
+        XCTAssertTrue(row.appears(within: 15), "Search found nobody for 'Mar'")
         row.tap()
 
         // Tara, 2026-11-09: "would be great to have their cell number under
         // name". Maria's own account, so plain "Phone", with Text and Call.
         let phone = app.staticTexts["admin.player.phone"]
-        XCTAssertTrue(phone.waitForExistence(timeout: 15), "No phone number on the player page")
+        XCTAssertTrue(phone.appears(within: 15), "No phone number on the player page")
         XCTAssertEqual(phone.label, "Phone: 704-555-0101")
         XCTAssertTrue(app.links["admin.player.text"].exists || app.buttons["admin.player.text"].exists, "No Text link")
         XCTAssertTrue(app.links["admin.player.call"].exists || app.buttons["admin.player.call"].exists, "No Call link")
 
         let note = app.textViews["admin.player.note"]
-        XCTAssertTrue(note.waitForExistence(timeout: 10), "No note editor on the player page")
+        XCTAssertTrue(note.appears(within: 10), "No note editor on the player page")
         let stamp = "XCUITest \(Int.random(in: 1000...9999))"
         note.tap()
         note.press(forDuration: 1.0)
-        if app.menuItems["Select All"].waitForExistence(timeout: 2) { app.menuItems["Select All"].tap() }
+        if app.menuItems["Select All"].appears(within: 2) { app.menuItems["Select All"].tap() }
         note.typeText(stamp)
 
         let save = app.buttons["admin.player.saveNote"]
         XCTAssertTrue(save.isEnabled, "Save stayed disabled after typing")
         save.tap()
-        XCTAssertTrue(app.staticTexts["Saved."].waitForExistence(timeout: 15), "Note did not report saving")
+        XCTAssertTrue(app.staticTexts["Saved."].appears(within: 15), "Note did not report saving")
     }
 
     // MARK: - D. cancel clinic, last, because it changes the list
@@ -190,17 +190,17 @@ final class AdminFlowUITests: XCTestCase {
         // tap now and then (this test failed exactly so on 2026-11-20).
         let manage = app.tabBars.buttons["Manage"].exists ? app.tabBars.buttons["Manage"] : app.buttons["Manage"].firstMatch
         manage.tap()
-        if !cards.firstMatch.waitForExistence(timeout: 5) { manage.tap() }
-        XCTAssertTrue(cards.firstMatch.waitForExistence(timeout: 20), "No clinics on Manage")
+        if !cards.firstMatch.appears(within: 5) { manage.tap() }
+        XCTAssertTrue(cards.firstMatch.appears(within: 20), "No clinics on Manage")
         let last = cards.element(boundBy: cards.count - 1)
         XCTAssertTrue(scrollUntilHittable(last), "Could not reach the last clinic card")
         last.tap()
 
         let more = app.buttons["admin.more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 10), "No More menu on a live clinic")
+        XCTAssertTrue(more.appears(within: 10), "No More menu on a live clinic")
         more.tap()
         let cancelItem = app.buttons["Cancel clinic"].firstMatch
-        XCTAssertTrue(cancelItem.waitForExistence(timeout: 10))
+        XCTAssertTrue(cancelItem.appears(within: 10))
         cancelItem.tap()
 
         // The confirmation takes an optional message (Tara, 2026-11-23), then
@@ -208,11 +208,11 @@ final class AdminFlowUITests: XCTestCase {
         // An alert's text field does not carry its identifier through, so it
         // is found as the alert's field (CI, 2026-11-27).
         let message = app.alerts.firstMatch.textFields.firstMatch
-        XCTAssertTrue(message.waitForExistence(timeout: 10), "No message field on the cancel alert")
+        XCTAssertTrue(message.appears(within: 10), "No message field on the cancel alert")
         message.tap()
         message.typeText("Courts are wet")
         let confirm = app.buttons["Cancel clinic"].firstMatch
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation dialog")
+        XCTAssertTrue(confirm.appears(within: 10), "No confirmation dialog")
         confirm.tap()
 
         // Back on the list, which reloaded. Since 2026-11-20 a canceled
@@ -221,14 +221,14 @@ final class AdminFlowUITests: XCTestCase {
         // phone"). The switch is remembered on the device, so put it off
         // first whatever an earlier run left.
         let toggle = app.switches["admin.showCanceled"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 20), "No Show canceled switch after cancel")
+        XCTAssertTrue(toggle.appears(within: 20), "No Show canceled switch after cancel")
         XCTAssertTrue(scrollUntilHittable(toggle), "Could not reach Show canceled")
         func flip() { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
         if (toggle.value as? String) == "1" { flip() }
-        XCTAssertFalse(app.staticTexts["Canceled"].firstMatch.waitForExistence(timeout: 3),
+        XCTAssertFalse(app.staticTexts["Canceled"].firstMatch.appears(within: 3),
                        "A canceled clinic showed with Show canceled off")
         flip()
-        XCTAssertTrue(app.staticTexts["Canceled"].firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(app.staticTexts["Canceled"].firstMatch.appears(within: 10),
                       "Show canceled did not bring back the Canceled chip")
         flip()  // leave it off, the default
     }
@@ -247,13 +247,13 @@ final class AdminFlowUITests: XCTestCase {
         openAdminClinic(containing: "Sunday Social")
 
         let more = app.buttons["admin.more"]
-        XCTAssertTrue(more.waitForExistence(timeout: 15), "No More menu on the 105")
+        XCTAssertTrue(more.appears(within: 15), "No More menu on the 105")
         more.tap()
         let addGuest = app.buttons["Add guest"].firstMatch
-        XCTAssertTrue(addGuest.waitForExistence(timeout: 10), "No Add guest in More")
+        XCTAssertTrue(addGuest.appears(within: 10), "No Add guest in More")
         addGuest.tap()
         let alert = app.alerts.firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 10), "No Add a guest form")
+        XCTAssertTrue(alert.appears(within: 10), "No Add a guest form")
         alert.textFields.element(boundBy: 0).typeText("Pat")
         alert.textFields.element(boundBy: 1).tap()
         alert.textFields.element(boundBy: 1).typeText("Visitor")
@@ -263,32 +263,32 @@ final class AdminFlowUITests: XCTestCase {
         if !alert.waitForNonExistence(timeout: 5) { alert.buttons["Add"].tap() }
 
         let guestRow = app.descendants(matching: .any).matching(identifier: "admin.guestRow").firstMatch
-        XCTAssertTrue(guestRow.waitForExistence(timeout: 20), "The guest is not in You're In!")
+        XCTAssertTrue(guestRow.appears(within: 20), "The guest is not in You're In!")
         XCTAssertTrue(app.staticTexts["Pat Visitor"].exists, "The guest's name is not on the roster")
         XCTAssertTrue(app.staticTexts["admin.guestTag"].firstMatch.exists, "No Guest tag on the guest's row")
 
         // Round 1, court 1, the first spot: picked from the roster.
         let rounds = app.buttons["admin.rounds"]
-        XCTAssertTrue(rounds.waitForExistence(timeout: 10), "No Rounds on a 105")
+        XCTAssertTrue(rounds.appears(within: 10), "No Rounds on a 105")
         rounds.tap()
         let pick = app.descendants(matching: .any).matching(identifier: "rounds.pick").firstMatch
-        XCTAssertTrue(pick.waitForExistence(timeout: 15), "No pickers in Rounds")
+        XCTAssertTrue(pick.appears(within: 15), "No pickers in Rounds")
         pick.tap()
         let pat = app.buttons["Pat Visitor (guest)"].firstMatch
-        XCTAssertTrue(pat.waitForExistence(timeout: 10), "The guest is not in the roster picker")
+        XCTAssertTrue(pat.appears(within: 10), "The guest is not in the roster picker")
         pat.tap()
         app.buttons["rounds.save"].tap()
         let summary = app.descendants(matching: .any).matching(identifier: "rounds.summary").firstMatch
-        XCTAssertTrue(summary.waitForExistence(timeout: 20), "No rounds on the clinic page after Save")
+        XCTAssertTrue(summary.appears(within: 20), "No rounds on the clinic page after Save")
         XCTAssertTrue(summary.label.contains("Court 1: Pat Visitor"), "The round reads \(summary.label)")
 
         // Her rate, any time (decision 0053).
         more.tap()
         let changePrice = app.buttons["Change price"].firstMatch
-        XCTAssertTrue(changePrice.waitForExistence(timeout: 10), "No Change price in More")
+        XCTAssertTrue(changePrice.appears(within: 10), "No Change price in More")
         changePrice.tap()
         let priceAlert = app.alerts.firstMatch
-        XCTAssertTrue(priceAlert.waitForExistence(timeout: 10), "No Change price form")
+        XCTAssertTrue(priceAlert.appears(within: 10), "No Change price form")
         let memberField = priceAlert.textFields.element(boundBy: 0)
         // Filled with today's price, as on the laptop: cleared, then typed.
         memberField.tap()
@@ -318,17 +318,17 @@ final class AdminFlowUITests: XCTestCase {
         signIn(as: admin)
         openAdminClinic(containing: "Saturday Members")
         let court = app.descendants(matching: .any).matching(identifier: "admin.court").firstMatch
-        XCTAssertTrue(court.waitForExistence(timeout: 20), "Maria is not on the roster")
+        XCTAssertTrue(court.appears(within: 20), "Maria is not on the roster")
         court.tap()
         let remove = app.buttons["Remove from clinic"]
-        XCTAssertTrue(remove.waitForExistence(timeout: 10), "No Remove from clinic in the row menu")
+        XCTAssertTrue(remove.appears(within: 10), "No Remove from clinic in the row menu")
         remove.tap()
         let confirm = app.buttons["Remove"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation before removing a player")
+        XCTAssertTrue(confirm.appears(within: 10), "No confirmation before removing a player")
         confirm.tap()
 
         // Nobody in, and no court control left to tap.
-        XCTAssertTrue(app.staticTexts["Nobody is in yet."].waitForExistence(timeout: 20),
+        XCTAssertTrue(app.staticTexts["Nobody is in yet."].appears(within: 20),
                       "Roster still shows someone in You're In! after Remove")
         XCTAssertFalse(court.exists, "The removed player's row is still on the roster")
     }
@@ -345,24 +345,24 @@ final class AdminFlowUITests: XCTestCase {
         signIn(as: admin)
         openAdminClinic(containing: "Saturday Members")
         let name = app.buttons.matching(identifier: "admin.roster.name").firstMatch
-        XCTAssertTrue(name.waitForExistence(timeout: 20), "Maria's name is not a button on the roster")
+        XCTAssertTrue(name.appears(within: 20), "Maria's name is not a button on the roster")
         name.tap()
 
         // The sheet opens on her, not on Everyone.
         let player = app.buttons["admin.messagePlayer"]
-        XCTAssertTrue(player.waitForExistence(timeout: 10), "Message Players did not open on One player")
+        XCTAssertTrue(player.appears(within: 10), "Message Players did not open on One player")
         XCTAssertTrue(player.label.contains("Maria Alvarez") || (player.value as? String ?? "").contains("Maria Alvarez"),
                       "The sheet chose '\(player.label)', not Maria")
 
         let body = app.textViews["admin.messageBody"]
-        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        XCTAssertTrue(body.appears(within: 10))
         body.tap()
         body.typeText("See you Saturday")
         app.buttons["admin.sendMessage"].tap()
 
         // Nothing goes until she has read it back.
         let recap = app.alerts["Send this message?"]
-        XCTAssertTrue(recap.waitForExistence(timeout: 10), "Send went without asking")
+        XCTAssertTrue(recap.appears(within: 10), "Send went without asking")
         XCTAssertTrue(recap.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "To Maria Alvarez")).firstMatch.exists,
                       "The recap does not name who gets it")
         XCTAssertTrue(recap.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "See you Saturday")).firstMatch.exists,
@@ -394,14 +394,14 @@ final class AdminFlowUITests: XCTestCase {
         // By its words: the box's own identifier covers the rows inside it.
         let waitlistRow = app.buttons
             .matching(NSPredicate(format: "label CONTAINS 'on the Waitlist, Thursday Morning'")).firstMatch
-        if !waitlistRow.waitForExistence(timeout: 5) { manage.tap() }
-        XCTAssertTrue(waitlistRow.waitForExistence(timeout: 20), "No Action Needed row for Thursday's Waitlist")
+        if !waitlistRow.appears(within: 5) { manage.tap() }
+        XCTAssertTrue(waitlistRow.appears(within: 20), "No Action Needed row for Thursday's Waitlist")
         waitlistRow.tap()
         let remove = app.buttons["Remove Rob Delgado from the Waitlist"]
-        XCTAssertTrue(remove.waitForExistence(timeout: 20), "The Action Needed row did not open Thursday, or Rob has no Remove there")
+        XCTAssertTrue(remove.appears(within: 20), "The Action Needed row did not open Thursday, or Rob has no Remove there")
         remove.tap()
         let confirm = app.buttons["Remove"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation before removing from the Pool")
+        XCTAssertTrue(confirm.appears(within: 10), "No confirmation before removing from the Pool")
         confirm.tap()
         XCTAssertTrue(remove.waitForNonExistence(timeout: 20), "Rob is still on the Waitlist after Remove")
     }
@@ -461,7 +461,7 @@ final class AdminFlowUITests: XCTestCase {
         openAdminClinic(containing: "UITest Charge")
 
         let chargeMaria = app.buttons["Charge Maria Alvarez $18"]
-        XCTAssertTrue(chargeMaria.waitForExistence(timeout: 20),
+        XCTAssertTrue(chargeMaria.appears(within: 20),
                       "No Charge on Maria's row. Buttons: \(app.buttons.allElementsBoundByIndex.map(\.label).prefix(40))")
         XCTAssertTrue(app.buttons["Charge Lena Brooks $18"].exists, "No Charge on Lena's row")
 
@@ -470,7 +470,7 @@ final class AdminFlowUITests: XCTestCase {
         XCTAssertTrue(scrollUntilHittable(removeLena), "No Remove on Lena's row")
         removeLena.tap()
         let confirm = app.buttons["Remove"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 10), "No confirmation before removing")
+        XCTAssertTrue(confirm.appears(within: 10), "No confirmation before removing")
         confirm.tap()
         XCTAssertTrue(app.buttons["Charge Lena Brooks $18"].waitForNonExistence(timeout: 20),
                       "Lena can still be charged after Remove")
@@ -479,7 +479,7 @@ final class AdminFlowUITests: XCTestCase {
         XCTAssertTrue(scrollUntilHittable(chargeMaria))
         chargeMaria.tap()
         XCTAssertTrue(chargeMaria.waitForNonExistence(timeout: 30), "Maria's Charge is still there after the tap")
-        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "admin.charged").firstMatch.waitForExistence(timeout: 10),
+        XCTAssertTrue(app.descendants(matching: .any).matching(identifier: "admin.charged").firstMatch.appears(within: 10),
                       "Maria's row does not say Processing or Charged")
 
         // The database: one fee, Maria's; Lena canceled, not late, no fee.
@@ -490,7 +490,7 @@ final class AdminFlowUITests: XCTestCase {
         // No whole-clinic charge left in More. Last, so the open menu needs
         // no dismissing.
         app.buttons["admin.more"].tap()
-        XCTAssertTrue(app.buttons["Cancel clinic"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Cancel clinic"].appears(within: 10))
         XCTAssertFalse(app.buttons["Charge clinic"].exists, "Charge clinic is still in More")
     }
 
@@ -508,11 +508,11 @@ final class AdminFlowUITests: XCTestCase {
         openClinicsTab()
         let card = app.buttons.matching(identifier: "clinic.card")
             .matching(NSPredicate(format: "label CONTAINS[c] 'Thursday Morning'")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 20), "No Clinics-tab card for Thursday Morning")
+        XCTAssertTrue(card.appears(within: 20), "No Clinics-tab card for Thursday Morning")
         card.tap()
 
         let box = app.descendants(matching: .any).matching(identifier: "clinic.note").firstMatch
-        XCTAssertTrue(box.waitForExistence(timeout: 10), "No note box beside Register")
+        XCTAssertTrue(box.appears(within: 10), "No note box beside Register")
         XCTAssertEqual(app.staticTexts["clinic.noteCaption"].label, "Only Tara sees this")
         XCTAssertEqual(box.placeholderValue, "please put me on court with my friend Jane")
         box.tap()
@@ -520,7 +520,7 @@ final class AdminFlowUITests: XCTestCase {
         box.typeText(note + "\n")
 
         let register = app.buttons["clinic.primaryAction"]
-        XCTAssertTrue(register.waitForExistence(timeout: 10))
+        XCTAssertTrue(register.appears(within: 10))
         XCTAssertEqual(register.label, "Register")
         register.tap()
         let changed = NSPredicate(format: "NOT (label CONTAINS[c] 'register')")
@@ -535,7 +535,7 @@ final class AdminFlowUITests: XCTestCase {
         signIn(as: admin)
         openAdminClinic(containing: "Thursday Morning")
         let onRoster = app.staticTexts["admin.playerNote"].firstMatch
-        XCTAssertTrue(onRoster.waitForExistence(timeout: 20), "Tara's roster does not show Ken's note")
+        XCTAssertTrue(onRoster.appears(within: 20), "Tara's roster does not show Ken's note")
         XCTAssertEqual(onRoster.label, "“\(note)”")
     }
 
@@ -588,26 +588,26 @@ final class AdminFlowUITests: XCTestCase {
         openAdminClinic(containing: "UITest Waive")
 
         let flag = app.descendants(matching: .any).matching(identifier: "admin.lateFlag").firstMatch
-        XCTAssertTrue(flag.waitForExistence(timeout: 20), "No Late cancellation flag on Rob's row")
+        XCTAssertTrue(flag.appears(within: 20), "No Late cancellation flag on Rob's row")
         XCTAssertTrue(flag.label.contains("Late cancellation"), "The flag says \(flag.label)")
         // And when (Tara, 2026-11-27: "can I see when or what time someone canceled").
         let when = app.staticTexts.matching(identifier: "admin.canceledAt").firstMatch
-        XCTAssertTrue(when.waitForExistence(timeout: 10), "No cancel time on Rob's row")
+        XCTAssertTrue(when.appears(within: 10), "No cancel time on Rob's row")
         XCTAssertTrue(when.label.hasPrefix("Canceled "), "The cancel time reads '\(when.label)'")
         let charge = app.buttons["Charge Rob Delgado $23"]
-        XCTAssertTrue(charge.waitForExistence(timeout: 10), "No Charge on Rob's late cancel")
+        XCTAssertTrue(charge.appears(within: 10), "No Charge on Rob's late cancel")
 
         let waive = app.buttons["Waive Rob Delgado's fee"]
         XCTAssertTrue(scrollUntilHittable(waive), "No Waive on Rob's row")
         waive.tap()
-        XCTAssertTrue(app.staticTexts["admin.feeWaived"].waitForExistence(timeout: 20), "No Fee waived after Waive")
+        XCTAssertTrue(app.staticTexts["admin.feeWaived"].appears(within: 20), "No Fee waived after Waive")
         XCTAssertFalse(charge.exists, "Rob can still be charged after Waive")
         XCTAssertTrue(flag.exists, "The flag left the list with the fee")
 
         let undo = app.buttons["admin.unwaive"]
         XCTAssertTrue(scrollUntilHittable(undo), "No Undo beside Fee waived")
         undo.tap()
-        XCTAssertTrue(charge.waitForExistence(timeout: 20), "Undo did not bring the Charge back")
+        XCTAssertTrue(charge.appears(within: 20), "Undo did not bring the Charge back")
         XCTAssertEqual(try stack.count("registrations?id=eq.\(reg)&fee_waived_at=is.null"), 1)
     }
 
@@ -622,11 +622,11 @@ final class AdminFlowUITests: XCTestCase {
         openClinicsTab()
         let card = app.buttons.matching(identifier: "clinic.card")
             .matching(NSPredicate(format: "label CONTAINS[c] %@", "Tuesday")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 20), "No Clinics-tab card for Tuesday")
+        XCTAssertTrue(card.appears(within: 20), "No Clinics-tab card for Tuesday")
         card.tap()
-        XCTAssertTrue(app.staticTexts["clinic.title"].waitForExistence(timeout: 15), "The clinic page never opened")
+        XCTAssertTrue(app.staticTexts["clinic.title"].appears(within: 15), "The clinic page never opened")
         // Give the page the same time a player's Register takes to appear.
-        XCTAssertFalse(app.buttons["clinic.primaryAction"].waitForExistence(timeout: 8),
+        XCTAssertFalse(app.buttons["clinic.primaryAction"].appears(within: 8),
                        "The clinic page offered Tara a Register button that cannot work")
         XCTAssertFalse(app.descendants(matching: .any)["clinic.note"].exists, "The note box was offered to Tara")
     }
@@ -641,14 +641,14 @@ final class AdminFlowUITests: XCTestCase {
         signIn(as: belowLevel)
         openTuesdayLadies()
         let ask = app.buttons.matching(NSPredicate(format: "label == %@", "Request Approval for Ladies 3.0+")).firstMatch
-        XCTAssertTrue(ask.waitForExistence(timeout: 15), "No Request Approval button for a 2.5 on a 3.0+ clinic")
+        XCTAssertTrue(ask.appears(within: 15), "No Request Approval button for a 2.5 on a 3.0+ clinic")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label == %@",
                       "You're currently rated 2.5. You can request approval from Tara to attend Ladies 3.0+ clinics. Once approved, you can sign up without requesting again.")).firstMatch.exists,
                       "Tara's sentence is not on the page")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label ==[c] 'Register'")).firstMatch.exists,
                        "A 2.5 was offered Register on a 3.0+ clinic")
         ask.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["clinic.levelRequested"].waitForExistence(timeout: 15),
+        XCTAssertTrue(app.descendants(matching: .any)["clinic.levelRequested"].appears(within: 15),
                       "Asking did not show that the request was sent")
         signOut()
 
@@ -658,10 +658,10 @@ final class AdminFlowUITests: XCTestCase {
         // 20 s, on iOS 26 only. Tap again if Manage did not open.
         let approve = app.buttons["admin.level.approve"].firstMatch
         app.buttons["Manage"].tap()
-        if !approve.waitForExistence(timeout: 5) {
+        if !approve.appears(within: 5) {
             app.buttons["Manage"].tap()
         }
-        XCTAssertTrue(approve.waitForExistence(timeout: 20), "Gina's request is not in Action Needed")
+        XCTAssertTrue(approve.appears(within: 20), "Gina's request is not in Action Needed")
         XCTAssertTrue(scrollUntilHittable(approve), "Could not reach Approve")
         approve.tap()
         XCTAssertTrue(approve.waitForNonExistence(timeout: 15), "The request stayed after Approve")
@@ -670,12 +670,12 @@ final class AdminFlowUITests: XCTestCase {
         signIn(as: belowLevel)
         openTuesdayLadies()
         let register = app.buttons.matching(NSPredicate(format: "label ==[c] 'Register'")).firstMatch
-        XCTAssertTrue(register.waitForExistence(timeout: 15), "No Register after Tara approved")
+        XCTAssertTrue(register.appears(within: 15), "No Register after Tara approved")
         XCTAssertFalse(app.buttons.matching(NSPredicate(format: "label BEGINSWITH 'Request Approval'")).firstMatch.exists,
                        "Still asked to request approval after Tara approved")
         app.navigationBars.buttons.firstMatch.tap()
         openProfileTab()
-        XCTAssertTrue(app.staticTexts["Approved to attend: Ladies 3.0+"].waitForExistence(timeout: 15),
+        XCTAssertTrue(app.staticTexts["Approved to attend: Ladies 3.0+"].appears(within: 15),
                       "The profile does not say Approved to attend: Ladies 3.0+")
     }
 
@@ -738,23 +738,23 @@ final class AdminFlowUITests: XCTestCase {
         // Issue #203: the alert in her bell opens Action Needed, where
         // Approve and Decline are.
         let bell = app.buttons["home.bell"]
-        XCTAssertTrue(bell.waitForExistence(timeout: 20), "Home bell never appeared")
+        XCTAssertTrue(bell.appears(within: 20), "Home bell never appeared")
         bell.tap()
         let alert = app.buttons.matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@",
                                                      "notifications.row", "asked to drop Uidrop")).firstMatch
-        XCTAssertTrue(alert.waitForExistence(timeout: 20), "The drop-in request is not in Tara's bell")
+        XCTAssertTrue(alert.appears(within: 20), "The drop-in request is not in Tara's bell")
         alert.tap()
-        XCTAssertTrue(approve.waitForExistence(timeout: 20), "The alert did not open Action Needed")
+        XCTAssertTrue(approve.appears(within: 20), "The alert did not open Action Needed")
         keepScreenshot("0 Action Needed, from the alert")
         app.navigationBars.buttons.firstMatch.tap()
-        XCTAssertTrue(app.buttons["notifications.done"].waitForExistence(timeout: 10), "Back did not return to the bell")
+        XCTAssertTrue(app.buttons["notifications.done"].appears(within: 10), "Back did not return to the bell")
         app.buttons["notifications.done"].tap()
 
         app.buttons["Manage"].tap()
-        if !approve.waitForExistence(timeout: 5) {
+        if !approve.appears(within: 5) {
             app.buttons["Manage"].tap()
         }
-        XCTAssertTrue(approve.waitForExistence(timeout: 20), "Dana's drop-in request is not in Action Needed")
+        XCTAssertTrue(approve.appears(within: 20), "Dana's drop-in request is not in Action Needed")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@",
                       "Uidrop Okonkwo (5) asked to drop in to Junior Elite on ")).firstMatch.exists,
                       "The row does not name the child, the age and the program")
@@ -774,12 +774,12 @@ final class AdminFlowUITests: XCTestCase {
         juniors.tap()
         let card = app.buttons.matching(identifier: "admin.juniors.session")
             .matching(NSPredicate(format: "label CONTAINS %@", "UI drop-in session")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 20), "The session is not on her Juniors list")
+        XCTAssertTrue(card.appears(within: 20), "The session is not on her Juniors list")
         XCTAssertTrue(card.label.contains("0 signed up, 0 drop-ins waiting. Max 8."), "The card's counts: '\(card.label)'")
         XCTAssertTrue(scrollUntilHittable(card), "Could not reach the session")
         card.tap()
         let row = app.descendants(matching: .any).matching(identifier: "admin.junior.dropin").firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 20), "The drop-in is not on the session's page")
+        XCTAssertTrue(row.appears(within: 20), "The drop-in is not on the session's page")
         XCTAssertTrue(row.staticTexts["Uidrop Okonkwo"].exists, "The drop-in does not name the child")
         XCTAssertTrue(row.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", ": Approved")).firstMatch.exists,
                       "The drop-in is not Approved")
@@ -892,23 +892,23 @@ final class AdminFlowUITests: XCTestCase {
         openAdminClinic(containing: "Tuesday Ladies")
 
         let toggle = app.switches["admin.private"]
-        XCTAssertTrue(toggle.waitForExistence(timeout: 15), "No Private switch on the clinic page")
+        XCTAssertTrue(toggle.appears(within: 15), "No Private switch on the clinic page")
         XCTAssertEqual(toggle.value as? String, "0", "A seeded clinic started private")
         func flip() { toggle.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap() }
         flip()
         // The chip is drawn from the clinic as the server returns it after the switch.
-        XCTAssertTrue(app.descendants(matching: .any)["admin.clinic.private"].waitForExistence(timeout: 15),
+        XCTAssertTrue(app.descendants(matching: .any)["admin.clinic.private"].appears(within: 15),
                       "No Private chip on the page after switching it on")
         XCTAssertEqual(toggle.value as? String, "1")
 
         app.navigationBars.buttons.element(boundBy: 0).tap()
         let card = app.descendants(matching: .any).matching(identifier: "admin.clinic.card")
             .matching(NSPredicate(format: "label CONTAINS[c] %@ AND label CONTAINS[c] %@", "Tuesday Ladies", "Private")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 15), "The Manage card does not say Private")
+        XCTAssertTrue(card.appears(within: 15), "The Manage card does not say Private")
 
         // Back off, and the chip goes.
         card.tap()
-        XCTAssertTrue(toggle.waitForExistence(timeout: 15))
+        XCTAssertTrue(toggle.appears(within: 15))
         flip()
         let gone = NSPredicate(format: "exists == false")
         expectation(for: gone, evaluatedWith: app.descendants(matching: .any)["admin.clinic.private"])
@@ -929,32 +929,32 @@ final class AdminFlowUITests: XCTestCase {
         let manage = app.tabBars.buttons["Manage"].exists ? app.tabBars.buttons["Manage"] : app.buttons["Manage"].firstMatch
         manage.tap()
         let players = app.buttons["admin.players"]
-        if !players.waitForExistence(timeout: 5) { manage.tap() }
-        XCTAssertTrue(players.waitForExistence(timeout: 20), "No Players entry on Manage")
+        if !players.appears(within: 5) { manage.tap() }
+        XCTAssertTrue(players.appears(within: 20), "No Players entry on Manage")
         XCTAssertTrue(scrollUntilHittable(players), "Could not reach Players")
         players.tap()
 
         let everyone = app.buttons["admin.players.messageEveryone"]
-        XCTAssertTrue(everyone.waitForExistence(timeout: 15), "No Message everyone on Players")
+        XCTAssertTrue(everyone.appears(within: 15), "No Message everyone on Players")
         everyone.tap()
 
         let to = app.buttons["admin.everyone.audience"]
-        XCTAssertTrue(to.waitForExistence(timeout: 10), "No To menu on Message everyone")
+        XCTAssertTrue(to.appears(within: 10), "No To menu on Message everyone")
         XCTAssertTrue(to.label.contains("Everyone"), "The To menu starts on '\(to.label)', not Everyone")
         to.tap()
         let nonMembers = app.buttons["Non-members"].firstMatch
-        XCTAssertTrue(nonMembers.waitForExistence(timeout: 5), "No Non-members in the To menu")
+        XCTAssertTrue(nonMembers.appears(within: 5), "No Non-members in the To menu")
         nonMembers.tap()
 
         let body = app.textViews["admin.messageBody"]
-        XCTAssertTrue(body.waitForExistence(timeout: 10))
+        XCTAssertTrue(body.appears(within: 10))
         body.tap()
         body.typeText("Courts open late Sunday")
         app.buttons["admin.sendMessage"].tap()
 
         // Nothing goes until she has read it back, with who and how many.
         let recap = app.alerts["Send this message?"]
-        XCTAssertTrue(recap.waitForExistence(timeout: 10), "Send went without asking")
+        XCTAssertTrue(recap.appears(within: 10), "Send went without asking")
         let who = recap.staticTexts.containing(NSPredicate(format: "label MATCHES %@", "(?s)To non-members \\(\\d+ people\\):.*")).firstMatch
         XCTAssertTrue(who.exists, "The recap does not say 'To non-members (N people):': \(recap.staticTexts.allElementsBoundByIndex.map(\.label))")
         XCTAssertTrue(recap.staticTexts.containing(NSPredicate(format: "label CONTAINS %@", "Courts open late Sunday")).firstMatch.exists,
@@ -968,12 +968,12 @@ final class AdminFlowUITests: XCTestCase {
         openClinicsTab()
         let card = app.buttons.matching(identifier: "clinic.card")
             .matching(NSPredicate(format: "label CONTAINS[c] %@", "Tuesday Ladies")).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 20), "No Clinics-tab card for Tuesday Ladies")
+        XCTAssertTrue(card.appears(within: 20), "No Clinics-tab card for Tuesday Ladies")
         card.tap()
         // A tap that lands while the list is still settling after sign-in
         // opens nothing (seen once on the first run); tap again, as a person would.
-        if !app.staticTexts["clinic.title"].waitForExistence(timeout: 5) { card.tap() }
-        XCTAssertTrue(app.staticTexts["clinic.title"].waitForExistence(timeout: 15), "The clinic page never opened")
+        if !app.staticTexts["clinic.title"].appears(within: 5) { card.tap() }
+        XCTAssertTrue(app.staticTexts["clinic.title"].appears(within: 15), "The clinic page never opened")
     }
 
     // MARK: - helpers (mirrors PlayerFlowUITests; kept local so each file reads alone)
@@ -989,7 +989,7 @@ final class AdminFlowUITests: XCTestCase {
 
     private func signIn(as email: String) {
         let emailField = app.textFields["auth.email"]
-        XCTAssertTrue(emailField.waitForExistence(timeout: 20), "Sign-in screen never appeared")
+        XCTAssertTrue(emailField.appears(within: 20), "Sign-in screen never appeared")
         emailField.tap()
         emailField.typeText(email)
         let password = app.secureTextFields["auth.password"]
@@ -998,7 +998,7 @@ final class AdminFlowUITests: XCTestCase {
         dismissSavePasswordSheetIfPresent()
         app.buttons["auth.submit"].tap()
         dismissSavePasswordSheetIfPresent()
-        XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 25), "Home never appeared after sign-in")
+        XCTAssertTrue(app.staticTexts["home.greeting"].appears(within: 25), "Home never appeared after sign-in")
         dismissSavePasswordSheetIfPresent()
     }
 
@@ -1017,37 +1017,37 @@ final class AdminFlowUITests: XCTestCase {
         let tab = app.tabBars.buttons["Clinics"].exists ? app.tabBars.buttons["Clinics"] : app.buttons["Clinics"].firstMatch
         tab.tap()
         let card = app.buttons.matching(identifier: "clinic.card").firstMatch
-        if !card.waitForExistence(timeout: 5) {
+        if !card.appears(within: 5) {
             tab.tap()
         }
-        XCTAssertTrue(card.waitForExistence(timeout: 20), "Clinics tab never listed a clinic")
+        XCTAssertTrue(card.appears(within: 20), "Clinics tab never listed a clinic")
     }
 
     private func openProfileTab() {
         app.buttons["Profile"].tap()
-        if !app.buttons["profile.signOut"].waitForExistence(timeout: 5) {
+        if !app.buttons["profile.signOut"].appears(within: 5) {
             app.buttons["Profile"].tap()
         }
-        XCTAssertTrue(app.buttons["profile.signOut"].waitForExistence(timeout: 15), "Profile never opened")
+        XCTAssertTrue(app.buttons["profile.signOut"].appears(within: 15), "Profile never opened")
     }
 
     private func signOut() {
         dismissSavePasswordSheetIfPresent()
         openProfileTab()
         let out = app.buttons["profile.signOut"]
-        XCTAssertTrue(out.waitForExistence(timeout: 10), "No sign-out control on Profile")
+        XCTAssertTrue(out.appears(within: 10), "No sign-out control on Profile")
         // Profile is taller than the screen since My Children (decision 0061):
         // bring Sign Out up from under the floating tab bar before tapping it.
         for _ in 0..<3 where out.frame.maxY > app.frame.height - 120 { app.swipeUp() }
         out.tap()
-        XCTAssertTrue(app.textFields["auth.email"].waitForExistence(timeout: 15))
+        XCTAssertTrue(app.textFields["auth.email"].appears(within: 15))
     }
 
     private func dismissSavePasswordSheetIfPresent() {
         let springboard = XCUIApplication(bundleIdentifier: "com.apple.springboard")
         for source in [app!, springboard] {
             let notNow = source.buttons["Not Now"]
-            if notNow.waitForExistence(timeout: 2) { notNow.tap(); return }
+            if notNow.appears(within: SavePasswordSheet.wait(2)) { notNow.tap(); return }
         }
     }
 
@@ -1058,10 +1058,10 @@ final class AdminFlowUITests: XCTestCase {
         openClinicsTab()
         let card = app.buttons.matching(identifier: "clinic.card")
             .matching(NSPredicate(format: "label CONTAINS[c] %@", name)).firstMatch
-        XCTAssertTrue(card.waitForExistence(timeout: 20), "No Clinics-tab card for \(name)")
+        XCTAssertTrue(card.appears(within: 20), "No Clinics-tab card for \(name)")
         card.tap()
         let action = app.buttons["clinic.primaryAction"]
-        XCTAssertTrue(action.waitForExistence(timeout: 10))
+        XCTAssertTrue(action.appears(within: 10))
         if action.label.localizedCaseInsensitiveContains("register") {
             action.tap()
             let changed = NSPredicate(format: "NOT (label CONTAINS[c] 'register')")
@@ -1079,15 +1079,15 @@ final class AdminFlowUITests: XCTestCase {
         // the test blamed a missing clinic. Tap again if no card came up.
         let manage = app.tabBars.buttons["Manage"].exists ? app.tabBars.buttons["Manage"] : app.buttons["Manage"].firstMatch
         manage.tap()
-        if !app.descendants(matching: .any).matching(identifier: "admin.clinic.card").firstMatch.waitForExistence(timeout: 5) {
+        if !app.descendants(matching: .any).matching(identifier: "admin.clinic.card").firstMatch.appears(within: 5) {
             manage.tap()
         }
         // A past clinic sits under every upcoming one, and the list builds
         // only the rows on screen, so scroll down to it.
-        var found = card.waitForExistence(timeout: 20)
+        var found = card.appears(within: 20)
         for _ in 0..<8 where !found {
             app.swipeUp()
-            found = card.waitForExistence(timeout: 2)
+            found = card.appears(within: 2)
         }
         XCTAssertTrue(found, "No Manage card for \(name)")
         XCTAssertTrue(scrollUntilHittable(card))
@@ -1099,7 +1099,7 @@ final class AdminFlowUITests: XCTestCase {
     /// the bottom of an iPhone 15 (iOS 17), and the tap landed on the home
     /// bar instead (2026-10-01). A person scrolls it fully into view; so do we.
     private func scrollUntilHittable(_ element: XCUIElement, maxSwipes: Int = 6) -> Bool {
-        guard element.waitForExistence(timeout: 10) else { return false }
+        guard element.appears(within: 10) else { return false }
         let bottom = app.windows.firstMatch.frame.maxY - 40
         for _ in 0..<maxSwipes {
             if element.isHittable && element.frame.maxY <= bottom { return true }
