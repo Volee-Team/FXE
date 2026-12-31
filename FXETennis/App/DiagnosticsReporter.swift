@@ -41,6 +41,8 @@ import UIKit
 struct DiagnosticReport: Codable, Equatable, Sendable {
     enum Kind: String, Codable, CaseIterable, Sendable {
         case crash, hang, cpu, disk, launch
+        /// An answer from our server this version cannot read (`AnswerDecoder`).
+        case unreadable
     }
 
     /// The phone's own identity for the row, so a send that finishes while
@@ -74,6 +76,14 @@ struct DiagnosticReport: Codable, Equatable, Sendable {
         return DiagnosticReport(kind: kind, appVersion: appVersion, build: build,
                                 osVersion: osVersion, device: device,
                                 payload: fitted(FlatStacks.crashedFirst(decoded), limit: limit))
+    }
+
+    /// A row with this app's and this phone's labels.
+    static func here(kind: Kind, payload: AnyJSON) -> DiagnosticReport {
+        let info = Bundle.main.infoDictionary
+        return DiagnosticReport(kind: kind, appVersion: info?["CFBundleShortVersionString"] as? String,
+                                build: info?["CFBundleVersion"] as? String, osVersion: UIDevice.current.systemVersion,
+                                device: DiagnosticsReporter.modelIdentifier(), payload: payload)
     }
 
     /// An upper bound on the payload's size as Postgres measures it,
@@ -488,18 +498,14 @@ final class DiagnosticsReporter: NSObject, MXMetricManagerSubscriber {
     }
 
     private static func reports(from payload: MXDiagnosticPayload) -> [DiagnosticReport] {
-        let info = Bundle.main.infoDictionary
-        let appVersion = info?["CFBundleShortVersionString"] as? String
-        let build = info?["CFBundleVersion"] as? String
-        let osVersion = UIDevice.current.systemVersion
-        let device = modelIdentifier()
+        let here = DiagnosticReport.here(kind: .crash, payload: .null)
 
         var out: [DiagnosticReport] = []
         func add(_ kind: DiagnosticReport.Kind, _ diagnostics: [MXDiagnostic]?) {
             for diagnostic in diagnostics ?? [] {
                 if let report = DiagnosticReport.make(kind: kind, json: diagnostic.jsonRepresentation(),
-                                                      appVersion: appVersion, build: build,
-                                                      osVersion: osVersion, device: device) {
+                                                      appVersion: here.appVersion, build: here.build,
+                                                      osVersion: here.osVersion, device: here.device) {
                     out.append(report)
                 }
             }

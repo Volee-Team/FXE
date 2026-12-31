@@ -6,7 +6,7 @@
 --   * a signed-in member's report lands under HER account (auth.uid(), never
 --     a parameter); signed out is refused (not_authenticated); a deleted
 --     account is refused (account_not_found) and nothing lands;
---   * kind is one of crash, hang, cpu, disk, launch; anything else is refused;
+--   * kind is one of crash, hang, cpu, disk, launch, unreadable; anything else is refused;
 --   * the payload is at most 64 KB of its text form, in BYTES (65536): 65536
 --     lands, 65537 is refused (payload_too_large), by the RPC and by the
 --     table itself, for multibyte text as for ASCII;
@@ -149,6 +149,13 @@ begin
   end;
 
   begin
+    perform public.report_app_diagnostic('unreadable', '1.1.5', null, null, null, '{"at": "[].starts_at"}');
+    insert into _probe_result values ('unreadable_answer_lands', 'landed', 'landed');
+  exception when others then
+    insert into _probe_result values ('unreadable_answer_lands', 'landed', sqlerrm);
+  end;
+
+  begin
     perform public.report_app_diagnostic('memory', null, null, null, null, '{}');
     insert into _probe_result values ('invalid_kind_refused', 'invalid_kind', 'CALL SUCCEEDED');
   exception when others then
@@ -166,13 +173,13 @@ begin
 
   -- ------------------------------------------------ Tara reads
   perform set_config('request.jwt.claims', json_build_object('sub', TARA)::text, true);
-  -- Maria 2 + 19, Ken 1 + 1 ASCII at the boundary + 1 multibyte = 24.
+  -- Maria 2 + 19, Ken 1 + 1 ASCII at the boundary + 1 multibyte + 1 unreadable = 25.
   select count(*) into n from public.admin_app_diagnostics(500);
-  insert into _probe_result values ('admin_sees_every_row', '24', n::text);
+  insert into _probe_result values ('admin_sees_every_row', '25', n::text);
   select count(*) into n from public.admin_app_diagnostics(2);
   insert into _probe_result values ('admin_limit_is_honoured', '2', n::text);
   -- Newest first: the 25-hour-old row is last.
-  select payload::text into v from public.admin_app_diagnostics(500) offset 23;
+  select payload::text into v from public.admin_app_diagnostics(500) offset 24;
   insert into _probe_result values ('admin_reads_newest_first', '{"old": true}', coalesce(v, 'none'));
   perform set_config('role', 'postgres', true);
 
