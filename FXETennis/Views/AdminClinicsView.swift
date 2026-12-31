@@ -407,6 +407,9 @@ struct AdminClinicsView: View {
                             .accessibilityIdentifier("admin.showCanceled")
                     }
                 }
+                // Full width even with no row that fills it (a quiet week at a
+                // club without juniors).
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .padding(Brand.Spacing.pageMargin)
             }
             .refreshable { await model.load() }

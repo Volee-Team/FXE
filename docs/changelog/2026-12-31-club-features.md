@@ -13,3 +13,7 @@ Both are on for FXE, so nothing changes for its members. Off takes away every wa
 in; the code and the tables stay, and the server still answers. Checked by
 `web/tests/club-features.spec.mjs`, `web/tests/play-stubbed.spec.mjs` and
 `tests/apply-club.py`.
+
+Seen on a simulator with both off, against a stand-in server: the doors are gone,
+and Manage had shrunk to the middle, because the Juniors row was the only thing
+holding it to full width. It is full width by itself now.
