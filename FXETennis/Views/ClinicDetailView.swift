@@ -227,7 +227,7 @@ final class ClinicDetailModel {
         // Decision 0048: below the clinic's level with no approval, met on a
         // page loaded before Tara removed one. The reload shows her button.
         if text.says("level_approval_required") {
-            return FailureOutcome(notice: "Ask Tara for approval first.", reopens: nil)
+            return FailureOutcome(notice: "Ask \(Club.coach) for approval first.", reopens: nil)
         }
         // Asked when no longer needed: Tara approved meanwhile, or the
         // rating changed. The reload shows Register.
@@ -562,7 +562,7 @@ struct ClinicDetailView: View {
     @ViewBuilder private var messageBoard: some View {
         if !model.messages.isEmpty {
             VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
-                Text("FROM TARA").brandFont(.caption).foregroundStyle(Brand.textSecondary)
+                Text("FROM \(Club.coach.uppercased())").brandFont(.caption).foregroundStyle(Brand.textSecondary)
                 ForEach(model.messages) { msg in
                     VStack(alignment: .leading, spacing: 2) {
                         Text(msg.body).brandFont(.body).foregroundStyle(Brand.textPrimary)
@@ -571,7 +571,7 @@ struct ClinicDetailView: View {
                         // An email to Tara quoting her message (ReplyToTara).
                         // Players only: Tara and the pros have no player here.
                         if hasPlayer, let reply = ReplyToTara.url(replyingTo: msg.body, clinic: clinic.name) {
-                            Button("Reply to Tara") { openURL(reply) }
+                            Button("Reply to \(Club.coach)") { openURL(reply) }
                                 .brandFont(.subheadline)
                                 .foregroundStyle(Brand.navy)
                                 .frame(minHeight: 44)
@@ -723,7 +723,7 @@ struct ClinicDetailView: View {
                 HStack(spacing: Brand.Spacing.xs) {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Brand.Status.youreIn.ink)
-                    Text("Request sent. Tara will let you know.")
+                    Text("Request sent. \(Club.coach) will let you know.")
                         .brandFont(.bodyEmphasis)
                         .foregroundStyle(Brand.textPrimary)
                 }
@@ -796,7 +796,7 @@ struct ClinicDetailView: View {
                 HStack(spacing: Brand.Spacing.xs) {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(Brand.Status.youreIn.ink)
-                    Text("Tara has your message.")
+                    Text("\(Club.coach) has your message.")
                         .brandFont(.bodyEmphasis)
                         .foregroundStyle(Brand.textPrimary)
                 }
@@ -808,12 +808,12 @@ struct ClinicDetailView: View {
                 Text("Registration has closed for this clinic.")
                     .brandFont(.bodyEmphasis)
                     .foregroundStyle(Brand.textPrimary)
-                Text("You can still ask Tara to fit you in.")
+                Text("You can still ask \(Club.coach) to fit you in.")
                     .brandFont(.subheadline)
                     .foregroundStyle(Brand.textSecondary)
                     .multilineTextAlignment(.center)
 
-                primaryButton("Message Tara") {
+                primaryButton("Message \(Club.coach)") {
                     guard let playerId = session.activePlayer?.id else { return }
                     try await model.requestLateSpot(clinicId: clinic.id, playerId: playerId)
                 }
@@ -832,13 +832,13 @@ struct ClinicDetailView: View {
     /// differs from what Tara has.
     private var noteArea: some View {
         VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
-            Text("Note for Tara (optional)")
+            Text("Note for \(Club.coach) (optional)")
                 .brandFont(.subheadline)
                 .foregroundStyle(Brand.textPrimary)
             TextField("please put me on court with my friend Jane", text: $noteDraft, axis: .vertical)
                 .lineLimit(2...5)
                 .textFieldStyle(.roundedBorder)
-                .accessibilityLabel("Note for Tara (optional)")
+                .accessibilityLabel("Note for \(Club.coach) (optional)")
                 .accessibilityIdentifier("clinic.note")
                 .focused($noteFocused)
                 // Return is Done: the keyboard goes, so Register under the
@@ -849,7 +849,7 @@ struct ClinicDetailView: View {
                     if fitted != typed { noteDraft = fitted }
                     if finished { noteFocused = false }
                 }
-            Text("Only Tara sees this")
+            Text("Only \(Club.coach) sees this")
                 .brandFont(.caption)
                 .foregroundStyle(Brand.textSecondary)
                 .accessibilityIdentifier("clinic.noteCaption")
@@ -1024,7 +1024,7 @@ struct LateCancelSheet: View {
                     .brandFont(.body)
                     .foregroundStyle(Brand.textPrimary)
                     .accessibilityIdentifier("lateCancel.sentence")
-                TextField("Note for Tara (optional)", text: $note, axis: .vertical)
+                TextField("Note for \(Club.coach) (optional)", text: $note, axis: .vertical)
                     .lineLimit(3...6)
                     .textFieldStyle(.roundedBorder)
                     .focused($focused)

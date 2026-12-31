@@ -913,6 +913,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
 <script type="module">
 import { createClient } from "./vendor/supabase-js.js";
 import { CONFIG, ENV } from "./config.js";
+import { CLUB } from "./club.js";
 import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, nyInputValue } from "./week.js";
 import { readAll, readByIds, readUpTo } from "./read.js";
 import { esc, dialable, money, twoClick, askTwice, show, opened, offline, friendly, says } from "./helpers.js";
@@ -2285,8 +2286,14 @@ const nameRows = () => {
   }
 };
 new MutationObserver(nameRows).observe($("app"), { childList: true, subtree: true });
-const TABS = ["week", "courts", "players", "juniors", "signups", "money"];
+// A tab the club switched off is gone, and so is Juniors as an audience.
+const TABS = ["week", "courts", "players", "juniors", "signups", "money"].filter((t) => CLUB.features[t] !== false);
+for (const b of document.querySelectorAll(".tabs [role=tab]")) {
+  if (!TABS.includes(b.dataset.tab)) b.remove();
+}
+if (!CLUB.features.juniors) document.querySelector('#f-audience option[value="juniors"]').remove();
 const showTab = (name) => {
+  if (name !== "testing" && !TABS.includes(name)) return;   // a tab this club does not have
   for (const b of document.querySelectorAll(".tabs [role=tab]")) {
     b.setAttribute("aria-selected", String(b.dataset.tab === name));
     b.tabIndex = b.dataset.tab === name || (name === "testing" && b.dataset.tab === "week") ? 0 : -1;
@@ -3294,7 +3301,7 @@ $("su-csv").addEventListener("click", downloadSignupsCsv);
 // function; admin_review_responses reads every response back. The link's
 // origin follows this page's: a link made on localhost points at localhost,
 // one made on the live site points at the live site.
-const REVIEW_ORIGIN = ENV === "local" ? location.origin : "https://fxe-tennis-admin.vercel.app";
+const REVIEW_ORIGIN = ENV === "local" ? location.origin : CLUB.site;
 // The page saves its own summary text beside the raw state (formatSummary in
 // review.html), so what Alex reads here is exactly what Copy my answers
 // gives Tara. A blob without one (hand-written, or older) shows as JSON.

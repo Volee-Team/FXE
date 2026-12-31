@@ -75,5 +75,5 @@ struct AppVersion: Comparable, Equatable {
     }
 
     /// Where Update sends someone: FXE Tennis on the App Store.
-    static let storeURL = URL(string: "https://apps.apple.com/app/id6814658300")!
+    static let storeURL = Club.storeURL
 }

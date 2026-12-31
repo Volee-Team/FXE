@@ -2,13 +2,15 @@
  * tokens.css: the website's design tokens, transcribed value for value from
  * FXETennis/Resources/Brand.swift, which follows Kat's style guide
  * (docs/style-guide.md) and holds the measured contrast. Change it there
- * first, then here. Light appearance only.
+ * first, then here. Light appearance only. The club's own colours here are
+ * written by scripts/apply-club.py from clubs/<club>/club.json.
  */
 
 :root {
   /* ---- Brand core ---- */
   --fxe-navy: #0A1B3D;  /* Brand.navy */
   --fxe-court: #4F7A38;  /* Brand.court. FILL ONLY */
+  --fxe-court-text: #446A30;  /* Brand.courtText: the accent, dark enough for words */
   --fxe-accent: #4F7A38;  /* Brand.accent. FILL ONLY */
 
   /* ---- Surfaces ---- */

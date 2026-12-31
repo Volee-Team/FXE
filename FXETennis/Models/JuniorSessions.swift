@@ -550,7 +550,7 @@ enum JuniorSessionWords {
 enum JuniorSessionCopy {
     // Tara's, 2026-12-01 (question 176), and the model's line under it.
     static let dropinSpaceLine = "Drop-ins are only when there is space."
-    static let dropinConfirmLine = "Tara will confirm each date."
+    static let dropinConfirmLine = "\(Club.coach) will confirm each date."
     // Tara's, 2026-12-26 (decision 0072): before a week's drop-ins open.
     static let dropinsOpenLaterLine = "Drop-ins open Thursday at 8 AM for members and Friday at noon for everyone else."
 
@@ -572,7 +572,7 @@ enum JuniorSessionCopy {
     // the button and the text John approved 2026-12-11, B1). It opens the
     // parent's own Messages with the text written; the parent presses Send.
     // It confirms nothing and asks for nothing new.
-    static let textTaraButton = "Text Tara for Faster Approval"
+    static let textTaraButton = "Text \(Club.coach) for Faster Approval"
 
     /// "Hi Tara, I asked for Quinn to drop in to Red Dot on Mon Jan 11 at
     /// 4:00 PM." Several dates: "Mon Jan 11 and Mon Jan 18", or "Mon Jan 11,
@@ -585,7 +585,7 @@ enum JuniorSessionCopy {
         case 1: joined = days[0]
         default: joined = days.dropLast().joined(separator: ", ") + " and " + days[days.count - 1]
         }
-        return "Hi Tara, I asked for \(child) to drop in to \(program) on \(joined) at \(JuniorSessionWords.wallTime(startTime))."
+        return "Hi \(Club.coach), I asked for \(child) to drop in to \(program) on \(joined) at \(JuniorSessionWords.wallTime(startTime))."
     }
 
     /// The Messages link: To Tara's number (a US number, +1), the text
@@ -603,9 +603,9 @@ enum JuniorSessionCopy {
     }
 
     /// Tara's, 2026-12-27 (decision 0073).
-    static let signupWaitingLine = "Tara will confirm your spot in the clinic momentarily."
+    static let signupWaitingLine = "\(Club.coach) will confirm your spot in the clinic momentarily."
     static let closedLine = "Registration has closed for this session."
-    static let askApprovalLine = "Ask Tara for approval first."
+    static let askApprovalLine = "Ask \(Club.coach) for approval first."
     /// Decision 0065: only Tara puts a child outside a program's ages.
     static let outsideAgesLine = "That's outside this program's ages."
 
@@ -618,6 +618,6 @@ enum JuniorSessionCopy {
     static let dropinOnlyRefusalLine = "This session is drop-in only."
     static let sessionCanceledLine = "This session has been canceled."
     static let classStartedLine = "That class has already started."
-    static let dropinDeclinedLine = "Tara declined one of those dates."
+    static let dropinDeclinedLine = "\(Club.coach) declined one of those dates."
     static let changedLine = "That just changed. Here's the latest."
 }

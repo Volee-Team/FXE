@@ -69,3 +69,14 @@ stopped at the first, twice.
 and was then stopped at its 45-minute limit during the Release build: GitHub's Mac
 took 30 minutes for the first build alone. The same job took 34 to 44 minutes in
 the other runs that day. The limit is 75 minutes now; nothing it checks changed.
+
+**2026-12-31, live.** #235 merged (`aa9b580`) with the iOS 27 and iOS 26 runs green,
+and `20261229000001` went to hosted the same hour with `supabase db push`. All
+1741 `money_rows()` rows were identical just before and just after (same md5),
+grants unchanged; one run takes 31 ms on hosted, from about 1.2 s.
+`supabase migration list --linked`, last two:
+
+```
+20261228000013 | 20261228000013 | 2026-12-28 00:00:13
+20261229000001 | 20261229000001 | 2026-12-29 00:00:01
+```

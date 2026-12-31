@@ -56,4 +56,6 @@ out=$(cd "$wt" && env -u SMOKE_BASE_REF SMOKE_FUNCTIONS="$tmp/functions.txt" bas
 echo "$out" | grep -q '^MISSING rpc *zz_smoke_pending_probe' && ok "without a base it reads MISSING" || no "without a base it reads MISSING"
 echo "$out" | grep -q '^MISSING relation *zz_smoke_pending_table' && ok "without a base the table reads MISSING" || no "without a base the table reads MISSING"
 [ "$code" != 0 ] && ok "without a base the run fails" || no "without a base the run fails"
+out=$(SUPABASE_ANON_KEY=sb_publishable_not_a_real_key SMOKE_FUNCTIONS="$tmp/functions.txt" bash "$root/scripts/hosted-smoke.sh" 2>&1); code=$?
+[ "$code" != 0 ] && ! echo "$out" | grep -q '^closed' && ok "a key that does not work fails the run" || no "a key that does not work fails the run"
 exit $fail

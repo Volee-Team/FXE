@@ -7,7 +7,8 @@
 //
 //  The values are Kat's style guide's (docs/style-guide.md), the source of
 //  truth for style. The web mirrors this file at web/tokens.css: change one,
-//  change both. Contrast ratios below are WCAG 2.1's, against `surface`;
+//  change both. The club's own colours come from Club.swift, which
+//  scripts/apply-club.py writes from clubs/<club>/club.json. Contrast ratios below are WCAG 2.1's, against `surface`;
 //  small text needs 4.5:1, a control's outline 3:1.
 //
 //  Light appearance only (Info.plist UIUserInterfaceStyle, set in
@@ -25,26 +26,26 @@ public enum Brand {
     // Brand core.
 
     /// Bars, headings, primary buttons, body text. 14.9:1.
-    public static let navy = Color(hex: 0x0A1B3D)          // style guide navy-900
+    public static let navy = Color(hex: Club.Colors.primary)          // style guide navy-900
     /// Fills and small markers only: 4.4:1, under the floor for small text
     /// (`courtText` is the green for words).
-    public static let court = Color(hex: 0x4F7A38)         // gator-green: mascot, accent stripe
+    public static let court = Color(hex: Club.Colors.accent)         // gator-green: mascot, accent stripe
     /// Gator-green for TEXT: "Let's Play." and the active tab's label. Kat,
     /// 2026-10-01: "Use the darker green" for text (her #4F7A38 measures
     /// 4.42:1 on porcelain, under the 4.5 floor; this one 5.51:1). The guide's
     /// green stays for fills, the header line and the logo.
-    public static let courtText = Color(hex: 0x446A30)
+    public static let courtText = Color(hex: Club.Colors.accentText)
     /// The one accent in the interface, the same green. A fill, never text.
-    public static let accent = Color(hex: 0x4F7A38)
+    public static let accent = Color(hex: Club.Colors.accent)
 
     // Surfaces.
 
-    public static let surface = Color(hex: 0xF2F0EC)       // porcelain: page background, secondary surfaces
+    public static let surface = Color(hex: Club.Colors.page)       // porcelain: page background, secondary surfaces
     /// The bottom of the page gradient: the same cream, a shade warmer. Tara
     /// asked (2026-09-22, via Alex) for "a bit of separation of colors, not
     /// just pure white", the way Volee's screens run from one cream to a
     /// warmer one. Pages use `surfaceGradient`; cards stay `surfaceRaised`.
-    public static let surfaceWarm = Color(hex: 0xEAE6DF)   // porcelain, a shade warmer: the bottom of the page gradient (Tara's ask)
+    public static let surfaceWarm = Color(hex: Club.Colors.pageWarm)   // porcelain, a shade warmer: the bottom of the page gradient (Tara's ask)
     public static var surfaceGradient: LinearGradient {
         LinearGradient(colors: [surface, surfaceWarm], startPoint: .top, endPoint: .bottom)
     }
@@ -54,7 +55,7 @@ public enum Brand {
 
     // Text.
 
-    public static let textPrimary = Color(hex: 0x0A1B3D)
+    public static let textPrimary = Color(hex: Club.Colors.primary)
     /// Secondary text. 8:1, dark because the court photo shows through the
     /// wash behind it.
     public static let textSecondary = Color(hex: 0x4A4843)

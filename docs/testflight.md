@@ -93,8 +93,7 @@ Sign up with a real email (the app sends no confirmation email; decision
 for Tara), sign the waiver (typed full name), then Home. Payments are
 live (A9, 2026-10-14): Register and Accept ask for a card, and a real card is
 charged after a clinic Tara charges. Tara's account
-is the one with the Manage tab; she creates it herself the same way and Alex
-promotes it once (`bootstrap_first_admin`, already done on hosted).
+is the one with the Manage tab, an admin since she created it.
 
 ## Rules that still apply on a phone
 

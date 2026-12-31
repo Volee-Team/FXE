@@ -61,10 +61,10 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 154 migrations (`ls supabase/migrations`), the newest `20261230000001_unreadable_answers.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 155 migrations (`ls supabase/migrations`), the newest `20261231000001_nobody_signs_up_as_admin.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 104 SQL probes and 42 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
+| Probe suite: 105 SQL probes and 42 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -288,6 +288,7 @@ FXETennis/
 │   │                            clinic; what to move or drop when a list loads (pure, unit-tested)
 │   └── ServiceWeek.swift        Sunday-in-New-York week math for grouping (pure, unit-tested); ClubTime, the app runs in Charlotte time (decision 0038, ClubTimeTests.swift)
 ├── Resources/
+│   ├── Club.swift               this club's name, coach, links and colors, written by scripts/apply-club.py;
 │   └── Brand.swift              tokens: navy / cream / court / brass, type, spacing, the gator mark;
 │                                type scales with Larger Text through UIFontMetrics (unit-tested)
 └── Views/
@@ -532,9 +533,10 @@ JSON. The hiding is done in the database by three mechanisms:
   The app never shows a pro the waiver or the card step
   (`SessionStore.skipsPlayerSteps`, decision 0040); the server does not
   exempt a pro, so a pro who registers is asked for both like any player.
-- **Becoming admin.** `role` is never a parameter anywhere. A BEFORE INSERT
-  trigger (`bootstrap_first_admin`) promotes exactly one email, Tara's, at
-  account creation, so she self-serves on the live site and nobody else can.
+- **Becoming admin.** `role` is never a parameter anywhere, and no sign-up
+  arrives as an admin (20261231000001; until then Tara's email did, which is how
+  she got in). It takes a hand on the database: John by migration
+  (20261211000006), a new club's coach by the step in `clubs/README.md`.
 
 ### The privilege-column protection
 
@@ -859,8 +861,8 @@ waives it (questions 81 and 106, decision 0040).
 `review.html`, `privacy.html`, the member QR code's pages (`web/app/index.html`,
 the one link the code says, forwarding to the install link in `web/app/target.js`;
 `web/qr.html`, Tara's printable card; `web/app-qr.svg` and `web/app-qr.png`, drawn and
-decode-checked by `scripts/make-qr.swift`; `web/gator.png`, the mark on navy, and `web/gator-tile.png`, on light pages, both written with the app icon and the in-app mark by `scripts/make-logo-assets.py` from `docs/brand/gator-2026-09-29.webp`, decision 0032), `web/sheet.html`
-(a clinic's court sheet to print, decision 0027 §3), `play/` (the members' website, decision 0043), `support.html`, `vercel.json` (redirects: `fxeclinics.com` and `/play` to `/play/`, `/app` to `/app/`), `config.js` (which picks local vs hosted by hostname), `tokens.css`,
+decode-checked by `scripts/make-qr.swift`; `web/gator.png`, the mark on navy, and `web/gator-tile.png`, on light pages, both written with the app icon and the in-app mark by `scripts/make-logo-assets.py` from `clubs/fxe/logo.webp`, decision 0032), `web/sheet.html`
+(a clinic's court sheet to print, decision 0027 §3), `play/` (the members' website, decision 0043), `support.html`, `vercel.json` (redirects: `fxeclinics.com` and `/play` to `/play/`, `/app` to `/app/`), `config.js` (which picks local vs hosted by hostname), `club.js` (this club's name, coach and links, written by `scripts/apply-club.py`, decision 0074), `tokens.css`,
 six small modules the admin page imports (`week.js`: the service week and which
 clinics This week lists; `read.js`: reads that page past PostgREST's 1000-row
 cap; `saved-messages.js`: Tara's saved messages in the Message dialog;
@@ -1020,7 +1022,7 @@ revealing the same summary text the page's Copy my answers produces.
 
 ## 9. Testing and CI
 
-**SQL probes** in `tests/sql/`, 104 SQL probes, each printing PASS/FAIL rows,
+**SQL probes** in `tests/sql/`, 105 SQL probes, each printing PASS/FAIL rows,
 plus 42 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
@@ -1048,7 +1050,8 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `registration_window_rule`, `registration_windows` | Service-week math incl. DST, and every branch of `register_for_clinic` |
 | `pricing_and_revenue` | Snapshot correctness and the report's totals |
 | `create_my_account` | Sign-up creates rows, cannot impersonate, cannot self-promote, is idempotent |
-| `admin_clinic_crud`, `templates_floor_bootstrap` | CRUD, template pricing, the date floor, Tara's bootstrap |
+| `admin_clinic_crud`, `templates_floor_bootstrap` | CRUD, template pricing, the date floor |
+| `first_admin` | 20261231000001: nobody signs up as an admin, FXE's old typed-in address included; the step for a new club's coach makes that account one, nobody else, and leaves the guard on |
 | `late_requests`, `player_directory` | The late path and the directory, including "a member cannot read their own note" and "a non-member cannot flip their own is_member column" |
 | `audit_fixes_1012` | The 2026-10-12 audits: a length change reprices the clinic (people already in keep their price); canceling a clinic cancels its charges not yet sent (refunds still go); Past is only clinics she was in or canceled from, and a canceled clinic says so; a fee refunded in full reads refunded on the roster |
 | `waive_charge_race.sh` | Decision 0040: a Waive and a Charge on one late cancel at the same instant never both land (Charge held then Waive: charged, not waived; Waive held then Charge: waived, no payment); red against the single-UPDATE Waive |
@@ -1204,7 +1207,7 @@ the `fxe-ci` Supabase project (`scripts/ci-ui-tests.sh`, `docs/launch-checklist.
 (`ios-26.yml`, since 2026-12-27; 18 until 2026-12-12 and 17 until 2026-10-30),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 311 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 315 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the

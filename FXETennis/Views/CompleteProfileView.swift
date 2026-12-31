@@ -168,7 +168,7 @@ struct CompleteProfileView: View {
     /// rate shows, both of which she can override.
     private var membershipQuestion: some View {
         VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
-            Text("Are you currently a Foxcroft East Racquet & Swim Club member?")
+            Text("Are you currently a \(Club.memberOf) member?")
                 .brandFont(.bodyEmphasis)
                 .foregroundStyle(Brand.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -225,7 +225,7 @@ struct CompleteProfileView: View {
     /// Her words for the caption. The placeholder is her own example.
     private var levelNoteField: some View {
         VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
-            Text("Note for Tara (optional)")
+            Text("Note for \(Club.coach) (optional)")
                 .brandFont(.bodyEmphasis)
                 .foregroundStyle(Brand.textPrimary)
             TextField("Just coming back from a back injury - probably a low 3.5", text: $levelNote, axis: .vertical)
@@ -233,7 +233,7 @@ struct CompleteProfileView: View {
                 .textFieldStyle(.roundedBorder)
                 .accessibilityIdentifier("profile.levelNote")
                 .onChange(of: levelNote) { _, new in levelNote = ClinicNote.limited(new, to: ClinicNote.levelLimit) }
-            Text("Only Tara sees this.")
+            Text("Only \(Club.coach) sees this.")
                 .brandFont(.caption)
                 .foregroundStyle(Brand.textSecondary)
         }

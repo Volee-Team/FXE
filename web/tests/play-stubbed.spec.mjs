@@ -1,6 +1,7 @@
 // The members' site and the reset page with every server answer written here,
 // for what a seeded stack cannot give on demand: no signal, a refused card, a
 // clock about to cross the cutoff, a bank's check that fails. No database.
+import { readFileSync } from "node:fs";
 import { test, expect } from "@playwright/test";
 import AxeBuilder from "@axe-core/playwright";
 
@@ -759,5 +760,20 @@ test.describe("a keyboard and a screen reader (WCAG 2.2 AA)", () => {
     await page.addStyleTag({ content: "html { font-size: 24px; }" });
     expect(await page.evaluate(() => getComputedStyle(document.body).fontSize)).toBe("24px");
     expect(await page.locator("#email").evaluate((e) => getComputedStyle(e).fontSize)).toBe("24px");
+  });
+});
+
+test.describe("a club without kids' programs (clubs/<club>/club.json)", () => {
+  for (const on of [true, false]) test(`My Children is ${on ? "there with them" : "gone without them, and its address opens Profile"}`, async ({ page }) => {
+    const club = readFileSync(new URL("../club.js", import.meta.url), "utf8").replace(/juniors: \w+/, `juniors: ${on}`);
+    await page.route("**/club.js", (r) => r.fulfill({ contentType: "text/javascript", body: club }));
+    await serve(page);
+    await signedIn(page);
+    await page.goto("/play/#/profile");
+    await expect(page.locator("#p-signout")).toBeVisible();
+    await expect(page.locator("#p-children")).toHaveCount(on ? 1 : 0);
+    await page.evaluate(() => { location.hash = "#/children"; });
+    if (on) await expect(page.locator("#c-add")).toBeVisible();
+    else await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/profile");
   });
 });

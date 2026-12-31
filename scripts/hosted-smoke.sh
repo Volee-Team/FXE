@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # hosted-smoke.sh: what a signed-out holder of the app's publishable key can
 # reach on the HOSTED project. Read-only, no Docker, no credentials beyond the
-# key that ships in the iOS binary and web/config.js.
+# key that ships in the iOS binary and web/club.js.
 #
 # The probe suite proves the grant model on a throwaway Postgres. This is the
 # same question asked of production: every base table, view and RPC must
@@ -21,9 +21,15 @@
 #
 # Exit 1 on any 200. Prints one line per target.
 set -u
-URL="${SUPABASE_URL:-https://amnaxvznkadkgzdxzegw.supabase.co}"
-KEY="${SUPABASE_ANON_KEY:-$(grep -o 'sb_publishable_[A-Za-z0-9_-]*' "$(dirname "$0")/../web/config.js" | head -1)}"
-[ -n "$KEY" ] || { echo "no publishable key found"; exit 2; }
+CLUB="$(dirname "$0")/../web/club.js"   # this club's addresses (scripts/apply-club.py)
+URL="${SUPABASE_URL:-$(sed -n 's/^ *supabaseUrl: "\(.*\)",$/\1/p' "$CLUB")}"
+KEY="${SUPABASE_ANON_KEY:-$(grep -o 'sb_publishable_[A-Za-z0-9_-]*' "$CLUB" | head -1)}"
+{ [ -n "$KEY" ] && [ -n "$URL" ]; } || { echo "no address or publishable key found"; exit 2; }
+# A wrong key answers 401 to everything, which reads as "closed": on 2026-12-30
+# a branch that moved the key made every line below pass. A table that does
+# not exist answers 404 only to a key that works.
+code=$(command curl --retry 3 --retry-delay 1 --retry-all-errors --max-time 30 -s -o /dev/null -w '%{http_code}' "$URL/rest/v1/zz_no_such_table?limit=1" -H "apikey: $KEY" -H "Authorization: Bearer $KEY")
+[ "$code" = 404 ] || { echo "FAIL: the key or the address is wrong (a table that does not exist answered $code, not 404), so nothing was checked"; exit 2; }
 
 # Every table and view in public; check-doc-inventory.sh fails when this and the
 # schema disagree.
@@ -172,7 +178,7 @@ check net-schema http_post "$code"
 # Locally the gateway answers preflights itself, so only hosted can go red here
 # (2026-09-27: stripe-charge answered 405 with no header, so Charge clinic on
 # the web would have queued fees that never reached Stripe).
-ADMIN_ORIGIN=https://fxe-tennis-admin.vercel.app
+ADMIN_ORIGIN=$(sed -n 's/^ *site: "\(.*\)",$/\1/p' "$CLUB")
 for e in $BROWSER_EDGE; do
   n=$((n+1))
   # The status matters as much as the header: hosted's gateway answers a

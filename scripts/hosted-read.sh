@@ -17,7 +17,8 @@ set -euo pipefail
 case "$(printf '%s' "$1" | sed -e '$s/[[:space:]]*$//' -e '$s/;$//')" in
   *";"*) echo "one statement only: no semicolon except at the end" >&2; exit 2 ;;
 esac
-REF=amnaxvznkadkgzdxzegw
+REF=$(sed -n 's#^ *supabaseUrl: "https://\([a-z0-9]*\)\..*#\1#p' "$(dirname "${BASH_SOURCE[0]}")/../web/club.js")   # this club's project
+[ -n "$REF" ] || { echo "no project in web/club.js"; exit 2; }
 TOK=$(security find-generic-password -s "Supabase CLI" -w 2>/dev/null | sed 's/^go-keyring-base64://' | (base64 -d 2>/dev/null || cat))
 SQL="begin transaction read only;
 ${1%;};

@@ -126,7 +126,7 @@ struct LaunchView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: 120, height: 120)
-                Text("FXE Tennis")
+                Text(Club.name)
                     .brandFont(.title)
                     .foregroundStyle(Brand.textOnNavy)
                 ProgressView()

@@ -9,7 +9,8 @@
 #   bash scripts/deploy-web.sh
 set -u
 cd "$(dirname "$0")/../web" || exit 2
-SITE="https://fxe-tennis-admin.vercel.app"
+SITE=$(sed -n 's/^ *site: "\(.*\)",$/\1/p' club.js)   # this club's site
+[ -n "$SITE" ] || { echo "no site in web/club.js"; exit 2; }
 # A fingerprint has to change whenever the content does (2026-09-27: a check
 # of two values passed over an old page). Vercel serves static files byte for
 # byte, so compare the md5 of every page and stylesheet with the working tree,

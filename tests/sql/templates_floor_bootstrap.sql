@@ -51,26 +51,7 @@ begin
   select count(*) into n from public.clinics_public where starts_at > now();
   insert into _probe_result values ('future_clinics_still_listed', 'true', (n >= 1)::text);
 
-  -- ------------------------------------------------------------- bootstrap
-  perform set_config('role', 'postgres', true);
-  -- accounts.id FKs to auth.users, so mint the auth rows first (same pattern
-  -- as create_my_account.sql). Capitalised email on purpose: the trigger must
-  -- match case-insensitively, because that is how people type their own email.
-  insert into auth.users (id, email, instance_id, aud, role)
-  values ('99999999-0000-0000-0000-000000000001', 'FerscTennisPro@gmail.com',
-          '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'),
-         ('99999999-0000-0000-0000-000000000002', 'nottara@gmail.com',
-          '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated');
-  insert into public.accounts (id, first_name, last_name, email)
-  values ('99999999-0000-0000-0000-000000000001', 'Tara', 'Marcel', 'FerscTennisPro@gmail.com');
-  select role::text into v_role from public.accounts where id = '99999999-0000-0000-0000-000000000001';
-  insert into _probe_result values ('taras_email_arrives_as_admin', 'admin', v_role);
-
-  insert into public.accounts (id, first_name, last_name, email)
-  values ('99999999-0000-0000-0000-000000000002', 'Not', 'Tara', 'nottara@gmail.com');
-  select role::text into v_role from public.accounts where id = '99999999-0000-0000-0000-000000000002';
-  insert into _probe_result values ('anyone_else_arrives_as_member', 'member', v_role);
-
+  -- Who arrives as an admin is first_admin.sql's.
   -- The trigger must not create an UPDATE path to admin (hard rule 8 intact).
   perform set_config('request.jwt.claims', json_build_object('sub', MARIA_ACC)::text, true);
   perform set_config('role', 'authenticated', true);

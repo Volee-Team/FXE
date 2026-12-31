@@ -117,7 +117,7 @@ struct NotificationsView: View {
                                     // label never gets its own tap.
                                     if item.type == "clinic_message", !isAdmin,
                                        let reply = ReplyToTara.url(replyingTo: item.body) {
-                                        Button("Reply to Tara") { openURL(reply) }
+                                        Button("Reply to \(Club.coach)") { openURL(reply) }
                                             .brandFont(.subheadline)
                                             .foregroundStyle(Brand.navy)
                                             .frame(minHeight: 44)

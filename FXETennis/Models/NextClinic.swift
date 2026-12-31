@@ -36,5 +36,5 @@ enum NextClinic {
     }
 
     static let noneLine = "No upcoming clinics."
-    static let signedOutLine = "Open FXE Tennis and sign in first."
+    static let signedOutLine = "Open \(Club.name) and sign in first."
 }

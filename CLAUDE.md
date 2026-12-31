@@ -382,7 +382,7 @@ does not name, and on any file in `docs/archive/` without its banner.
 | `docs/ntrp-chart.md` | The NTRP rating chart, shared with Volee |
 | `docs/juniors/` | Juniors and summer camp: Tara's spec of 2026-11-07 as she wrote it, and the build plan (phases, data model, which question blocks which phase) |
 | `docs/legal/` | The privacy policy as published |
-| `docs/brand/` | Tara's artwork, the one source `scripts/make-logo-assets.py` makes every logo from |
+| `clubs/` | One folder per club: name, coach, links, colors, logo and court photo; `scripts/apply-club.py` puts them in place (decision 0074). `clubs/fxe/logo.webp` is Tara's artwork, the one source of every logo |
 | `docs/dev-practices-for-john.md` | Volee's practices pack for John (describes the other repo) |
 | `docs/archive/` | Retired snapshots, each starting `Archived YYYY-MM-DD. Current source: <file>.` History, never instructions |
 | `docs/prompt-log/` | Every prompt and reply, written by hooks. **Local only since 2026-10-04** (gitignored; the repo is public) |

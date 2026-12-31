@@ -319,7 +319,7 @@ class H(http.server.BaseHTTPRequestHandler):
         self.rfile.read(int(self.headers.get("content-length") or 0)); p = self.path; code, body = 401, b"{}"
         if "Profile" in str(self.headers): code = 406
         if p.endswith("/stripe-webhook"): code, body = 400, b"bad_signature"
-        if "/calendar-feed" in p: code, body = 404, b""
+        if "/calendar-feed" in p or "zz_no_such_table" in p: code, body = 404, b""
         if p.endswith("/app-visit"): code, body = 405, b""
         if self.command == "OPTIONS": code = 200
         if odd.split(":")[0] in p and left[0]: left[0] -= 1; code = int(odd.split(":")[1])
@@ -334,6 +334,7 @@ smoke() { # path:code, how many times it answers so
   kill "$srv"; wait "$srv" 2>/dev/null; rm "$T/port"; }
 ok one_dropped_answer_is_asked_again checked "$(smoke rpc/accept_waiver:503 1 | cut -d" " -f1)"
 ok one_that_never_answers_fails 1 "$(smoke rpc/accept_waiver:503 99 | grep -c '^ODD rpc accept_waiver 503')"
+ok a_key_that_does_not_work_stops_it FAIL: "$(smoke zz_no_such_table:401 1 | cut -d" " -f1)"
 ok an_open_door_is_not_asked_again 1 "$(smoke /clinics:200 1 | grep -c '^OPEN relation clinics 200')"
 
 # ── check-hosted-grants.sh: a grant on production that no migration wrote ──
@@ -379,6 +380,15 @@ ok the_tag_is_read_not_the_folder "0 YES" "$(tested GREEN="ios26-green-$fp" bash
 # A pull request may change the test script itself, so its green is no record.
 ok only_main_and_tags_write_the_record "github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')" \
   "$(sed -n '/name: Record that it passed/{n;s/^ *if: //p;}' "$ROOT/.github/workflows/ios-26.yml")"
+
+# An iPhone run never crosses New York midnight: its data is dated the day it
+# starts (2026-12-30: reset at 22:47, two tests skipped at midnight).
+eval "$(sed -n '/^minutes_past_midnight() {/,/^}/p' "$ROOT/scripts/ci-ui-tests.sh")"
+ok a_run_at_2247_waits_past_midnight 75 "$(minutes_past_midnight 22 47)"
+ok a_run_at_2357_waits_past_midnight 5 "$(minutes_past_midnight 23 57)"
+ok a_run_at_2229_has_time_to_finish 0 "$(minutes_past_midnight 22 29)"
+ok a_run_just_after_midnight_starts 0 "$(minutes_past_midnight 0 2)"
+ok a_morning_run_starts 0 "$(minutes_past_midnight 8 9)"
 
 # Password saving is turned off on the test phone even when iOS writes its
 # settings late (LATE) or undoes the change once (UNDO); one that never

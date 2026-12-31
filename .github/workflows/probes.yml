@@ -608,6 +608,11 @@ jobs:
       - name: Check user-visible strings against the approved snapshot
         run: bash scripts/check-copy.sh
       - run: bash tests/extract-copy-selftest.sh
+      # The club's name, coach, links and colors come from clubs/<club>/
+      # (decision 0074): FXE's files match its folder, and a made-up club can be
+      # set up with nothing of FXE's left on a screen.
+      - name: Another club can be set up from its folder
+        run: python3 tests/apply-club.py
       # Decision 0034: no middle dots in text a person reads. The copy gate
       # cannot see lines built from data, so this greps the code.
       - name: No middle dots

@@ -19,12 +19,13 @@
 set -uo pipefail
 cd "$(dirname "$0")/.."
 : "${1:?iOS major version}" "${2:?simulator name}" "${DB_URL:?}" "${FXE_URL:?}" "${FXE_ANON_KEY:?}" "${FXE_SERVICE_KEY:?}"
-case "$FXE_URL" in
-  *amnaxvznkadkgzdxzegw*) echo "::error::FXE_URL is the live FXE project; refusing to reset it."; exit 1 ;;
-esac
-case "$DB_URL" in
-  *amnaxvznkadkgzdxzegw*) echo "::error::DB_URL is the live FXE project; refusing to reset it."; exit 1 ;;
-esac
+# Every club's live project (clubs/*/club.json), and FXE's by name as well.
+LIVE=$(sed -n 's#.*"supabaseUrl": "https://\([a-z0-9-]*\)\..*#\1#p' clubs/*/club.json)
+for ref in amnaxvznkadkgzdxzegw $LIVE; do
+  case "$FXE_URL $DB_URL" in
+    *"$ref"*) echo "::error::FXE_URL or DB_URL is a club's live project ($ref); refusing to reset it."; exit 1 ;;
+  esac
+done
 # GitHub's runners have no IPv6, and a project's direct address
 # (db.<ref>.supabase.co) is IPv6 only: the first run on 2026-11-21 failed
 # with "hostname resolving error". A direct address is rewritten to the same
@@ -108,6 +109,16 @@ start_phone() {
     echo "Try $try: password saving is still on."
   done
 }
+# The seed's pro clinic is dated the New York day of the reset, so a run that
+# resets before midnight and tests after it finds the pro's Today empty
+# (2026-11-28: reset 23:57, four pro tests red on iOS 18) or skips it
+# (2026-12-30: reset 22:47, finished 00:01, just under the 23:00 this used to
+# start at). From 22:30 New York, wait until just after midnight before the
+# reset: that leaves 90 minutes for a suite that has taken up to 74.
+minutes_past_midnight() {   # hour minute -> minutes to wait
+  local now=$(( $1 * 60 + $2 ))
+  if [ "$now" -ge $((22 * 60 + 30)) ]; then echo $((24 * 60 - now + 2)); else echo 0; fi
+}
 run_one() {
   local major=$1 device=$2 udid os log
   read -r udid os < <(xcrun simctl list devices available -j | python3 -c '
@@ -143,16 +154,10 @@ print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$devic
   password_saving_off "$udid" && saving_off=1
   echo "Password saving off on this phone: $saving_off"
   [ "$saving_off" = 1 ] || { echo "::warning::Password saving is still on, so this run is slower. Why:"; tail -5 "$boot_log"; }
-  # The seed's pro clinic is dated the New York day of the reset, so a run
-  # that resets before midnight and tests after it finds the pro's Today
-  # empty (2026-11-28: reset 23:57, four pro tests red on iOS 18). From
-  # 23:00 New York, wait until just after midnight before resetting.
-  local ny_h ny_m
-  ny_h=$(TZ=America/New_York date +%-H); ny_m=$(TZ=America/New_York date +%-M)
-  if [ "$ny_h" -ge 23 ]; then
-    local wait_s=$(( (60 - ny_m + 2) * 60 ))
-    echo "::notice::$(TZ=America/New_York date +%H:%M) New York: waiting $((wait_s / 60)) min so this run does not cross midnight."
-    sleep "$wait_s"
+  local wait_min; wait_min=$(minutes_past_midnight "$(TZ=America/New_York date +%-H)" "$(TZ=America/New_York date +%-M)")
+  if [ "$wait_min" -gt 0 ]; then
+    echo "::notice::$(TZ=America/New_York date +%H:%M) New York: waiting $wait_min min so this run does not cross midnight."
+    sleep $((wait_min * 60))
   fi
   echo "::group::Reset fxe-ci, then iOS $os on $device"
   supabase db reset --db-url "$DB_URL" --yes >/tmp/ci-reset.log 2>&1 || { tail -20 /tmp/ci-reset.log; echo "::endgroup::"; echo "::error::Resetting fxe-ci failed."; return 1; }

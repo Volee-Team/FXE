@@ -109,7 +109,7 @@ get committed aimed at the wrong project. Sign in as `tara@fxe.test` /
 
 ## Test it
 
-311 Playwright tests (`cat web/tests/*.spec.mjs | grep -cE '^\s*test\('`,
+315 Playwright tests (`cat web/tests/*.spec.mjs | grep -cE '^\s*test\('`,
 2026-11-07) walk this page the way Tara does, against the LOCAL stack on a
 fresh seed. They are the only automated check on the web admin,
 so they run in CI on every push (`web-browser-tests` in `probes.yml`).
@@ -170,10 +170,11 @@ Anything not on `localhost` talks to the hosted project automatically.
 
 ## How Tara got in
 
-Sign-up exists in this page ("First time? Create your account"). Her email
-self-promotes to admin at account creation (`bootstrap_first_admin`,
-20260828000001), so the whole bootstrap is: she opens the live URL, creates
-her account, and builds her week from templates. Her real clinics enter
+Sign-up exists in this page ("First time? Create your account"). Her email was
+made an admin when she created her account, so the
+whole bootstrap was: she opened the live URL, created her account, and built her
+week from templates. Since 20261231000001 nobody becomes an admin by signing up
+(`clubs/README.md`). Her real clinics enter
 through this page, never a hand-written INSERT, so the path itself gets
 exercised (checklist D5).
 
