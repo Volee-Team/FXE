@@ -53,9 +53,11 @@ How this file works, so it can be trusted:
   approval signs up first and she answers after, decision 0073). Merged since
   2026-12-23 too: #225 (app 1.1.3), #229 (say what you are on) and #233 (the
   hourly production watch). Open: this branch (#227's grants, decision 0072
-  and app 1.1.4 as one), #235 (draft, faster checks), #213 and #214
+  and app 1.1.4 as one; merged since), #213 and #214
   (Dependabot), #147 (closed by this branch) and #149 (draft, dead code)
-  (`gh pr list`, 2026-12-27).
+  (`gh pr list`, 2026-12-27). #235 (faster checks, faster Money tab)
+  merged 2026-12-31 (`aa9b580`); its migration `20261229000001` went to hosted
+  that day (`docs/changelog/2026-12-27-faster-money-and-checks.md`).
 - **At Apple:** FXE Tennis is on **Volee LLC's** account (team `FBJXDTHTN4`)
   since 2026-11-11 (C12). **1.1.4** (build 28, tag `v1.1.4-28`) released
   2026-12-29, after 1.1.2 on 2026-12-17 and 1.1.1 on 2026-12-09
