@@ -87,6 +87,11 @@ final class AccessibilityAuditUITests: XCTestCase {
         // frame (24, 92, 240, 38).
         if issue.auditType == .contrast,
            ["roster.count", "today.count", "roster.dateLine", "week.heading", "clinics.week", "pro.timeLine", "programs.signUpHint"].contains(e.identifier) { return true }
+        // Edit details' caption under the note, called low contrast twice in
+        // one run on 2026-12-30 (iPhone SE, iOS 26.5): 7.5:1 both times by
+        // scripts/measure-contrast.py from the run's own app screenshots at
+        // frame (24, 501, 111, 15). These words on this screen only.
+        if issue.auditType == .contrast, screen == "edit details", e.label == "Only Tara sees this." { return true }
         // iOS 17 only: a clinic card's name and status chip on My Clinics are
         // called "partially unsupported" for Dynamic Type. Seen growing on the
         // iPhone 15 (iOS 17.5) at accessibility-extra-large, 2026-10-01: the
@@ -213,7 +218,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         email.tap(); email.typeText(memberEmail)
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText(seedPassword)
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
 
         // Home. Wait for the greeting, not just the tab: the first run of
         // this test audited Home mid-transition and reported nothing at all.
@@ -326,7 +331,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         email.tap(); email.typeText(memberEmail)
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText(seedPassword)
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
         XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20))
         sleep(1)
         XCTAssertGreaterThan(clockPixels().brightest, 600, "Home: the clock should be white on navy")
@@ -353,6 +358,8 @@ final class AccessibilityAuditUITests: XCTestCase {
         email.typeText(memberEmail + "\n")
         // Typed into whatever has focus now, which must be the password.
         app.typeText(seedPassword + "\n")
+        // Only a sign-in Return has sent can be refused for the limit.
+        SignIn.waitOutTheLimit(app)
         XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20),
                       "Return should have moved to the password and then signed in")
     }
@@ -367,23 +374,28 @@ final class AccessibilityAuditUITests: XCTestCase {
         email.tap(); email.typeText("pro@fxe.test")
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText(seedPassword)
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
         XCTAssertTrue(app.staticTexts["home.greeting"].waitForExistence(timeout: 20))
 
         // iOS offers to save the password a moment after sign-in, over the whole
         // app, and both taps below landed on that sheet (red 2026-12-27, once on
         // GitHub and once here).
-        for source in [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
-            let notNow = source.buttons["Not Now"]
-            if notNow.waitForExistence(timeout: 3) { notNow.tap(); break }
+        // Asked again before the second tap: on a Mac it can come later than
+        // this (iOS 27, 2026-12-28).
+        func closeSavePassword() {
+            for source in [app!, XCUIApplication(bundleIdentifier: "com.apple.springboard")] {
+                let notNow = source.buttons["Not Now"]
+                if notNow.appears(within: SavePasswordSheet.wait(3)) { notNow.tap(); break }
+            }
         }
+        closeSavePassword()
 
         // Same second-tap retry as Manage below.
         let today = app.tabBars.buttons["Manage"]
         XCTAssertTrue(today.waitForExistence(timeout: 20))
         today.tap()
         let row = app.descendants(matching: .any).matching(identifier: "pro.row").firstMatch
-        if !row.waitForExistence(timeout: 5) { today.tap() }
+        if !row.waitForExistence(timeout: 5) { closeSavePassword(); today.tap() }
         XCTAssertTrue(row.waitForExistence(timeout: 20), "No row on the pro's Manage tab")
         sleep(2)
         audit("pro today")
@@ -396,7 +408,7 @@ final class AccessibilityAuditUITests: XCTestCase {
         email.tap(); email.typeText("tara@fxe.test")
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText(seedPassword)
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
 
         // Her Home first (an admin has no player row, so it is not the
         // player's Home: no My Clinics, her own greeting).

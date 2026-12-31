@@ -349,6 +349,60 @@ ok and_it_is_named 1 "$(grep -c '+ table news_reads authenticated DELETE' "$G/ou
 ok a_grant_not_pushed_yet_is_said "0 1" "$(grants "${SAME[0]}") $(grep -c -- '- func a() authenticated EXECUTE' "$G/out")"
 : > "$G/rows"; ROWS="$G/rows" bash "$G/scripts/check-hosted-grants.sh" >/dev/null 2>&1; ok an_empty_answer_is_not_a_pass 2 $?
 printf '{"line": "%s"}\n' "${SAME[@]}" > "$G/rows"; READ=1 ROWS="$G/rows" bash "$G/scripts/check-hosted-grants.sh" >/dev/null 2>&1; ok a_failed_read_is_not_a_pass 2 $?
+# ── check-ios26-tested.sh: iOS 26 is off pull requests ──
+I="$T/ios26"; git init -q -b main "$I"; mkdir -p "$I/scripts" "$I/FXETennis" "$T/ibin"
+git -C "$I" config user.email t@example.com; git -C "$I" config user.name t
+cp "$ROOT"/scripts/{check-ios26-tested,app-fingerprint}.sh "$I/scripts/"
+echo 'let a = 1' > "$I/FXETennis/a.swift"; echo 'name: x' > "$I/project.yml"
+git -C "$I" add -A; git -C "$I" commit -qm one; git -C "$I" tag v1.0.0-1
+fp=$(bash "$I/scripts/app-fingerprint.sh")
+# Answers like GitHub: one stored artifact, filtered by the name asked for.
+cat > "$T/ibin/gh" <<'SH'
+#!/bin/bash
+[ -n "$GH_DOWN" ] && exit 1
+case "$2" in *"name=$GREEN&"*) ;; *) exit 0 ;; esac
+printf '{"artifacts":[{"expired":%s,"workflow_run":{"id":7,"repository_id":1,"head_repository_id":%s}}]}' "${EXPIRED:-false}" "${FROM:-1}" | jq -r "$4"
+SH
+chmod +x "$T/ibin/gh"
+tested() { local out; out=$(env PATH="$T/ibin:$PATH" "$@" 2>&1); echo "$? ${out%%:*}"; }
+C="$I/scripts/check-ios26-tested.sh"
+ok a_green_run_of_this_code_is_a_yes "0 YES" "$(tested GREEN="ios26-green-$fp" bash "$C" v1.0.0-1)"
+ok a_green_run_of_other_code_is_a_no "1 NO" "$(tested GREEN=ios26-green-0123456789abcdef bash "$C" v1.0.0-1)"
+ok a_forks_green_run_does_not_count "1 NO" "$(tested GREEN="ios26-green-$fp" FROM=2 bash "$C" v1.0.0-1)"
+ok an_expired_one_does_not_count "1 NO" "$(tested GREEN="ios26-green-$fp" EXPIRED=true bash "$C" v1.0.0-1)"
+ok github_not_answering_is_not_a_yes 2 "$(tested GH_DOWN=1 bash "$C" v1.0.0-1 | cut -d' ' -f1)"
+ok an_unknown_tag_is_not_a_yes 2 "$(tested GREEN="ios26-green-$fp" bash "$C" v9 | cut -d' ' -f1)"
+echo 'let a = 2' > "$I/FXETennis/a.swift"
+ok a_change_since_is_a_no "1 NO" "$(tested GREEN="ios26-green-$fp" bash "$C")"
+ok the_tag_is_read_not_the_folder "0 YES" "$(tested GREEN="ios26-green-$fp" bash "$C" v1.0.0-1)"
+
+# A pull request may change the test script itself, so its green is no record.
+ok only_main_and_tags_write_the_record "github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')" \
+  "$(sed -n '/name: Record that it passed/{n;s/^ *if: //p;}' "$ROOT/.github/workflows/ios-26.yml")"
+
+# Password saving is turned off on the test phone even when iOS writes its
+# settings late (LATE) or undoes the change once (UNDO); one that never
+# writes them is reported as still on, never as off (2026-12-31).
+P="$T/phone"; mkdir -p "$P/bin"
+eval "$(sed -n '/^NO_SAVING_KEY=/p;/^phone_settings() {/,/^}/p;/^password_saving_off() {/p;/^start_phone() {/,/^}/p' "$ROOT/scripts/ci-ui-tests.sh")"
+cat > "$P/bin/xcrun" <<'SH'
+#!/bin/bash
+[ "$2" = bootstatus ] || exit 0
+echo x >> "$HOME/boots"; n=$(wc -l < "$HOME/boots")
+[ "$n" -eq 1 ] && [ -z "$LATE$NEVER" ] && echo true > "$HOME/settings"
+[ "$n" -eq 2 ] && [ -n "$UNDO" ] && echo true > "$HOME/settings"
+exit 0
+SH
+printf '#!/bin/bash\n[ -n "$LATE" ] && [ ! -f "$HOME/settings" ] && echo true > "$HOME/settings"; exit 0\n' > "$P/bin/sleep"
+printf '#!/bin/bash\nf="${@: -1}"; [ -f "$f" ] || exit 1\nif [ "$1" = -replace ]; then echo false > "$f"; else cat "$f"; fi\n' > "$P/bin/plutil"
+chmod +x "$P/bin/"*
+saving() ( export HOME="$P/$1" PATH="$P/bin:$PATH"; shift; mkdir -p "$HOME"; [ $# -gt 0 ] && export "$@"
+  phone_settings() { echo "$HOME/settings"; }
+  start_phone u >/dev/null 2>&1; r=$?; password_saving_off u && echo "$r off" || echo "$r on" )
+ok password_saving_is_turned_off "0 off" "$(saving a)"
+ok a_settings_file_written_late_is_waited_for "0 off" "$(saving b LATE=1)"
+ok a_change_ios_undid_is_made_again "0 off" "$(saving c UNDO=1)"
+ok no_settings_file_is_never_called_off "0 on" "$(saving d NEVER=1)"
 
 if [ "$FAIL" = 0 ]; then echo "scripts: all pass"; else echo "scripts: FAILURES"; fi
 exit $FAIL

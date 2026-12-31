@@ -70,8 +70,8 @@ supabase login
 - **Simulators for the UI tests:** iOS 27 (iPhone 17 Pro) and 26 (iPhone
   SE 3rd generation). `scripts/run-ui-tests.sh` makes its own "FXE UI" copies
   and records green runs in `docs/ui-test-runs.log`; CI refuses a PR whose app
-  code has no green record on both (`scripts/check-ui-test-record.sh` says why
-  iOS 18 and 17 are no longer required).
+  code has no green record on iOS 27 (`scripts/check-ui-test-record.sh` says why
+  26, 18 and 17 are not required there; 26 runs nightly and before a release).
 - **Hosted access:** `scripts/live-status.sh` reads hosted through the
   Supabase CLI's login, so it works only if Alex has invited you to the FXE
   organization on supabase.com. Pushing migrations also needs the database
@@ -90,7 +90,7 @@ supabase login
   write production (CLAUDE.md, "Hosted is written by supabase db push").
   No test data in hosted, ever.
 - **Tests:** `bash tests/run-probes.sh` for SQL; `bash
-  scripts/run-ui-tests.sh` twice (iOS 27 and 26) for app
+  scripts/run-ui-tests.sh` (iOS 27) for app
   changes; `cd web && npx playwright test` for the website. A new rule gets a
   test written from Tara's words, shown failing first, one break at a time.
 - **Words a player sees** are Tara's or approved by Alex

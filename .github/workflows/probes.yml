@@ -463,7 +463,7 @@ jobs:
     needs: ios-changes
     if: needs.ios-changes.outputs.ios != 'false'
     runs-on: xcode-27
-    timeout-minutes: 45   # 30 ran out on its first run there (2026-12-12): the first boot of a new simulator is slow
+    timeout-minutes: 75   # 45 ran out on a slow GitHub Mac with all 622 tests green (2026-12-31: 34 to 46 min that day, usually about 31)
     env:
       # The Xcode the app ships from (the old machine's default was 16.4).
       DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
@@ -489,18 +489,24 @@ jobs:
             | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) for x in d[k] if "iPhone" in x["name"]))')
           echo "Using simulator $UDID"
           echo "SIM_UDID=$UDID" >> "$GITHUB_ENV"
+          # Starts now and warms up while the app builds: the first test used to
+          # wait minutes for a phone nobody had started. If this fails, the
+          # test step starts it itself, as before.
+          xcrun simctl boot "$UDID" || true
 
+      # ARCHS=arm64, here and below: iPhones and this Mac are both arm64. The
+      # Intel copy these steps also built ran nowhere and shipped to nobody.
       - name: Build (Debug)
         run: |
           xcodebuild -project FXETennis.xcodeproj -scheme FXETennis \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
-            -quiet build
+            ARCHS=arm64 -quiet build
 
       - name: Unit tests
         run: |
           xcodebuild -project FXETennis.xcodeproj -scheme FXETennis \
             -destination "platform=iOS Simulator,id=$SIM_UDID" \
-            -only-testing:FXETennisTests test
+            -only-testing:FXETennisTests ARCHS=arm64 test
 
       # Release is what TestFlight ships, and it points at the hosted project
       # rather than localhost. It has broken independently of Debug before.
@@ -508,7 +514,7 @@ jobs:
         run: |
           xcodebuild -project FXETennis.xcodeproj -scheme FXETennis \
             -configuration Release -sdk iphonesimulator \
-            -derivedDataPath /tmp/dd -quiet build
+            -derivedDataPath /tmp/dd ARCHS=arm64 -quiet build
 
       # The missing app icon is an upload-time validation failure (ITMS-90713),
       # which means you discover it after archiving rather than after building.
@@ -533,8 +539,8 @@ jobs:
   # references to 15 files that had been renamed or never existed, one of them
   # in an agent definition that told the model to read a folder that is not
   # there. Cheapest rot to detect, most expensive to obey.
-  # The UI tests (iOS 26 and 27) and their record check are in ui-tests.yml,
-  # which runs on pull requests only (2026-12-12).
+  # The UI tests (iOS 27) and their record check are in ui-tests.yml, which
+  # runs on pull requests only (2026-12-12); iOS 26 is in ios-26.yml.
   doc-paths:
     name: Docs are consistent
     runs-on: ubuntu-latest

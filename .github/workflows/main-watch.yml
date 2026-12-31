@@ -18,6 +18,7 @@ on:
       - Deploy website
       - docs audit (monthly, opt-in)
       - hosted watch
+      - iOS 26
       - probes
       - Production watch
       - Tara's review answers
