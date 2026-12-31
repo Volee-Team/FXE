@@ -18,13 +18,18 @@ Set up a club:
 3. Build the app and deploy the website from that copy. To update a club, make a
    new copy from the latest code.
 
-4. On the new club's database, just before its coach signs up, name the first
-   admin. It works once, for the account created with that email, and until then
-   nobody is an admin. Never put a coach's email in this repo, which is public.
+4. Make the coach the first admin. Nobody becomes one by signing up, because
+   sign-up does not prove an email is yours. The coach creates an account and
+   tells you, by phone or in person, that they are in. "Already registered" means
+   somebody else took the address: stop and delete that account first. Then find
+   their id in Supabase, Authentication, Users, and run this in the SQL editor:
 
    ```sql
-   insert into public.admin_settings (key, value)
-   values ('first_admin_email', '<coach email>');
+   begin;
+   alter table public.accounts disable trigger guard_account_privilege_columns;
+   update public.accounts set role = 'admin' where id = '<account id>';
+   alter table public.accounts enable trigger guard_account_privilege_columns;
+   commit;
    ```
 
 After changing FXE's own folder: `python3 scripts/apply-club.py fxe`.
