@@ -274,7 +274,7 @@ final class JuniorsFlowUITests: XCTestCase {
         email.tap(); email.typeText(address ?? parentEmail)
         let pw = app.secureTextFields["auth.password"]
         pw.tap(); pw.typeText(seedPassword)
-        app.buttons["auth.submit"].tap()
+        SignIn.submit(app)
         dismissSavePasswordSheetIfPresent()
         XCTAssertTrue(app.staticTexts[landing].waitForExistence(timeout: 20), "Home never appeared")
     }
@@ -349,7 +349,7 @@ final class JuniorsFlowUITests: XCTestCase {
 
     private func dismissSavePasswordSheetIfPresent() {
         let notNow = app.buttons["Not Now"]
-        if notNow.waitForExistence(timeout: 2) { notNow.tap() }
+        if notNow.waitForExistence(timeout: SavePasswordSheet.wait(2)) { SavePasswordSheet.close(notNow) }
     }
 }
 

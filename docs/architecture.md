@@ -61,10 +61,10 @@ most important thing to understand here, and it is section 5.
 
 | Area | What exists |
 |---|---|
-| Postgres schema, RLS, narrow views, RPCs | 152 migrations (`ls supabase/migrations`), the newest `20261228000013_tara_fixes_a_child.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
+| Postgres schema, RLS, narrow views, RPCs | 153 migrations (`ls supabase/migrations`), the newest `20261229000001_money_rows_faster.sql`; each goes to hosted the day its PR merges. Hosted can be ahead of `main` while a pushed migration's PR is open (93 on 2026-11-27, PR #153); `supabase migration list --linked` is the record | `supabase/migrations/` |
 | Security model (explicit grants, revoked base tables, admin gate, anon executes nothing) | Enumerated by probes (section 5) |
 | Pricing (member/non-member x 60/90 min), snapshot, revenue report | Section 7 |
-| Probe suite: 103 SQL probes and 42 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
+| Probe suite: 104 SQL probes and 42 shell probes (races, the API rush, the grants list and Supabase's own linter); the suite prints its own total | Runs in CI on every pull request and every merge to main (section 9) |
 | iOS: sign-in, sign-up with profile, the waiver step, password reset, three tabs | In the app |
 | iOS: browse by week, per-viewer pricing, register / cancel (inside the 3-hour cutoff the full fee applies; the note is optional) / leave pool / respond, closed-clinic "Message Tara", the bell, My Clinics, profile edit, card on file | In the app |
 | iOS: a private note for Tara at Register, editable on the player's own live spot until the start (decision 0039) | In the app |
@@ -1018,7 +1018,7 @@ revealing the same summary text the page's Copy my answers produces.
 
 ## 9. Testing and CI
 
-**SQL probes** in `tests/sql/`, 103 SQL probes, each printing PASS/FAIL rows,
+**SQL probes** in `tests/sql/`, 104 SQL probes, each printing PASS/FAIL rows,
 plus 42 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
@@ -1035,6 +1035,7 @@ Every migration that adds a rule adds a probe that is **red first**.
 |---|---|
 | `information_hiding` | A non-admin cannot read any of the nine hidden facts through any surface; since 20260927300002 including the rows `cancel_registration` and `respond_to_invitation` hand back (no court, no canceler) |
 | `charge_each_player` | Decision 0037 from the rule: who owes on an ended, published clinic (came, no-show, late cancel, a declined card again, a sandbox fee after the live switch, a clinic that started before payments went on and ended after) and who does not (Waitlist, paid by hand, removed by Tara after the clinic, a draft, a refunded fee, a decline she resolved); one tap charges one person the kind money_rows names at the registration's price snapshot; a second tap, or a held charge, is `already_charged`; no card, not over (including under way), canceled, unpublished, before payments and payments off are refused; one late fee per person per clinic; a member and a pro can call neither; a removed player is not late and told nothing; EXECUTE for `authenticated` only. Red on three breaks (charging without asking what is owed, ignoring the payments switch, PUBLIC keeping EXECUTE) and, after the sql-auditor's 2026-10-04 cases, on drafts owing and on every late cancel owing, 42 checks |
+| `money_rows_same_rule` | 20261229000001: `money_rows` finds live fees in one pass and must still agree with `player_has_live_fee`, which charging asks. 105 fees by hand (every status, live, test or unknown mode, seven refunds): 30 count with live payments on, 36 before; a fee on the player's other sign-up counts, another player's does not, a replaced fee still held does; one clinic reads as the whole list. Red under 12 deliberate breaks, one at a time |
 | `money_since_payments_on` | 20260927300001 from the rule: a clinic that ended before `payments_enabled_at` owes nothing and Charge clinic refuses it (`clinic_before_payments`), one ending exactly at it owes, nothing owes while it is empty, a row Tara marked Paid is settled (not declined, not charged), a deleted account's decline is listed and flagged, the refund lookup index exists, both helpers internal. Red first on the old schema, 13 checks. Since 2026-09-28: a lost dispute leaves the fee charged, the clinic owes nothing, and Charge clinic answers already charged instead of charging again (red when `registration_has_live_fee` treats a lost dispute as money back) |
 | `held_payments` | 20260927300003: `admin_resolve_held_payment` moves only a held row (a member is refused, an in-flight or already resolved row is `payment_not_held`, an unknown outcome `invalid_outcome`), went through marks paid, did not go through frees the charge; `first_attempted_at` unreadable and unwritable by clients. Red first, 14 checks |
 | `privilege_escalation` | Self-promotion to admin fails three ways |
@@ -1193,10 +1194,12 @@ so and Remove child archives them), and 5 juniors session flows (`JuniorSessions
 decision 0063: Register for Session showing the price and never the cap, drop-ins asked
 on Junior Elite with Tara's confirm line, approved and canceled, a Red Dot Drop In
 approved at once with no confirm line (decision 0070), Can't Attend, and no card opening the card step with Tara's junior
-sentence). The UI tests run against the
+sentence). Four of the six files wait through `appears(within:)` (`Waiting.swift`), which looks at
+once where Apple's looks after a second. The UI tests run against the
 local stack and are order-dependent on a fresh seed. In CI they run against
 the `fxe-ci` Supabase project (`scripts/ci-ui-tests.sh`, `docs/launch-checklist.md`
-§F); on a Mac, through `scripts/run-ui-tests.sh`. Both use iOS 27 and 26 (18 until 2026-12-12 and 17 until 2026-10-30),
+§F); on a Mac, through `scripts/run-ui-tests.sh`. Every pull request runs iOS 27; iOS 26 runs every night and on version tags
+(`ios-26.yml`, since 2026-12-27; 18 until 2026-12-12 and 17 until 2026-10-30),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
 **Web admin**: 311 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
@@ -1317,9 +1320,8 @@ that finishes it, `web/reset.html`, is the browser suite's "reset page" test.
 (the push harness against a mock APNs), `ios-changes` (a Swift or
 `project.yml` change? gates the next job so a docs PR does not wait on Xcode),
 `ios-build-and-test` (XcodeGen, Debug and Release builds, unit tests, app-icon
-gate, simulator chosen at run time), `copy-gate` (with `scripts/check-no-dots.sh` since 2026-10-01, decision 0034), `ui-test-record` ("UI tests passed on this pull request" since 2026-12-13, "UI tests passed on this exact code" before, 2026-10-01, passing on the CI jobs' green run or: `scripts/check-ui-test-record.sh` fails unless `docs/ui-test-runs.log` holds a green run of the whole suite for the fingerprint `scripts/app-fingerprint.sh` computes over the app, its tests, `project.yml`, the migrations and the seed; the runs are made on a Mac by `scripts/run-ui-tests.sh`, which holds a lock so two runs never overlap, resets the database, passes the service key, refuses skipped tests and writes the record), `secret-scan` (`scripts/secret-scan.sh`, which fails on a check that cannot run as well as on a match, 2026-10-13), `hosted-smoke` (read-only, printing its own count of hosted targets: every function taken from `scripts/hosted-smoke-functions.txt`, which `scripts/gen-smoke-functions.sh` writes from the schema and `check-doc-inventory.sh` keeps honest; every table, view, RPC and function must refuse a signed-out caller with 401/403, and the four functions the web admin calls from a browser must answer a preflight from the admin site with a 2xx and its origin; `scripts/hosted-smoke.sh`; on a pull request a function created in a migration file the PR adds reads PENDING instead of failing, since hosted is pushed after the merge, and `tests/smoke/pending.sh` proves the rule stays off on `main`, 2026-12-10),
-`calendar-feed` (the calendar-feed harness against the served function), `migration-immutability`, `ios-ui-tests-26` and `ios-ui-tests` (the whole XCUITest suite on iOS 26
-then 27 against the throwaway `fxe-ci` project, reset to the seed first; the
+gate, simulator chosen at run time), `copy-gate` (with `scripts/check-no-dots.sh` since 2026-10-01, decision 0034), `ui-test-record` ("UI tests passed on this pull request" since 2026-12-13, "UI tests passed on this exact code" before, 2026-10-01, passing on the CI job's green run or: `scripts/check-ui-test-record.sh` fails unless `docs/ui-test-runs.log` holds a green run of the whole suite for the fingerprint `scripts/app-fingerprint.sh` computes over the app, its tests, `project.yml`, the migrations and the seed; the runs are made on a Mac by `scripts/run-ui-tests.sh`, which holds a lock so two runs never overlap, resets the database, passes the service key, refuses skipped tests and writes the record), `secret-scan` (`scripts/secret-scan.sh`, which fails on a check that cannot run as well as on a match, 2026-10-13), `hosted-smoke` (read-only, printing its own count of hosted targets: every function taken from `scripts/hosted-smoke-functions.txt`, which `scripts/gen-smoke-functions.sh` writes from the schema and `check-doc-inventory.sh` keeps honest; every table, view, RPC and function must refuse a signed-out caller with 401/403, and the four functions the web admin calls from a browser must answer a preflight from the admin site with a 2xx and its origin; `scripts/hosted-smoke.sh`; on a pull request a function created in a migration file the PR adds reads PENDING instead of failing, since hosted is pushed after the merge, and `tests/smoke/pending.sh` proves the rule stays off on `main`, 2026-12-10),
+`calendar-feed` (the calendar-feed harness against the served function), `migration-immutability`, `ios-ui-tests` (the whole XCUITest suite on iOS 27 against the throwaway `fxe-ci` project, reset to the seed first; the
 job log keeps every assertion line, and since 2026-12-21 each test that failed
 and then passed on xcodebuild's one retry is named as a warning and in the step
 summary by `scripts/ui-test-retries.py`, without changing the verdict, pinned by
@@ -1330,7 +1332,11 @@ required check was renamed 2026-12-13 (every required name is in `.github/requir
 branch's old workflow cannot make a skipped check under the required name;
 `scripts/check-required-checks.sh`, in "Docs are consistent", fails when a
 name in `.github/required-checks.txt` is made by no job or by a job a push run
-skips), and `doc-paths` ("Docs are consistent": `scripts/check-doc-paths.sh`,
+skips), `ios-26` in `ios-26.yml` (the same suite on iOS 26, the iPhone SE, since
+2026-12-27: every night on main and on every version tag, on a pull request only when it changes how
+these tests run, and then without recording a pass; code that already passed is not run again; `main-watch.yml` keeps one issue open while it is
+red, and `scripts/check-ios26-tested.sh` says whether a tag passed, asked before every
+App Store upload), and `doc-paths` ("Docs are consistent": `scripts/check-doc-paths.sh`,
 every backtick-quoted repo path named in a Markdown file must exist, added
 2026-09-12 because a doc pointing at a renamed file is the cheapest rot to
 detect and the most expensive to obey; and `scripts/check-doc-claims.sh`,

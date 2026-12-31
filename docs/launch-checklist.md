@@ -74,8 +74,8 @@ How this file works, so it can be trusted:
   drop-ins (18 approved, 9 declined); no junior fee charged yet; Elite Mondays
   and Wednesdays entered by Tara, who canceled two mini camps on 2026-12-27 (`scripts/hosted-read.sh`). The double-105 rule and the
   level check are both off (J3).
-- **Tests:** 103 SQL probes plus 42 shell probes, 622 unit tests, 48
-  XCUITests, 311 browser tests, 152 migrations (`scripts/check-doc-claims.sh`,
+- **Tests:** 104 SQL probes plus 42 shell probes, 622 unit tests, 48
+  XCUITests, 311 browser tests, 153 migrations (`scripts/check-doc-claims.sh`,
   derived 2026-12-23 with #221 and #223 in the tree; `main` alone, without
   those two, was green on its last run: 2715 checks in its SQL probes, run
   51227192269). The UI suite runs on GitHub against `fxe-ci` on every PR that touches
@@ -197,20 +197,20 @@ observer.
 
 | Layer | Runs where | Count (derived 2026-12-23 unless dated) | Gap |
 |---|---|---|---|
-| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 103 probes plus 42 shell probes (the races, the 200-request rush, the grants list and Supabase's own linter); the suite prints its own check total | none known |
+| SQL probes (rules, privileges, attacks, concurrency) | every PR, and locally | 104 probes plus 42 shell probes (the races, the 200-request rush, the grants list and Supabase's own linter); the suite prints its own check total | none known |
 | Stripe pipeline against stripe-mock | every PR | 138 checks plus the Deno error-rule tests (main CI, 2026-12-23) | no junior fee case (backlog). Real Stripe is live since 2026-10-14 (A10): 1033 charges succeeded, 3 failed, 3 refunds by 2026-12-23 |
 | Push pipeline against a mock APNs | every PR | 57 checks (main CI, 2026-12-23) | real APNs delivering since 2026-11-05 (C3) |
 | Web admin browser tests (Playwright, real sign-in) | every PR | 311 | a cold-start flake after a local reset (backlog) |
 | Swift unit tests (pure logic) | every PR | 622 | fine |
 | Hosted signed-out smoke (`scripts/hosted-smoke.sh`) | every PR, read-only against production | 294 targets, 0 open (hosted watch, 2026-12-23), including a browser preflight to each function the web admin calls | only the signed-out side |
-| XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 48 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 and 26 (`scripts/check-ui-test-record.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
+| XCUITests, player and admin flows, and Apple's accessibility audit | **CI** (section F) | 48 | on GitHub against the `fxe-ci` project on every PR that touches the app, iOS 27 (`scripts/check-ui-test-record.sh`), and iOS 26 every night and on version tags (`scripts/check-ios26-tested.sh`); iOS 18 dropped 2026-12-12, 17 dropped 2026-10-30 |
 | Copy gate, secret scan (now Stripe keys too), migration immutability, icon gate, doc checks | every PR | – | none |
 | Nightly backup and consent purge | nightly | – | restored by hand monthly (D4, last 2026-12-27, next due 2027-01-27) |
 | Calendar feed, clinic photos, reset link harnesses | every PR | each prints its own pass line ("all checks passed", "PASS: clinic photos") | none known |
 
 Missing kinds of testing, in the order they matter:
 
-1. **UI tests in CI**: done 2026-11-21 (section F). The whole suite runs on iOS 27 and 26 against `fxe-ci` on every PR that touches the app, its tests, the migrations or the seed.
+1. **UI tests in CI**: done 2026-11-21 (section F). The whole suite runs on iOS 27 against `fxe-ci` on every PR that touches the app, its tests, the migrations or the seed, and on iOS 26 every night.
 2. **Real-device pass** (C9).
 3. **Accessibility pass**: Apple's accessibility audit runs as a UI test on the player's, Tara's and the pro's main screens (decision 0023); still missing, VoiceOver walked by a person on every screen and Larger Text at the largest size on a real phone.
 4. **Offline and bad network**: airplane mode on every action; the app should say "Couldn't…" and keep state. Build: a UI test with a stubbed network is expensive; a manual checklist first.
