@@ -381,5 +381,14 @@ ok the_tag_is_read_not_the_folder "0 YES" "$(tested GREEN="ios26-green-$fp" bash
 ok only_main_and_tags_write_the_record "github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')" \
   "$(sed -n '/name: Record that it passed/{n;s/^ *if: //p;}' "$ROOT/.github/workflows/ios-26.yml")"
 
+# An iPhone run never crosses New York midnight: its data is dated the day it
+# starts (2026-12-30: reset at 22:47, two tests skipped at midnight).
+eval "$(sed -n '/^minutes_past_midnight() {/,/^}/p' "$ROOT/scripts/ci-ui-tests.sh")"
+ok a_run_at_2247_waits_past_midnight 75 "$(minutes_past_midnight 22 47)"
+ok a_run_at_2357_waits_past_midnight 5 "$(minutes_past_midnight 23 57)"
+ok a_run_at_2229_has_time_to_finish 0 "$(minutes_past_midnight 22 29)"
+ok a_run_just_after_midnight_starts 0 "$(minutes_past_midnight 0 2)"
+ok a_morning_run_starts 0 "$(minutes_past_midnight 8 9)"
+
 if [ "$FAIL" = 0 ]; then echo "scripts: all pass"; else echo "scripts: FAILURES"; fi
 exit $FAIL

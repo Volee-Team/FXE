@@ -59,7 +59,7 @@ jobs:
     needs: ios-changes
     if: always() && github.event_name == 'pull_request' && needs.ios-changes.outputs.ios == 'true'
     runs-on: xcode-27
-    timeout-minutes: 150
+    timeout-minutes: 200
     outputs:
       passed: ${{ steps.run.outputs.passed }}
     # One project, one seed: two PRs resetting it at once would corrupt each

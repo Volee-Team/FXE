@@ -18,3 +18,9 @@ logo and court photo now come from `clubs/fxe/`, through `scripts/apply-club.py`
   stops unless the answer is 404 (`tests/smoke/pending.sh`).
 - Built for real: the made-up club's app ran on a simulator beside FXE's, with
   its own icon, name and colors.
+
+**The run that met midnight.** This branch's iOS 27 run had no failures and
+was still red: it reset the test database at 22:47 New York and reached the
+pro's tests at 00:00, where two skip because their clinic is dated the day
+before, and a skip is not a pass. `scripts/ci-ui-tests.sh` already waited out
+midnight, from 23:00; a run takes up to 74 minutes, so it now waits from 22:30.

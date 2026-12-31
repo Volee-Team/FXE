@@ -98,6 +98,16 @@ start_phone() {
   xcrun simctl shutdown "$1"
   perl -e 'alarm shift; exec @ARGV' 900 xcrun simctl bootstatus "$1" -b
 }
+# The seed's pro clinic is dated the New York day of the reset, so a run that
+# resets before midnight and tests after it finds the pro's Today empty
+# (2026-11-28: reset 23:57, four pro tests red on iOS 18) or skips it
+# (2026-12-30: reset 22:47, finished 00:01, just under the 23:00 this used to
+# start at). From 22:30 New York, wait until just after midnight before the
+# reset: that leaves 90 minutes for a suite that has taken up to 74.
+minutes_past_midnight() {   # hour minute -> minutes to wait
+  local now=$(( $1 * 60 + $2 ))
+  if [ "$now" -ge $((22 * 60 + 30)) ]; then echo $((24 * 60 - now + 2)); else echo 0; fi
+}
 run_one() {
   local major=$1 device=$2 udid os log
   read -r udid os < <(xcrun simctl list devices available -j | python3 -c '
@@ -132,16 +142,10 @@ print(best[1], f"{best[0][0]}.{best[0][1]}") if best else print("", "")' "$devic
   local saving_off=0
   [ "$(plutil -extract "$NO_SAVING_KEY" raw "$(phone_settings "$udid")" 2>/dev/null)" = false ] && saving_off=1
   echo "Password saving off on this phone: $saving_off"
-  # The seed's pro clinic is dated the New York day of the reset, so a run
-  # that resets before midnight and tests after it finds the pro's Today
-  # empty (2026-11-28: reset 23:57, four pro tests red on iOS 18). From
-  # 23:00 New York, wait until just after midnight before resetting.
-  local ny_h ny_m
-  ny_h=$(TZ=America/New_York date +%-H); ny_m=$(TZ=America/New_York date +%-M)
-  if [ "$ny_h" -ge 23 ]; then
-    local wait_s=$(( (60 - ny_m + 2) * 60 ))
-    echo "::notice::$(TZ=America/New_York date +%H:%M) New York: waiting $((wait_s / 60)) min so this run does not cross midnight."
-    sleep "$wait_s"
+  local wait_min; wait_min=$(minutes_past_midnight "$(TZ=America/New_York date +%-H)" "$(TZ=America/New_York date +%-M)")
+  if [ "$wait_min" -gt 0 ]; then
+    echo "::notice::$(TZ=America/New_York date +%H:%M) New York: waiting $wait_min min so this run does not cross midnight."
+    sleep $((wait_min * 60))
   fi
   echo "::group::Reset fxe-ci, then iOS $os on $device"
   supabase db reset --db-url "$DB_URL" --yes >/tmp/ci-reset.log 2>&1 || { tail -20 /tmp/ci-reset.log; echo "::endgroup::"; echo "::error::Resetting fxe-ci failed."; return 1; }
