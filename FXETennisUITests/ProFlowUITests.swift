@@ -229,6 +229,9 @@ final class ProFlowUITests: XCTestCase {
         openToday()
         let add = app.buttons["pro.junior.addWalkin"]
         XCTAssertTrue(add.appears(within: 20), "No Add Walk-In on today's juniors class")
+        // On the iPhone SE it sits behind the tab bar since each clinic got
+        // Messages (1.1.5): a pro scrolls, so the test does (CI, 2027-01-01).
+        for _ in 0..<3 where add.frame.maxY > app.frame.height - 120 { app.swipeUp(velocity: .slow) }
         keepScreenshot("1 today's juniors class, Add Walk-In")
         add.tap()
         XCTAssertTrue(app.navigationBars["Add Walk-In"].appears(within: 10), "The Add Walk-In sheet never opened")
