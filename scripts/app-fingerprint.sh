@@ -9,7 +9,12 @@
 # CURRENT_PROJECT_VERSION): a build number changes nothing the tests check,
 # and counting it made every new TestFlight build cost three more hours of
 # runs (2026-10-02).
+#
+# LC_ALL=C: a Mac and GitHub order file names differently by language setting,
+# so the same code had two fingerprints and v1.1.5-29, green on iOS 26, was
+# told NO (2027-01-01).
 set -euo pipefail
+export LC_ALL=C
 cd "$(dirname "$0")/.."
 {
   git ls-files -z FXETennis FXETennisTests FXETennisUITests supabase/migrations supabase/seed.sql \

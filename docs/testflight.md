@@ -34,7 +34,7 @@ that was tested whatever lands on `main` afterwards.
 ## Every build
 
 1. `git fetch --tags && git checkout v<version>[-<build>]`, the tag the model
-   names (latest `v1.1.4-28`). The version is `MARKETING_VERSION` and the
+   names (latest `v1.1.5-29`). The version is `MARKETING_VERSION` and the
    build number `CURRENT_PROJECT_VERSION` in `project.yml`; the model bumps
    them in the PR that makes the tag, so the tag already carries the right
    number and CI was green on it.
