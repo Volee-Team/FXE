@@ -73,3 +73,4 @@ the months before it are not a full count. From 2026-12-27 on, every one goes in
 | 2026-12-28 | audit | requirement | 40 | A parent was told only Tara can change a signed child's name or birthday, and Tara had no way to do it | `tests/sql/tara_fixes_a_child.sql`, `web/tests/faults-week.spec.mjs` |
 | 2026-12-28 | audit | logic | 40 | A birthday in the year 17 was saved for a child (a year typed with two numbers on the website) | `tests/sql/tara_fixes_a_child.sql` |
 | 2026-12-23 | audit | requirement | ? | The docs said Tara can change when sign-up closes; no screen could, and moving a clinic reset it | `web/tests/closes.spec.mjs` |
+| 2026-12-31 | test | silent | ? | On a small laptop screen, a new length and then Save did nothing: a line appeared under the press and moved the button | `web/tests/closes.spec.mjs` (one press of Save) |

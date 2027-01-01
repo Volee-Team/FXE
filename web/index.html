@@ -2838,7 +2838,9 @@ async function showOpens() {
   if (mine !== opensSeq || !member || !everyone) return;
   line.textContent = `Members open ${opensAt(member)}. Everyone else opens ${opensAt(everyone)}. ${prices}`;
 }
-for (const id of ["f-starts", "f-duration", "f-audience"]) $(id).addEventListener("change", showOpens);
+// As she types, never on "change": that comes with her press on Save, and a line
+// appearing then moved the button from under the mouse, so nothing was saved.
+for (const id of ["f-starts", "f-duration", "f-audience"]) $(id).addEventListener("input", showOpens);
 
 $("f-template").onchange = () => {
   const t = templates.find(x => x.id === $("f-template").value);

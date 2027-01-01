@@ -22,3 +22,9 @@ message went out anyway. Now her yes is asked for again once they are all up.
 Also: the "Yes, send" button and the photo error were below the edge of a short
 laptop screen, and an iPhone photo (HEIC, which Chrome cannot open and Safari
 can) now says what to do.
+
+The tests found one more, twice, on GitHub only: change a clinic's length, press
+Save, and nothing happened. A line of text appeared at that very press and moved
+the button from under the mouse. It could happen before; the new field made the
+box tall enough for it to happen every time on a small screen. The line now
+appears as she types.

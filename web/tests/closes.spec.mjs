@@ -126,6 +126,20 @@ test("a close half typed and canceled does not follow her to the next clinic", a
   expect(saved(server).p_closes_at).toBe(other.closes_at);
 });
 
+for (const height of [720, 1000]) test(`one press of Save is enough after a new length or start, ${height} px tall`, async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height });
+  const { server, save } = await form(page, {});
+  await page.locator("#f-duration").fill("90");
+  await save();
+  await expect(page.locator("dialog#edit")).toBeHidden();
+  expect(saved(server).p_duration_minutes).toBe(90);
+  await page.locator(`#clinic-${id(50)} [data-edit]`).click();
+  await page.locator("#f-starts").fill(ny(AT + 14 * DAY));
+  await save();
+  await expect(page.locator("dialog#edit")).toBeHidden();
+  expect(saved(server).p_starts_at).toBe(iso(AT + 14 * DAY));
+});
+
 test.describe("a close before members can sign up is refused", () => {
   const REFUSED = "Sign-up can't close before it opens.";
   test("by the clinic's own opening", async ({ page }) => {
