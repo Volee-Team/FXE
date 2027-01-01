@@ -102,6 +102,10 @@
   .saved-use { flex: 1; min-width: 0; text-align: left; font-weight: 400; white-space: pre-line;
                overflow-wrap: anywhere; }
   .saved-empty { margin: 4px 0; }
+  /* Photos on a clinic's message (message-photos.js). */
+  .msg-photos { display: flex; flex-wrap: wrap; gap: 10px; }
+  .msg-photo { display: grid; gap: 6px; margin-top: 8px; }
+  .msg-photo img { width: 104px; height: 104px; object-fit: cover; border-radius: 10px; border: 1px solid var(--fxe-border); }
   /* A message line stays in sight however far down she tapped. */
   :is(#msg, #players-msg, #action-msg, #js-asks-msg, #js-msg, #jr-msg, #ct-msg):not(:empty) { position: sticky; top: 8px; bottom: 8px; z-index: 5; }
   :is(#msg, #players-msg, #action-msg, #js-asks-msg, #js-msg, #jr-msg, #ct-msg) > div { background: var(--fxe-surface-raised);
@@ -651,14 +655,14 @@ table.signups th { font-weight: 600; color: #6E6552; }
         <label for="f-capacity">Max players</label>
         <input id="f-capacity" type="number" min="1" value="8" required>
       </div>
-    </div>
-    <label for="f-desc">Description (players see this under the “?”)</label>
-    <textarea id="f-desc" rows="4"></textarea>
-    <label id="save-template-row" style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer">
       <div>
         <label for="f-closes">Sign-up closes</label>
         <input id="f-closes" type="datetime-local">
       </div>
+    </div>
+    <label for="f-desc">Description (players see this under the “?”)</label>
+    <textarea id="f-desc" rows="4"></textarea>
+    <label id="save-template-row" style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer">
       <input type="checkbox" id="f-save-template" style="width:18px;height:18px;min-height:0">
       Save these details as a template for next week
     </label>
@@ -700,6 +704,13 @@ table.signups th { font-weight: 600; color: #6E6552; }
   <label for="m-body">Message</label>
   <textarea id="m-body" rows="5"></textarea>
   <button type="button" class="small" id="m-save" style="margin-top:8px">Save this message</button>
+  <!-- Photos (20261202000001): message-photos.js. Hidden for One player, which
+       cannot carry them; what she picked is kept for when she switches back. -->
+  <div id="m-photos">
+    <div id="m-photo-list" class="msg-photos"></div>
+    <button type="button" class="small" id="m-photo-add" style="margin-top:8px">Add photos</button>
+    <input type="file" id="m-photo-files" class="hide" accept="image/*" multiple>
+  </div>
   <div id="message-recap" class="recap hide" aria-live="polite"></div>
   <div id="message-msg"></div>
   <div class="row" style="margin-top:14px">
@@ -922,6 +933,7 @@ import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, ny
 import { readAll, readByIds, readUpTo } from "./read.js";
 import { esc, dialable, money, twoClick, askTwice, show, opened, offline, friendly, says } from "./helpers.js";
 import { wireSavedMessages } from "./saved-messages.js";
+import { wireMessagePhotos } from "./message-photos.js";
 import { wireCourts } from "./courts.js";
 import { wireJuniors, requestRow, approvalWords } from "./juniors.js";
 import { wireJuniorSessions } from "./junior-sessions.js";
@@ -2182,7 +2194,7 @@ $("tara-phone-save").onclick = async () => {
 // however they changed (audit 2026-12-23: a saved message chosen after the
 // recap, or an audience changed while the count loaded, went unread).
 // `inputs` are the dialog's boxes; `read` gives { key, body, to, send, line,
-// refused }, or null when there is nobody to send to yet.
+// refused, also }, or null when there is nobody to send to yet.
 const readBack = {};
 function unrecap(dialog) {
   const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
@@ -2215,7 +2227,7 @@ function wireSend(dialog, inputs, read) {
           m = read();
           if (!m?.body) return;
         } while (keyOf(m) !== asked);
-        $(`${dialog}-recap`).innerHTML = `<strong>Send this message?</strong>\nTo ${esc(to)}:\n\n${esc(m.body)}`;
+        $(`${dialog}-recap`).innerHTML = `<strong>Send this message?</strong>\nTo ${esc(to)}:\n\n${esc(m.body)}${m.also ? `\n\n${esc(m.also)}` : ""}`;
         $(`${dialog}-recap`).classList.remove("hide");
         twoClick(btn, null, "recapped");
         btn.dataset.recapped = "1"; btn.textContent = "Yes, send"; readBack[dialog] = asked;
@@ -2627,7 +2639,7 @@ document.addEventListener("click", async (e) => {
     if (error) throw error;
   });
   if (b.dataset.message)  {
-    messagingClinic = b.dataset.message; $("m-body").value = ""; note($("message-msg"), ""); unrecap("message"); fillOnePlayer();
+    messagingClinic = b.dataset.message; $("m-body").value = ""; note($("message-msg"), ""); unrecap("message"); msgPhotos.clear(); fillOnePlayer();
     // A roster name: start on One player, with them chosen.
     if (b.dataset.messageto && $("m-player").querySelector(`option[value="${b.dataset.messageto}"]`)) {
       $("m-audience").value = "player"; $("m-player").value = b.dataset.messageto; showOnePlayer();
@@ -2757,6 +2769,9 @@ async function openEdit(id, { elite = false } = {}) {
   } else {
     $("edit-form").reset(); $("f-duration").value = 60; $("f-capacity").value = 8;
   }
+  const closes = editingWas?.closes_at;
+  closesGap = closes ? inputGap(nyInputValue(closes), nyInputValue(editingWas.starts_at)) : CLOSES_BEFORE;
+  closesTyped = false; fillCloses();
   await loadProgramChoices(id ? clinicProgram[id]?.id : null);
   if (editingId !== (id || null)) return;
   if (elite) {
@@ -2767,21 +2782,6 @@ async function openEdit(id, { elite = false } = {}) {
   show($("edit"));
 }
 
-// The sign-up times this clinic will get, in words: its own while it stays in
-// its week, else the ones Tara set for that week, else Thursday and Friday. A
-  const closes = editingWas?.closes_at;
-  closesGap = closes ? inputGap(nyInputValue(closes), nyInputValue(editingWas.starts_at)) : CLOSES_BEFORE;
-  closesTyped = false; fillCloses();
-// juniors clinic follows its session's openings, so nothing is said there.
-const keepsTimes = (startsAt, juniors) => editingWas
-  && serviceWeekStart(new Date(editingWas.starts_at)).getTime() === serviceWeekStart(new Date(startsAt)).getTime()
-  && (editingWas.audience === "juniors") === juniors;
-let opensSeq = 0;
-async function showOpens() {
-  const line = $("edit-opens"), mine = ++opensSeq, starts = nyFromInput($("f-starts").value);
-  const juniors = $("f-audience").value === "juniors", prices = "Prices come from the clinic length.";
-  $("length-price").classList.toggle("hide", !editingWas || !!clinicProgram[editingWas.id]
-    || Number($("f-duration").value) === editingWas.duration_minutes);
 // When sign-up closes: the clinic's own distance before its start (3 hours for a
 // new one, as the server's default_closes_at), following the start until she
 // types a time of her own. Measured on New York's clock, so a clinic at 9 AM
@@ -2797,6 +2797,18 @@ $("f-closes").addEventListener("input", () => { closesTyped = true; });
 $("f-closes").addEventListener("blur", fillCloses);
 $("f-starts").addEventListener("input", fillCloses);
 
+// The sign-up times this clinic will get, in words: its own while it stays in
+// its week, else the ones Tara set for that week, else Thursday and Friday. A
+// juniors clinic follows its session's openings, so nothing is said there.
+const keepsTimes = (startsAt, juniors) => editingWas
+  && serviceWeekStart(new Date(editingWas.starts_at)).getTime() === serviceWeekStart(new Date(startsAt)).getTime()
+  && (editingWas.audience === "juniors") === juniors;
+let opensSeq = 0;
+async function showOpens() {
+  const line = $("edit-opens"), mine = ++opensSeq, starts = nyFromInput($("f-starts").value);
+  const juniors = $("f-audience").value === "juniors", prices = "Prices come from the clinic length.";
+  $("length-price").classList.toggle("hide", !editingWas || !!clinicProgram[editingWas.id]
+    || Number($("f-duration").value) === editingWas.duration_minutes);
   line.classList.toggle("hide", juniors);
   if (juniors) return;
   line.textContent = prices;
@@ -3403,11 +3415,17 @@ $("edit-save").onclick = async () => {
   const juniors = $("f-audience").value === "juniors", program = $("f-program").value || null;
   const creating = openedAsNew, asTemplate = creating && $("f-save-template").checked, was = editingWas;
   let mine = editingId;
+  fillCloses();
+  // Neither time touched: the close goes back exactly as it was saved.
+  const closesAsWas = !!was?.closes_at && $("f-starts").value === nyInputValue(was.starts_at)
+    && $("f-closes").value === nyInputValue(was.closes_at);
+  const closes = closesAsWas ? new Date(was.closes_at) : nyFromInput($("f-closes").value);
   if (!name) return say("A clinic needs a name.");
   if (!starts) return say("Choose a date and time.");
   if (!(minutes > 0)) return say("Length must be more than 0 minutes.");
   if (!Number.isInteger(max) || max < 1) return say("Max players must be at least 1.");
   if (juniors && !program) return say("Choose a program.");
+  if (!closes || (!closesAsWas && closes > starts)) return say("Sign-up can't close after the clinic starts.");
   // Children and adults never share a clinic (guard_player_kind checks a
   // registration only when it is made), so the audience does not cross
   // between Juniors and adults while anyone is on the clinic.
@@ -3415,20 +3433,15 @@ $("edit-save").onclick = async () => {
   const live = (regsByClinic[mine] || []).filter(r => r.status !== "canceled").length;
   if (was && live && wasJuniors !== juniors)
     return say("Remove everyone from this clinic before changing it between juniors and adults.");
-  fillCloses();
-  // Neither time touched: the close goes back exactly as it was saved.
-  const closesAsWas = !!was?.closes_at && $("f-starts").value === nyInputValue(was.starts_at)
-    && $("f-closes").value === nyInputValue(was.closes_at);
-  const closes = closesAsWas ? new Date(was.closes_at) : nyFromInput($("f-closes").value);
   // A template of that name already: replace it, or keep both.
   const same = asTemplate && templates.find(t => t.name.trim().toLowerCase() === name.toLowerCase());
   const replace = same && confirm(`Replace the template named ${same.name}? Cancel keeps both.`) ? same.id : null;
   btn.disabled = true;
   try {
-  if (!closes || (!closesAsWas && closes > starts)) return say("Sign-up can't close after the clinic starts.");
     const params = {
       p_id: mine, p_name: name, p_audience: $("f-audience").value, p_starts_at: starts.toISOString(),
       p_duration_minutes: minutes, p_internal_capacity: max, p_description: $("f-desc").value,
+      p_closes_at: closes.toISOString(),
     };
     // A new start time makes the server work the sign-up times out again, so
     // an edit inside the same week sends back the ones Tara set for it. A
@@ -3439,9 +3452,14 @@ $("edit-save").onclick = async () => {
     } else if (!juniors) {
       Object.assign(params, await timesSetFor(params.p_starts_at, mine));
     }
+    // Members open first. With no times of its own the clinic gets the
+    // server's, asked here; if that fails, only this check is skipped.
+    if (!closesAsWas) {
+      const opens = params.p_member_opens_at || (await sb.rpc("member_opens_at", { p_starts_at: params.p_starts_at })).data;
+      if (opens && closes <= new Date(opens)) throw new Error("Sign-up can't close before it opens.");
+    }
     // Leaving Juniors: untie the program first, since only a juniors clinic
     // may carry one (clinics_program_is_juniors). If the save is then refused,
-      p_closes_at: closes.toISOString(),
     // tie it back, so a published Elite day never drops off parents' lists.
     const untied = mine && !juniors && clinicProgram[mine] ? clinicProgram[mine].id : null;
     if (untied) await callRpc("admin_set_clinic_program", { p_clinic: mine, p_program: null });
@@ -3452,12 +3470,6 @@ $("edit-save").onclick = async () => {
         if (back) throw new Error("Couldn't save. This clinic lost its program: choose Juniors and its program again.");
       }
       throw error;
-    // Members open first. With no times of its own the clinic gets the
-    // server's, asked here; if that fails, only this check is skipped.
-    if (!closesAsWas) {
-      const opens = params.p_member_opens_at || (await sb.rpc("member_opens_at", { p_starts_at: params.p_starts_at })).data;
-      if (opens && closes <= new Date(opens)) throw new Error("Sign-up can't close before it opens.");
-    }
     }
     // A new clinic is saved now: a second Save edits it rather than making
     // another, even if tying the program below fails (J8 review).
@@ -3493,9 +3505,16 @@ function fillOnePlayer() {
   if (!people.length && $("m-audience").value === "player") $("m-audience").value = "everyone";
   showOnePlayer();
 }
-const showOnePlayer = () => $("m-player").classList.toggle("hide", $("m-audience").value !== "player");
+const showOnePlayer = () => {
+  const one = $("m-audience").value === "player";
+  $("m-player").classList.toggle("hide", !one); $("m-photos").classList.toggle("hide", one);
+};
 $("m-audience").addEventListener("change", showOnePlayer);
 
+const msgPhotos = wireMessagePhotos(sb, {
+  add: $("m-photo-add"), picker: $("m-photo-files"), list: $("m-photo-list"), alt: `Photo from ${CLUB.coach}`,
+  changed: () => unrecap("message"), say: (text) => note($("message-msg"), text),
+});
 wireSend("message", ["m-body", "m-audience", "m-player"], () => {
   const clinic = messagingClinic, audience = $("m-audience").value, player = $("m-player").value;
   const toOne = audience === "player";
@@ -3505,13 +3524,20 @@ wireSend("message", ["m-body", "m-audience", "m-player"], () => {
   // would send to nobody and look sent.
   const n = onClinic(clinic).filter(r => audience === "everyone"
     || (audience === "unpaid" ? r.status === "in" && !r.paid : r.status === audience)).length;
-  return { key: [clinic, audience, toOne ? player : ""], body: $("m-body").value.trim(),
-    to: async () => toOne ? who : `${who} (${n} ${n === 1 ? "player" : "players"})`,
+  // Photos picked while another audience was chosen do not go to one player,
+  // and the recap says so: "With 0 photos."
+  const picked = msgPhotos.picked(), going = toOne ? 0 : picked.length;
+  const key = [clinic, audience, toOne ? player : "", ...picked.map(p => p.id)];
+  return { key, body: $("m-body").value.trim(),
+    also: picked.length ? `With ${going} ${going === 1 ? "photo" : "photos"}.` : "",
+    to: async () => { await msgPhotos.ready(); return toOne ? who : `${who} (${n} ${n === 1 ? "player" : "players"})`; },
     // One player goes through admin_message_player and stays on this clinic
     // for them alone; send_clinic_message refuses 'player' (invalid_audience).
     send: (body) => toOne
       ? sb.rpc("admin_message_player", { p_player: player, p_body: body, p_clinic: clinic })
-      : sb.rpc("send_clinic_message", { p_clinic: clinic, p_audience: audience, p_body: body }),
+      : !going ? sb.rpc("send_clinic_message", { p_clinic: clinic, p_audience: audience, p_body: body })
+      : msgPhotos.send(clinic, picked, JSON.stringify([...key, body]), (paths) =>
+          sb.rpc("send_clinic_message", { p_clinic: clinic, p_audience: audience, p_body: body, p_photo_paths: paths })),
     line: "msg",
     refused: (m) => says(m, "player_not_found") ? "That player's account was deleted."
       : says(m, "player_not_on_clinic") ? "That just changed. Here's the latest." : null };
