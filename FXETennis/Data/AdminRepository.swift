@@ -61,6 +61,8 @@ private struct MessageParams: Encodable {
     let p_clinic: UUID
     let p_audience: String
     let p_body: String
+    /// Left out of the request when nil.
+    let p_photo_paths: [String]?
 }
 private struct PlacePlayerParams: Encodable {
     let p_clinic: UUID
@@ -579,10 +581,14 @@ enum AdminRepository {
     /// Message one audience on a clinic. Push only, never a duplicate email,
     /// and the message stays on the clinic page for that audience
     /// (decision 0005).
-    static func sendMessage(clinic: UUID, audience: MessageAudience, body: String) async throws {
-        _ = try await supabase
+    /// `photos`: names from ClinicPhotoRepository.upload. With none the request
+    /// is the one from before there were photos.
+    static func sendMessage(clinic: UUID, audience: MessageAudience, body: String, photos: [String] = [],
+                            to server: SupabaseClient = supabase) async throws {
+        _ = try await server
             .rpc("send_clinic_message", params: MessageParams(
-                p_clinic: clinic, p_audience: audience.rawValue, p_body: body
+                p_clinic: clinic, p_audience: audience.rawValue, p_body: body,
+                p_photo_paths: photos.isEmpty ? nil : photos
             ))
             .execute()
     }

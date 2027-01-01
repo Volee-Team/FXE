@@ -74,7 +74,8 @@ targets:
         # 2026-09-27), so the camera IS used and the sentence iOS shows when a
         # player taps Scan must say what for (App Review guideline 5.1.1).
         INFOPLIST_KEY_NSCameraUsageDescription: "Scan your card instead of typing the number."
-        # Nothing in the app opens the photo library, so iOS never shows this.
+        # Tara's photos come through PhotosPicker, which runs outside the app and
+        # asks for no permission (2026-12-31), so iOS never shows this.
         INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "FXE Tennis does not use your photo library."
         # Only standard HTTPS: skips the export-compliance question on every upload.
         INFOPLIST_KEY_ITSAppUsesNonExemptEncryption: NO

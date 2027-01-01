@@ -124,6 +124,7 @@ struct ProTodayView: View {
     /// A 105 whose rounds are open: the pro sets them in their week
     /// (decision 0056; 0054 had them read-only).
     @State private var roundsFor: ProTodayClinic?
+    @State private var messagesFor: ProTodayClinic?
     @State private var walkinFor: ProJuniorClass?
 
     var body: some View {
@@ -197,6 +198,7 @@ struct ProTodayView: View {
         .sheet(item: $walkinFor) { c in
             ProWalkInSheet(juniorClass: c, onAdded: { await model.load() })
         }
+        .sheet(item: $messagesFor) { ProBoardSheet(clinicId: $0.id, clinicName: $0.name) }
         .sheet(item: $roundsFor) { clinic in
             RoundsSheet(clinicId: clinic.id, clinicName: clinic.name, people: [], editable: true,
                         onSaved: { await model.load() },
@@ -205,6 +207,16 @@ struct ProTodayView: View {
     }
 
     // MARK: - One clinic
+
+    private func pill(_ title: String, _ icon: String) -> some View {
+        Label(title, systemImage: icon)
+            .brandFont(.chip)
+            .foregroundStyle(Brand.navy)
+            .padding(.horizontal, Brand.Spacing.sm)
+            .frame(minHeight: Brand.Layout.minTapTarget)
+            .background(Capsule().fill(Brand.surfaceRaised))
+            .overlay(Capsule().stroke(Brand.navy, lineWidth: Brand.Layout.borderWidth))
+    }
 
     private func clinicCard(_ clinic: ProTodayClinic, today: Bool) -> some View {
         VStack(alignment: .leading, spacing: Brand.Spacing.xs) {
@@ -221,21 +233,24 @@ struct ProTodayView: View {
                 .foregroundStyle(Brand.textPrimary)
                 .accessibilityIdentifier("pro.timeLine")
 
-            // The rounds for a 105, which a pro sets too (decision 0056). The
-            // week's rows carry no category, so the name decides, as Tara
-            // names every 105.
-            if Rounds.is105(name: clinic.name, category: nil) {
-                Button { roundsFor = clinic } label: {
-                    Label("Rounds", systemImage: "square.grid.2x2")
-                        .brandFont(.chip)
-                        .foregroundStyle(Brand.navy)
-                        .padding(.horizontal, Brand.Spacing.sm)
-                        .frame(minHeight: Brand.Layout.minTapTarget)
-                        .background(Capsule().fill(Brand.surfaceRaised))
-                        .overlay(Capsule().stroke(Brand.navy, lineWidth: Brand.Layout.borderWidth))
+            let buttons = typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Brand.Spacing.xs))
+                : AnyLayout(HStackLayout(spacing: Brand.Spacing.xs))
+            buttons {
+                // A juniors clinic has no board.
+                if !clinic.isJunior {
+                    Button { messagesFor = clinic } label: { pill("Messages", "bubble.left.and.bubble.right") }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("pro.messages")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("pro.rounds")
+                // The rounds for a 105, which a pro sets too (decision 0056).
+                // The week's rows carry no category, so the name decides, as
+                // Tara names every 105.
+                if Rounds.is105(name: clinic.name, category: nil) {
+                    Button { roundsFor = clinic } label: { pill("Rounds", "square.grid.2x2") }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("pro.rounds")
+                }
             }
 
             HStack {
