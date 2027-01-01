@@ -655,6 +655,10 @@ table.signups th { font-weight: 600; color: #6E6552; }
     <label for="f-desc">Description (players see this under the “?”)</label>
     <textarea id="f-desc" rows="4"></textarea>
     <label id="save-template-row" style="display:flex;align-items:center;gap:8px;margin-top:10px;cursor:pointer">
+      <div>
+        <label for="f-closes">Sign-up closes</label>
+        <input id="f-closes" type="datetime-local">
+      </div>
       <input type="checkbox" id="f-save-template" style="width:18px;height:18px;min-height:0">
       Save these details as a template for next week
     </label>
@@ -914,7 +918,7 @@ table.signups th { font-weight: 600; color: #6E6552; }
 import { createClient } from "./vendor/supabase-js.js";
 import { CONFIG, ENV } from "./config.js";
 import { CLUB } from "./club.js";
-import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, nyInputValue } from "./week.js";
+import { serviceWeekStart, nyDayStart, splitThisWeek, weekLabel, nyFromInput, nyInputValue, shiftInput, inputGap } from "./week.js";
 import { readAll, readByIds, readUpTo } from "./read.js";
 import { esc, dialable, money, twoClick, askTwice, show, opened, offline, friendly, says } from "./helpers.js";
 import { wireSavedMessages } from "./saved-messages.js";
@@ -2765,6 +2769,9 @@ async function openEdit(id, { elite = false } = {}) {
 
 // The sign-up times this clinic will get, in words: its own while it stays in
 // its week, else the ones Tara set for that week, else Thursday and Friday. A
+  const closes = editingWas?.closes_at;
+  closesGap = closes ? inputGap(nyInputValue(closes), nyInputValue(editingWas.starts_at)) : CLOSES_BEFORE;
+  closesTyped = false; fillCloses();
 // juniors clinic follows its session's openings, so nothing is said there.
 const keepsTimes = (startsAt, juniors) => editingWas
   && serviceWeekStart(new Date(editingWas.starts_at)).getTime() === serviceWeekStart(new Date(startsAt)).getTime()
@@ -2775,6 +2782,21 @@ async function showOpens() {
   const juniors = $("f-audience").value === "juniors", prices = "Prices come from the clinic length.";
   $("length-price").classList.toggle("hide", !editingWas || !!clinicProgram[editingWas.id]
     || Number($("f-duration").value) === editingWas.duration_minutes);
+// When sign-up closes: the clinic's own distance before its start (3 hours for a
+// new one, as the server's default_closes_at), following the start until she
+// types a time of her own. Measured on New York's clock, so a clinic at 9 AM
+// that closes at 6 PM the day before still does after the clocks change.
+const CLOSES_BEFORE = 3 * 3600_000;
+let closesGap = CLOSES_BEFORE, closesTyped = false;
+function fillCloses() {
+  if (closesTyped && $("f-closes").value) return;
+  closesTyped = false;   // emptied: back to following the start
+  $("f-closes").value = shiftInput($("f-starts").value, -closesGap);
+}
+$("f-closes").addEventListener("input", () => { closesTyped = true; });
+$("f-closes").addEventListener("blur", fillCloses);
+$("f-starts").addEventListener("input", fillCloses);
+
   line.classList.toggle("hide", juniors);
   if (juniors) return;
   line.textContent = prices;
@@ -3393,11 +3415,17 @@ $("edit-save").onclick = async () => {
   const live = (regsByClinic[mine] || []).filter(r => r.status !== "canceled").length;
   if (was && live && wasJuniors !== juniors)
     return say("Remove everyone from this clinic before changing it between juniors and adults.");
+  fillCloses();
+  // Neither time touched: the close goes back exactly as it was saved.
+  const closesAsWas = !!was?.closes_at && $("f-starts").value === nyInputValue(was.starts_at)
+    && $("f-closes").value === nyInputValue(was.closes_at);
+  const closes = closesAsWas ? new Date(was.closes_at) : nyFromInput($("f-closes").value);
   // A template of that name already: replace it, or keep both.
   const same = asTemplate && templates.find(t => t.name.trim().toLowerCase() === name.toLowerCase());
   const replace = same && confirm(`Replace the template named ${same.name}? Cancel keeps both.`) ? same.id : null;
   btn.disabled = true;
   try {
+  if (!closes || (!closesAsWas && closes > starts)) return say("Sign-up can't close after the clinic starts.");
     const params = {
       p_id: mine, p_name: name, p_audience: $("f-audience").value, p_starts_at: starts.toISOString(),
       p_duration_minutes: minutes, p_internal_capacity: max, p_description: $("f-desc").value,
@@ -3413,6 +3441,7 @@ $("edit-save").onclick = async () => {
     }
     // Leaving Juniors: untie the program first, since only a juniors clinic
     // may carry one (clinics_program_is_juniors). If the save is then refused,
+      p_closes_at: closes.toISOString(),
     // tie it back, so a published Elite day never drops off parents' lists.
     const untied = mine && !juniors && clinicProgram[mine] ? clinicProgram[mine].id : null;
     if (untied) await callRpc("admin_set_clinic_program", { p_clinic: mine, p_program: null });
@@ -3423,6 +3452,12 @@ $("edit-save").onclick = async () => {
         if (back) throw new Error("Couldn't save. This clinic lost its program: choose Juniors and its program again.");
       }
       throw error;
+    // Members open first. With no times of its own the clinic gets the
+    // server's, asked here; if that fails, only this check is skipped.
+    if (!closesAsWas) {
+      const opens = params.p_member_opens_at || (await sb.rpc("member_opens_at", { p_starts_at: params.p_starts_at })).data;
+      if (opens && closes <= new Date(opens)) throw new Error("Sign-up can't close before it opens.");
+    }
     }
     // A new clinic is saved now: a second Save edits it rather than making
     // another, even if tying the program below fails (J8 review).
