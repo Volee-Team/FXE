@@ -363,7 +363,7 @@ select unnest(array[
   'court_setting', 'court_taken_ranges', 'court_require_member', 'court_write_lock',
   'court_day_opens', 'court_require_booker', 'payments_price_changed',
   'payments_paid_by_another', 'forget_account_words', 'player_canceled_text',
-  'clinic_with_time', 'junior_no_stands'
+  'clinic_with_time', 'junior_no_stands', 'resend_failed_pushes'
 ]) as proname;
 
 insert into _probe_result
