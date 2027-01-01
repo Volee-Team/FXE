@@ -990,6 +990,9 @@ Found overnight on 2026-12-27, walking the camps and the winter sessions through
 **232. Monday's mini camp (December 28): non-members pay $40 to sign up and $35 to drop in. Wednesday's is $40 for both. Should Monday's drop-in be $40 too?**
 *Default: leave Monday as it is; nothing is charged yet. Example: a non-member's child who comes to Monday's camp without signing up pays $35, not $40. Status: open.*
 
+**233. You can now set when a clinic's sign-up closes. When you copy a week, should the copy close at the same point before its start?**
+*Default: yes. Today a copied clinic goes back to closing 3 hours before. Example: you set Tuesday's clinic to close at 6 PM on Monday, and next week's copy closes at 6 PM on Monday too. Status: open.*
+
 ### How 52 to 57 are being sent
 
 Round two of the review page (2026-09-21, later): the Words tab now shows her

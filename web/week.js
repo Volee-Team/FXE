@@ -115,3 +115,11 @@ export function nyInputValue(iso) {
   const p = (n) => String(n).padStart(2, "0");
   return `${c.year}-${p(c.month)}-${p(c.day)}T${p(c.hour)}:${p(c.minute)}`;
 }
+// Two of those values compared and moved as clock readings, so "the day before
+// at 6 PM" stays 6 PM the day before across a daylight-saving change.
+const asUtc = (value) => Date.parse(`${value.slice(0, 16)}Z`);
+export const inputGap = (from, to) => asUtc(to) - asUtc(from);
+export function shiftInput(value, ms) {
+  const t = asUtc(value) + ms;   // empty, or a year still being typed: not a time yet
+  return Number.isFinite(t) ? new Date(t).toISOString().slice(0, 16) : "";
+}

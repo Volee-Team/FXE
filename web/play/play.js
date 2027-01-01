@@ -19,6 +19,7 @@ import { serviceWeekStart, weekLabel } from "../week.js";
 import { says } from "../helpers.js";
 import { keepFresh, typedWords, countedFetch } from "../fresh.js";
 import { keepPlace } from "./place.js";
+import { photosHtml, wirePhotos } from "./photos.js";
 
 // implicit flow, like the admin: a reset emailed from here finishes on
 // ../reset.html, and a reset started in the app finishes there too.
@@ -29,6 +30,7 @@ import { keepPlace } from "./place.js";
 const sb = createClient(CONFIG.url, CONFIG.key, { auth: { flowType: "implicit", storageKey: "fxe-play-auth" }, global: { fetch: countedFetch } });
 const view = document.getElementById("view");
 keepPlace(view, document.getElementById("said"));
+const loadPhotos = wirePhotos(sb, view, `Photo from ${CLUB.coach}`);
 const TZ = "America/New_York";
 const HORIZON_DAYS = 35;                       // ClinicRepository.upcoming
 const NOTE_LIMIT = 300;                        // ClinicNote.limit
@@ -741,10 +743,11 @@ async function renderClinic(id, notice = "") {
       ${c.description ? `<hr style="border:0;border-top:1px solid var(--fxe-hairline);margin:14px 0"><p style="margin:0">${esc(c.description)}</p>` : ""}
     </div>
     ${messages.length ? `<p class="section">FROM ${CLUB.coach.toUpperCase()}</p>${messages.map((m) => `<div class="card" style="border-radius:var(--fxe-radius-md)">
-        <p style="margin:0">${esc(m.body)}</p><span class="caption">${esc(fmt(m.sent_at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</span></div>`).join("")}` : ""}
+        <p style="margin:0">${esc(m.body)}</p>${photosHtml(m.photo_paths)}<span class="caption">${esc(fmt(m.sent_at, { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }))}</span></div>`).join("")}` : ""}
     ${notice ? `<p class="notice">${esc(notice)}</p>` : ""}
     <div class="stack" style="margin-top:16px">${noteArea}${action}${calendar}</div>
     <div id="late-cancel"></div>`;
+  loadPhotos();
 
   const run = async (work) => {
     for (const b of view.querySelectorAll("button")) b.disabled = true;
@@ -1865,10 +1868,10 @@ window.addEventListener("hashchange", () => { if (!toNewVersion()) route(); });
 document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible" && !halfDone()) route();
 });
-// Something a redraw would throw away: a form, an open question or box, a
-// picked date, typed words.
+// Something a redraw would throw away: a form, an open question, photo or box,
+// a picked date, typed words.
 function halfDone() {
-  return S.form || document.getElementById("confirm").open
+  return S.form || !!document.querySelector("dialog[open]")
     || !!view.querySelector("#late-cancel > *, [data-ask]:not([hidden]), [data-dropin-date][aria-pressed=true]")
     || [...view.querySelectorAll("input, textarea")].some((f) => f.value !== f.defaultValue || f.checked !== f.defaultChecked);
 }

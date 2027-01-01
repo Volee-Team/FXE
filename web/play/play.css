@@ -126,6 +126,21 @@ dialog button { width: 100%; min-height: 50px; border-radius: var(--fxe-radius-l
 dialog .danger { background: var(--fxe-status-canceled-ink); color: var(--fxe-text-on-navy); border: 0; }
 dialog .quiet { background: var(--fxe-surface-raised); color: var(--fxe-navy); border: 1px solid var(--fxe-hairline); }
 
+/* ---- Photos on a clinic's messages (photos.js) ----
+   Each box has its full size before its photo is there, so nothing under it
+   moves beneath a finger. */
+.photos { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 10px 0 6px; }
+.photo { aspect-ratio: 1; border-radius: var(--fxe-radius-md); background: var(--fxe-surface); border: 1px solid var(--fxe-hairline);
+  overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
+.photo:only-child { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
+.photo p { margin: 0; padding: 0 8px; font-size: 1rem; }
+.photo .open { width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
+.photo .open:focus-visible { outline-offset: -4px; }   /* the box would clip it outside */
+.photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+#photo { padding: 0; width: fit-content; max-width: calc(100vw - 24px); max-height: none; }
+#photo > div { padding: 12px; display: grid; gap: 12px; justify-items: center; }
+#photo img { display: block; max-width: 100%; max-height: calc(100vh - 140px); max-height: calc(100dvh - 140px); border-radius: var(--fxe-radius-md); }
+
 .spinner { width: 22px; height: 22px; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; display: inline-block; }
 @keyframes spin { to { transform: rotate(360deg); } }
 .placeholder { height: 64px; border-radius: var(--fxe-radius-md); background: var(--fxe-hairline); opacity: .6; margin-bottom: 10px; }

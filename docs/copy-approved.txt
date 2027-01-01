@@ -145,6 +145,7 @@ Copied 5 clinics to next week as drafts.
 Copied.
 Copy my answers
 Copy to next week
+Couldn't add that photo.
 Couldn't copy. Select the link and copy it.
 Couldn't delete your account.
 Couldn't find that account.
@@ -176,6 +177,7 @@ Couldn't load the roster.
 Couldn't load the rounds.
 Couldn't load the waiver.
 Couldn't load this clinic.
+Couldn't load this photo.
 Couldn't load this session.
 Couldn't load who is signed up.
 Couldn't load your account. Try again.
@@ -472,6 +474,8 @@ Password should be at least 6 characters.
 Password should be at least 8 characters.
 Payment method
 Payments are switched off.
+Photo removed
+Photos can't go to one player.
 Pick a From date on or before the To date.
 Pick a birthday in the past.
 Pick a day.
@@ -610,6 +614,9 @@ Sign out
 Sign the waiver
 Sign the waiver first.
 Sign up from your child's page in My Children.
+Sign-up can't close after the clinic starts.
+Sign-up can't close before it opens.
+Sign-up closes
 Sign-up times
 Sign-up times differ by clinic.
 Sign-ups to approve
@@ -710,6 +717,7 @@ The waiver was updated. Read it again and sign.
 They get an invitation to accept or decline.
 Third parties
 This Privacy Policy describes the policies and procedures of FXE Tennis, LLC (&quot;FXE Tennis,&quot; &quot;we,&quot; &quot;our,&quot; or &quot;us&quot;) on the collection, use and disclosure of your information when you use the FXE Tennis application (the &quot;Services&quot;) and tells you about your privacy rights and how the law protects you.
+This browser can't open iPhone photos. Use Safari.
 This cancellation is within ${cutoff} hours of clinic and the full clinic fee will apply.
 This cancellation is within \(cutoffHours) hours of clinic and the full clinic fee will apply. If an emergency, please leave a note below.
 This child has a clinic coming up, so they can't be removed yet.
@@ -778,6 +786,7 @@ What is \(clinic.name)?
 When we believe it is necessary to disclose personal information to investigate, prevent, or take action regarding illegal activities, suspected fraud, potential threats to anyone's physical safety, or as otherwise required by law.
 When's my next clinic in \(.applicationName)
 Who is it for?
+With ${going} ${going === 1 ? "photo" : "photos"}.
 Write a message first.
 Write it the way you'd say it
 Yes, cancel
