@@ -61,7 +61,8 @@ How this file works, so it can be trusted:
 - **At Apple:** FXE Tennis is on **Volee LLC's** account (team `FBJXDTHTN4`)
   since 2026-11-11 (C12). **1.1.4** (build 28, tag `v1.1.4-28`) released
   2026-12-29, after 1.1.2 on 2026-12-17 and 1.1.1 on 2026-12-09
-  (C14); 10 ratings, and the listing says Waitlist (Apple's public lookup,
+  (C14). **1.1.5** (build 29, tag `v1.1.5-29`) was submitted for review
+  2027-01-01 (John). 10 ratings, and the listing says Waitlist (Apple's public lookup,
   2026-12-30).
 - **Hosted:** every migration on `main` applied and paired, newest
   `20261226000002` (`supabase migration list --linked`, 2026-12-27 19:27). #221's
