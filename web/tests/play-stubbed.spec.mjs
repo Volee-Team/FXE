@@ -30,7 +30,7 @@ const eliteDay = (over = {}) => ({ clinic_id: CLINIC, name: "Elite Day", program
   closes_at: at(45 * H), needs_approval: false, approval_status: null, registration_id: REG, registration_status: "in", ...over });
 
 // One answer per path ("rpc/x", a table's name, "auth/user"): rows, or
-// { status, body }, or "offline", or a function giving one of those.
+// { status, body }, or a photo's { bytes }, or "offline", or a function giving one of those.
 async function serve(page, answers = {}) {
   const all = {
     "auth/user": () => ({ status: 200, body: USER }), "auth/logout": { status: 204 },
@@ -54,8 +54,8 @@ async function serve(page, answers = {}) {
   await page.route(`${API}/**`, async (route) => {
     const req = route.request(), url = new URL(req.url());
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: CORS });
-    const path = url.pathname.replace("/rest/v1/", "").replace("/auth/v1/", "auth/").replace("/functions/v1/", "fn/");
-    const call = { path, method: req.method(), query: url.search, body: req.postDataJSON?.() ?? null };
+    const path = url.pathname.replace("/rest/v1/", "").replace("/auth/v1/", "auth/").replace("/functions/v1/", "fn/").replace("/storage/v1/object/", "photo/");
+    const call = { path, method: req.method(), query: url.search, body: req.postDataJSON?.() ?? null, auth: req.headers().authorization };
     calls.push(call);
     let a = all[path];
     if (typeof a === "function") a = await a(call);
@@ -64,6 +64,7 @@ async function serve(page, answers = {}) {
     const { status = 200, body = null, headers = {} } = Array.isArray(a) ? { body: a } : a;
     const one = Array.isArray(body) && (req.headers().accept || "").includes("pgrst.object");
     if (status === 204) return route.fulfill({ status, headers: CORS });
+    if (a.bytes) return route.fulfill({ status, headers: { ...CORS, "cache-control": "max-age=3600" }, contentType: "image/jpeg", body: a.bytes });
     return route.fulfill({ status, headers: { ...CORS, ...headers }, json: one ? body[0] ?? null : body });
   });
   return { calls, all, sent: (path) => calls.filter((c) => c.path === path) };
@@ -775,5 +776,153 @@ test.describe("a club without kids' programs (clubs/<club>/club.json)", () => {
     await page.evaluate(() => { location.hash = "#/children"; });
     if (on) await expect(page.locator("#c-add")).toBeVisible();
     else await expect.poll(() => page.evaluate(() => location.hash)).toBe("#/profile");
+  });
+});
+
+test.describe("photos under a clinic's messages", () => {
+  const P = (n) => `${CLINIC}/${n}.jpg`, at1 = (n) => `photo/clinic-photos/${P(n)}`;
+  const message = (over = {}) => ({ id: `m${Math.random()}`, clinic_id: CLINIC, body: "Look at these", audience: "everyone", sent_at: at(-H), photo_paths: [P(1)], ...over });
+  const IN = { my_registrations: [{ id: REG, clinic_id: CLINIC, status: "in", player_note: null }] };
+  // As the Storage API answers for an object that is not there.
+  const GONE = { status: 400, body: { statusCode: "404", error: "not_found", message: "Object not found" } };
+  const picture = async (page, w = 800, h = 600) => ({ bytes: Buffer.from(await page.evaluate(([w, h]) => {
+    const c = Object.assign(document.createElement("canvas"), { width: w, height: h }), x = c.getContext("2d");
+    x.fillStyle = "#2C5A3E"; x.fillRect(0, 0, w, h); x.fillStyle = "#F5C542"; x.beginPath(); x.arc(w / 2, h / 2, h / 4, 0, 7); x.fill();
+    return c.toDataURL("image/jpeg").split(",")[1];
+  }, [w, h]), "base64") });
+  // Every blob URL made and let go, so a test can ask what is still held.
+  const held = (page) => page.evaluate(() => window.__held.size);
+  async function clinicPage(page, answers) {
+    await page.addInitScript(() => {
+      window.__held = new Set(); window.__photoCaches = [];
+      const ask = window.fetch;
+      window.fetch = (url, how) => { if (String(url).includes("/storage/")) window.__photoCaches.push(how?.cache); return ask(url, how); };
+      const make = URL.createObjectURL, drop = URL.revokeObjectURL;
+      URL.createObjectURL = (b) => { const u = make.call(URL, b); window.__held.add(u); return u; };
+      URL.revokeObjectURL = (u) => { window.__held.delete(u); drop.call(URL, u); };
+    });
+    const pic = await picture(page);
+    const s = await serve(page, { ...IN, ...(typeof answers === "function" ? answers(pic) : answers) });
+    await signedIn(page);
+    await page.goto(`/play/#/clinic/${CLINIC}`);
+    await expect(page.getByRole("button", { name: "Cancel Registration" })).toBeVisible();
+    return { ...s, pic, photos: page.locator("#view .photo") };
+  }
+  const shown = (page) => page.locator("#view").getByRole("button", { name: "Photo from Tara" });
+
+  test("are downloaded as the member, never by a signed address, and let go when the page is left", async ({ page }) => {
+    const s = await clinicPage(page, (pic) => ({ my_clinic_messages: [message({ photo_paths: [P(1), P(2)] }), message({ body: "One more", photo_paths: [P(3)] })],
+      [at1(1)]: pic, [at1(2)]: pic, [at1(3)]: pic }));
+    await expect(shown(page)).toHaveCount(3);
+    const asked = s.calls.filter((c) => c.path.startsWith("photo/") || c.path.includes("storage"));
+    expect(asked.map((c) => [c.method, c.path, c.query]).sort()).toEqual([1, 2, 3].map((n) => ["GET", at1(n), ""]));
+    for (const c of asked) expect(c.auth).toMatch(/^Bearer ey/);
+    expect(await page.evaluate(() => window.__photoCaches)).toEqual(["no-store", "no-store", "no-store"]);
+    expect(await held(page)).toBe(3);
+    for (const src of await page.locator(".photo img").evaluateAll((l) => l.map((i) => i.src))) expect(src).toMatch(/^blob:/);
+    await page.evaluate(() => { location.hash = "#/home"; });
+    await expect(page.locator("h2.display")).toContainText(", Stub!");
+    expect(await held(page)).toBe(0);
+    // Back again: asked of the server again, never a copy this browser kept
+    // (the next member to sign in here may not be allowed it).
+    await page.goBack();
+    await expect(shown(page)).toHaveCount(3);
+    expect(s.sent(at1(1))).toHaveLength(2);
+    await page.evaluate(() => window.__fxe.sb.auth.signOut({ scope: "local" }));
+    await page.evaluate(() => { location.hash = "#/profile"; });
+    await expect(page.locator(".photo")).toHaveCount(0);
+    expect(await held(page)).toBe(0);
+  });
+
+  test("one that arrives after the page is left is dropped", async ({ page }) => {
+    let answer; const wait = new Promise((r) => { answer = r; });
+    const s = await clinicPage(page, (pic) => ({ my_clinic_messages: [message()], [at1(1)]: async () => { await wait; return pic; } }));
+    await expect.poll(() => s.sent(at1(1)).length).toBe(1);
+    await page.evaluate(() => { location.hash = "#/home"; });
+    await expect(page.locator("h2.display")).toContainText(", Stub!");
+    answer();
+    await page.waitForTimeout(500);
+    expect(await held(page)).toBe(0);
+  });
+
+  test("a tap shows it large; Close, Escape and a tap outside put it away, and the keyboard is back on it", async ({ page }) => {
+    await clinicPage(page, (pic) => ({ my_clinic_messages: [message({ photo_paths: [P(1), P(2)] })], [at1(1)]: pic, [at1(2)]: pic }));
+    const dialog = page.locator("dialog#photo"), second = shown(page).nth(1);
+    for (const away of [
+      () => dialog.getByRole("button", { name: "Close" }).click(),
+      () => page.keyboard.press("Escape"),
+      () => page.mouse.click(5, 5),
+    ]) {
+      await second.click();
+      await expect(dialog).toBeVisible();
+      await expect(dialog.getByRole("img", { name: "Photo from Tara" })).toBeVisible();
+      await dialog.locator("img").click();   // on the photo itself: it stays
+      await expect(dialog).toBeVisible();
+      await away();
+      await expect(dialog).toBeHidden();
+      await expect(second).toBeFocused();
+    }
+    // An iPhone does not focus a tapped button, as a click from code does not.
+    await page.evaluate(() => document.activeElement.blur());
+    await second.evaluate((b) => b.click());
+    await dialog.getByRole("button", { name: "Close" }).click();
+    await expect(second).toBeFocused();
+    await second.click();
+    await comeBack(page);                    // another tab and back: still open
+    await expect(dialog).toBeVisible();
+    await page.evaluate(() => { location.hash = "#/home"; });
+    await expect(dialog).toBeHidden();       // the phone's Back
+  });
+
+  test("one taken down says Photo removed; any other failure offers Try again, and the page works meanwhile", async ({ page }) => {
+    const s = await clinicPage(page, (pic) => ({ my_clinic_messages: [message({ photo_paths: [P(1), P(2), P(3), P(4)] })],
+      [at1(1)]: GONE, [at1(2)]: "offline", [at1(3)]: { status: 500, body: { message: "boom" } }, [at1(4)]: { bytes: Buffer.from("not a picture") },
+      "rpc/set_my_registration_note": { status: 200, body: null } }));
+    const CANT = "Couldn't load this photo.";
+    await expect(s.photos.nth(0)).toHaveText("Photo removed");
+    for (const n of [1, 2, 3]) await expect(s.photos.nth(n)).toHaveText(`${CANT}Try again`);
+    await expect(s.photos.nth(0).getByRole("button")).toHaveCount(0);
+    // Fails again: said, and the keyboard stays on Try again.
+    await s.photos.nth(1).getByRole("button", { name: "Try again" }).click();
+    await expect(page.locator("#said")).toHaveText(CANT);
+    await expect(s.photos.nth(1).getByRole("button", { name: "Try again" })).toBeFocused();
+    s.all[at1(2)] = s.pic;
+    await s.photos.nth(1).getByRole("button", { name: "Try again" }).click();
+    await expect(s.photos.nth(1).getByRole("button", { name: "Photo from Tara" })).toBeFocused();
+    await expect(s.photos.nth(2)).toHaveText(`${CANT}Try again`);
+    // The buttons under them.
+    await page.locator("#note").fill("With my friend");
+    await page.getByRole("button", { name: "Save", exact: true }).click();
+    await expect.poll(() => s.sent("rpc/set_my_registration_note").length).toBe(1);
+  });
+
+  test("keep their place while they load: nothing under them moves, and nothing waits for them", async ({ page }) => {
+    let answer; const wait = new Promise((r) => { answer = r; });
+    await clinicPage(page, (pic) => ({ my_clinic_messages: [message({ photo_paths: [P(1)] }), message({ photo_paths: [P(2), P(3), P(4)] })],
+      [at1(1)]: async () => { await wait; return pic; }, [at1(2)]: async () => { await wait; return pic; },
+      [at1(3)]: async () => { await wait; return GONE; }, [at1(4)]: async () => { await wait; return "offline"; } }));
+    const button = page.getByRole("button", { name: "Cancel Registration" });
+    for (const width of [320, 375, 1100]) {
+      await page.setViewportSize({ width, height: 800 });
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    }
+    await page.setViewportSize({ width: 375, height: 800 });
+    const before = await button.evaluate((b) => b.getBoundingClientRect().top + scrollY);
+    answer();
+    await expect(shown(page)).toHaveCount(2);
+    await expect(page.getByText("Photo removed")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Try again" })).toBeVisible();
+    expect(await button.evaluate((b) => b.getBoundingClientRect().top + scrollY)).toBe(before);
+    // Each message in its box has room for what it says.
+    for (const box of await page.locator(".photo").all()) expect(await box.evaluate((b) => b.scrollHeight <= b.clientHeight)).toBe(true);
+    const axe = await new AxeBuilder({ page }).include(".photos").analyze();
+    expect(axe.violations.map((v) => v.id)).toEqual([]);
+  });
+
+  test("a message with none, or from before there were any, is as it was", async ({ page }) => {
+    const { photo_paths, ...old } = message({ body: "Old words" });
+    await clinicPage(page, { my_clinic_messages: [old, message({ body: "No photo", photo_paths: [] }), message({ body: "Null", photo_paths: null })] });
+    for (const words of ["Old words", "No photo", "Null"]) await expect(page.getByText(words)).toBeVisible();
+    await expect(page.locator(".photos")).toHaveCount(0);
   });
 });
