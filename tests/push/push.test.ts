@@ -50,6 +50,17 @@ Deno.test({ name: "a dropped connection is tried three times, then the reason is
   eq([tries("dead"), row().delivery_error, row().delivered_at ?? null], [3, "request_failed: connection reset", null]);
 } });
 
+Deno.test({ name: "a push that arrived is written down even when the database stumbles, so nobody sends it again", ...quiet, fn: async () => {
+  reset({ ok: [[200]] });
+  const apple = b.outside;
+  let refuse = 0;
+  Object.defineProperty(b, "broken", { configurable: true, get: () => refuse-- > 0 ? "notifications" : undefined });
+  b.outside = (req, url) => { refuse = 2; return apple(req, url); };
+  try { eq((await call()).sent, 1); } finally { Object.defineProperty(b, "broken", { value: undefined, writable: true, configurable: true }); }
+  eq([!!row().delivered_at, row().delivery_error], [true, null]);
+  eq([await call(), tries("ok")], [{ skipped: "already_delivered" }, 1]);
+} });
+
 Deno.test({ name: "a refusal is final: one try, and a gone token is removed", ...quiet, fn: async () => {
   reset({ gone: [[410, "Unregistered"]], wrong: [[400, "BadTopic"]] });
   eq(await call(), { sent: 0, failed: 2, errors: ["Unregistered", "BadTopic"] });

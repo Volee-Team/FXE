@@ -12,7 +12,9 @@
 -- Sent again: no outcome on the row (the call never arrived), a send that died
 -- half way, no answer from Apple, Apple busy or down. Not sent again: no_device
 -- and every answer that would be the same next time (a dead token, a wrong
--- key), and a row the person has already read in the app.
+-- key), a row the person has already read in the app, and a row about a
+-- registration that a newer one has overtaken: "a spot opened" must not land
+-- after the notice that took the spot back, or after the clinic was canceled.
 --
 -- Nobody gets one twice: the function skips a row with delivered_at, lets one
 -- call at a time send a row, and gives Apple the row's id as the collapse id.
@@ -61,6 +63,15 @@ begin
             or n.delivery_error in ('429', 'TooManyRequests', 'TooManyProviderTokenUpdates',
                                     'InternalServerError', 'ServiceUnavailable', 'Shutdown',
                                     'ExpiredProviderToken'))
+       -- Overtaken. Only rows about one registration: two messages about the
+       -- same clinic both stand.
+       and not (n.entity_type = 'registration' and exists (
+             select 1 from public.notifications m
+              where m.account_id = n.account_id
+                and m.created_at > n.created_at
+                and ((m.entity_type = 'registration' and m.entity_id = n.entity_id)
+                     or (m.type = 'clinic_canceled' and m.entity_id =
+                           (select g.clinic_id from public.registrations g where g.id = n.entity_id)))))
      order by n.created_at
      -- A message to everyone is about 500 rows. At most 200 a run, so Apple
      -- coming back is not met by all of them at once.
@@ -85,8 +96,9 @@ comment on function public.resend_failed_pushes() is
 
 revoke all on function public.resend_failed_pushes() from public, anon, authenticated, service_role;
 
--- cron.schedule with a name replaces the job of that name.
-select cron.schedule('resend-failed-pushes', '*/5 * * * *', 'select public.resend_failed_pushes()');
+-- cron.schedule with a name replaces the job of that name. From minute 2, so
+-- it never starts at Thursday 8:00 or Friday noon with every sign-up.
+select cron.schedule('resend-failed-pushes', '2-59/5 * * * *', 'select public.resend_failed_pushes()');
 -- pg_cron keeps a row per run for ever.
 select cron.schedule('trim-cron-log', '17 7 * * *',
   $$delete from cron.job_run_details where end_time < now() - interval '7 days'$$);

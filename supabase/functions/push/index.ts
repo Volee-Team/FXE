@@ -13,9 +13,10 @@
 // those sentences was written by Tara or approved by Alex (hard rule 13);
 // nothing here may add to it, trim it, or "improve" it.
 //
-// Called once per row: pg_net does not retry, and nothing else looks at a row
-// again. So a send that failed for a passing reason (isTransient) is tried
-// again here, to that phone only, before the row is given up on.
+// pg_net does not retry. So a send that failed for a passing reason
+// (isTransient) is tried again here, to that phone only; past that, the row
+// keeps the reason and resend_failed_pushes (20270101000001) asks for it again
+// every five minutes for an hour. Its list of passing reasons is this one's.
 //
 // A row that already has delivered_at, or that another call is sending right
 // now (claim), is answered with `skipped` and never sent twice.
@@ -159,8 +160,15 @@ async function claim(id: string): Promise<boolean> {
   return data.length > 0;
 }
 
+// Tried three times: a push that arrived and is not written down would be sent
+// again by resend_failed_pushes.
 async function record(id: string, patch: Record<string, unknown>) {
-  await admin.from("notifications").update(patch).eq("id", id);
+  for (const wait of [200, 1000, null]) {
+    const { error } = await admin.from("notifications").update(patch).eq("id", id);
+    if (!error) return;
+    console.error("push: record", error.message);
+    if (wait !== null) await new Promise((r) => setTimeout(r, wait));
+  }
 }
 
 // The clinic a row is about, for thread-id: a 'clinic' row names it; a

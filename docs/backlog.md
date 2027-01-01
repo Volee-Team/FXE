@@ -145,7 +145,7 @@ Priority: 🔴 blocks a person · 🟡 should fix · 🟢 whenever
 
 | | Item | Fixed | Fix |
 |---|---|---|---|
-| ✅ | **A push that failed past its first tries was never sent again** (found 2026-12-23) | 2026-12-31 | `resend_failed_pushes`, every five minutes by pg_cron (`20270101000001`), John's yes 2026-12-31; `tests/sql/resend_failed_pushes.sql`, and `tests/push/run.sh` (j2) with Apple down. The comment at the top of `supabase/functions/push/index.ts` ("nothing else looks at a row again") is out of date: change it with that function's next deploy |
+| ✅ | **A push that failed past its first tries was never sent again** (found 2026-12-23) | 2026-12-31 | `resend_failed_pushes`, every five minutes by pg_cron (`20270101000001`), John's yes 2026-12-31; `tests/sql/resend_failed_pushes.sql`, and `tests/push/run.sh` (j2) with Apple down |
 | ✅ | **The App Store listing still said "Join the Player Pool"** (found 2026-12-23) | 2026-12-29 | Changed with 1.1.4; Apple's lookup of 2026-12-30 reads Waitlist and no Player Pool (not a bug) |
 | ✅ | **Tara's Players list asked for each child's waiver by itself: 128 requests each time it was drawn, and on every search** | 2026-12-28 | `admin_child_waivers` (20261228000010) answers for all of them; found by `scripts/size-check.sh`, whose walk fails on any page that repeats one read more than 12 times |
 | ✅ | **`scripts/live-status.sh` could not read the migration list** (found 2026-12-23) | 2026-12-23 | It asks the ledger itself instead of the CLI (`scripts/live-status.sh`, "Migrations (local vs hosted)"); the row was left open by mistake, closed 2026-12-28 |

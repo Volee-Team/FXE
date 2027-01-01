@@ -13,7 +13,7 @@
 #   lost-notices          3 or more notifications in a day reached no phone,
 #                         for a reason other than "no phone is signed up"
 #   resend-stopped        the job that sends failed notifications again has not
-#                         finished a run in an hour (20270101000001)
+#                         finished a run in an hour, or is gone (20270101000001)
 # No names, no ids, no message text: the repository and its issues are public.
 # A version string comes from a phone, so only digits and dots are printed.
 #
@@ -47,8 +47,7 @@ having count(*) filter (where delivery_error = 'no_device') >= 20
    and count(*) filter (where delivery_error = 'no_device') > count(*) / 2
 union all
 select 'resend-stopped', 'Failed notifications are not being sent again', 'no finished run in the last hour'
-from $5 having count(*) > 0
-  and coalesce(max(end_time) filter (where status = 'succeeded'), '-infinity') < $4 - interval '1 hour'
+from $5 having coalesce(max(end_time) filter (where status = 'succeeded'), '-infinity') < $4 - interval '1 hour'
 order by 1;
 commit;
 SQL

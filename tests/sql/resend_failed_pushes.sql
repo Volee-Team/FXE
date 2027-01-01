@@ -6,7 +6,8 @@
 --      answer from Apple, Apple busy or down.
 --   2. Nothing else is: delivered, already read, no phone, a dead token, a
 --      wrong key, older than an hour, or younger than two minutes (its first
---      call may still be running).
+--      call may still be running). Nor is a row about a registration that a
+--      newer one has overtaken; two messages about one clinic both are.
 --   3. At most 200 a run, the oldest first.
 --   4. No push secrets, no requests.
 --   5. No client, signed in or not, can call it or see the schedule.
@@ -22,6 +23,9 @@ create temporary table _probe_result (check_name text, expected text, actual tex
 do $$
 declare
   MARIA constant uuid := '22222222-2222-2222-2222-222222222222';
+  KEN   constant uuid := '33333333-3333-3333-3333-333333333333';
+  PRIYA constant uuid := '55555555-5555-5555-5555-555555555555';
+  v_reg uuid; v_clinic uuid; v_other uuid;
   q0 bigint; n int; v text; f regprocedure := 'public.resend_failed_pushes()'::regprocedure; who text;
 begin
   -- Only this probe's rows: whatever the database holds is out of the hour.
@@ -36,6 +40,9 @@ begin
       ('again: died half way',       interval '10 minutes', null, 'sending-2026-12-31T10:00:00.000Z',         null),
       ('again: no answer',           interval '10 minutes', null, 'request_failed: connection reset',         null),
       ('again: bare 503',            interval '10 minutes', null, '503',                                      null),
+      ('again: bare 500',            interval '10 minutes', null, '500',                                      null),
+      ('again: bare 429',            interval '10 minutes', null, '429',                                      null),
+      ('again: too many tokens',     interval '10 minutes', null, 'TooManyProviderTokenUpdates',              null),
       ('again: Apple down',          interval '10 minutes', null, 'ServiceUnavailable',                       null),
       ('again: Apple broken',        interval '10 minutes', null, 'InternalServerError',                      null),
       ('again: Apple restarting',    interval '10 minutes', null, 'Shutdown',                                 null),
@@ -48,6 +55,8 @@ begin
       ('not: dead token',            interval '10 minutes', null, 'BadDeviceToken',                           null),
       ('not: app deleted',           interval '10 minutes', null, 'Unregistered',                             null),
       ('not: wrong key',             interval '10 minutes', null, 'BadEnvironmentKeyInToken',                 null),
+      ('not: bare 403',              interval '10 minutes', null, '403',                                      null),
+      ('not: rejected key',          interval '10 minutes', null, 'InvalidProviderToken',                     null),
       ('not: no key yet',            interval '10 minutes', null, 'apns_not_configured',                      null),
       ('not: over an hour',          interval '61 minutes', null, 'ServiceUnavailable',                       null),
       ('not: just written',          interval '1 minute',   null, null,                                       null)
@@ -64,7 +73,7 @@ begin
   perform vault.create_secret('probe-secret-not-real', 'push_webhook_secret');
   select coalesce(max(id), 0) into q0 from net.http_request_queue;
   n := public.resend_failed_pushes();
-  insert into _probe_result values ('says_how_many', '10', n::text);
+  insert into _probe_result values ('says_how_many', '13', n::text);
   insert into _probe_result
   select replace(p.body, ' ', '_'), case when p.body like 'again:%' then '1' else '0' end,
          (select count(*) from net.http_request_queue q
@@ -80,8 +89,33 @@ begin
    where type = 'probe_resend' and body like 'again:%' and delivered_at is not null;
   insert into _probe_result values ('marks_nothing_delivered', '0', n::text);
 
-  -- 3. A message to everyone during an outage.
+  -- 2. Overtaken. Any registration of the seed will do.
   delete from public.notifications where type = 'probe_resend';
+  select g.id, g.clinic_id into v_reg, v_clinic from public.registrations g limit 1;
+  select g.id into v_other from public.registrations g where g.clinic_id <> v_clinic limit 1;
+  insert into public.notifications (account_id, type, entity_type, entity_id, body, created_at, delivery_error, delivered_at)
+  select x.who, x.type, x.etype, x.eid, x.body, now() - x.age, x.err, case when x.err is null then now() end
+    from (values
+      (MARIA, 'probe_resend',    'registration', v_reg,    'stale: invited, then withdrawn',   interval '20 minutes', 'ServiceUnavailable'),
+      (MARIA, 'probe_newer',     'registration', v_reg,    'withdrawn',                        interval '10 minutes', null),
+      (KEN,   'probe_resend',    'registration', v_reg,    'stale: in, then clinic canceled',  interval '20 minutes', 'ServiceUnavailable'),
+      (KEN,   'clinic_canceled', 'clinic',       v_clinic, 'canceled',                         interval '10 minutes', null),
+      (KEN,   'probe_resend',    'registration', v_other,  'sent: another clinic',             interval '20 minutes', 'ServiceUnavailable'),
+      (PRIYA, 'probe_resend',    'registration', v_reg,    'sent: the newest of two',          interval '10 minutes', 'ServiceUnavailable'),
+      (PRIYA, 'probe_newer',     'registration', v_reg,    'older',                            interval '20 minutes', null),
+      (PRIYA, 'probe_resend',    'clinic',       v_clinic, 'sent: first of two messages',      interval '20 minutes', 'ServiceUnavailable'),
+      (PRIYA, 'probe_resend',    'clinic',       v_clinic, 'sent: second of two messages',     interval '10 minutes', 'ServiceUnavailable')
+    ) x(who, type, etype, eid, body, age, err);
+  select coalesce(max(id), 0) into q0 from net.http_request_queue;
+  perform public.resend_failed_pushes();
+  insert into _probe_result
+  select replace(p.body, ' ', '_'), case when p.body like 'sent:%' then '1' else '0' end,
+         (select count(*) from net.http_request_queue q
+           where q.id > q0 and convert_from(q.body, 'UTF8')::jsonb ->> 'notification_id' = p.id::text)::text
+    from public.notifications p where p.type = 'probe_resend';
+
+  -- 3. A message to everyone during an outage.
+  delete from public.notifications where type in ('probe_resend', 'probe_newer');
   delete from vault.secrets where name = 'push_function_url';
   insert into public.notifications (account_id, type, body, created_at, delivery_error)
   select MARIA, 'probe_resend', 'bulk ' || g, now() - interval '50 minutes' + g * interval '1 second', 'ServiceUnavailable'
@@ -107,8 +141,8 @@ begin
   insert into _probe_result values ('definer_with_pinned_search_path', '1', n::text);
 
   -- 6. The schedule.
-  select string_agg(schedule || ' ' || active, ',') into v from cron.job where command like '%resend_failed_pushes()%';
-  insert into _probe_result values ('every_five_minutes_once', '*/5 * * * * true', coalesce(v, 'none'));
+  select string_agg(schedule || ' ' || active || ' ' || username, ',') into v from cron.job where command like '%resend_failed_pushes()%';
+  insert into _probe_result values ('every_five_minutes_once', '2-59/5 * * * * true postgres', coalesce(v, 'none'));
   select count(*) into n from cron.job where command like '%cron.job_run_details%' and active;
   insert into _probe_result values ('its_log_is_trimmed', '1', n::text);
 end $$;
