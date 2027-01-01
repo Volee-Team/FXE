@@ -401,3 +401,25 @@ for (const [name, act, left] of [
   expect(state.sends.map((x) => [x.p_body, x.p_photo_paths.length])).toEqual([[left.body, left.photos]]);
   expect(state.uploads).toHaveLength(2);   // what was up already is not sent up again
 });
+
+test("a message canceled while its photos go up does not hold the next one", async ({ page }) => {
+  const { state } = await photoServer(page);
+  let up; const held = new Promise((r) => { up = r; });
+  state.upload = (n) => n === 1 ? held : null;
+  const d = await messageDialog(page);
+  await d.locator("#m-body").fill("Old");
+  await pick(d, [await jpeg(page, "a.jpg")]);
+  await send(d).click();
+  await confirmClick(send(d));
+  await expect.poll(() => state.uploads.length).toBe(1);
+  await d.getByRole("button", { name: "Cancel" }).click();
+  await messageDialog(page);
+  await d.locator("#m-body").fill("New");
+  await pick(d, [await jpeg(page, "b.jpg")]);
+  await send(d).click();
+  await expect(recap(d)).toContainText("With 1 photo.");
+  up(null);   // the old one lands between her two taps
+  await confirmClick(send(d));
+  await expect(page.locator("#msg")).toHaveText("Sent.");
+  expect(state.sends.map((x) => [x.p_body, x.p_photo_paths])).toEqual([["New", [`${C.id}/2.jpg`]]]);
+});

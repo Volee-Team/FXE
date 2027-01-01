@@ -110,6 +110,22 @@ test("a half-typed close is asked for, never swapped for the old one", async ({ 
   expect(saved(server).p_closes_at).toBe(iso(AT - 5 * HOUR));
 });
 
+test("a close half typed and canceled does not follow her to the next clinic", async ({ page }) => {
+  const { server, save } = await form(page, {});
+  const other = clinic(51, { name: "Other", starts_at: iso(AT), closes_at: iso(AT - 5 * HOUR) });
+  server.tables.clinics_admin.push(other);
+  await page.reload();
+  await page.locator(`#clinic-${id(50)} [data-edit]`).click();
+  await field(page).fill("");
+  await field(page).pressSequentially("0503");
+  await page.locator("dialog#edit").getByRole("button", { name: "Cancel" }).click();
+  await page.locator(`#clinic-${other.id} [data-edit]`).click();
+  await expect(field(page)).toHaveValue(ny(AT - 5 * HOUR));
+  await save();
+  await expect(page.locator("dialog#edit")).toBeHidden();
+  expect(saved(server).p_closes_at).toBe(other.closes_at);
+});
+
 test.describe("a close before members can sign up is refused", () => {
   const REFUSED = "Sign-up can't close before it opens.";
   test("by the clinic's own opening", async ({ page }) => {

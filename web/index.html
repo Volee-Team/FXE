@@ -2200,7 +2200,7 @@ $("tara-phone-save").onclick = async () => {
 // recap, or an audience changed while the count loaded, went unread).
 // `inputs` are the dialog's boxes; `read` gives { key, body, to, send, line,
 // refused, also }, or null when there is nobody to send to yet.
-const readBack = {};
+const readBack = {}, sending = {};
 function unrecap(dialog) {
   const btn = $(`${dialog}-send`), box = $(`${dialog}-recap`);
   btn.dataset.recapped = ""; btn.textContent = "Send"; readBack[dialog] = null;
@@ -2221,6 +2221,7 @@ function wireSend(dialog, inputs, read) {
     let m = read();
     if (!m) return;
     if (!m.body) return say("Write a message first.");
+    const mine = sending[dialog] = {};
     btn.disabled = true; say("");
     try {
       if (keyOf(m) !== readBack[dialog]) {
@@ -2254,7 +2255,7 @@ function wireSend(dialog, inputs, read) {
         await loadClinics();
         if (still()) fillOnePlayer();   // they were canceled since it opened
       }
-    } finally { btn.disabled = false; }
+    } finally { if (sending[dialog] === mine) btn.disabled = false; }
   };
 }
 // Message the group, from a session's own page.
@@ -2650,6 +2651,8 @@ document.addEventListener("click", async (e) => {
   });
   if (b.dataset.message)  {
     messagingClinic = b.dataset.message; $("m-body").value = ""; note($("message-msg"), ""); unrecap("message"); msgPhotos.clear(); fillOnePlayer();
+    // Photos of a message she canceled may still be going up: they do not hold this one.
+    sending.message = null; $("message-send").disabled = false;
     // A roster name: start on One player, with them chosen.
     if (b.dataset.messageto && $("m-player").querySelector(`option[value="${b.dataset.messageto}"]`)) {
       $("m-audience").value = "player"; $("m-player").value = b.dataset.messageto; showOnePlayer();
@@ -2781,7 +2784,7 @@ async function openEdit(id, { elite = false } = {}) {
   }
   const closes = editingWas?.closes_at;
   closesGap = closes ? inputGap(nyInputValue(closes), nyInputValue(editingWas.starts_at)) : CLOSES_BEFORE;
-  closesTyped = false; fillCloses();
+  closesTyped = false; $("f-closes").value = ""; fillCloses();   // "": drops a date left half typed
   await loadProgramChoices(id ? clinicProgram[id]?.id : null);
   if (editingId !== (id || null)) return;
   if (elite) {
