@@ -354,9 +354,14 @@ printf '{"line": "%s"}\n' "${SAME[@]}" > "$G/rows"; READ=1 ROWS="$G/rows" bash "
 I="$T/ios26"; git init -q -b main "$I"; mkdir -p "$I/scripts" "$I/FXETennis" "$T/ibin"
 git -C "$I" config user.email t@example.com; git -C "$I" config user.name t
 cp "$ROOT"/scripts/{check-ios26-tested,app-fingerprint}.sh "$I/scripts/"
-echo 'let a = 1' > "$I/FXETennis/a.swift"; echo 'name: x' > "$I/project.yml"
+echo 'let a = 1' > "$I/FXETennis/a.swift"; echo 'let b = 1' > "$I/FXETennis/b.swift"; echo 'name: x' > "$I/project.yml"
 git -C "$I" add -A; git -C "$I" commit -qm one; git -C "$I" tag v1.0.0-1
 fp=$(bash "$I/scripts/app-fingerprint.sh")
+# A Mac and GitHub sort file names differently (a tag that had passed was told
+# NO, 2027-01-01). This sort puts them backwards unless it is told LC_ALL=C.
+mkdir -p "$I/sortbin"
+printf '#!/bin/bash\n[ "${LC_ALL:-}" = C ] && exec /usr/bin/sort "$@"\nexec /usr/bin/sort -r "$@"\n' > "$I/sortbin/sort"; chmod +x "$I/sortbin/sort"
+ok fingerprint_is_the_same_on_every_machine "$fp" "$(env -u LC_ALL PATH="$I/sortbin:$PATH" bash "$I/scripts/app-fingerprint.sh")"
 # Answers like GitHub: one stored artifact, filtered by the name asked for.
 cat > "$T/ibin/gh" <<'SH'
 #!/bin/bash
