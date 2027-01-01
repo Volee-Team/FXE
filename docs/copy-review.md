@@ -732,7 +732,6 @@ Shown by iOS itself when the app first asks for the permission. Set in
 | ☐ | String | When iOS shows it | Why |
 |---|---|---|---|
 | ☐ | Scan your card instead of typing the number. | A player taps "Scan card" in Stripe's card sheet | Apple requires the sentence (build 1 was rejected without it, ITMS-90683); the camera is really used there, so it says what for. John's first draft said the app does not use the camera |
-| ☐ | FXE Tennis does not use your photo library. | Never expected: added by John as a precaution for the same dependency | Accurate as far as we know; if Stripe ever asks for photos, this needs real words |
 
 ## K. Her 2026-09-22 answers applied (decision 0016) — awaiting Alex
 

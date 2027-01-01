@@ -212,7 +212,6 @@ def css(token, key):
     return ("web/tokens.css", rf"--fxe-{token}: (#[0-9A-Fa-f]{{6}});", colors[key], 1)
 RULES = [
     ("project.yml", r'INFOPLIST_KEY_CFBundleDisplayName: "([^"]*)"', club["name"], 1),
-    ("project.yml", r'INFOPLIST_KEY_NSPhotoLibraryUsageDescription: "(.*) does not use your photo library\."', club["name"], 1),
     ("project.yml", r"PRODUCT_BUNDLE_IDENTIFIER: ([\w.-]+?)(?=\.tests|\.uitests|\n)", club["bundleId"], 3),
     ("project.yml", r"bundleIdPrefix: ([\w.-]+)", club["bundleId"].rsplit(".", 1)[0], 1),
     ("FXETennis/Resources/Info.plist", r"<string>([\w.-]+)\.stripe-return</string>", club["bundleId"], 1),

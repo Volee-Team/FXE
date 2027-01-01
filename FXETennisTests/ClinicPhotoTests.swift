@@ -323,25 +323,61 @@ final class ClinicPhotoTests: XCTestCase {
         XCTAssertEqual(server.uploads.count, 2)
     }
 
-    /// Uploads take seconds. A sheet that closed meanwhile sends nothing, and
-    /// says nothing went.
-    @MainActor func testAMessageDoesNotGoOnceItsSheetHasClosed() async throws {
-        let draft = try await draft(2)
+    /// Uploads take seconds. Cancel, or a sheet that closed, in that time stops
+    /// the message: nothing more uploads, nothing goes, and nothing says it did.
+    @MainActor func testAMessageStoppedWhileItsPhotosUploadDoesNotGo() async throws {
+        let draft = try await draft(3)
         var uploads = 0, sent = 0
         func send() async -> String? {
             await draft.send("Hi", upload: { _ in
                 uploads += 1
-                if uploads == 2 { draft.close(true) }
+                if uploads == 2 { draft.stop() }
                 return "c/\(uploads).jpg"
             }, deliver: { _ in sent += 1 })
         }
+        draft.begin()
         let first = await send()
         XCTAssertEqual(first, "The message didn't send.")
-        XCTAssertEqual(sent, 0)
-        draft.close(false)
+        XCTAssertEqual([uploads, sent], [2, 0])
+        draft.begin()
         let second = await send()
         XCTAssertNil(second)
-        XCTAssertEqual([uploads, sent], [2, 1])
+        XCTAssertEqual([uploads, sent], [3, 1])
+    }
+
+    /// Cancel works until the message itself has left, and not after.
+    @MainActor func testCancelIsOffOnlyOnceTheMessageHasLeft() async throws {
+        let draft = try await draft(1)
+        var uploading: Bool?, leaving: Bool?
+        draft.begin()
+        let line = await draft.send("Hi", upload: { _ in uploading = draft.left; return "c/1.jpg" },
+                                    deliver: { _ in leaving = draft.left })
+        XCTAssertNil(line)
+        XCTAssertEqual(uploading, false)
+        XCTAssertEqual(leaving, true)
+        XCTAssertFalse(draft.left, "and the next one can be canceled again")
+    }
+
+    @MainActor func testPhotosAloneAskForWords() async throws {
+        let none = PhotoDraft(), draft = try await draft(1)
+        XCTAssertFalse(none.needsWords(""), "nothing picked: the sheet is as it was")
+        XCTAssertTrue(draft.needsWords(" \n"))
+        XCTAssertFalse(draft.needsWords("Hi"))
+    }
+
+    /// What the app tells Apple it collects, and the sentence it no longer
+    /// needs: the picker asks for no permission.
+    func testApplesPrivacyListHasThePhotos() throws {
+        let url = try XCTUnwrap(Bundle.main.url(forResource: "PrivacyInfo", withExtension: "xcprivacy"))
+        let plist = try PropertyListSerialization.propertyList(from: Data(contentsOf: url), format: nil) as? [String: Any]
+        let rows = try XCTUnwrap(plist?["NSPrivacyCollectedDataTypes"] as? [[String: Any]])
+        for kind in ["NSPrivacyCollectedDataTypePhotosorVideos", "NSPrivacyCollectedDataTypeOtherDiagnosticData"] {
+            let row = try XCTUnwrap(rows.first { $0["NSPrivacyCollectedDataType"] as? String == kind }, kind)
+            XCTAssertEqual(row["NSPrivacyCollectedDataTypeLinked"] as? Bool, true)
+            XCTAssertEqual(row["NSPrivacyCollectedDataTypeTracking"] as? Bool, false)
+            XCTAssertEqual(row["NSPrivacyCollectedDataTypePurposes"] as? [String], ["NSPrivacyCollectedDataTypePurposeAppFunctionality"])
+        }
+        XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: "NSPhotoLibraryUsageDescription"))
     }
 
     /// It went out and only the answer was lost: Send again is the same
