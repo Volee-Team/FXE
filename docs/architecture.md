@@ -863,9 +863,10 @@ the one link the code says, forwarding to the install link in `web/app/target.js
 `web/qr.html`, Tara's printable card; `web/app-qr.svg` and `web/app-qr.png`, drawn and
 decode-checked by `scripts/make-qr.swift`; `web/gator.png`, the mark on navy, and `web/gator-tile.png`, on light pages, both written with the app icon and the in-app mark by `scripts/make-logo-assets.py` from `clubs/fxe/logo.webp`, decision 0032), `web/sheet.html`
 (a clinic's court sheet to print, decision 0027 §3), `play/` (the members' website, decision 0043), `support.html`, `vercel.json` (redirects: `fxeclinics.com` and `/play` to `/play/`, `/app` to `/app/`), `config.js` (which picks local vs hosted by hostname), `club.js` (this club's name, coach and links, written by `scripts/apply-club.py`, decision 0074), `tokens.css`,
-six small modules the admin page imports (`week.js`: the service week and which
+seven small modules the admin page imports (`week.js`: the service week and which
 clinics This week lists; `read.js`: reads that page past PostgREST's 1000-row
 cap; `saved-messages.js`: Tara's saved messages in the Message dialog;
+`message-photos.js`: the photos on a clinic's message, below;
 `juniors.js`: the Juniors tab, its Program requests row in Action Needed and
 the programs a child holds on the Players tab, decision 0061;
 `junior-sessions.js`: the tab's Sessions, one session's classes, roster and
@@ -991,6 +992,20 @@ Added 2026-09-28 (decision 0030): **Saved** in the Message dialog, her own
 messages newest first, read fresh each time the dialog opens; choosing one
 fills the box, **Save this message** keeps the box's text, **Remove** archives
 one. `web/saved-messages.js` holds all of it.
+
+Added 2026-12-31: **Add photos** in the Message dialog (`web/message-photos.js`).
+The browser scales each picture to 1600 px and under 1 MB as an upright JPEG; on
+**Yes, send** each goes to `clinic-photo-upload`, and the paths go with
+`send_clinic_message`. A failed send keeps its paths, so nothing is uploaded
+twice; after one that got no answer, the same message again is answered
+`photo_in_use`, which means it went, and different words take fresh copies. One
+player cannot carry photos: the button hides, and the recap says "With 0
+photos." Members see them through `web/play/photos.js`. And **Sign-up closes**
+in the clinic form: 3 hours before the start of a new clinic, the clinic's own
+distance on an edit, or the time she types. It follows the start on New York's
+clock, so "6 PM the day before" stays that across a clock change, and every save
+sends it (`p_closes_at`), since a save with a start time and no close puts it
+back to 3 hours.
 
 Added 2026-10-02 to 2026-10-12: the player's note under the name on every
 roster row (decision 0039; not on the printed court sheet, question 110); the
@@ -1207,7 +1222,7 @@ the `fxe-ci` Supabase project (`scripts/ci-ui-tests.sh`, `docs/launch-checklist.
 (`ios-26.yml`, since 2026-12-27; 18 until 2026-12-12 and 17 until 2026-10-30),
 and the `ui-test-record` job fails a PR whose code has no green record.
 
-**Web admin**: 315 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
+**Web admin**: 342 Playwright tests (`web/tests/*.spec.mjs`) walk Tara's
 side against a fresh seed: sign-in and the non-admin door, prices, walk-up,
 courts, unpaid reminder, a note round-trip, cancel clinic, template archive
 and restore, Money counts, the card-payments ledger, payments off, the
