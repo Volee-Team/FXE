@@ -1672,3 +1672,21 @@ Alex, 2026-12-27, on a page left open since before an update: "we could even sho
 | ☐ | My Children | A parent's Home, over the list of the children's sessions and drop-ins (the app and the members' site) |
 | ☐ | Check the year of the birthday. | The members' site, adding or editing a child, and Tara's Edit, when the birthday is in the future or over 100 years ago. Replaces "Enter a birthday that isn't in the future." |
 | ☐ | That child is already on this account. | Tara's laptop, Edit on a child, when the parent already has a child with that name and birthday |
+
+## Photos on a clinic's message, and when sign-up closes (2026-12-31)
+
+Tara, 2026-11-23: "able to add pictures to the message board for a clinic." All of this is plain labels and errors we wrote.
+
+| ☑ | Words | Where |
+|---|---|---|
+| ☐ | Photos / Add photos / Remove | Tara's laptop, Message players |
+| ☐ | With 1 photo. / With {3} photos. | Tara's laptop, under "Send this message?" |
+| ☐ | Photos can't go to one player. | Tara's laptop, when she picked photos and then chose One player |
+| ☐ | Couldn't add that photo. / This browser can't open iPhone photos. Use Safari. | Tara's laptop, a picture the browser cannot open |
+| ☐ | Photo removed / Couldn't load this photo. / Try again / Close | the members' site, under her message and on the enlarged photo |
+| ☐ | Photo from {Tara} | read aloud to someone who cannot see the photo |
+| ☐ | Sign-up closes / Sign-up can't close after the clinic starts. / Sign-up can't close before it opens. | Tara's laptop, Edit clinic |
+| ☐ | the same photo and close-time words as above | the iPhone app: Message Players, a clinic's messages, and Tara's clinic page |
+| ☐ | Add a Player | Tara's iPhone, More on a clinic, and that sheet's title |
+| ☐ | Messages / No messages yet. | a pro's iPhone, Manage, the button beside Rounds and what it opens |
+| ☐ | Put in clinic, {name} | read aloud on Tara's iPhone, the button beside each name |

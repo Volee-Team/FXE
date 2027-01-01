@@ -12,6 +12,8 @@
 #   stuck-charges         a charge neither went through nor failed in 2 hours
 #   lost-notices          3 or more notifications in a day reached no phone,
 #                         for a reason other than "no phone is signed up"
+#   resend-stopped        the job that sends failed notifications again has not
+#                         finished a run in an hour, or is gone (20270101000001)
 # No names, no ids, no message text: the repository and its issues are public.
 # A version string comes from a phone, so only digits and dots are printed.
 #
@@ -20,7 +22,7 @@
 # stopped working must not look like a quiet day.
 set -uo pipefail
 [ -n "${DB_URL:-}" ] || { echo "DB_URL is not set" >&2; exit 1; }
-ask() {  # reports, payments, notifications, now
+ask() {  # reports, payments, notifications, now, runs of the resend job
   psql "$DB_URL" -Xq -v ON_ERROR_STOP=1 -At -F '|' <<SQL
 begin transaction read only;
 select 'app-' || v || '-' || kind,
@@ -43,6 +45,9 @@ select 'no-phones', 'Most notifications find no phone', count(*) filter (where d
 from $3 where created_at between $4 - interval '1 day' and $4 - interval '30 minutes'
 having count(*) filter (where delivery_error = 'no_device') >= 20
    and count(*) filter (where delivery_error = 'no_device') > count(*) / 2
+union all
+select 'resend-stopped', 'Failed notifications are not being sent again', 'no finished run in the last hour'
+from $5 having coalesce(max(end_time) filter (where status = 'succeeded'), '-infinity') < $4 - interval '1 hour'
 order by 1;
 commit;
 SQL
@@ -63,14 +68,18 @@ notices="(select null::timestamptz as delivered_at, 'no_device' as delivery_erro
   (null, 'apns_not_configured', timestamptz '2026-12-18 10:00+00'), (null, 'no_device', timestamptz '2026-12-18 09:00+00'),
   (null, null, timestamptz '2026-12-18 12:45+00'), (timestamptz '2026-12-18 09:01+00', null, timestamptz '2026-12-18 09:00+00')
   ) v) n"
+runs="(values
+  ('succeeded', timestamptz '2026-12-18 11:55+00'), ('failed', timestamptz '2026-12-18 12:55+00')) j(status, end_time)"
 want='app-1.1.1-crash|The app reported a crash on version 1.1.1|2 report(s) in the last 7 days
 app-1.1.2-hang|The app reported a freeze on version 1.1.2|1 report(s) in the last 7 days
 app-1.1.4-unreadable|The app reported a server answer it cannot read on version 1.1.4|1 report(s) in the last 7 days
 lost-notices|Notifications are not reaching phones|3 in the last day
 no-phones|Most notifications find no phone|21 of 25 in the last day
+resend-stopped|Failed notifications are not being sent again|no finished run in the last hour
 stuck-charges|Card charges that never finished|1 charge(s) waiting more than 2 hours'
-proof=$(ask "$reports" "$payments" "$notices" "$at")
+proof=$(ask "$reports" "$payments" "$notices" "$at" "$runs")
 if [ "$proof" != "$want" ]; then
   echo "this check no longer finds the made-up problems (got: $(echo ${proof:-nothing}))" >&2; exit 1
 fi
-ask public.app_diagnostics public.payments public.notifications "now()"
+ask public.app_diagnostics public.payments public.notifications "now()" \
+  "(select d.status, d.end_time from cron.job_run_details d join cron.job j using (jobid) where j.jobname = 'resend-failed-pushes') j"

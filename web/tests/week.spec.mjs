@@ -30,6 +30,24 @@ async function inBrowser(browser, baseURL, timezoneId, fn, arg) {
 }
 
 test.describe("the rule", () => {
+  test("a sign-up close moves with its clinic by the clock, across both time changes", async ({ browser, baseURL }) => {
+    // [the clinic, its close, its new start, where the close goes], by hand.
+    // The clocks change on Sunday March 14 and Sunday November 7, 2027.
+    const cases = [
+      ["2027-03-13T09:00", "2027-03-12T18:00", "2027-03-14T09:00", "2027-03-13T18:00"], // 6 PM the day before stays 6 PM
+      ["2027-03-13T09:00", "2027-03-13T06:00", "2027-03-14T09:00", "2027-03-14T06:00"],
+      ["2027-11-06T12:00", "2027-11-06T00:00", "2027-11-07T12:00", "2027-11-07T00:00"], // midnight stays on its own day
+      ["2027-12-30T09:00", "2027-12-30T06:00", "2028-01-01T01:00", "2027-12-31T22:00"], // and into another year
+    ];
+    for (const zone of ["America/New_York", "America/Los_Angeles", "Asia/Tokyo"]) {
+      const got = await inBrowser(browser, baseURL, zone, async (cases) => {
+        const { inputGap, shiftInput } = await import("/week.js");
+        return [...cases.map(([start, close, next]) => shiftInput(next, -inputGap(close, start))), shiftInput("", -1), shiftInput("12027-01-01T10:00", -1)];
+      }, cases);
+      expect(got).toEqual([...cases.map((c) => c[3]), "", ""]);
+    }
+  });
+
   test("the service week starts Sunday 00:00 in New York, whatever the laptop's zone", async ({ browser, baseURL }) => {
     // [an instant, the Sunday 00:00 New York time its week began]
     const cases = [

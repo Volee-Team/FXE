@@ -92,7 +92,8 @@ courtside work; this does weekly setup.
 
 Registration windows are computed for her: members Thursday 8am, everyone else
 Friday noon (decision 0046), for the whole service week the clinic falls in (decision 0001). She
-never types a window. Prices come from clinic length, so a typo cannot
+never types a window; when sign-up closes is hers to change in the clinic form
+(3 hours before the start unless she does). Prices come from clinic length, so a typo cannot
 undercharge the club.
 
 ## Run it locally
@@ -109,7 +110,7 @@ get committed aimed at the wrong project. Sign in as `tara@fxe.test` /
 
 ## Test it
 
-315 Playwright tests (`cat web/tests/*.spec.mjs | grep -cE '^\s*test\('`,
+348 Playwright tests (`cat web/tests/*.spec.mjs | grep -cE '^\s*test\('`,
 2026-11-07) walk this page the way Tara does, against the LOCAL stack on a
 fresh seed. They are the only automated check on the web admin,
 so they run in CI on every push (`web-browser-tests` in `probes.yml`).

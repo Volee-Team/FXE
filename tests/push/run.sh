@@ -254,6 +254,28 @@ done
 check "trigger -> pg_net -> push delivered the row" "t" "$(sql "select delivered_at is not null from public.notifications where id='$N'")"
 check "mock saw the trigger's request" "$((M3 + 1)) $N" "$(mockcount) $(mocklast "['headers']['apns-collapse-id']")"
 
+# ---- (j2) Apple was down past the function's own tries: the five-minute job
+#      (resend_failed_pushes, 20270101000001) gets it through, once
+sql "delete from public.devices where account_id='$PRIYA'; insert into public.devices (account_id, apns_token) values ('$PRIYA', 'down-priya-$R')" >/dev/null
+N=$(sql "select public.notify_account('$PRIYA', 'push_test', null, null, 'probe row j2');
+         select id from public.notifications where account_id='$PRIYA' and body='probe row j2'" | tail -1)
+for _ in $(seq 1 30); do
+  [ "$(sql "select delivery_error from public.notifications where id='$N'")" = "ServiceUnavailable" ] && break
+  sleep 1
+done
+check "Apple down: the row says so" "ServiceUnavailable" "$(sql "select delivery_error from public.notifications where id='$N'")"
+sql "update public.devices set apns_token='good-priya-$R' where account_id='$PRIYA';
+     update public.notifications set created_at = now() - interval '10 minutes' where id='$N'" >/dev/null
+M4=$(mockcount)
+sql "select public.resend_failed_pushes()" >/dev/null
+for _ in $(seq 1 30); do
+  [ "$(sql "select delivered_at is not null from public.notifications where id='$N'")" = "t" ] && break
+  sleep 1
+done
+check "the job delivers it" "t|" "$(sql "select (delivered_at is not null)||'' as d, coalesce(delivery_error,'') from public.notifications where id='$N'" | sed 's/^true/t/')"
+check "a second run asks for nothing" "0" "$(sql "select public.resend_failed_pushes()")"
+check "the phone was sent it once" "$((M4 + 1)) $N" "$(mockcount) $(mocklast "['headers']['apns-collapse-id']")"
+
 # ---- (k) The retry and the claim again, request by request, with no server
 if command -v deno >/dev/null 2>&1; then
   unit=$(NO_COLOR=1 deno test --allow-env --allow-read tests/push/ 2>&1)
