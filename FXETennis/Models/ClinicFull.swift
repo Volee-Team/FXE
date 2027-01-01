@@ -24,8 +24,8 @@ enum ClinicFull {
     }
 
     /// What she is about to do, in the words on the button she tapped. `add`
-    /// is Add guest (decision 0054, item 11: "Warn me!") and Put them in
-    /// (decision 0072), the laptop's "add Jane Doe".
+    /// is Add guest (decision 0054, item 11: "Warn me!"), Put them in
+    /// (decision 0072) and Put in clinic, the laptop's "add Jane Doe".
     enum Action: Sendable { case invite, moveIn, add }
 
     /// "Are you sure you want to invite Jane Doe? Your clinic is full (25/25)."

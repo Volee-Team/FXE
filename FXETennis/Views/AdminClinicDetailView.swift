@@ -404,6 +404,9 @@ struct AdminClinicDetailView: View {
     @State private var fullFor: RosterEntry?
     /// Invite anyone, not only the Waitlist (item 2).
     @State private var invitingAnyone = false
+    /// Put anyone in, as on the laptop.
+    @State private var addingPlayer = false
+    @State private var changingCloses = false
     @State private var confirmRemind = false
     @State private var remindNote: String?
     /// Add guest (decision 0052): her two fields, then the full question.
@@ -536,6 +539,8 @@ struct AdminClinicDetailView: View {
                             Button("Invite a player") { invitingAnyone = true }
                                 .disabled(!model.countsKnown)
                         }
+                        Button("Add a Player") { addingPlayer = true }
+                            .disabled(!model.countsKnown)
                         // Someone who isn't in the app (decision 0052).
                         Button("Add guest") { guestFirst = ""; guestLast = ""; addingGuest = true }
                             .disabled(!model.countsKnown)
@@ -682,6 +687,28 @@ struct AdminClinicDetailView: View {
             // only to who she invites or adds; switching tells nobody.
             if clinic.isPrivate == true { PrivateChip() }
             if clinic.status != "canceled" { privateToggle }
+
+            if let closes = clinic.closesAt, SignUpClose.canChange(clinic) {
+                Button { changingCloses = true } label: {
+                    HStack(spacing: Brand.Spacing.xs) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Sign-up closes").brandFont(.caption).foregroundStyle(Brand.textSecondary)
+                            Text(SignUpClose.line(closes)).brandFont(.subheadline).foregroundStyle(Brand.textPrimary)
+                        }
+                        Spacer(minLength: Brand.Spacing.xs)
+                        Image(systemName: "chevron.right").foregroundStyle(Brand.textSecondary)
+                    }
+                    .padding(.horizontal, Brand.Spacing.sm)
+                    .padding(.vertical, Brand.Spacing.xs)
+                    .frame(minHeight: Brand.Layout.comfortableTapTarget)
+                    .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.sm))
+                    .overlay(RoundedRectangle(cornerRadius: Brand.Radius.sm).stroke(Brand.hairline))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("admin.closes")
+            }
 
             if model.countsKnown {
               HStack(spacing: Brand.Spacing.sm) {
@@ -1319,6 +1346,14 @@ struct AdminClinicDetailView: View {
 
     private func extrasDialogs(_ content: some View) -> some View {
         content
+        .sheet(isPresented: $addingPlayer) {
+            InvitePlayerSheet(clinic: clinic, inCount: model.taken, onClinic: model.onClinic, placing: true) {
+                await model.didInvite()
+            }
+        }
+        .sheet(isPresented: $changingCloses) {
+            SignUpClosesSheet(clinic: clinic, when: dateLine) { await model.didInvite() }
+        }
         .alert("Add a guest", isPresented: $addingGuest) {
             TextField("First name", text: $guestFirst)
                 .textContentType(.givenName)

@@ -92,9 +92,16 @@ struct ClinicAdmin: Codable, Identifiable, Sendable {
     /// Private (decision 0062): listed only to who she invites or adds.
     /// Optional, so a server from before 20261130000003 still decodes.
     var isPrivate: Bool? = nil
+    /// When sign-up opens, for members and for everyone, and when it closes.
+    var memberOpensAt: Date? = nil
+    var publicOpensAt: Date? = nil
+    var closesAt: Date? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, name, audience, category, status
+        case memberOpensAt = "member_opens_at"
+        case publicOpensAt = "public_opens_at"
+        case closesAt = "closes_at"
         case startsAt = "starts_at"
         case endsAt = "ends_at"
         case internalCapacity = "internal_capacity"

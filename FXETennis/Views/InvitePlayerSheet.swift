@@ -11,6 +11,9 @@
 //  Item 5 the same day: when the clinic is full, ask first ("are you sure you
 //  want to invite ___ your clinic is full"). A question, never a refusal.
 //
+//  The same search with `placing` is Add a Player: straight into You're In!
+//  (place_player), as her laptop's Add player does.
+//
 
 import SwiftUI
 
@@ -19,6 +22,8 @@ struct InvitePlayerSheet: View {
     let inCount: Int
     /// Players already In, waiting or invited on this clinic.
     let onClinic: Set<UUID>
+    /// Put them in, rather than ask them.
+    var placing = false
     let onInvited: () async -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -27,6 +32,7 @@ struct InvitePlayerSheet: View {
     @State private var busy = false
     @State private var error: String?
     @State private var confirmFull: PlayerSearchResult?
+    private var verb: String { placing ? "Put in clinic" : "Invite" }
 
     var body: some View {
         NavigationStack {
@@ -34,9 +40,11 @@ struct InvitePlayerSheet: View {
                 Brand.surfaceGradient.ignoresSafeArea()
 
                 VStack(alignment: .leading, spacing: Brand.Spacing.md) {
-                    Text("They get an invitation to accept or decline.")
-                        .brandFont(.subheadline)
-                        .foregroundStyle(Brand.textSecondary)
+                    if !placing {
+                        Text("They get an invitation to accept or decline.")
+                            .brandFont(.subheadline)
+                            .foregroundStyle(Brand.textSecondary)
+                    }
 
                     TextField("Search by name", text: $query)
                         .brandFont(.body)
@@ -78,7 +86,7 @@ struct InvitePlayerSheet: View {
                 .padding(Brand.Spacing.pageMargin)
             }
             .crispTopEdge()
-            .navyTitle("Invite a Player")
+            .navyTitle(placing ? "Add a Player" : "Invite a Player")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -88,13 +96,13 @@ struct InvitePlayerSheet: View {
                 .onNavy()
             }
             .confirmationDialog(
-                confirmFull.map { ClinicFull.question(.invite, name: $0.displayName,
+                confirmFull.map { ClinicFull.question(placing ? .add : .invite, name: $0.displayName,
                                                       inCount: inCount, capacity: clinic.internalCapacity ?? 0) } ?? "",
                 isPresented: Binding(get: { confirmFull != nil }, set: { if !$0 { confirmFull = nil } }),
                 titleVisibility: .visible
             ) {
-                Button("Invite") {
-                    if let p = confirmFull { invite(p) }
+                Button(verb) {
+                    if let p = confirmFull { send(p) }
                     confirmFull = nil
                 }
                 Button("Cancel", role: .cancel) { confirmFull = nil }
@@ -106,7 +114,7 @@ struct InvitePlayerSheet: View {
         let already = onClinic.contains(p.id)
         let name = p.displayName
         return Button {
-            if ClinicFull.isFull(inCount: inCount, capacity: clinic.internalCapacity) { confirmFull = p } else { invite(p) }
+            if ClinicFull.isFull(inCount: inCount, capacity: clinic.internalCapacity) { confirmFull = p } else { send(p) }
         } label: {
             HStack {
                 VStack(alignment: .leading, spacing: 1) {
@@ -119,12 +127,14 @@ struct InvitePlayerSheet: View {
                 }
                 Spacer()
                 if !already {
-                    Text("Invite")
+                    Text(verb)
                         .brandFont(.chip)
                         .foregroundStyle(Brand.textOnNavy)
                         .padding(.horizontal, Brand.Spacing.sm)
+                        .padding(.vertical, Brand.Spacing.xs)
                         .frame(minHeight: Brand.Layout.minTapTarget)
-                        .background(Capsule().fill(Brand.navy))
+                        // A pill on one line; two lines still fit inside it.
+                        .background(RoundedRectangle(cornerRadius: Brand.Layout.minTapTarget / 2).fill(Brand.navy))
                 }
             }
             .frame(minHeight: Brand.Layout.comfortableTapTarget)
@@ -133,16 +143,20 @@ struct InvitePlayerSheet: View {
         .buttonStyle(.plain)
         .disabled(already || busy)
         .accessibilityIdentifier("admin.invite.player")
-        .accessibilityLabel(already ? "\(name), already on this clinic" : "Invite \(name)")
+        .accessibilityLabel(already ? "\(name), already on this clinic" : placing ? "Put in clinic, \(name)" : "Invite \(name)")
     }
 
-    private func invite(_ p: PlayerSearchResult) {
+    private func send(_ p: PlayerSearchResult) {
         guard !busy else { return }
         busy = true
         error = nil
         Task {
             do {
-                try await AdminRepository.invitePlayer(clinic: clinic.id, player: p.id)
+                if placing {
+                    try await AdminRepository.place(clinic: clinic.id, player: p.id)
+                } else {
+                    try await AdminRepository.invitePlayer(clinic: clinic.id, player: p.id)
+                }
                 await onInvited()
                 dismiss()
             } catch {
