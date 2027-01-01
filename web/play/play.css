@@ -133,7 +133,7 @@ dialog .quiet { background: var(--fxe-surface-raised); color: var(--fxe-navy); b
 .photo { aspect-ratio: 1; border-radius: var(--fxe-radius-md); background: var(--fxe-surface); border: 1px solid var(--fxe-hairline);
   overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; }
 .photo:only-child { grid-column: 1 / -1; aspect-ratio: 4 / 3; }
-.photo p { margin: 0; padding: 0 8px; }
+.photo p { margin: 0; padding: 0 8px; font-size: 1rem; }
 .photo .open { width: 100%; height: 100%; padding: 0; border: 0; background: none; cursor: pointer; }
 .photo .open:focus-visible { outline-offset: -4px; }   /* the box would clip it outside */
 .photo img { display: block; width: 100%; height: 100%; object-fit: cover; }

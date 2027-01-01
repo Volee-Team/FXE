@@ -97,6 +97,19 @@ test("a close after the start is refused, and nothing is sent", async ({ page })
   expect(saved(server).p_closes_at).toBe(iso(AT));
 });
 
+test("a half-typed close is asked for, never swapped for the old one", async ({ page }) => {
+  const { server, save } = await form(page, {});
+  await field(page).fill("");
+  await field(page).pressSequentially("0503");   // the year left out
+  await save();
+  await expect(page.locator("#edit-msg")).toHaveText("Choose a date and time.");
+  expect(server.count("admin_upsert_clinic")).toBe(0);
+  await field(page).fill(ny(AT - 5 * HOUR));
+  await save();
+  await expect(page.locator("dialog#edit")).toBeHidden();
+  expect(saved(server).p_closes_at).toBe(iso(AT - 5 * HOUR));
+});
+
 test.describe("a close before members can sign up is refused", () => {
   const REFUSED = "Sign-up can't close before it opens.";
   test("by the clinic's own opening", async ({ page }) => {
@@ -139,6 +152,14 @@ test.describe("a close before members can sign up is refused", () => {
     await expect(page.locator("dialog#edit")).toBeHidden();
     expect(n).toBe(2);
     expect(saved(server).p_closes_at).toBe("2027-04-29T13:00:00.000Z");
+  });
+
+  test("but never for a close that only follows the start she moved", async ({ page }) => {
+    const { server, save } = await form(page, { member_opens_at: iso(AT - 2 * HOUR), public_opens_at: iso(AT - 1 * HOUR) });
+    await page.locator("#f-starts").fill(ny(AT - HOUR));
+    await save();
+    await expect(page.locator("dialog#edit")).toBeHidden();
+    expect(saved(server).p_closes_at).toBe(iso(AT - 4 * HOUR));
   });
 
   test("but never for a clinic whose times she did not touch", async ({ page }) => {

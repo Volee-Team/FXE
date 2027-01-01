@@ -7,6 +7,9 @@
 
 const LONG_SIDE = 1600, MAX_BYTES = 1_000_000;   // the bucket refuses past 1 MB (1,048,576)
 const CANT_ADD = "Couldn't add that photo.";
+// What an iPhone saves. Safari opens one; Chrome and Firefox cannot.
+const IPHONE = "This browser can't open iPhone photos. Use Safari.";
+const isHeic = (file) => /^image\/hei[cf]/.test(file.type) || /\.hei[cf]$/i.test(file.name);
 
 // An upright JPEG of any picture this browser can read; it throws on one it
 // can't (HEIC in Chrome). Drawn from an <img>, which turns a sideways camera
@@ -65,16 +68,16 @@ export function wireMessagePhotos(sb, { add, picker, list, alt, changed, say }) 
     if (!files.length) return;
     changed(); say("");
     working = working.then(async () => {
-      let failed = false;
+      let failed = "";
       for (const file of files) {
         if (mine !== opening) return;
         const blob = await toJpeg(file).catch((e) => { console.error(e); return null; });
         if (mine !== opening) return;   // picked for a message she has closed
-        if (!blob) { failed = true; continue; }
+        if (!blob) { failed = isHeic(file) ? IPHONE : failed || CANT_ADD; continue; }
         photos.push({ id: ++made, blob, url: URL.createObjectURL(blob), path: null, sentAs: null });
         draw();
       }
-      if (failed) say(CANT_ADD);
+      if (failed) say(failed);
     });
   };
 
@@ -98,8 +101,9 @@ export function wireMessagePhotos(sb, { add, picker, list, alt, changed, say }) 
     picked: () => [...photos],
     // Uploads what is not up yet, then post(paths). `words` is everything else
     // that decides what goes out. A try that failed keeps its paths, so the next
-    // one uploads nothing twice.
-    async send(clinic, picked, words, post) {
+    // one uploads nothing twice. stillYes() is asked once they are all up: false,
+    // and it goes nowhere and answers { stopped: true }.
+    async send(clinic, picked, words, stillYes, post) {
       // A try that got no answer may have gone out, and a photo goes on one
       // message only. The same message again is the same paths, and photo_in_use
       // then says it did go. Different words need fresh copies.
@@ -108,6 +112,7 @@ export function wireMessagePhotos(sb, { add, picker, list, alt, changed, say }) 
       // upload one that was still on its way.
       const failed = (await Promise.allSettled(picked.filter((p) => !p.path).map((p) => upload(clinic, p))))
         .find((r) => r.status === "rejected");
+      if (!stillYes()) return { stopped: true };
       if (failed) return { error: failed.reason };
       for (const p of picked) p.sentAs = words;
       const { error } = await post(picked.map((p) => p.path));

@@ -165,12 +165,12 @@ test("one that no quality brings under 1 MB is made smaller until it fits", asyn
   expect(await look(page, state.uploads[0].bytes)).toMatchObject({ w: 900, h: 900 });
 });
 
-test("a file the browser cannot read says so, and the rest still go", async ({ page }) => {
+test("an iPhone photo this browser cannot open says so, and the rest still go", async ({ page }) => {
   const { state } = await photoServer(page);
   const d = await messageDialog(page);
   await d.locator("#m-body").fill("Two of three");
   await pick(d, [await jpeg(page, "a.jpg"), HEIC, await jpeg(page, "b.jpg")]);
-  await expect(d.locator("#message-msg")).toHaveText("Couldn't add that photo.");
+  await expect(d.locator("#message-msg")).toHaveText("This browser can't open iPhone photos. Use Safari.");
   await expect(thumbs(d)).toHaveCount(2);
   await send(d).click();
   await expect(recap(d)).toContainText("With 2 photos.");
@@ -303,7 +303,7 @@ test("a photo added or taken off after the recap is read back before it goes", a
   expect(state.sends).toHaveLength(0);
 });
 
-test("one player gets no photos, the recap says so, and they are kept for when she switches back", async ({ page }) => {
+test("one player gets no photos, the dialog says so, and they are kept for when she switches back", async ({ page }) => {
   const { server, state } = await photoServer(page);
   const d = await messageDialog(page);
   await d.locator("#m-body").fill("Just you");
@@ -312,17 +312,20 @@ test("one player gets no photos, the recap says so, and they are kept for when s
   await d.locator("#m-audience").selectOption("player");
   await expect(d.getByRole("button", { name: "Add photos" })).toBeHidden();
   await expect(thumbs(d)).toBeHidden();
+  const cannot = d.getByText("Photos can't go to one player.");
+  await expect(cannot).toBeVisible();
   await d.locator("#m-player").selectOption(ANN.id);
   await send(d).click();
-  await expect(recap(d)).toContainText("To Ann Able:\n\nJust you\n\nWith 0 photos.");
+  await expect(recap(d)).toHaveText("Send this message?\nTo Ann Able:\n\nJust you");
   await d.locator("#m-audience").selectOption("in");
   await expect(d.getByRole("button", { name: "Add photos" })).toBeVisible();
   await expect(thumbs(d)).toBeVisible();
+  await expect(cannot).toBeHidden();
   await confirmClick(send(d));
   await expect(recap(d)).toContainText("With 1 photo.");
   await d.locator("#m-audience").selectOption("player");
   await confirmClick(send(d));
-  await expect(recap(d)).toContainText("With 0 photos.");
+  await expect(recap(d)).toHaveText("Send this message?\nTo Ann Able:\n\nJust you");
   await confirmClick(send(d));
   await expect(page.locator("#msg")).toHaveText("Sent.");
   expect(server.last("admin_message_player")).toEqual({ p_player: ANN.id, p_body: "Just you", p_clinic: C.id });
@@ -330,6 +333,7 @@ test("one player gets no photos, the recap says so, and they are kept for when s
   // From a roster name the dialog starts on one player: no button there either.
   await page.locator(`#clinic-${C.id}`).getByRole("button", { name: "Bea Baker" }).click();
   await expect(d.locator("#m-player")).toHaveValue(BEA.id);
+  await expect(cannot).toBeHidden();
   await expect(d.getByRole("button", { name: "Add photos" })).toBeHidden();
 });
 
@@ -341,4 +345,59 @@ test("a photo still being made ready when she closes the dialog never lands in t
   await messageDialog(page);
   await page.waitForTimeout(3000);
   await expect(thumbs(d)).toHaveCount(0);
+});
+
+test("a broken file says so, and the iPhone sentence wins when both are picked", async ({ page }) => {
+  await photoServer(page);
+  const d = await messageDialog(page), broken = { name: "a.jpg", mimeType: "image/jpeg", buffer: Buffer.from("no") };
+  await pick(d, [broken]);
+  await expect(d.locator("#message-msg")).toHaveText("Couldn't add that photo.");
+  await pick(d, [HEIC, broken]);
+  await expect(d.locator("#message-msg")).toHaveText("This browser can't open iPhone photos. Use Safari.");
+});
+
+test("on a short laptop screen, the photo error and then Yes, send are in sight", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 680 });
+  await photoServer(page);
+  const d = await messageDialog(page);
+  await d.locator("#m-body").fill("Words");
+  await pick(d, [await jpeg(page, "a.jpg"), HEIC]);
+  await expect(d.getByText("Use Safari.")).toBeInViewport({ ratio: 1 });
+  await expect(thumbs(d)).toHaveCount(1);
+  await send(d).click();
+  await expect(recap(d)).toContainText("With 1 photo.");
+  await expect(send(d)).toBeInViewport({ ratio: 1 });
+});
+
+// The review of 2026-12-31: "Yes, send", then a change of mind while the photos
+// were still going up, and the old message went out all the same.
+for (const [name, act, left] of [
+  ["Cancel", (d) => d.getByRole("button", { name: "Cancel" }).click(), null],
+  ["Escape", (d) => d.press("Escape"), null],
+  ["a photo taken off", (d) => d.locator("#m-photo-list").getByRole("button", { name: "Remove" }).first().click(), { body: "Words", photos: 1 }],
+  ["a corrected word", (d) => d.locator("#m-body").fill("Corrected"), { body: "Corrected", photos: 2 }],
+]) test(`${name} while the photos go up stops the message`, async ({ page }) => {
+  const { state } = await photoServer(page);
+  let up; const held = new Promise((r) => { up = r; });
+  state.upload = () => held;
+  const d = await messageDialog(page);
+  await d.locator("#m-body").fill("Words");
+  await pick(d, [await jpeg(page, "wrong.jpg"), await jpeg(page, "ok.jpg")]);
+  await send(d).click();
+  await expect(recap(d)).toContainText("With 2 photos.");
+  await confirmClick(send(d));
+  await expect.poll(() => state.uploads.length).toBe(2);
+  await act(d);
+  up(null);
+  if (left) await expect(send(d)).toBeEnabled();
+  await page.waitForTimeout(500);
+  expect(state.sends).toEqual([]);
+  await expect(page.locator("#msg")).not.toHaveText("Sent.");
+  if (!left) { await expect(d).toBeHidden(); return; }
+  await expect(send(d)).toHaveText("Send");
+  await send(d).click();
+  await confirmClick(send(d));
+  await expect(page.locator("#msg")).toHaveText("Sent.");
+  expect(state.sends.map((x) => [x.p_body, x.p_photo_paths.length])).toEqual([[left.body, left.photos]]);
+  expect(state.uploads).toHaveLength(2);   // what was up already is not sent up again
 });

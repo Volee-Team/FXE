@@ -104,6 +104,9 @@
   .saved-empty { margin: 4px 0; }
   /* Photos on a clinic's message (message-photos.js). */
   .msg-photos { display: flex; flex-wrap: wrap; gap: 10px; }
+  #m-photos { margin-top: 16px; }
+  #message-msg, dialog .row button { scroll-margin-bottom: 20px; }   /* not flush with the dialog's edge */
+  #m-photos button.small { min-height: 44px; }
   .msg-photo { display: grid; gap: 6px; margin-top: 8px; }
   .msg-photo img { width: 104px; height: 104px; object-fit: cover; border-radius: 10px; border: 1px solid var(--fxe-border); }
   /* A message line stays in sight however far down she tapped. */
@@ -707,10 +710,12 @@ table.signups th { font-weight: 600; color: #6E6552; }
   <!-- Photos (20261202000001): message-photos.js. Hidden for One player, which
        cannot carry them; what she picked is kept for when she switches back. -->
   <div id="m-photos">
+    <label for="m-photo-files">Photos</label>
     <div id="m-photo-list" class="msg-photos"></div>
     <button type="button" class="small" id="m-photo-add" style="margin-top:8px">Add photos</button>
     <input type="file" id="m-photo-files" class="hide" accept="image/*" multiple>
   </div>
+  <p id="m-photos-one" class="muted hide">Photos can't go to one player.</p>
   <div id="message-recap" class="recap hide" aria-live="polite"></div>
   <div id="message-msg"></div>
   <div class="row" style="margin-top:14px">
@@ -2231,9 +2236,14 @@ function wireSend(dialog, inputs, read) {
         $(`${dialog}-recap`).classList.remove("hide");
         twoClick(btn, null, "recapped");
         btn.dataset.recapped = "1"; btn.textContent = "Yes, send"; readBack[dialog] = asked;
+        btn.scrollIntoView({ block: "nearest" });   // the recap pushed it down, off a short screen
         return;
       }
-      const { error } = await m.send(m.body);
+      // Photos take seconds to go up. Cancel, Remove or a changed word in that
+      // time takes back her yes (unrecap), and nothing goes out.
+      const key = readBack[dialog], stillYes = () => still() && readBack[dialog] === key;
+      const { error, stopped } = await m.send(m.body, stillYes);
+      if (stopped) return;
       if (error) throw error;
       if (still()) { unrecap(dialog); $(dialog).close(); }
       note($(m.line), "Sent.", true);
@@ -2789,6 +2799,7 @@ async function openEdit(id, { elite = false } = {}) {
 const CLOSES_BEFORE = 3 * 3600_000;
 let closesGap = CLOSES_BEFORE, closesTyped = false;
 function fillCloses() {
+  if ($("f-closes").validity.badInput) return;   // half typed reads as empty: Save says so
   if (closesTyped && $("f-closes").value) return;
   closesTyped = false;   // emptied: back to following the start
   $("f-closes").value = shiftInput($("f-starts").value, -closesGap);
@@ -3422,6 +3433,7 @@ $("edit-save").onclick = async () => {
   const closes = closesAsWas ? new Date(was.closes_at) : nyFromInput($("f-closes").value);
   if (!name) return say("A clinic needs a name.");
   if (!starts) return say("Choose a date and time.");
+  if ($("f-closes").validity.badInput) { $("f-closes").focus(); return say("Choose a date and time."); }
   if (!(minutes > 0)) return say("Length must be more than 0 minutes.");
   if (!Number.isInteger(max) || max < 1) return say("Max players must be at least 1.");
   if (juniors && !program) return say("Choose a program.");
@@ -3453,8 +3465,9 @@ $("edit-save").onclick = async () => {
       Object.assign(params, await timesSetFor(params.p_starts_at, mine));
     }
     // Members open first. With no times of its own the clinic gets the
-    // server's, asked here; if that fails, only this check is skipped.
-    if (!closesAsWas) {
+    // server's, asked here; if that fails, only this check is skipped. Only a
+    // close she typed: one that follows the start never stops a save.
+    if (closesTyped) {
       const opens = params.p_member_opens_at || (await sb.rpc("member_opens_at", { p_starts_at: params.p_starts_at })).data;
       if (opens && closes <= new Date(opens)) throw new Error("Sign-up can't close before it opens.");
     }
@@ -3508,12 +3521,14 @@ function fillOnePlayer() {
 const showOnePlayer = () => {
   const one = $("m-audience").value === "player";
   $("m-player").classList.toggle("hide", !one); $("m-photos").classList.toggle("hide", one);
+  $("m-photos-one").classList.toggle("hide", !(one && msgPhotos.picked().length));
 };
 $("m-audience").addEventListener("change", showOnePlayer);
 
 const msgPhotos = wireMessagePhotos(sb, {
   add: $("m-photo-add"), picker: $("m-photo-files"), list: $("m-photo-list"), alt: `Photo from ${CLUB.coach}`,
-  changed: () => unrecap("message"), say: (text) => note($("message-msg"), text),
+  changed: () => unrecap("message"),
+  say: (text) => { note($("message-msg"), text); if (text) $("message-msg").scrollIntoView({ block: "nearest" }); },
 });
 wireSend("message", ["m-body", "m-audience", "m-player"], () => {
   const clinic = messagingClinic, audience = $("m-audience").value, player = $("m-player").value;
@@ -3525,18 +3540,18 @@ wireSend("message", ["m-body", "m-audience", "m-player"], () => {
   const n = onClinic(clinic).filter(r => audience === "everyone"
     || (audience === "unpaid" ? r.status === "in" && !r.paid : r.status === audience)).length;
   // Photos picked while another audience was chosen do not go to one player,
-  // and the recap says so: "With 0 photos."
+  // and showOnePlayer says so above the recap.
   const picked = msgPhotos.picked(), going = toOne ? 0 : picked.length;
   const key = [clinic, audience, toOne ? player : "", ...picked.map(p => p.id)];
   return { key, body: $("m-body").value.trim(),
-    also: picked.length ? `With ${going} ${going === 1 ? "photo" : "photos"}.` : "",
-    to: async () => { await msgPhotos.ready(); return toOne ? who : `${who} (${n} ${n === 1 ? "player" : "players"})`; },
+    also: going ? `With ${going} ${going === 1 ? "photo" : "photos"}.` : "",
+    to: async () => { await msgPhotos.ready(); showOnePlayer(); return toOne ? who : `${who} (${n} ${n === 1 ? "player" : "players"})`; },
     // One player goes through admin_message_player and stays on this clinic
     // for them alone; send_clinic_message refuses 'player' (invalid_audience).
-    send: (body) => toOne
+    send: (body, stillYes) => toOne
       ? sb.rpc("admin_message_player", { p_player: player, p_body: body, p_clinic: clinic })
       : !going ? sb.rpc("send_clinic_message", { p_clinic: clinic, p_audience: audience, p_body: body })
-      : msgPhotos.send(clinic, picked, JSON.stringify([...key, body]), (paths) =>
+      : msgPhotos.send(clinic, picked, JSON.stringify([...key, body]), stillYes, (paths) =>
           sb.rpc("send_clinic_message", { p_clinic: clinic, p_audience: audience, p_body: body, p_photo_paths: paths })),
     line: "msg",
     refused: (m) => says(m, "player_not_found") ? "That player's account was deleted."
