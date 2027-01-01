@@ -22,3 +22,7 @@ Checked against a real Supabase (a throwaway one on a laptop): two camera photos
 sent from Tara's sheet arrived under 1 MB with no location in them, the player in
 the clinic saw both, and two people outside it were refused. Still to do on
 production: open one real photo as a member.
+
+GitHub's iPhone run was red once, just after midnight on January 1: a test gave
+a child the birthday "this year minus 5, March 3" and expected age 5, which is
+4 until March 3. The app was right. The birthday is now counted back from today.

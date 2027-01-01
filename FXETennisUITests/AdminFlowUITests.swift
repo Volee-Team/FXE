@@ -696,7 +696,9 @@ final class AdminFlowUITests: XCTestCase {
         let f = DateFormatter()
         f.calendar = cal; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
         let classDate = f.string(from: cal.date(byAdding: .day, value: 14, to: Date())!)
-        let born = "\(cal.component(.year, from: Date()) - 5)-03-03"
+        // Five every day of the year. "This year minus 5, March 3" was 4 from
+        // January 1 to March 2, and the row below names the age (CI, 2027-01-01).
+        let born = f.string(from: cal.date(byAdding: DateComponents(year: -5, month: -1), to: Date())!)
         let clean: () -> Void = {
             for s in (try? stack.ids("junior_sessions?title=eq.UI%20drop-in%20session")) ?? [] {
                 try? stack.delete("junior_dropins?session_id=eq.\(s)")
