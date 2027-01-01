@@ -226,7 +226,10 @@ FXETennis/
 │   │                            pro_today stays for 1.0.x), pro_assign_court, pro_set_no_show,
 │   │                            pro_mark_late_cancel; the writes return nothing; the juniors week
 │   │                            (pro_junior_week) and its Came / No-show (pro_set_junior_no_show,
-│   │                            decision 0068)
+│   │                            decision 0068); a clinic's messages with photos (pro_clinic_messages)
+│   ├── ClinicPhotoRepository.swift photos on a clinic's message board: the JPEG to clinic-photo-upload, and the
+│   │                            picture back with the person's own login (never a signed link), kept in memory by
+│   │                            account and forgotten at sign-out; a 404 is "Photo removed" (ClinicPhotoTests.swift)
 │   └── RequestFailure.swift     what a request met, by URLError code, HTTP status or Postgres code:
 │                                unreachable / rate limited / cancelled / an answer; a PostgrestError
 │                                with no code is the gateway, so unreachable (unit-tested)
@@ -239,6 +242,12 @@ FXETennis/
 │   ├── CalendarFeed.swift       "Subscribe in Calendar" (decision 0029): the webcal link from the project URL
 │   │                            and the account's token; only the server's token shape becomes a link (pure, unit-tested)
 │   ├── ClinicNote.swift         decision 0039: the note box for Tara (offered when, trimmed, 300 scalars; pure, unit-tested)
+│   ├── ClinicPhoto.swift        a picked picture as the server takes it: upright, 1600 px at most, a JPEG under
+│   │                            1 MB, nothing of the original file kept (pure, unit-tested)
+│   ├── PhotoDraft.swift         the photos on a message not sent yet: uploaded at Send, and a second Send does
+│   │                            not upload again or send the message twice (unit-tested)
+│   ├── SignUpClose.swift        when Tara may move a clinic's close, and why not: after the start, before it
+│   │                            opens (pure, unit-tested)
 │   ├── ClinicCalendarEvent.swift "Add to Calendar": offered while You're In! before the start; the
 │   │                            name and times in America/New_York, and nothing in location, URL
 │   │                            or notes, hard rule 1 (pure, unit-tested)
@@ -387,7 +396,12 @@ FXETennis/
     │                            question first), Change price and Charge half (rain) with the price line
     │                            under the date (0052, 0053), Set price on a row (0054), and on a 105 a
     │                            Rounds button and the rounds as text (0054)
-    ├── MessageClinicSheet.swift Message Players from the clinic page, with her saved messages
+    ├── MessageClinicSheet.swift Message Players from the clinic page, with her saved messages and, to a
+    │                            group, photos (PhotosPicker, no permission; PhotoDraft)
+    ├── ClinicBoard.swift        one message of a clinic's board with its photos (the player's page and the
+    │                            pros'), one photo full screen with pinch zoom, and ProBoardSheet
+    ├── SignUpClosesSheet.swift  when sign-up closes for one clinic, in New York time (admin_upsert_clinic
+    │                            with the id and the close alone)
     ├── RoundsSheet.swift        the 105 rounds (decision 0054): Round 1 to 3, courts 1 to 5, six pickers
     │                            from You're In! and guests for Tara, and for a pro in the week, whose
     │                            list the sheet reads itself (clinic_round_people, 0056; read-only if it fails);
@@ -400,13 +414,14 @@ FXETennis/
     │                            no clinic: a notification only); MessageEveryoneSheet, everyone,
     │                            members or non-members (admin_message_everyone, 20261130000006)
     ├── InvitePlayerSheet.swift  More > Invite a player: search anyone, invite (admin_invite_player),
-    │                            "Already on this clinic" marked, the clinic-full question first
+    │                            "Already on this clinic" marked, the clinic-full question first; the
+    │                            same sheet is More > Add a Player, straight in (place_player)
     ├── ProWalkInSheet.swift     a pro's Add Walk-In on today's juniors class (spec 05, 20261210000005):
                                  a child in the app by name (pro_walkin_children), or one typed with the
                                  parent and a phone (pro_add_walkin); no price anywhere
     └── ProTodayView.swift       a pro's Manage tab (decision 0025; named Today until 2026-11-07): the
                                  week's clinics by day (pro_week), who is You're In!, a court menu on
-                                 every row (pro_assign_court), each juniors class with its children,
+                                 every row (pro_assign_court), Messages (the board, with photos), each juniors class with its children,
                                  ages, Session or Drop-In and parents' phones (pro_junior_week,
                                  decision 0068), Came / No-show and Late cancel on
                                  today's only (Tara's alert without "The fee applies."), and a
@@ -1179,8 +1194,8 @@ Every migration that adds a rule adds a probe that is **red first**.
 | `beginner_backfill.sh` | 20261106000001's rewrite of existing clinics (decision 0049), run for real: two planted clinics carrying the old value, the migration file applied over them in one rolled-back transaction; the beginner row loses its minimum, the 3.0+ row keeps it, and neither row's published date or price moves |
 | `device_token_dedupe.sh` | 20261221000001's cleanup of tokens already stored on more than one account, run for real: the constraint dropped, five rows planted, the migration file applied over them in one rolled-back transaction; the newest row per token survives, a tie goes to the higher account id, a single token is untouched, three rows remain. Red with the cleanup's `>` flipped to `<` (the newest and tie rows keep the wrong account) |
 
-**Swift**: 633 unit tests (`FXETennisTests`: price formatting, per-viewer
-pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Waitlist's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day); since 2026-12-02 juniors sessions for parents (`JuniorSessionsTests`: both RPCs' rows with nulls and absent fields, the one action a session shows at hand-pinned moments, drop-in and Can't Attend dates, the family's bookings, the site's words on a phone outside New York, every refusal's line, Tara's juniors card sentence); since 2026-12-23 Tara's bounded reads, eight days back and past 1,000 rows, against a stubbed server (`AdminReadsTests`); since 2026-12-26 her juniors on the phone (`AdminJuniorsTests`)) and 48
+**Swift**: 663 unit tests (`FXETennisTests`: price formatting, per-viewer
+pricing, NTRP buckets, service-week edges, the cancel-cutoff policy with the hours as a parameter, 3 since decision 0013, the charge summary since 0016; since 2026-09-27 the request-failure classifier, a failed load keeping who you are, the waiver and card refusals reopening their steps, the 30-second reload throttle, the redraw moments, and the type scale under Larger Text; since 2026-09-28 the invitation push's Accept and Decline, the Remind me reminder, the calendar entry, and the haptics and chip motion; a clinic the player holds beyond the list's five-week edge staying on their screens, the instant-open snapshot's per-person and ended-clinic rules, Siri's next-clinic answer, and the Waitlist's history line; since 2026-11-18 juniors (`JuniorsTests`: the rows decoded as the migration returns them, a child's per-program approval state, every refusal's own line, birthdays that never move a day); since 2026-12-02 juniors sessions for parents (`JuniorSessionsTests`: both RPCs' rows with nulls and absent fields, the one action a session shows at hand-pinned moments, drop-in and Can't Attend dates, the family's bookings, the site's words on a phone outside New York, every refusal's line, Tara's juniors card sentence); since 2026-12-23 Tara's bounded reads, eight days back and past 1,000 rows, against a stubbed server (`AdminReadsTests`); since 2026-12-26 her juniors on the phone (`AdminJuniorsTests`)) and 50
 XCUITests: 9 player flows
 (`PlayerFlowUITests`: sign in / browse / register, undo, sign-up end to end,
 the bell, profile edit, My Clinics, prices, hidden information, a declined card
