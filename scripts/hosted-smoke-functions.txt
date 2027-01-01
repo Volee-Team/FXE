@@ -250,6 +250,7 @@ request_program_approval	{"p_child":"00000000-0000-0000-0000-000000000000","p_no
 require_admin	{}
 require_pro	{}
 require_pro_today	{"p_registration":"00000000-0000-0000-0000-000000000000"}
+resend_failed_pushes	{}
 reset_my_calendar_feed	{}
 resolve_late_request	{"p_approve":false,"p_even_if_full":false,"p_request":"00000000-0000-0000-0000-000000000000"}
 respond_to_invitation	{"p_accept":false,"p_registration":"00000000-0000-0000-0000-000000000000"}
