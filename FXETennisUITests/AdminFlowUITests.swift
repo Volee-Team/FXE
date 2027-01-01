@@ -696,7 +696,9 @@ final class AdminFlowUITests: XCTestCase {
         let f = DateFormatter()
         f.calendar = cal; f.timeZone = cal.timeZone; f.locale = Locale(identifier: "en_US_POSIX"); f.dateFormat = "yyyy-MM-dd"
         let classDate = f.string(from: cal.date(byAdding: .day, value: 14, to: Date())!)
-        let born = "\(cal.component(.year, from: Date()) - 5)-03-03"
+        // Five every day of the year. "This year minus 5, March 3" was 4 from
+        // January 1 to March 2, and the row below names the age (CI, 2027-01-01).
+        let born = f.string(from: cal.date(byAdding: DateComponents(year: -5, month: -1), to: Date())!)
         let clean: () -> Void = {
             for s in (try? stack.ids("junior_sessions?title=eq.UI%20drop-in%20session")) ?? [] {
                 try? stack.delete("junior_dropins?session_id=eq.\(s)")
@@ -962,6 +964,100 @@ final class AdminFlowUITests: XCTestCase {
         // The alert lists Send twice on iOS 26 (button and its label): the first.
         recap.buttons["Send"].firstMatch.tap()
         XCTAssertTrue(body.waitForNonExistence(timeout: 20), "The sheet stayed open after sending")
+    }
+
+    // MARK: - N, O. put someone in, and when sign-up closes
+
+    /// Someone asks Tara at the club: she puts Theo straight into Thursday
+    /// from her phone, with no invitation to answer. She takes him out again,
+    /// so nothing after depends on him.
+    func testAdminN_AddsAPlayerFromThePhone() {
+        app.launch()
+        signIn(as: admin)
+        openAdminClinic(containing: "Thursday Morning")
+        let more = app.buttons["admin.more"]
+        XCTAssertTrue(more.appears(within: 15), "No More on the clinic page")
+        more.tap()
+        let add = app.buttons["Add a Player"]
+        XCTAssertTrue(add.appears(within: 10), "No Add a Player in More")
+        add.tap()
+
+        let search = app.textFields["admin.invite.search"]
+        XCTAssertTrue(search.appears(within: 10), "Add a Player did not open")
+        search.tap()
+        search.typeText("Theo")
+        let put = app.buttons["Put in clinic, Theo Grant"]
+        XCTAssertTrue(put.appears(within: 15), "Theo was not found, or is on the clinic already")
+        // It says which clinic, and only the button puts him in.
+        XCTAssertTrue(app.descendants(matching: .any)["admin.invite.clinic"].label.contains("Thursday Morning"))
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Theo Grant'")).firstMatch.tap()
+        XCTAssertTrue(put.isHittable, "A tap on his name put him in")
+        put.tap()
+        XCTAssertTrue(search.waitForNonExistence(timeout: 20), "The sheet stayed open after Put in clinic")
+
+        // In at once: a court to give him, and no invitation waiting.
+        let court = app.descendants(matching: .any).matching(identifier: "admin.court")
+            .matching(NSPredicate(format: "label BEGINSWITH 'Theo Grant,'")).firstMatch
+        XCTAssertTrue(court.appears(within: 20), "Theo is not in You're In!")
+        XCTAssertFalse(app.buttons["admin.cancelInvite"].firstMatch.exists, "He was invited, not put in")
+
+        XCTAssertTrue(scrollUntilHittable(court))
+        court.tap()
+        let remove = app.buttons["Remove from clinic"]
+        XCTAssertTrue(remove.appears(within: 10))
+        remove.tap()
+        let confirm = app.buttons["Remove"]
+        XCTAssertTrue(confirm.appears(within: 10))
+        confirm.tap()
+        XCTAssertTrue(court.waitForNonExistence(timeout: 20), "Theo is still in after Remove")
+    }
+
+    /// Tara closes Thursday's sign-up a day earlier, sees it on the page, and
+    /// puts it back. The time of day stays as she left it.
+    func testAdminO_ChangesWhenSignUpCloses() {
+        app.launch()
+        signIn(as: admin)
+        openAdminClinic(containing: "Thursday Morning")
+        let row = app.buttons["admin.closes"]
+        XCTAssertTrue(row.appears(within: 15), "Her page does not say when sign-up closes")
+        let before = row.label
+
+        // The seed closes five days ahead, less three hours, by New York's calendar.
+        var newYork = Calendar(identifier: .gregorian)
+        newYork.timeZone = TimeZone(identifier: "America/New_York")!
+        let closes = Date().addingTimeInterval((5 * 24 - 3) * 3600)
+        let dayBefore = newYork.date(byAdding: .day, value: -1, to: closes)!
+
+        pickClose(dayBefore, from: closes, in: newYork, opening: row)
+        let moved = NSPredicate(format: "label != %@", before)
+        expectation(for: moved, evaluatedWith: row)
+        waitForExpectations(timeout: 20)
+
+        pickClose(closes, from: dayBefore, in: newYork, opening: row)
+        let back = NSPredicate(format: "label == %@", before)
+        expectation(for: back, evaluatedWith: row)
+        waitForExpectations(timeout: 20)
+    }
+
+    /// Opens the sheet, taps the day on its calendar, and saves.
+    private func pickClose(_ day: Date, from shown: Date, in calendar: Calendar, opening row: XCUIElement) {
+        row.tap()
+        let save = app.buttons["admin.closes.save"]
+        XCTAssertTrue(save.appears(within: 10), "The Sign-up closes sheet did not open")
+        if !calendar.isDate(day, equalTo: shown, toGranularity: .month) {
+            app.buttons[day < shown ? "Previous Month" : "Next Month"].firstMatch.tap()
+        }
+        // "Tuesday, January 5", or "Today, Tuesday, January 5".
+        let words = DateFormatter()
+        words.locale = Locale(identifier: "en_US_POSIX")
+        words.timeZone = calendar.timeZone
+        words.dateFormat = "EEEE, MMMM d"
+        let button = app.buttons.matching(NSPredicate(format: "label ENDSWITH %@", words.string(from: day))).firstMatch
+        XCTAssertTrue(button.appears(within: 10), "No \(words.string(from: day)) on the calendar")
+        button.tap()
+        XCTAssertTrue(save.isEnabled, "Picking another day left nothing to save")
+        save.tap()
+        XCTAssertTrue(save.waitForNonExistence(timeout: 20), "The sheet stayed open after Save")
     }
 
     private func openTuesdayLadies() {

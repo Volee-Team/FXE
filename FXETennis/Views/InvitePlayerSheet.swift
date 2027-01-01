@@ -11,14 +11,21 @@
 //  Item 5 the same day: when the clinic is full, ask first ("are you sure you
 //  want to invite ___ your clinic is full"). A question, never a refusal.
 //
+//  The same search with `placing` is Add a Player: straight into You're In!
+//  (place_player), as her laptop's Add player does.
+//
 
 import SwiftUI
 
 struct InvitePlayerSheet: View {
     let clinic: ClinicAdmin
+    /// The clinic's day and time, as her page says it.
+    let when: String
     let inCount: Int
     /// Players already In, waiting or invited on this clinic.
     let onClinic: Set<UUID>
+    /// Put them in, rather than ask them.
+    var placing = false
     let onInvited: () async -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -27,16 +34,33 @@ struct InvitePlayerSheet: View {
     @State private var busy = false
     @State private var error: String?
     @State private var confirmFull: PlayerSearchResult?
+    private var verb: String { placing ? "Put in clinic" : "Invite" }
 
     var body: some View {
         NavigationStack {
             ZStack {
                 Brand.surfaceGradient.ignoresSafeArea()
 
+                // All of it scrolls: at the largest text the clinic's name and
+                // the keyboard leave no room for a list of its own.
+                ScrollView {
                 VStack(alignment: .leading, spacing: Brand.Spacing.md) {
-                    Text("They get an invitation to accept or decline.")
-                        .brandFont(.subheadline)
-                        .foregroundStyle(Brand.textSecondary)
+                    VStack(alignment: .leading, spacing: Brand.Spacing.xxs) {
+                        Text(clinic.name)
+                            .brandFont(.headline)
+                            .foregroundStyle(Brand.navy)
+                        Text(when)
+                            .brandFont(.subheadline)
+                            .foregroundStyle(Brand.textSecondary)
+                    }
+                    .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("admin.invite.clinic")
+
+                    if !placing {
+                        Text("They get an invitation to accept or decline.")
+                            .brandFont(.subheadline)
+                            .foregroundStyle(Brand.textSecondary)
+                    }
 
                     TextField("Search by name", text: $query)
                         .brandFont(.body)
@@ -65,20 +89,19 @@ struct InvitePlayerSheet: View {
                             .accessibilityIdentifier("admin.invite.nobody")
                     }
 
-                    ScrollView {
-                        VStack(spacing: 0) {
-                            ForEach(found.results) { p in
-                                row(p)
-                                if p.id != found.results.last?.id { Divider().background(Brand.hairline) }
-                            }
+                    VStack(spacing: 0) {
+                        ForEach(found.results) { p in
+                            row(p)
+                            if p.id != found.results.last?.id { Divider().background(Brand.hairline) }
                         }
                     }
-                    Spacer(minLength: 0)
                 }
                 .padding(Brand.Spacing.pageMargin)
+                }
+                .scrollDismissesKeyboard(.immediately)
             }
             .crispTopEdge()
-            .navyTitle("Invite a Player")
+            .navyTitle(placing ? "Add a Player" : "Invite a Player")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
@@ -87,14 +110,13 @@ struct InvitePlayerSheet: View {
                 }
                 .onNavy()
             }
-            .confirmationDialog(
-                confirmFull.map { ClinicFull.question(.invite, name: $0.displayName,
+            .alert(
+                confirmFull.map { ClinicFull.question(placing ? .add : .invite, name: $0.displayName,
                                                       inCount: inCount, capacity: clinic.internalCapacity ?? 0) } ?? "",
-                isPresented: Binding(get: { confirmFull != nil }, set: { if !$0 { confirmFull = nil } }),
-                titleVisibility: .visible
+                isPresented: Binding(get: { confirmFull != nil }, set: { if !$0 { confirmFull = nil } })
             ) {
-                Button("Invite") {
-                    if let p = confirmFull { invite(p) }
+                Button(verb) {
+                    if let p = confirmFull { send(p) }
                     confirmFull = nil
                 }
                 Button("Cancel", role: .cancel) { confirmFull = nil }
@@ -105,49 +127,54 @@ struct InvitePlayerSheet: View {
     private func row(_ p: PlayerSearchResult) -> some View {
         let already = onClinic.contains(p.id)
         let name = p.displayName
-        return Button {
-            if ClinicFull.isFull(inCount: inCount, capacity: clinic.internalCapacity) { confirmFull = p } else { invite(p) }
-        } label: {
-            HStack {
-                VStack(alignment: .leading, spacing: 1) {
-                    Text(name)
-                        .brandFont(.bodyEmphasis)
-                        .foregroundStyle(already ? Brand.textSecondary : Brand.textPrimary)
-                    Text(already ? "Already on this clinic" : [p.juniorLine, p.isMember ? "Member" : "Non-member"].compactMap { $0 }.joined(separator: ", "))
-                        .brandFont(.caption)
-                        .foregroundStyle(Brand.textSecondary)
-                }
-                Spacer()
-                if !already {
-                    Text("Invite")
+        return HStack {
+            VStack(alignment: .leading, spacing: 1) {
+                Text(name)
+                    .brandFont(.bodyEmphasis)
+                    .foregroundStyle(already ? Brand.textSecondary : Brand.textPrimary)
+                Text(already ? "Already on this clinic" : [p.juniorLine, p.isMember ? "Member" : "Non-member"].compactMap { $0 }.joined(separator: ", "))
+                    .brandFont(.caption)
+                    .foregroundStyle(Brand.textSecondary)
+            }
+            .accessibilityElement(children: .combine)
+            Spacer()
+            if !already {
+                // The pill alone: a tap on a name, to read it, does nothing.
+                Button {
+                    if ClinicFull.isFull(inCount: inCount, capacity: clinic.internalCapacity) { confirmFull = p } else { send(p) }
+                } label: {
+                    Text(verb)
                         .brandFont(.chip)
                         .foregroundStyle(Brand.textOnNavy)
                         .padding(.horizontal, Brand.Spacing.sm)
+                        .padding(.vertical, Brand.Spacing.xs)
                         .frame(minHeight: Brand.Layout.minTapTarget)
-                        .background(Capsule().fill(Brand.navy))
+                        // A pill on one line; two lines still fit inside it.
+                        .background(RoundedRectangle(cornerRadius: Brand.Layout.minTapTarget / 2).fill(Brand.navy))
                 }
+                .buttonStyle(.plain)
+                .disabled(busy)
+                .accessibilityIdentifier("admin.invite.player")
+                .accessibilityLabel(placing ? "Put in clinic, \(name)" : "Invite \(name)")
             }
-            .frame(minHeight: Brand.Layout.comfortableTapTarget)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
-        .disabled(already || busy)
-        .accessibilityIdentifier("admin.invite.player")
-        .accessibilityLabel(already ? "\(name), already on this clinic" : "Invite \(name)")
+        .frame(minHeight: Brand.Layout.comfortableTapTarget)
+        .padding(.vertical, Brand.Spacing.xs)
     }
 
-    private func invite(_ p: PlayerSearchResult) {
+    private func send(_ p: PlayerSearchResult) {
         guard !busy else { return }
         busy = true
         error = nil
         Task {
-            do {
-                try await AdminRepository.invitePlayer(clinic: clinic.id, player: p.id)
-                await onInvited()
-                dismiss()
-            } catch {
-                self.error = ClinicFull.inviteError(error, name: p.displayName)
+            error = await ServerRefusal.change(reload: onInvited, line: { ClinicFull.inviteError($0, name: p.displayName) }) {
+                if placing {
+                    try await AdminRepository.place(clinic: clinic.id, player: p.id)
+                } else {
+                    try await AdminRepository.invitePlayer(clinic: clinic.id, player: p.id)
+                }
             }
+            if error == nil { dismiss() }
             busy = false
         }
     }

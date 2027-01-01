@@ -61,3 +61,6 @@ admin:dropin_declined only a pro is refused; Tara may put in a child she decline
 invalid_kind the crash report's own calls, which show nobody anything
 payload_too_large the crash report's own calls, which show nobody anything
 too_many_reports the crash report's own calls, which show nobody anything
+capacity_must_be_positive her phone changes only when sign-up closes; the laptop's form has the words
+duration_must_be_positive her phone changes only when sign-up closes; the laptop's form has the words
+missing_required_field her phone changes only when sign-up closes; the laptop's form has the words

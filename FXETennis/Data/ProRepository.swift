@@ -33,6 +33,13 @@ enum ProRepository {
         try await supabase.rpc("pro_junior_week").execute().value
     }
 
+    /// What Tara sent to a clinic's players (John, 2026-12-01: "make a message
+    /// board for the pros. also let them see photos"). Empty for a juniors clinic.
+    static func messages(clinic: UUID) async throws -> [ClinicMessage] {
+        struct P: Encodable { let p_clinic: UUID }
+        return try await supabase.rpc("pro_clinic_messages", params: P(p_clinic: clinic)).execute().value
+    }
+
     /// The children a pro can pick for a walk-in, two letters or more.
     static func walkinChildren(_ query: String) async throws -> [ProWalkinChild] {
         struct P: Encodable { let p_query: String }

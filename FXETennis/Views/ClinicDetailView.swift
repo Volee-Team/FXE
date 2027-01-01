@@ -68,6 +68,8 @@ final class ClinicDetailModel {
     /// Remembered from the page's first load, so a reload after an action
     /// (which knows only the clinic) still reads the approvals.
     private var playerId: UUID?
+    /// A pro reads every message their clinics' players got, not only their own.
+    var isPro = false
     /// Loads are numbered, and an answer older than the one on screen is
     /// dropped: a push landing mid-load can overlap two.
     private var asked = 0
@@ -82,6 +84,7 @@ final class ClinicDetailModel {
         var clinic: (UUID) async throws -> ClinicPublic? = { try await ClinicRepository.clinic(id: $0) }
         var approvals: (UUID) async throws -> [LevelApproval] = { try await LevelRepository.mine(playerId: $0) }
         var messages: (UUID) async throws -> [ClinicMessage] = { try await ClinicRepository.messages(clinicId: $0) }
+        var proMessages: (UUID) async throws -> [ClinicMessage] = { try await ProRepository.messages(clinic: $0) }
     }
 
     init(registration: MyRegistration? = nil, reads: Reads = Reads()) {
@@ -140,9 +143,17 @@ final class ClinicDetailModel {
                 if let clinic { freshClinic = clinic }
                 gone = clinic == nil
             }
-            let board = try await reads.messages(clinicId)
+            let mine = try await reads.messages(clinicId)
             guard request >= shown else { return }
-            messages = board
+            if isPro {
+                // Their own first: the other read failing takes nothing away.
+                messages = ClinicMessage.together(mine, messages)
+                let all = try await reads.proMessages(clinicId)
+                guard request >= shown else { return }
+                messages = ClinicMessage.together(mine, all)
+            } else {
+                messages = mine
+            }
             // A load that worked clears an old "Couldn't reach the server"
             // (review, 2026-09-27: it stayed after a pull that succeeded).
             // `act` sets its own notice after this, so a refusal still shows.
@@ -424,6 +435,7 @@ struct ClinicDetailView: View {
         // the bar too, it read twice (2026-09-28). Kept for VoiceOver.
         .hidesBarTitle()
         .task {
+            model.isPro = session.account?.isPro == true
             if !model.loaded { await model.load(clinicId: clinic.id, playerId: session.activePlayer?.id) }
             await syncReminder()
         }
@@ -564,10 +576,7 @@ struct ClinicDetailView: View {
             VStack(alignment: .leading, spacing: Brand.Spacing.sm) {
                 Text("FROM \(Club.coach.uppercased())").brandFont(.caption).foregroundStyle(Brand.textSecondary)
                 ForEach(model.messages) { msg in
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(msg.body).brandFont(.body).foregroundStyle(Brand.textPrimary)
-                        Text(msg.sentAt.formatted(.dateTime.month().day().hour().minute()))
-                            .brandFont(.caption).foregroundStyle(Brand.textSecondary)
+                    ClinicMessageCard(message: msg) {
                         // An email to Tara quoting her message (ReplyToTara).
                         // Players only: Tara and the pros have no player here.
                         if hasPlayer, let reply = ReplyToTara.url(replyingTo: msg.body, clinic: clinic.name) {
@@ -579,10 +588,6 @@ struct ClinicDetailView: View {
                                 .accessibilityIdentifier("clinic.message.reply")
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(Brand.Spacing.sm)
-                    .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.md))
-                    .overlay(RoundedRectangle(cornerRadius: Brand.Radius.md).stroke(Brand.hairline))
                 }
             }
         }

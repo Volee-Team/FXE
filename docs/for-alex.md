@@ -488,7 +488,9 @@ content; age rating: answer None to every question (4+).
 | Payment Info (Stripe's card form inside the app) | Yes | App Functionality |
 | User ID | Yes | App Functionality |
 | Other User Content (the private note to Tara at Register) | Yes | App Functionality |
+| Photos or Videos (the pictures Tara puts on a clinic's messages) | Yes | App Functionality |
 | Crash Data, Performance Data | Yes (for at most a day, privacy policy) | App Functionality |
+| Other Diagnostic Data (an answer from the server the app could not read: where it stopped, never the answer) | Yes | App Functionality |
 | Purchase History (the record of every charge and refund) | Yes | App Functionality |
 | Product Interaction (Stripe's card form collects it) | No | App Functionality |
 

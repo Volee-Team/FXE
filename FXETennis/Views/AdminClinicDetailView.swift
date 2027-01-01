@@ -404,6 +404,9 @@ struct AdminClinicDetailView: View {
     @State private var fullFor: RosterEntry?
     /// Invite anyone, not only the Waitlist (item 2).
     @State private var invitingAnyone = false
+    /// Put anyone in, as on the laptop.
+    @State private var addingPlayer = false
+    @State private var changingCloses = false
     @State private var confirmRemind = false
     @State private var remindNote: String?
     /// Add guest (decision 0052): her two fields, then the full question.
@@ -536,6 +539,8 @@ struct AdminClinicDetailView: View {
                             Button("Invite a player") { invitingAnyone = true }
                                 .disabled(!model.countsKnown)
                         }
+                        Button("Add a Player") { addingPlayer = true }
+                            .disabled(!model.countsKnown)
                         // Someone who isn't in the app (decision 0052).
                         Button("Add guest") { guestFirst = ""; guestLast = ""; addingGuest = true }
                             .disabled(!model.countsKnown)
@@ -633,11 +638,10 @@ struct AdminClinicDetailView: View {
         .task { await model.load() }
         // The roster as it is now when Tara comes back to the app (MVP audit item 8).
         .reloadOnForeground { await model.load() }
-        .confirmationDialog(
+        .alert(
             fullFor.map { ClinicFull.question(movesIn ? .moveIn : .invite, name: $0.displayName,
                                               inCount: model.taken, capacity: clinic.internalCapacity ?? 0) } ?? "",
-            isPresented: Binding(get: { fullFor != nil }, set: { if !$0 { fullFor = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { fullFor != nil }, set: { if !$0 { fullFor = nil } })
         ) {
             Button(movesIn ? "Move In" : "Invite") {
                 if let entry = fullFor { invite(entry) }
@@ -646,7 +650,7 @@ struct AdminClinicDetailView: View {
             Button("Cancel", role: .cancel) { fullFor = nil }
         }
         .sheet(isPresented: $invitingAnyone) {
-            InvitePlayerSheet(clinic: clinic, inCount: model.taken, onClinic: model.onClinic) {
+            InvitePlayerSheet(clinic: clinic, when: dateLine, inCount: model.taken, onClinic: model.onClinic) {
                 await model.didInvite()
             }
         }
@@ -682,6 +686,28 @@ struct AdminClinicDetailView: View {
             // only to who she invites or adds; switching tells nobody.
             if clinic.isPrivate == true { PrivateChip() }
             if clinic.status != "canceled" { privateToggle }
+
+            if let closes = clinic.closesAt, SignUpClose.canChange(clinic) {
+                Button { changingCloses = true } label: {
+                    HStack(spacing: Brand.Spacing.xs) {
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text("Sign-up closes").brandFont(.caption).foregroundStyle(Brand.textSecondary)
+                            Text(SignUpClose.line(closes)).brandFont(.subheadline).foregroundStyle(Brand.textPrimary)
+                        }
+                        Spacer(minLength: Brand.Spacing.xs)
+                        Image(systemName: "chevron.right").foregroundStyle(Brand.textSecondary)
+                    }
+                    .padding(.horizontal, Brand.Spacing.sm)
+                    .padding(.vertical, Brand.Spacing.xs)
+                    .frame(minHeight: Brand.Layout.comfortableTapTarget)
+                    .background(Brand.surfaceRaised, in: RoundedRectangle(cornerRadius: Brand.Radius.sm))
+                    .overlay(RoundedRectangle(cornerRadius: Brand.Radius.sm).stroke(Brand.hairline))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("admin.closes")
+            }
 
             if model.countsKnown {
               HStack(spacing: Brand.Spacing.sm) {
@@ -1319,6 +1345,14 @@ struct AdminClinicDetailView: View {
 
     private func extrasDialogs(_ content: some View) -> some View {
         content
+        .sheet(isPresented: $addingPlayer) {
+            InvitePlayerSheet(clinic: clinic, when: dateLine, inCount: model.taken, onClinic: model.onClinic, placing: true) {
+                await model.didInvite()
+            }
+        }
+        .sheet(isPresented: $changingCloses) {
+            SignUpClosesSheet(clinic: clinic, when: dateLine) { await model.didInvite() }
+        }
         .alert("Add a guest", isPresented: $addingGuest) {
             TextField("First name", text: $guestFirst)
                 .textContentType(.givenName)
@@ -1333,19 +1367,17 @@ struct AdminClinicDetailView: View {
             Text("For someone who isn't in the app. They get no messages and the app never charges them.")
         }
         // "Warn me!" (decision 0054, item 11): the same question as Invite.
-        .confirmationDialog(
+        .alert(
             guestFullFor.map { ClinicFull.question(.add, name: $0, inCount: model.taken, capacity: clinic.internalCapacity ?? 0) } ?? "",
-            isPresented: Binding(get: { guestFullFor != nil }, set: { if !$0 { guestFullFor = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { guestFullFor != nil }, set: { if !$0 { guestFullFor = nil } })
         ) {
             Button("Add") { addGuest(); guestFullFor = nil }
             Button("Cancel", role: .cancel) { guestFullFor = nil }
         }
         // Put them in on a full clinic (decision 0072): the same question.
-        .confirmationDialog(
+        .alert(
             model.lateFull?.question ?? "",
             isPresented: Binding(get: { model.lateFull != nil }, set: { if !$0 { model.lateFull = nil } }),
-            titleVisibility: .visible,
             presenting: model.lateFull
         ) { asked in
             Button("Add") { Task { await model.approveLate(asked.id, name: asked.name, evenIfFull: true) } }

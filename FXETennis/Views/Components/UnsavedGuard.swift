@@ -32,12 +32,14 @@ struct SheetCancelButton: View {
     private var tap: Tap { Self.tap(unsaved: unsaved, sending: sending) }
 
     var body: some View {
-        Button(title) {
+        Button {
             switch tap {
             case .nothing: break
             case .ask: asking = true
             case .close: close()
             }
+        } label: {
+            NavyBarLabel(title)
         }
         .disabled(tap == .nothing)
         .tint(Brand.textOnNavy)

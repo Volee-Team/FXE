@@ -85,8 +85,9 @@ struct PushTap: Equatable, Sendable {
     let type: String?
     /// What Tara wrote, all of it, for the kinds that can be longer than a
     /// lock screen shows. The page a tap opens does not always have them: a
-    /// pro's clinic page and a child's page show no messages (one of her
-    /// pros, 2026-12-28: "I miss like half the message").
+    /// child's page shows no messages, and a pro's clinic page showed none
+    /// until it had a board (one of her pros, 2026-12-28: "I miss like half
+    /// the message").
     let words: String?
 
     init(userInfo: [AnyHashable: Any]) {

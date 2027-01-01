@@ -82,6 +82,18 @@ enum ServerRefusal {
     /// it never left the phone. A lost answer may have gone through.
     static func mayHaveLanded(_ error: Error) -> Bool { code(error) == nil && !neverLeft(error) }
 
+    /// One change from a sheet: nil when it went through, else why not. The
+    /// page behind reloads when it changed or may have, so a change whose
+    /// answer was lost is on screen beside the line.
+    static func change(reload: () async -> Void, line: (Error) -> String, _ work: () async throws -> Void) async -> String? {
+        do { try await work() } catch {
+            if mayHaveLanded(error) { await reload() }
+            return line(error)
+        }
+        await reload()
+        return nil
+    }
+
     private static func neverLeft(_ error: Error) -> Bool {
         (error as? URLError).map { neverSent.contains($0.code) } ?? false
     }

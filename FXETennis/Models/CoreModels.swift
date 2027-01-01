@@ -148,19 +148,38 @@ struct MyRegistration: Codable, Identifiable, Sendable {
     }
 }
 
-// MARK: - Clinic message (from my_clinic_messages)
+// MARK: - Clinic message (from my_clinic_messages, or a pro's pro_clinic_messages)
 
 struct ClinicMessage: Codable, Identifiable, Sendable {
     let id: UUID
-    let clinicId: UUID
     let body: String
-    let audience: String
     let sentAt: Date
+    /// The pictures on it, by their names in the bucket (20261202000001).
+    var photoPaths: [String] = []
 
     enum CodingKeys: String, CodingKey {
-        case id, body, audience
-        case clinicId = "clinic_id"
+        case id, body
         case sentAt = "sent_at"
+        case photoPaths = "photo_paths"
+    }
+
+    /// Two boards as one, each message once, oldest first: a pro who also
+    /// plays has both.
+    static func together(_ a: [ClinicMessage], _ b: [ClinicMessage]) -> [ClinicMessage] {
+        var seen = Set<UUID>()
+        return (a + b).filter { seen.insert($0.id).inserted }.sorted { $0.sentAt < $1.sentAt }
+    }
+}
+
+extension ClinicMessage {
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        id = try c.decode(UUID.self, forKey: .id)
+        body = try c.decode(String.self, forKey: .body)
+        sentAt = try c.decode(Date.self, forKey: .sentAt)
+        // None from an older server. Photos this version cannot read must
+        // not cost the player Tara's words, or the rest of the board.
+        photoPaths = (try? c.decodeIfPresent([String].self, forKey: .photoPaths)) ?? []   // quiet: the message still shows, without its photos
     }
 }
 

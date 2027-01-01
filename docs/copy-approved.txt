@@ -16,12 +16,14 @@ Add
 Add ${esc(name)} as a tester
 Add Walk-In
 Add a Child
+Add a Player
 Add a card
 Add a card on your Profile to register.
 Add a first and last name.
 Add a player
 Add a tester
 Add guest
+Add photos
 Add the child's birthday.
 Add the child's first and last name.
 Add to Calendar
@@ -294,6 +296,7 @@ International data
 Invite
 Invite ${esc(name)}
 Invite \(entry.displayName)
+Invite \(name)
 Invite a Player
 Invite a player
 Invite player
@@ -355,6 +358,7 @@ Message player
 Message players
 Message the group
 Message to players (optional)
+Messages
 More
 Move In
 Move \(entry.displayName) in
@@ -387,6 +391,7 @@ No description yet
 No description yet.
 No drop-ins yet.
 No earlier clinics.
+No messages yet.
 No notifications yet
 No phone number
 No players yet.
@@ -474,6 +479,7 @@ Password should be at least 6 characters.
 Password should be at least 8 characters.
 Payment method
 Payments are switched off.
+Photo from Tara
 Photo removed
 Photos can't go to one player.
 Pick a From date on or before the To date.
@@ -502,6 +508,7 @@ Program requests
 Programs
 Publish the clinic first.
 Put in clinic
+Put in clinic, \(name)
 Put them in
 QR code for fxe-tennis-admin.vercel.app/app
 QR code for the app
@@ -736,7 +743,6 @@ Times are Charlotte time.
 To
 To \(name)
 To \(name):\n\n\(body_.trimmingCharacters(in: .whitespacesAndNewlines))
-To \(recipients):\n\n\(body_.trimmingCharacters(in: .whitespacesAndNewlines))
 To contact you: by notification in the app, email, telephone, or other equivalent forms of electronic communication, about clinics and the Services.
 To manage your requests: to attend to and manage your requests to us. Messages sent through the Services are stored on our servers.
 To provide and maintain our Services, including to monitor the usage of our Services.
@@ -787,6 +793,8 @@ When we believe it is necessary to disclose personal information to investigate,
 When's my next clinic in \(.applicationName)
 Who is it for?
 With ${going} ${going === 1 ? "photo" : "photos"}.
+With 1 photo.
+With \(photos) photos.
 Write a message first.
 Write it the way you'd say it
 Yes, cancel

@@ -18,6 +18,9 @@ final class ClinicFullTests: XCTestCase {
                        "Are you sure you want to invite Jane Doe? Your clinic is full (25/25).")
         XCTAssertEqual(ClinicFull.question(.moveIn, name: "Jane Doe", inCount: 26, capacity: 25),
                        "Are you sure you want to move Jane Doe in? Your clinic is full (26/25).")
+        // Add guest, and Put in clinic on Add a Player.
+        XCTAssertEqual(ClinicFull.question(.add, name: "Jane Doe", inCount: 25, capacity: 25),
+                       "Are you sure you want to add Jane Doe? Your clinic is full (25/25).")
     }
 
     /// Decision 0072: Put them in, when it is the server that says full.

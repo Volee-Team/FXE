@@ -695,6 +695,7 @@ final class SessionStore {
     /// session the server ended, which keeps a tap waiting for the sign-in.
     private func clearThisPhone() async {
         SnapshotStore.shared.removeAll()
+        ClinicPhotoRepository.forgetAll()
         PushRegistrar.shared.clearNotifications()
         await RegistrationReminders.removeAll()
     }

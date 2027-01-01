@@ -216,6 +216,8 @@ private struct RegistrationPriceParams: Encodable {
 private struct ClinicPricesParams: Encodable { let p_clinic: UUID; let p_member_cents: Int; let p_nonmember_cents: Int }
 private struct RainParams: Encodable { let p_clinic: UUID; let p_on: Bool }
 private struct ClinicPrivateParams: Encodable { let p_clinic: UUID; let p_private: Bool }
+/// Only these two: every column left out keeps what it has.
+private struct ClinicClosesParams: Encodable { let p_id: UUID; let p_closes_at: Date }
 /// Six ids, nil for an empty spot, each written out (a nil must reach the
 /// server as null, not be dropped from the array).
 struct RoundCourtParams: Encodable {
@@ -281,6 +283,11 @@ extension AdminRepository {
     static func setClinicPrivate(clinic: UUID, isPrivate: Bool) async throws {
         _ = try await supabase.rpc("admin_set_clinic_private",
                                    params: ClinicPrivateParams(p_clinic: clinic, p_private: isPrivate)).execute()
+    }
+
+    /// When sign-up closes, and nothing else about the clinic.
+    static func setCloses(clinic: UUID, at closes: Date, to server: SupabaseClient = supabase) async throws {
+        _ = try await server.rpc("admin_upsert_clinic", params: ClinicClosesParams(p_id: clinic, p_closes_at: closes)).execute()
     }
 
     /// One person's amount; nil puts the clinic's price back.

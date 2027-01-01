@@ -1,3 +1,5 @@
+import Supabase
+import SwiftUI
 import XCTest
 @testable import FXETennis
 
@@ -71,6 +73,43 @@ final class AdminHelpersTests: XCTestCase {
         XCTAssertEqual(SheetCancelButton.tap(unsaved: false, sending: true), .nothing)
         XCTAssertEqual(SheetCancelButton.tap(unsaved: true, sending: false), .ask)
         XCTAssertEqual(SheetCancelButton.tap(unsaved: false, sending: false), .close)
+    }
+
+    /// Put in clinic, Invite and Sign-up closes: when the answer is lost the
+    /// change may have been made, so the page behind reads again.
+    func testAChangeThatMayHaveLandedReloadsThePage() async {
+        func change(_ error: Error?) async -> (line: String?, reloads: Int) {
+            var reloads = 0
+            let line = await ServerRefusal.change(reload: { reloads += 1 }, line: { _ in "no" }) { if let error { throw error } }
+            return (line, reloads)
+        }
+        let saved = await change(nil), lost = await change(URLError(.timedOut))
+        let refused = await change(PostgrestError(code: "P0001", message: "clinic_ended"))
+        let offline = await change(URLError(.notConnectedToInternet))
+        XCTAssertNil(saved.line)
+        XCTAssertEqual([lost.line, refused.line, offline.line], ["no", "no", "no"])
+        XCTAssertEqual([saved.reloads, lost.reloads, refused.reloads, offline.reloads], [1, 1, 0, 0])
+    }
+
+    /// iOS's own grey for a button that is off was 1.1 to 1 on the navy bar.
+    func testAButtonThatIsOffCanStillBeReadOnNavy() {
+        func parts(_ c: UIColor) -> [CGFloat] {
+            var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+            c.getRed(&r, green: &g, blue: &b, alpha: &a)
+            return [r, g, b, a]
+        }
+        func light(_ c: Color, over back: UIColor) -> Double {
+            let f = parts(UIColor(c)), b = parts(back)
+            let part = (0..<3).map { i -> Double in
+                let v = Double(f[i] * f[3] + b[i] * (1 - f[3]))
+                return v <= 0.03928 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4)
+            }
+            return 0.2126 * part[0] + 0.7152 * part[1] + 0.0722 * part[2]
+        }
+        let navy = UIColor(Brand.navy), back = light(Brand.navy, over: navy)
+        let off = light(NavyBarLabel.ink(isEnabled: false), over: navy), on = light(NavyBarLabel.ink(isEnabled: true), over: navy)
+        XCTAssertGreaterThan((off + 0.05) / (back + 0.05), 4.5)
+        XCTAssertGreaterThan(on, off, "and still looks off")
     }
 
     func testAWalkInAsksBeforeItsWordsGo() {
