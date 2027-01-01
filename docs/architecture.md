@@ -1023,7 +1023,7 @@ revealing the same summary text the page's Copy my answers produces.
 
 ## 9. Testing and CI
 
-**SQL probes** in `tests/sql/`, 105 SQL probes, each printing PASS/FAIL rows,
+**SQL probes** in `tests/sql/`, 106 SQL probes, each printing PASS/FAIL rows,
 plus 42 shell probes that race transactions, call the API, compare the grants or run Supabase's linter. `tests/run-probes.sh` prints its
 own total and fails on silent SQL errors or a probe with zero assertions.
 `tests/run-probes-selftest.sh` proves, without a database, that it reports a
