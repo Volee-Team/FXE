@@ -986,6 +986,10 @@ final class AdminFlowUITests: XCTestCase {
         search.typeText("Theo")
         let put = app.buttons["Put in clinic, Theo Grant"]
         XCTAssertTrue(put.appears(within: 15), "Theo was not found, or is on the clinic already")
+        // It says which clinic, and only the button puts him in.
+        XCTAssertTrue(app.descendants(matching: .any)["admin.invite.clinic"].label.contains("Thursday Morning"))
+        app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Theo Grant'")).firstMatch.tap()
+        XCTAssertTrue(put.isHittable, "A tap on his name put him in")
         put.tap()
         XCTAssertTrue(search.waitForNonExistence(timeout: 20), "The sheet stayed open after Put in clinic")
 

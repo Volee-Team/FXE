@@ -638,11 +638,10 @@ struct AdminClinicDetailView: View {
         .task { await model.load() }
         // The roster as it is now when Tara comes back to the app (MVP audit item 8).
         .reloadOnForeground { await model.load() }
-        .confirmationDialog(
+        .alert(
             fullFor.map { ClinicFull.question(movesIn ? .moveIn : .invite, name: $0.displayName,
                                               inCount: model.taken, capacity: clinic.internalCapacity ?? 0) } ?? "",
-            isPresented: Binding(get: { fullFor != nil }, set: { if !$0 { fullFor = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { fullFor != nil }, set: { if !$0 { fullFor = nil } })
         ) {
             Button(movesIn ? "Move In" : "Invite") {
                 if let entry = fullFor { invite(entry) }
@@ -651,7 +650,7 @@ struct AdminClinicDetailView: View {
             Button("Cancel", role: .cancel) { fullFor = nil }
         }
         .sheet(isPresented: $invitingAnyone) {
-            InvitePlayerSheet(clinic: clinic, inCount: model.taken, onClinic: model.onClinic) {
+            InvitePlayerSheet(clinic: clinic, when: dateLine, inCount: model.taken, onClinic: model.onClinic) {
                 await model.didInvite()
             }
         }
@@ -1347,7 +1346,7 @@ struct AdminClinicDetailView: View {
     private func extrasDialogs(_ content: some View) -> some View {
         content
         .sheet(isPresented: $addingPlayer) {
-            InvitePlayerSheet(clinic: clinic, inCount: model.taken, onClinic: model.onClinic, placing: true) {
+            InvitePlayerSheet(clinic: clinic, when: dateLine, inCount: model.taken, onClinic: model.onClinic, placing: true) {
                 await model.didInvite()
             }
         }
@@ -1368,19 +1367,17 @@ struct AdminClinicDetailView: View {
             Text("For someone who isn't in the app. They get no messages and the app never charges them.")
         }
         // "Warn me!" (decision 0054, item 11): the same question as Invite.
-        .confirmationDialog(
+        .alert(
             guestFullFor.map { ClinicFull.question(.add, name: $0, inCount: model.taken, capacity: clinic.internalCapacity ?? 0) } ?? "",
-            isPresented: Binding(get: { guestFullFor != nil }, set: { if !$0 { guestFullFor = nil } }),
-            titleVisibility: .visible
+            isPresented: Binding(get: { guestFullFor != nil }, set: { if !$0 { guestFullFor = nil } })
         ) {
             Button("Add") { addGuest(); guestFullFor = nil }
             Button("Cancel", role: .cancel) { guestFullFor = nil }
         }
         // Put them in on a full clinic (decision 0072): the same question.
-        .confirmationDialog(
+        .alert(
             model.lateFull?.question ?? "",
             isPresented: Binding(get: { model.lateFull != nil }, set: { if !$0 { model.lateFull = nil } }),
-            titleVisibility: .visible,
             presenting: model.lateFull
         ) { asked in
             Button("Add") { Task { await model.approveLate(asked.id, name: asked.name, evenIfFull: true) } }

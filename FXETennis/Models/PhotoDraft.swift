@@ -33,10 +33,14 @@ final class PhotoDraft {
     private var unanswered: Try?
     private struct Try: Equatable { let message: String; let paths: [String] }
 
-    /// The sheet went away, or is back. Uploads take seconds, and a message
-    /// whose sheet closed meanwhile does not go out after it.
-    func close(_ closed: Bool) { self.closed = closed }
-    private var closed = false
+    /// Uploads take seconds. Until the message itself has left, Cancel, a
+    /// closed sheet or iOS taking the time back stops it: that try never goes
+    /// out, whatever happens next. Each Send starts with `begin`.
+    func begin() { stopped = false }
+    func stop() { stopped = true }
+    private var stopped = false
+    /// The message itself is on its way, and nothing can stop it.
+    private(set) var left = false
 
     /// One at a time, so ten pictures never sit in memory at full size.
     func add(_ picked: [@Sendable () async throws -> Data?]) async {
@@ -66,7 +70,7 @@ final class PhotoDraft {
     func send(_ message: String, upload: (Data) async throws -> String,
               deliver: ([String]) async throws -> Void) async -> String? {
         do {
-            for photo in photos where photo.path == nil {
+            for photo in photos where photo.path == nil && !stopped {
                 let path = try await upload(photo.jpeg)
                 if let i = photos.firstIndex(where: { $0.id == photo.id }) { photos[i].path = path }
             }
@@ -74,7 +78,9 @@ final class PhotoDraft {
             // Not messageLine: no message was sent yet, so none "may have been".
             return ServerRefusal.line(for: error, [:], otherwise: "The message didn't send.")
         }
-        guard !closed else { return "The message didn't send." }
+        guard !stopped else { return "The message didn't send." }
+        left = true
+        defer { left = false }
         let this = Try(message: message, paths: photos.compactMap(\.path))
         do {
             try await deliver(this.paths)
@@ -93,6 +99,11 @@ final class PhotoDraft {
             if ServerRefusal.mayHaveLanded(error), unanswered == nil { unanswered = this }
             return ServerRefusal.messageLine(for: error)
         }
+    }
+
+    /// Photos alone are not a message: Send is off, and the sheet says why.
+    func needsWords(_ text: String) -> Bool {
+        !isEmpty && text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
     }
 
     /// What the confirmation asks her to read back.

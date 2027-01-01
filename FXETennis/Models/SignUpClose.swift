@@ -3,8 +3,8 @@
 //  FXETennis
 //
 //  When sign-up closes for one clinic: three hours before the start unless
-//  Tara says otherwise (decision 0007 §5). Her laptop could always change it;
-//  this is the phone's half. Moments are compared as moments, so a clock
+//  Tara says otherwise (decision 0007 §5). Her laptop can change it since pull
+//  request 268; this is the phone's half. Moments are compared as moments, so a clock
 //  change between two of them alters nothing; the words are Charlotte time.
 //
 
@@ -14,6 +14,22 @@ enum SignUpClose {
     /// Not once the clinic has started or is canceled: nothing is left to close.
     static func canChange(_ clinic: ClinicAdmin, now: Date = .now) -> Bool {
         !clinic.isCanceled && clinic.startsAt > now
+    }
+
+    /// The close as the sheet found it, and what she picked. The clinic can
+    /// reload behind the sheet; that is not her changing anything.
+    struct Edit: Equatable {
+        let was: Date
+        var closes: Date
+        init(_ clinic: ClinicAdmin) {
+            was = clinic.closesAt ?? clinic.startsAt
+            closes = was
+        }
+        var changed: Bool { closes != was }
+
+        /// What the calendar offers: nothing after the start, and always the
+        /// time it opened on.
+        func offered(starts: Date) -> PartialRangeThrough<Date> { ...max(starts, was) }
     }
 
     /// Why this moment cannot be the close, or nil. `was`: the close when the

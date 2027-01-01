@@ -143,10 +143,17 @@ final class ClinicDetailModel {
                 if let clinic { freshClinic = clinic }
                 gone = clinic == nil
             }
-            var board = try await reads.messages(clinicId)
-            if isPro { board = ClinicMessage.together(board, try await reads.proMessages(clinicId)) }
+            let mine = try await reads.messages(clinicId)
             guard request >= shown else { return }
-            messages = board
+            if isPro {
+                // Their own first: the other read failing takes nothing away.
+                messages = ClinicMessage.together(mine, messages)
+                let all = try await reads.proMessages(clinicId)
+                guard request >= shown else { return }
+                messages = ClinicMessage.together(mine, all)
+            } else {
+                messages = mine
+            }
             // A load that worked clears an old "Couldn't reach the server"
             // (review, 2026-09-27: it stayed after a pull that succeeded).
             // `act` sets its own notice after this, so a refusal still shows.

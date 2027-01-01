@@ -193,6 +193,19 @@ extension ToolbarContent {
     }
 }
 
+/// The words of a button on the navy bar. Left to itself iOS draws one that is
+/// off in its dark grey, which all but vanishes on navy (1.1 to 1, the design
+/// review of 2026-12-31).
+struct NavyBarLabel: View {
+    let title: String
+    @Environment(\.isEnabled) private var isEnabled
+    init(_ title: String) { self.title = title }
+
+    static func ink(isEnabled: Bool) -> Color { Brand.textOnNavy.opacity(isEnabled ? 1 : 0.55) }
+
+    var body: some View { Text(title).foregroundStyle(Self.ink(isEnabled: isEnabled)) }
+}
+
 /// A banner title in the serif that grows with Larger Text as the setting
 /// changes: the size is read from the environment, as `.brandFont` does,
 /// because a `Font(UIFont)` stays at the size it was made (the audit failed

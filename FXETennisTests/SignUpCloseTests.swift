@@ -7,8 +7,20 @@
 //
 
 import Supabase
+import SwiftUI
 import XCTest
 @testable import FXETennis
+
+/// Tara's clinic page, as far as the sheet over it can tell.
+@MainActor @Observable
+private final class Page {
+    var clinic: ClinicAdmin
+    init(_ clinic: ClinicAdmin) { self.clinic = clinic }
+}
+private struct Behind: View {
+    let page: Page
+    var body: some View { SignUpClosesSheet(clinic: page.clinic, when: "Tuesday") {} }
+}
 
 final class SignUpCloseTests: XCTestCase {
     private func at(_ utc: String) -> Date { ISO8601DateFormatter().date(from: utc)! }
@@ -58,6 +70,46 @@ final class SignUpCloseTests: XCTestCase {
         XCTAssertTrue(SignUpClose.canChange(clinic("draft", startsIn: 60), now: now))
         XCTAssertFalse(SignUpClose.canChange(clinic("published", startsIn: 0), now: now))
         XCTAssertFalse(SignUpClose.canChange(clinic("canceled", startsIn: 60), now: now))
+    }
+
+    private func clinic(closes: Date?) -> ClinicAdmin {
+        var c = ClinicAdmin(id: UUID(), name: "Evening Coed", audience: "coed", category: nil, startsAt: at("2027-01-12T14:00:00Z"),
+                            endsAt: at("2027-01-12T15:00:00Z"), status: "published", internalCapacity: 8)
+        c.closesAt = closes
+        return c
+    }
+
+    func testTheCalendarStopsAtTheStart() {
+        let starts = at("2027-01-12T14:00:00Z")
+        XCTAssertEqual(SignUpClose.Edit(clinic(closes: at("2027-01-12T11:00:00Z"))).offered(starts: starts).upperBound, starts)
+        // The clinic moved earlier and its close did not: the time it opened on stays on offer.
+        let after = at("2027-01-12T16:00:00Z")
+        XCTAssertEqual(SignUpClose.Edit(clinic(closes: after)).offered(starts: starts).upperBound, after)
+    }
+
+    /// The page behind reloads when Tara comes back to the app. Another close
+    /// arriving that way is not one she picked, so Save stays off.
+    @MainActor func testAReloadBehindTheSheetIsNotHerChange() async throws {
+        let page = Page(clinic(closes: at("2027-01-12T11:00:00Z")))
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
+        let window = UIWindow(windowScene: scene)
+        window.rootViewController = UIHostingController(rootView: Behind(page: page))
+        window.makeKeyAndVisible()
+        defer { window.isHidden = true }
+        func bar(_ c: UIViewController?) -> UINavigationItem? {
+            guard let c else { return nil }
+            if let nav = c as? UINavigationController { return nav.topViewController?.navigationItem }
+            return c.children.lazy.compactMap { bar($0) }.first
+        }
+        func save() -> UIBarButtonItem? {
+            let item = bar(window.rootViewController)
+            return item?.rightBarButtonItems?.first ?? item?.trailingItemGroups.first?.barButtonItems.first
+        }
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(try XCTUnwrap(save()).isEnabled, false)
+        page.clinic.closesAt = at("2027-01-12T10:00:00Z")
+        try await Task.sleep(for: .seconds(1))
+        XCTAssertEqual(try XCTUnwrap(save()).isEnabled, false)
     }
 
     /// A start time sent along would move the clinic's end and its opening.

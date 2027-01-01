@@ -52,6 +52,13 @@ struct MessageClinicSheet: View {
     private var hasText: Bool { !body_.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
     @State private var sending = false
     @State private var error: String?
+    /// The message has left, so Cancel can no longer stop it. Until then, while
+    /// photos upload, it can.
+    private var gone: Bool { sending && (audience == nil || draft.left) }
+    /// Cancel stops the send at once, and then asks about what is on the sheet.
+    private var cancelAsks: Binding<Bool> {
+        Binding(get: { confirmDiscard }, set: { if $0 { draft.stop() }; confirmDiscard = $0 })
+    }
     /// Her saved messages (decision 0030): the Saved menu and Save this message.
     @State private var saved = SavedMessagesModel()
 
@@ -108,6 +115,13 @@ struct MessageClinicSheet: View {
                         .accessibilityIdentifier("admin.messageBody")
                         .accessibilityLabel("Message")
 
+                    if draft.needsWords(body_) {
+                        Text("Write a message first.")
+                            .brandFont(.subheadline)
+                            .foregroundStyle(Brand.textSecondary)
+                            .accessibilityIdentifier("admin.message.needsWords")
+                    }
+
                     SaveMessageButton(model: saved, text: body_)
 
                     if audience != nil {
@@ -138,11 +152,10 @@ struct MessageClinicSheet: View {
             .navigationBarTitleDisplayMode(.inline)
             .task { await saved.load() }
             // A swipe cannot close it while it is sending either. Should
-            // anything else, the message stays here (PhotoDraft.close).
-            .onDisappear { draft.close(true) }
+            // anything else, a message still uploading does not go.
+            .onDisappear { draft.stop() }
             .keepsUnsaved(unsaved || sending, asking: $confirmDiscard, question: "Discard this message?") { dismiss() }
             .onAppear {
-                draft.close(false)
                 if let startWith, roster.contains(where: { $0.registration.playerId == startWith }) {
                     to = .onePlayer
                     player = startWith
@@ -158,7 +171,7 @@ struct MessageClinicSheet: View {
             }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    SheetCancelButton(unsaved: unsaved, sending: sending, asking: $confirmDiscard) { dismiss() }
+                    SheetCancelButton(unsaved: unsaved, sending: gone, asking: cancelAsks) { dismiss() }
                 }
                 .onNavy()
                 ToolbarItem(placement: .confirmationAction) {
@@ -170,7 +183,7 @@ struct MessageClinicSheet: View {
                             .fixedSize()
                             .accessibilityIdentifier("admin.sending")
                     } else {
-                        Button("Send") { confirmSend = true }
+                        Button { confirmSend = true } label: { NavyBarLabel("Send") }
                             .disabled(!hasText || draft.preparing > 0
                                       || (to == .onePlayer && player == nil))
                             .accessibilityIdentifier("admin.sendMessage")
@@ -244,6 +257,12 @@ struct MessageClinicSheet: View {
     private func send() {
         sending = true
         error = nil
+        draft.begin()
+        // She sends and puts the phone away. A message that runs out of time
+        // stays here: days later, with the app open again, is not when she
+        // meant it to go.
+        let hold = BackgroundHold("clinic-message")
+        hold.onExpiry = { draft.stop() }
         let text = body_.trimmingCharacters(in: .whitespacesAndNewlines)
         Task {
             if let audience {
@@ -257,6 +276,7 @@ struct MessageClinicSheet: View {
             }
             if error == nil { dismiss() }
             sending = false
+            hold.end()
         }
     }
 }

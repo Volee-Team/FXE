@@ -38,13 +38,16 @@ final class ClinicBoardTests: XCTestCase {
         ClinicMessage(id: id, body: body, sentAt: Date(timeIntervalSince1970: seconds))
     }
 
-    private func board(isPro: Bool, mine: [ClinicMessage], pros: [ClinicMessage]) async -> [String] {
+    private func board(isPro: Bool, mine: [ClinicMessage], pros: [ClinicMessage]?) async -> [String] {
         var reads = ClinicDetailModel.Reads()
         reads.registrations = { [] }
         reads.clinic = { _ in nil }
         reads.approvals = { _ in [] }
         reads.messages = { _ in mine }
-        reads.proMessages = { _ in pros }
+        reads.proMessages = { _ in
+            guard let pros else { throw URLError(.timedOut) }
+            return pros
+        }
         let model = ClinicDetailModel(reads: reads)
         model.isPro = isPro
         await model.load(clinicId: UUID())
@@ -64,6 +67,13 @@ final class ClinicBoardTests: XCTestCase {
         let seen = await board(isPro: true, mine: [message("everyone", shared, at: 10), message("just you", at: 15)],
                                pros: [message("waitlist", at: 20), message("everyone", shared, at: 10)])
         XCTAssertEqual(seen, ["everyone", "just you", "waitlist"])
+    }
+
+    /// A pro who plays is a player first: the clinic's board not loading takes
+    /// nothing from their own.
+    func testAProKeepsTheirOwnWhenTheClinicsBoardFails() async {
+        let seen = await board(isPro: true, mine: [message("just you", at: 15)], pros: nil)
+        XCTAssertEqual(seen, ["just you"])
     }
 
     func testAPlayerNeverAsksForThePros() async {

@@ -3,7 +3,7 @@
 //  FXETennis
 //
 //  Tara moves when sign-up closes for one clinic, from her phone. The laptop
-//  has always had it (Clinics, Edit). Nothing else about the clinic changes.
+//  has it since pull request 268. Nothing else about the clinic changes.
 //
 
 import SwiftUI
@@ -15,9 +15,7 @@ struct SignUpClosesSheet: View {
     let onSaved: () async -> Void
 
     @Environment(\.dismiss) private var dismiss
-    /// The close when the sheet opened.
-    private let was: Date
-    @State private var closes: Date
+    @State private var edit: SignUpClose.Edit
     @State private var saving = false
     @State private var error: String?
     @State private var confirmDiscard = false
@@ -26,11 +24,10 @@ struct SignUpClosesSheet: View {
         self.clinic = clinic
         self.when = when
         self.onSaved = onSaved
-        was = clinic.closesAt ?? clinic.startsAt
-        _closes = State(initialValue: was)
+        _edit = State(initialValue: SignUpClose.Edit(clinic))
     }
 
-    private var unsaved: Bool { closes != was }
+    private var unsaved: Bool { edit.changed }
 
     var body: some View {
         NavigationStack {
@@ -44,7 +41,8 @@ struct SignUpClosesSheet: View {
                         .foregroundStyle(Brand.textSecondary)
 
                     // Charlotte's clock, wherever her phone is.
-                    DatePicker("Sign-up closes", selection: $closes, displayedComponents: [.date, .hourAndMinute])
+                    DatePicker("Sign-up closes", selection: $edit.closes, in: edit.offered(starts: clinic.startsAt),
+                               displayedComponents: [.date, .hourAndMinute])
                         .datePickerStyle(.graphical)
                         .tint(Brand.navy)
                         .environment(\.timeZone, ClubTime.zone)
@@ -64,14 +62,14 @@ struct SignUpClosesSheet: View {
             .crispTopEdge()
             .navyTitle("Sign-up closes")
             .navigationBarTitleDisplayMode(.inline)
-            .onChange(of: closes) { error = nil }
+            .onChange(of: edit) { error = nil }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     SheetCancelButton(unsaved: unsaved, sending: saving, asking: $confirmDiscard) { dismiss() }
                 }
                 .onNavy()
                 ToolbarItem(placement: .confirmationAction) {
-                    Button(saving ? "Saving…" : "Save") { save() }
+                    Button { save() } label: { NavyBarLabel(saving ? "Saving…" : "Save") }
                         .disabled(saving || !unsaved)
                         .accessibilityIdentifier("admin.closes.save")
                         .tint(Brand.textOnNavy)
@@ -84,17 +82,14 @@ struct SignUpClosesSheet: View {
 
     private func save() {
         let opens = [clinic.memberOpensAt, clinic.publicOpensAt].compactMap { $0 }.min()
-        error = SignUpClose.refusal(closes, was: was, starts: clinic.startsAt, opens: opens)
+        error = SignUpClose.refusal(edit.closes, was: edit.was, starts: clinic.startsAt, opens: opens)
         guard error == nil else { return }
         saving = true
         Task {
-            do {
-                try await AdminRepository.setCloses(clinic: clinic.id, at: closes)
-                await onSaved()
-                dismiss()
-            } catch {
-                self.error = ServerRefusal.saveLine(for: error)
+            error = await ServerRefusal.change(reload: onSaved, line: ServerRefusal.saveLine) {
+                try await AdminRepository.setCloses(clinic: clinic.id, at: edit.closes)
             }
+            if error == nil { dismiss() }
             saving = false
         }
     }
