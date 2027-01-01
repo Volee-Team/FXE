@@ -18,5 +18,7 @@ The iPhone half of issue 266. The server was ready and did not change.
   question first, now with a Cancel you can see (Invite, Move In and Add guest too).
 - **Sign-up closes** on the same page, in New York time whatever the phone says.
 
-Checked against a stand-in server, not the real storage: one real photo sent and
-opened on a phone is still to do before this ships.
+Checked against a real Supabase (a throwaway one on a laptop): two camera photos
+sent from Tara's sheet arrived under 1 MB with no location in them, the player in
+the clinic saw both, and two people outside it were refused. Still to do on
+production: open one real photo as a member.
